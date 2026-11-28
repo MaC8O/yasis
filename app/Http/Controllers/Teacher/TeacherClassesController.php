@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Teacher;
 
 use App\Http\Controllers\Controller;
+use App\Services\TeacherScope;
 use Illuminate\Http\Request;
 
 class TeacherClassesController extends Controller
@@ -11,8 +12,10 @@ class TeacherClassesController extends Controller
     {
         $teacher = $request->user()->staffProfile;
 
-        $taught = $teacher->teachingAssignments()->current()->with(['section.department', 'subject'])->get();
-        $homerooms = $teacher->homeroomSections()->with('department')->get();
+        // This school year's classes only (phase 11b): last year's homeroom class no longer shows.
+        $scope = app(TeacherScope::class);
+        $taught = $scope->assignments($teacher);
+        $homerooms = $scope->homerooms($teacher);
 
         $rows = $taught->map(fn ($assignment) => [
             'section' => $assignment->section,

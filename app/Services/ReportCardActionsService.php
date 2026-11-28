@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Exceptions\ActionRefused;
+use App\Models\AcademicYear;
 use App\Models\Enrollment;
 use App\Models\PersonalityRating;
 use App\Models\ReportAcknowledgement;
@@ -166,6 +167,43 @@ class ReportCardActionsService
         }
 
         return $list;
+    }
+
+    /**
+     * Last school year's classes with report cards the class teacher never confirmed (phase 11b).
+     * After a rollover a homeroom teacher can't confirm last year's cards any more, so the
+     * Principal is shown them rather than having them skipped silently. Last year's students are
+     * usually Completed by then, so every enrolment that wasn't withdrawn counts; only locked
+     * terms (the ones that could be confirmed) are listed.
+     *
+     * @return array{year: ?string, rows: list<array{section: string, term: string, unconfirmed: int, total: int}>}
+     */
+    public function unconfirmedLastYear(): array
+    {
+        $active = AcademicYear::where('is_active', true)->first();
+        $last = $active ? AcademicYear::where('year_label', '<', $active->year_label)->orderByDesc('year_label')->first() : null;
+        if (! $last) {
+            return ['year' => null, 'rows' => []];
+        }
+
+        $rows = [];
+        $terms = Term::where('academic_year_id', $last->id)->where('is_locked', true)->orderBy('sequence')->get();
+        $sections = Section::where('academic_year_id', $last->id)->whereNull('archived_at')->orderByGradeLevel()->get();
+        foreach ($sections as $section) {
+            $roster = Enrollment::where('section_id', $section->id)->where('status', '!=', 'Withdrawn')->pluck('student_id')->unique();
+            if ($roster->isEmpty()) {
+                continue;
+            }
+            foreach ($terms as $term) {
+                $confirmed = ReportAcknowledgement::current()->where('term_id', $term->id)->where('role', ReportAcknowledgement::CLASS_TEACHER)
+                    ->whereIn('student_id', $roster)->distinct()->count('student_id');
+                if ($confirmed < $roster->count()) {
+                    $rows[] = ['section' => $section->name, 'term' => $term->name, 'unconfirmed' => $roster->count() - $confirmed, 'total' => $roster->count()];
+                }
+            }
+        }
+
+        return ['year' => $last->year_label, 'rows' => $rows];
     }
 
     /** For the VP and Principal dashboards: how many students are below the minimum, and above the subject-absence limit, now. */

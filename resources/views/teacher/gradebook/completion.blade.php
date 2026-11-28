@@ -7,6 +7,13 @@
                     @foreach ($assignments as $a)
                         <option value="{{ $a->id }}" @selected($a->section_id === $section->id && $a->subject_id === $subject->id)>{{ $a->section->name }} — {{ $a->subject->name }}</option>
                     @endforeach
+                    @if (($earlier ?? collect())->isNotEmpty())
+                        <optgroup label="Earlier this year (read-only)" data-earlier>
+                            @foreach ($earlier as $a)
+                                <option value="{{ $a->id }}" @selected($a->section_id === $section->id && $a->subject_id === $subject->id)>{{ $a->section->name }} — {{ $a->subject->name }} (until {{ $a->ended_on->format('j M') }})</option>
+                            @endforeach
+                        </optgroup>
+                    @endif
                 </select>
             </div>
             <div>
@@ -23,7 +30,14 @@
     @if (! $term)
         <x-card><p class="text-sm text-neutral-400">There is no active school year.</p></x-card>
     @else
-        @if ($term->is_locked)
+    @if ($readOnly ?? false)
+        <div class="bg-info-soft border border-info-line text-info text-sm rounded-xl px-5 py-3" data-read-only role="status">
+            <span class="font-semibold">You taught {{ $subject->name }} in {{ $section->name }}{{ ($endedOn ?? null) ? ' until '.$endedOn->format('j M Y') : '' }}.</span>
+            Another teacher has it now, so this gradebook is read-only for you: it shows the class and subject as they are today.
+        </div>
+    @endif
+
+        @if ($term->is_locked && ! $readOnly)
             <div class="bg-warning-soft border border-warning-line text-warning text-sm rounded-xl px-5 py-3" data-supw-locked>
                 <span class="font-semibold">{{ $term->name }} is locked.</span>
                 Only Incomplete can still change, to Complete, when the student finishes the work. The report card and, for the last term, the Statement of Marks show it straight away.
@@ -41,7 +55,7 @@
                     <input type="hidden" name="term_id" value="{{ $term->id }}">
                     <ul class="divide-y divide-neutral-100">
                         @foreach ($roster as $student)
-                            @php $current = $words[$student->id] ?? null; $locked = $term->is_locked && $current !== 'Incomplete'; @endphp
+                            @php $current = $words[$student->id] ?? null; $locked = $readOnly || ($term->is_locked && $current !== 'Incomplete'); @endphp
                             <li class="py-3 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4" data-supw-row="{{ $student->id }}">
                                 <label for="w-{{ $student->id }}" class="min-w-0 flex-1">
                                     <span class="font-semibold">{{ $student->name }}</span>
@@ -59,7 +73,7 @@
                             </li>
                         @endforeach
                     </ul>
-                    @if (! $term->is_locked || in_array('Incomplete', $words, true))
+                    @if (! $readOnly && (! $term->is_locked || in_array('Incomplete', $words, true)))
                         <button type="submit" class="mt-4 w-full sm:w-auto bg-brand text-white font-semibold rounded-lg px-5 py-2.5 text-sm min-h-[44px] hover:bg-brand-dark">Save</button>
                     @endif
                 </form>

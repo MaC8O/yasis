@@ -15,6 +15,7 @@ use App\Models\Term;
 use App\Services\AttendanceScoreService;
 use App\Services\ReportCardActionsService;
 use App\Services\ReportCardService;
+use App\Services\TeacherScope;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 
@@ -33,7 +34,7 @@ class ReportCardController extends Controller
         $year = AcademicYear::where('is_active', true)->first();
         $query = Section::where('academic_year_id', $year?->id)->whereNull('archived_at')->orderByGradeLevel()->orderBy('name');
         if ($this->isTeacherOnly($request)) {
-            $query->where('homeroom_teacher_id', $request->user()->staffProfile?->id ?? 0);
+            $query->whereIn('id', app(TeacherScope::class)->homerooms($request->user()->staffProfile ?? 0)->pluck('id'));
         }
 
         return $query->get();
@@ -44,11 +45,14 @@ class ReportCardController extends Controller
         return ! $request->user()->hasAnyRole(['registrar', 'vp_academic', 'principal']);
     }
 
-    /** Only the section's homeroom teacher rates and confirms. */
+    /**
+     * Only the class's homeroom teacher, this school year, rates and confirms (phase 11b): after a
+     * rollover last year's cards can't be confirmed; the Principal's release is the sign-off, and
+     * the Principal is shown last year's unconfirmed classes.
+     */
     private function assertHomeroom(Request $request, Section $section): void
     {
-        abort_unless($section->homeroom_teacher_id && $section->homeroom_teacher_id === $request->user()->staffProfile?->id, 403,
-            'Only the class teacher of this section can do this.');
+        app(TeacherScope::class)->assertHomeroom($request->user()->staffProfile ?? 0, $section->id);
     }
 
     private function assertCanSee(Request $request, Section $section): void
@@ -97,7 +101,7 @@ class ReportCardController extends Controller
             'guardianAcks' => $acks->where('role', ReportAcknowledgement::GUARDIAN)->pluck('student_id')->all(),
             'ratings' => PersonalityRating::where('term_id', $term->id)->whereIn('student_id', $roster->pluck('id'))->get()->groupBy('student_id')
                 ->map(fn ($rows) => $rows->pluck('rating', 'trait')),
-            'isHomeroom' => $section->homeroom_teacher_id === $request->user()->staffProfile?->id,
+            'isHomeroom' => app(TeacherScope::class)->isHomeroom($request->user()->staffProfile ?? 0, $section->id),
         ]);
     }
 

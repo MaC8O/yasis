@@ -11,17 +11,16 @@ use App\Models\Section;
 use App\Services\AttendanceScoreService;
 use App\Services\AuditService;
 use App\Services\NotificationService;
+use App\Services\TeacherScope;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
 class TeacherAttendanceController extends Controller
 {
+    /** The classes the teacher takes attendance for: taught or homeroom, this school year (phase 11b). */
     protected function accessibleSections(\App\Models\StaffProfile $teacher)
     {
-        $taught = $teacher->teachingAssignments()->current()->with('section')->get()->pluck('section');
-        $homerooms = $teacher->homeroomSections;
-
-        return $taught->concat($homerooms)->unique('id')->sortBy('name')->values();
+        return app(TeacherScope::class)->sections($teacher);
     }
 
     public function index(Request $request, AttendanceScoreService $attendanceScores)
@@ -94,7 +93,11 @@ class TeacherAttendanceController extends Controller
             'statuses.*.remark' => ['nullable', 'string', 'max:150'],
         ]);
 
-        abort_unless($sections->contains('id', $data['section_id']), 403);
+        abort_unless($sections->contains('id', (int) $data['section_id']), 403, 'You can only take attendance for your classes this school year.');
+        // The term must be one of the class's own school year.
+        $section = $sections->firstWhere('id', (int) $data['section_id']);
+        abort_unless(\App\Models\Term::whereKey($data['term_id'])->value('academic_year_id') === $section->academic_year_id, 403,
+            'That term is not in this class\'s school year.');
 
         foreach ($data['statuses'] as $row) {
             $notice = AbsenceNotice::where('student_id', $row['student_id'])
@@ -146,7 +149,7 @@ class TeacherAttendanceController extends Controller
     public function acknowledge(Request $request, AbsenceNotice $absenceNotice, AuditService $audit)
     {
         $teacher = $request->user()->staffProfile;
-        $homeroomSectionIds = $teacher->homeroomSections->pluck('id');
+        $homeroomSectionIds = app(TeacherScope::class)->homerooms($teacher)->pluck('id');
 
         $isHomeroomStudent = \App\Models\Enrollment::where('student_id', $absenceNotice->student_id)
             ->whereIn('section_id', $homeroomSectionIds)->exists();

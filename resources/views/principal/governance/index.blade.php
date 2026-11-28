@@ -83,6 +83,17 @@
                         </ul>
                     </div>
                 @endif
+                @if ($unconfirmedLastYear['rows'])
+                    <div class="-mt-1 rounded-xl border border-warning-line bg-warning-soft p-3 text-sm text-warning" data-unconfirmed-last-year>
+                        <p class="font-semibold">{{ $unconfirmedLastYear['year'] }}: {{ count($unconfirmedLastYear['rows']) }} class {{ Str::plural('term', count($unconfirmedLastYear['rows'])) }} with report cards the class teacher never confirmed.</p>
+                        <p class="mt-0.5 text-xs">After the rollover, class teachers can't confirm last year's cards any more; your release is the sign-off. Listed so none is skipped silently.</p>
+                        <ul class="mt-2 max-h-40 overflow-y-auto list-disc pl-5 text-xs">
+                            @foreach ($unconfirmedLastYear['rows'] as $row)
+                                <li>{{ $row['section'] }}, {{ $row['term'] }}: {{ $row['unconfirmed'] }} of {{ $row['total'] }} unconfirmed</li>
+                            @endforeach
+                        </ul>
+                    </div>
+                @endif
 
                 <label class="flex items-center justify-between">
                     <span>
