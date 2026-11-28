@@ -7,7 +7,6 @@ use App\Models\Department;
 use App\Models\GradeLevel;
 use App\Models\Section;
 use App\Models\StaffProfile;
-use App\Models\Subject;
 use App\Models\Term;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -113,8 +112,8 @@ class GradeLevelTest extends TestCase
     public function test_a_new_section_needs_a_grade_level(): void
     {
         $this->actingAs($this->registrar->user)->post('/registrar/sections', [
-            'name' => 'Grade 7-A', 'department_id' => $this->department->id, 'capacity' => 30,
-        ])->assertSessionHasErrors(['grade_level_id' => 'Choose the grade level for this section.']);
+            'letter' => 'A', 'department_id' => $this->department->id, 'capacity' => 30,
+        ])->assertSessionHasErrors(['grade_level_id' => 'Choose the grade level for this class.']);
 
         $this->assertSame(0, Section::count());
     }
@@ -122,7 +121,7 @@ class GradeLevelTest extends TestCase
     public function test_a_new_section_stores_its_level_and_the_audit_records_the_code(): void
     {
         $this->actingAs($this->registrar->user)->post('/registrar/sections', [
-            'name' => 'Grade 7-A', 'department_id' => $this->department->id, 'grade_level_id' => $this->level('7')->id, 'capacity' => 30,
+            'letter' => 'A', 'department_id' => $this->department->id, 'grade_level_id' => $this->level('7')->id, 'capacity' => 30,
         ])->assertSessionHasNoErrors();
 
         $section = Section::where('name', 'Grade 7-A')->sole();
@@ -134,7 +133,7 @@ class GradeLevelTest extends TestCase
 
     public function test_changing_a_sections_level_is_audited_by_code(): void
     {
-        $section = $this->section('Grade 9-A', '9');
+        $section = $this->section('Grade 9-A', '9', ['letter' => 'A']);
 
         $this->actingAs($this->registrar->user)->put("/registrar/sections/{$section->id}", ['grade_level_id' => $this->level('10')->id])
             ->assertSessionHasNoErrors();
@@ -165,9 +164,12 @@ class GradeLevelTest extends TestCase
         $this->assertNull($nursery->fresh()->grade_level_id);
         $this->assertSame(20, $nursery->fresh()->capacity);
 
+        // Giving it a level needs a letter too (phase 11a): the name is then built from them.
         $this->actingAs($this->registrar->user)->put("/registrar/sections/{$nursery->id}", ['grade_level_id' => $this->level('KG1')->id])
+            ->assertSessionHasErrors('letter');
+        $this->actingAs($this->registrar->user)->put("/registrar/sections/{$nursery->id}", ['grade_level_id' => $this->level('KG1')->id, 'letter' => 'A'])
             ->assertSessionHasNoErrors();
-        $this->assertSame('KG1', $nursery->fresh()->gradeLevel->code);
+        $this->assertSame(['KG1', 'Kindergarten 1-A'], [$nursery->fresh()->gradeLevel->code, $nursery->fresh()->name]);
     }
 
     public function test_a_retired_level_cannot_be_chosen(): void

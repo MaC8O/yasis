@@ -216,6 +216,22 @@ class ReportCardTest extends TestCase
         $this->assertSame(1, AuditLog::where('action', 'Confirmed term reports')->count());
     }
 
+    public function test_a_confirmed_card_keeps_the_class_teacher_who_confirmed_it_after_a_homeroom_change(): void
+    {
+        // Phase 11a, decision H: homeroom changes are made in place, so a confirmed card prints the
+        // teacher who confirmed it, not whoever is homeroom teacher today.
+        $this->homeroom->user->update(['name' => 'Invented First Teacher']);
+        $this->lock();
+        $this->actingAs($this->homeroom->user)->post("/report-cards/{$this->section->id}/{$this->terms[0]->id}/confirm")->assertSessionHas('status');
+        $next = $this->makeStaff('teacher', 'Teacher', 'next.homeroom@test.local');
+        $next->user->update(['name' => 'Invented Second Teacher']);
+        $this->section->update(['homeroom_teacher_id' => $next->id]);
+
+        $this->assertSame('Invented First Teacher', $this->card()['classTeacher']);
+        // Term 2 isn't confirmed yet: the homeroom teacher today.
+        $this->assertSame('Invented Second Teacher', $this->card(null, 2)['classTeacher']);
+    }
+
     public function test_releasing_results_is_the_principals_sign_off_and_warns_about_unconfirmed_cards(): void
     {
         $controls = ['promotion_window_open' => '1', 'transcript_issuance_enabled' => '0', 'principal_may_assist_registration' => '1', 'acknowledge_empty_categories' => '1'];

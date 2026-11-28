@@ -270,7 +270,7 @@ class GradebookTemplateService
             $lines[] = "Archived: {$archived}";
         }
 
-        $teacherIds = TeachingAssignment::where('section_id', $section->id)->where('subject_id', $subject?->id)->pluck('teacher_id');
+        $teacherIds = TeachingAssignment::current()->where('section_id', $section->id)->where('subject_id', $subject?->id)->pluck('teacher_id');
         foreach (User::whereIn('id', $teacherIds)->get() as $teacher) {
             $teacher->notify(new GradebookNotice(
                 $section->id, (int) $subject?->id, $term->id,

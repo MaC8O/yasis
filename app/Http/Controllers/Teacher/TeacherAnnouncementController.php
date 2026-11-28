@@ -12,7 +12,7 @@ class TeacherAnnouncementController extends Controller
     public function index(Request $request)
     {
         $teacher = $request->user()->staffProfile;
-        $sections = $teacher->teachingAssignments()->with('section')->get()->pluck('section')
+        $sections = $teacher->teachingAssignments()->current()->with('section')->get()->pluck('section')
             ->concat($teacher->homeroomSections)->unique('id')->values();
 
         return view('teacher.announcements.index', [

@@ -32,7 +32,7 @@ class TeacherGradebookController extends Controller
 {
     protected function assignments(StaffProfile $teacher)
     {
-        return $teacher->teachingAssignments()->with(['section', 'subject'])->get();
+        return $teacher->teachingAssignments()->current()->with(['section', 'subject'])->get();
     }
 
     /** Every gradebook write is limited to a section + subject the teacher is assigned to teach. */

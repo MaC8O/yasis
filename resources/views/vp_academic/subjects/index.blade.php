@@ -1,4 +1,4 @@
-<x-app-layout title="Subjects & Teaching" subtitle="Own the subject catalogue and assign subject teachers — sections and homerooms are managed by the Registrar." badge="VP Academic" role="vp_academic">
+<x-app-layout title="Subjects & Teaching" subtitle="Own the subject catalogue. Classes, homerooms and subject teachers are managed by the Registrar." badge="VP Academic" role="vp_academic">
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <x-card title="Subject catalogue" subtitle="Subjects offered per department.">
             <div class="overflow-x-auto">
@@ -65,64 +65,7 @@
         </x-card>
     </div>
 
-    <x-card title="Subject-teaching assignments (active year)" subtitle="Which teacher teaches which subject in which section. Gradebooks and score entry follow these assignments.">
-        <form method="POST" action="{{ route('vp_academic.assignments.store') }}" class="grid grid-cols-1 sm:grid-cols-4 gap-4 items-end mb-6">
-            @csrf
-            <div>
-                <label class="block text-sm font-semibold mb-1">Section</label>
-                <select name="section_id" required class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
-                    @foreach ($sections as $section)
-                        <option value="{{ $section->id }}">{{ $section->name }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div>
-                <label class="block text-sm font-semibold mb-1">Subject</label>
-                <select name="subject_id" required class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
-                    @foreach ($subjects as $subject)
-                        <option value="{{ $subject->id }}">{{ $subject->code }} — {{ $subject->name }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div>
-                <label class="block text-sm font-semibold mb-1">Teacher</label>
-                <select name="teacher_id" required class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
-                    @foreach ($teachers as $teacher)
-                        <option value="{{ $teacher->id }}">{{ $teacher->user?->name }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <button type="submit" class="bg-brand text-white font-semibold rounded-lg px-4 py-2.5 text-sm hover:bg-brand-dark transition-colors">Assign</button>
-        </form>
-
-        <div class="overflow-x-auto">
-            <table class="w-full text-sm">
-                <thead>
-                    <tr class="text-left text-neutral-500 border-b border-neutral-200">
-                        <th class="py-2 font-semibold">Section</th>
-                        <th class="py-2 font-semibold">Subject</th>
-                        <th class="py-2 font-semibold">Teacher</th>
-                        <th class="py-2 font-semibold"></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse ($assignments as $assignment)
-                        <tr class="border-b border-neutral-100 last:border-0">
-                            <td class="py-2.5">{{ $assignment->section->name }}</td>
-                            <td class="py-2.5">{{ $assignment->subject->code }} — {{ $assignment->subject->name }}</td>
-                            <td class="py-2.5 text-neutral-500">{{ $assignment->teacher?->user?->name ?? '—' }}</td>
-                            <td class="py-2.5 text-right">
-                                <form method="POST" action="{{ route('vp_academic.assignments.destroy', $assignment) }}">
-                                    @csrf @method('DELETE')
-                                    <button type="submit" class="text-xs font-semibold text-danger hover:underline">Remove</button>
-                                </form>
-                            </td>
-                        </tr>
-                    @empty
-                        <tr><td colspan="4" class="py-4 text-neutral-400">No teaching assignments for the active year yet.</td></tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
+    <x-card title="Who teaches what" subtitle="Classes and subject teachers are managed by the Registrar.">
+        <a href="{{ route('vp_academic.classes.index') }}" class="inline-flex items-center min-h-[44px] text-sm font-semibold text-brand hover:underline">See Classes &amp; Teachers →</a>
     </x-card>
 </x-app-layout>

@@ -5,45 +5,35 @@ namespace App\Http\Controllers\Registrar;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Registrar\BulkTeachingAssignmentRequest;
 use App\Http\Requests\Registrar\TeachingAssignmentRequest;
-use App\Models\AcademicYear;
 use App\Models\Section;
 use App\Models\StaffProfile;
-use App\Models\Subject;
 use App\Models\TeachingAssignment;
+use App\Services\ClassesOverview;
 use App\Services\TeachingAssignmentService;
 use Illuminate\Http\Request;
 
 /**
- * Subject-teacher assignments within the Registrar's sections. The VP Academic owns the
- * subject catalogue itself; the Registrar only chooses who teaches a subject in a section.
+ * Subject-teacher assignments within the Registrar's classes (phase 11a): by class (every
+ * curriculum subject and its teacher, unassigned ones highlighted) and by teacher. Only the
+ * Registrar changes them; Admin, Principal and VP read the same overview on Classes & Teachers.
  */
 class TeachingAssignmentController extends Controller
 {
-    public function __construct(private TeachingAssignmentService $service)
-    {
-    }
+    public function __construct(private TeachingAssignmentService $service) {}
 
-    public function index(Request $request)
+    public function index(Request $request, ClassesOverview $overview)
     {
-        $activeYear = AcademicYear::where('is_active', true)->first();
-        $search = $request->string('search')->trim()->value();
-
-        $assignments = TeachingAssignment::with(['section', 'subject', 'teacher.user'])
-            ->whereHas('section', fn ($q) => $q->where('academic_year_id', $activeYear?->id)->whereNull('archived_at'))
-            ->when($search !== '', fn ($q) => $q->where(fn ($w) => $w
-                ->whereHas('section', fn ($s) => $s->where('name', 'like', "%{$search}%"))
-                ->orWhereHas('subject', fn ($s) => $s->where('name', 'like', "%{$search}%"))
-                ->orWhereHas('teacher.user', fn ($u) => $u->where('name', 'like', "%{$search}%"))))
-            ->get()
-            ->sortBy(fn ($a) => [strlen($a->section->name), $a->section->name, $a->subject->name])->values();
+        $year = $overview->year($request->integer('academic_year') ?: null);
+        $data = $year ? $overview->forYear($year) : ['classes' => collect(), 'teachers' => collect(), 'unassigned' => 0];
 
         return view('registrar.teaching-assignments.index', [
-            'assignments' => $assignments,
-            'sections' => Section::active()->where('academic_year_id', $activeYear?->id)->orderByRaw('LENGTH(name), name')->get(),
-            'subjects' => Subject::orderBy('name')->get(),
+            'years' => $overview->years(),
+            'year' => $year,
+            'overview' => $data,
+            'subjectsByClass' => $overview->subjectsByClass($data['classes']),
             'teachers' => StaffProfile::where('role_type', 'Teacher')->whereIn('status', ['Active', 'Probation'])
                 ->with('user')->get()->sortBy('user.name')->values(),
-            'search' => $search,
+            'tab' => $request->query('tab') === 'teachers' ? 'teachers' : 'classes',
         ]);
     }
 
@@ -55,24 +45,28 @@ class TeachingAssignmentController extends Controller
         return back()->with('status', 'Teaching assignment saved.');
     }
 
+    /** A new teacher from today; the old one's assignment ends today and is kept. */
     public function update(TeachingAssignmentRequest $request, TeachingAssignment $teachingAssignment)
     {
         $teacherId = (int) $request->validated()['teacher_id'];
 
-        if ($teachingAssignment->teacher_id === $teacherId) {
+        if ($teachingAssignment->teacher_id === $teacherId && ! $teachingAssignment->isEnded()) {
             return back()->with('status', 'No change.');
         }
 
-        $this->service->reassign($teachingAssignment, $teacherId, $request->user());
+        $this->service->changeTeacher($teachingAssignment, $teacherId, $request->user());
 
-        return back()->with('status', "Teacher changed for {$teachingAssignment->subject->name} in {$teachingAssignment->section->name}.");
+        return back()->with('status', "Teacher changed for {$teachingAssignment->subject->name} in {$teachingAssignment->section->name}, from today.");
     }
 
     public function destroy(Request $request, TeachingAssignment $teachingAssignment)
     {
-        $this->service->remove($teachingAssignment, $request->user());
+        $outcome = $this->service->remove($teachingAssignment, $request->user());
+        $what = "{$teachingAssignment->subject->name} in {$teachingAssignment->section->name}";
 
-        return back()->with('status', 'Teaching assignment removed.');
+        return back()->with('status', $outcome === 'deleted'
+            ? "Teaching assignment removed ({$what})."
+            : "Teaching assignment ended today ({$what}). It is kept because the teacher entered work for it.");
     }
 
     /** Section detail page: set teachers for several subjects in one save. */
@@ -83,7 +77,7 @@ class TeachingAssignmentController extends Controller
 
         $message = $changed === 0
             ? 'No changes to save.'
-            : "Saved: {$counts['assigned']} assigned, {$counts['reassigned']} changed, {$counts['removed']} removed.";
+            : "Saved: {$counts['assigned']} assigned, {$counts['reassigned']} changed, {$counts['removed']} removed or ended.";
 
         return redirect()->route('registrar.sections.show', ['section' => $section, 'tab' => 'assignments'])->with('status', $message);
     }

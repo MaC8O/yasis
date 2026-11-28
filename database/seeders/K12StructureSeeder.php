@@ -18,6 +18,8 @@ use App\Models\SubjectOffering;
 use App\Models\TeachingAssignment;
 use App\Models\Term;
 use App\Models\User;
+use App\Services\SectionService;
+use App\Services\TeachingAssignmentService;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -27,7 +29,7 @@ use Illuminate\Support\Str;
  * Seventh-day Adventist institution (est. 1975, Bahan Township, Yangon)
  * offering kindergarten through grade 12, accredited by the Adventist
  * Accrediting Association (AAA). This seeder builds the complete class
- * ladder — Nursery/KG through Grade 12 — homeroom teachers, teaching
+ * ladder — KG1 through Grade 12 — homeroom teachers, teaching
  * assignments for each class's grade-level curriculum (the school's subjects,
  * seeded by migration), Grade 11-12 elective choices, student rosters with
  * guardians, attendance history, and fee records, so every portal opens with
@@ -100,36 +102,40 @@ class K12StructureSeeder extends Seeder
         }
 
         // ------------------------------------------------------------------
-        // Classes: the full K-12 ladder, one section per grade level. Nursery has no
-        // grade level: the school's levels start at KG1 (rules file, Q2).
+        // Classes: the full K-12 ladder, one class per grade level (KG1 to Grade 12; Nursery and
+        // Pre KG are open questions with the school). Built through the Registrar's services, so
+        // the demo follows the same rules and audit trail as the Sections page (phase 11a).
         // ------------------------------------------------------------------
         $gradeLadder = [
-            'Pre-School' => ['Nursery' => null, 'Kindergarten 1' => 'KG1', 'Kindergarten 2' => 'KG2'],
-            'Elementary' => ['Grade 1-A' => '1', 'Grade 2-A' => '2', 'Grade 3-A' => '3', 'Grade 4-A' => '4', 'Grade 5-A' => '5'],
-            'Middle School' => ['Grade 6-A' => '6', 'Grade 7-A' => '7', 'Grade 8-A' => '8'],
-            'High School' => ['Grade 9-A' => '9', 'Grade 10-A' => '10', 'Grade 11-A' => '11', 'Grade 12-A' => '12'],
+            'Pre-School' => ['KG1', 'KG2'],
+            'Elementary' => ['1', '2', '3', '4', '5'],
+            'Middle School' => ['6', '7', '8'],
+            'High School' => ['9', '10', '11', '12'],
         ];
-        $levelIds = GradeLevel::pluck('id', 'code');
+        $levels = GradeLevel::all()->keyBy('code');
+        $registrar = User::where('email', 'registrar@yasis.edu')->firstOrFail();
+        $sectionService = app(SectionService::class);
+        $assignmentService = app(TeachingAssignmentService::class);
 
         $sections = [];
         $teacherIdx = 0;
-        foreach ($gradeLadder as $deptName => $grades) {
-            foreach ($grades as $grade => $levelCode) {
-                $section = Section::firstOrCreate(
-                    ['academic_year_id' => $year->id, 'name' => $grade],
-                    ['department_id' => $departments[$deptName], 'capacity' => 30]
-                );
-                if ($levelCode !== null && ! $section->grade_level_id) {
-                    $section->update(['grade_level_id' => $levelIds[$levelCode]]);
-                }
+        foreach ($gradeLadder as $deptName => $codes) {
+            foreach ($codes as $code) {
+                $level = $levels[$code];
+                $section = Section::where('academic_year_id', $year->id)->where('grade_level_id', $level->id)->where('letter', 'A')->first()
+                    ?? $sectionService->create([
+                        'academic_year_id' => $year->id, 'grade_level_id' => $level->id, 'letter' => 'A',
+                        'department_id' => $departments[$deptName], 'capacity' => 30,
+                        'homeroom_teacher_id' => $teachers[$teacherIdx % count($teachers)]->id,
+                    ], $registrar);
                 if (! $section->homeroom_teacher_id) {
-                    $section->update(['homeroom_teacher_id' => $teachers[$teacherIdx % count($teachers)]->id]);
+                    $sectionService->update($section, ['homeroom_teacher_id' => $teachers[$teacherIdx % count($teachers)]->id], $registrar);
                 }
                 // Homeroom teachers belong to the department they teach in.
                 StaffProfile::where('id', $section->homeroom_teacher_id)
                     ->whereNull('department_id')
                     ->update(['department_id' => $departments[$deptName]]);
-                $sections[$grade] = $section;
+                $sections[$section->name] = $section;
                 $teacherIdx++;
             }
         }
@@ -137,19 +143,15 @@ class K12StructureSeeder extends Seeder
         // ------------------------------------------------------------------
         // Teaching assignments — each class gets its grade level's curriculum
         // (the school's subjects, seeded by the 2026_11_26_090300 migration).
-        // Nursery has no grade level, so no curriculum and no assignments.
         // ------------------------------------------------------------------
         $assignIdx = 0;
         foreach ($sections as $section) {
-            if (! $section->grade_level_id) {
-                continue;
-            }
             $curriculum = SubjectOffering::active()->where('grade_level_id', $section->grade_level_id)->ordered()->pluck('subject_id');
             foreach ($curriculum as $subjectId) {
-                TeachingAssignment::firstOrCreate(
-                    ['section_id' => $section->id, 'subject_id' => $subjectId],
-                    ['teacher_id' => $teachers[$assignIdx++ % count($teachers)]->id]
-                );
+                $teacher = $teachers[$assignIdx++ % count($teachers)];
+                if (! TeachingAssignment::current()->where('section_id', $section->id)->where('subject_id', $subjectId)->exists()) {
+                    $assignmentService->assign($section->id, $subjectId, $teacher->id, $registrar);
+                }
             }
         }
 
@@ -165,20 +167,23 @@ class K12StructureSeeder extends Seeder
         $lastNames = ['Aung', 'Htoo', 'Lin', 'Win', 'Moe', 'Paw', 'Oo', 'Thant', 'Say', 'Myint'];
         $religions = ['Seventh-day Adventist', 'Baptist', 'Buddhist', 'Other Christian', 'Seventh-day Adventist', 'Hindu', 'Buddhist', 'Seventh-day Adventist', 'Muslim', 'Baptist'];
 
-        // Approximate age at admission per class (Nursery 3 … Grade 12 → 17).
+        // Approximate age at admission per class (KG1 4 … Grade 12 → 17).
         $gradeAges = [
-            'Nursery' => 3, 'Kindergarten 1' => 4, 'Kindergarten 2' => 5,
+            'Kindergarten 1-A' => 4, 'Kindergarten 2-A' => 5,
             'Grade 1-A' => 6, 'Grade 2-A' => 7, 'Grade 3-A' => 8, 'Grade 4-A' => 9, 'Grade 5-A' => 10,
             'Grade 6-A' => 11, 'Grade 7-A' => 12, 'Grade 8-A' => 13,
             'Grade 9-A' => 14, 'Grade 10-A' => 15, 'Grade 11-A' => 16, 'Grade 12-A' => 17,
         ];
 
-        $seq = 100;
-        $counter = 0;
+        // Nursery held the first five students: start after them so every other demo student keeps
+        // their ID and name.
+        $seq = 105;
+        $counter = 5;
         $pendingGuardian = null;
 
-        foreach ($gradeLadder as $deptName => $grades) {
-            foreach (array_keys($grades) as $grade) {
+        foreach ($gradeLadder as $deptName => $codes) {
+            foreach ($codes as $code) {
+                $grade = Section::buildName($levels[$code]->name, 'A');
                 $section = $sections[$grade];
                 for ($i = 0; $i < 5; $i++) {
                     $idNumber = 'YAS-2026-'.str_pad($seq, 4, '0', STR_PAD_LEFT);

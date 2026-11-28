@@ -40,7 +40,7 @@ class LessonPlanService
     public function create(User $teacher, int $assignmentId, int $termId, string $title, ?string $note, UploadedFile $file): LessonPlan
     {
         $assignment = TeachingAssignment::with(['section', 'subject'])->find($assignmentId);
-        if (! $assignment || (int) $assignment->teacher_id !== (int) $teacher->id
+        if (! $assignment || $assignment->isEnded() || (int) $assignment->teacher_id !== (int) $teacher->id
             || ! $this->access->canSubmit($teacher)
             || ! $this->access->teachesNow($teacher, $assignment->section_id, $assignment->subject_id)) {
             throw new AuthorizationException('You can only upload lesson plans for classes you teach this school year.');

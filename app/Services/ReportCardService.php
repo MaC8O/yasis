@@ -7,6 +7,7 @@ use App\Models\PersonalityRating;
 use App\Models\PromotionBatchItem;
 use App\Models\ReportAcknowledgement;
 use App\Models\ReportRule;
+use App\Models\Section;
 use App\Models\Student;
 use App\Models\StudentResult;
 use App\Models\SubjectOffering;
@@ -27,6 +28,18 @@ class ReportCardService
     public function __construct(private ResultService $results, private AttendanceScoreService $attendance) {}
 
     /** The card's data for a student and term, or null when the student has no class that school year. */
+    /**
+     * The class teacher printed on a card: the teacher who confirmed this term's report, so a later
+     * homeroom change doesn't rewrite past cards; until it is confirmed, the homeroom teacher today.
+     */
+    private function classTeacher(Student $student, Term $term, Section $section): ?string
+    {
+        $confirmedBy = ReportAcknowledgement::current()->where('term_id', $term->id)->where('student_id', $student->id)
+            ->where('role', ReportAcknowledgement::CLASS_TEACHER)->latest('id')->first()?->user;
+
+        return $confirmedBy?->name ?? $section->homeroomTeacher?->user?->name;
+    }
+
     public function build(Student $student, Term $term): ?array
     {
         $report = $this->results->studentTerm($student, $term);
@@ -95,7 +108,7 @@ class ReportCardService
             'accent' => $accent,
             'gradeName' => $level?->name ?? $section->name,
             'schoolYear' => $section->academicYear?->year_label,
-            'classTeacher' => $section->homeroomTeacher?->user?->name,
+            'classTeacher' => $this->classTeacher($student, $term, $section),
             'columns' => $columns,
             'hasHours' => $hasHours,
             'subjects' => $subjects,

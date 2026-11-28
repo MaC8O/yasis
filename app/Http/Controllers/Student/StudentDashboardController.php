@@ -24,7 +24,7 @@ class StudentDashboardController extends Controller
         $activeYear = AcademicYear::where('is_active', true)->first();
         $currentTerm = $activeYear?->terms()->where('start_date', '<=', today())->where('end_date', '>=', today())->first();
 
-        $assignments = TeachingAssignment::whereIn('section_id', $student->enrollments()->pluck('section_id'))->with('subject')->get();
+        $assignments = TeachingAssignment::current()->whereIn('section_id', $student->enrollments()->pluck('section_id'))->with('subject')->get();
         // The same figures as the grades page and the report card.
         $report = $currentTerm ? $results->studentTerm($student, $currentTerm) : null;
         $snapshot = collect($report?->subjects() ?? [])->filter(fn ($s) => $s->mark !== null)->values();

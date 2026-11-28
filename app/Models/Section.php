@@ -6,7 +6,13 @@ use Illuminate\Database\Eloquent\Model;
 
 class Section extends Model
 {
-    protected $fillable = ['academic_year_id', 'department_id', 'grade_level_id', 'name', 'homeroom_teacher_id', 'capacity', 'archived_at'];
+    protected $fillable = ['academic_year_id', 'department_id', 'grade_level_id', 'letter', 'name', 'homeroom_teacher_id', 'capacity', 'archived_at'];
+
+    /** Phase 11a: a class's name is its grade level's name and its letter, e.g. "Grade 10-A", "Kindergarten 1-A". */
+    public static function buildName(string $levelName, string $letter): string
+    {
+        return $levelName.'-'.$letter;
+    }
 
     protected function casts(): array
     {

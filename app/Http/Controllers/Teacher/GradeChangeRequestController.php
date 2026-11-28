@@ -33,7 +33,7 @@ class GradeChangeRequestController extends Controller
         $term = $category->term;
 
         // Only the teacher assigned to this section-subject may request a change for it.
-        $ownsAssignment = $teacher->teachingAssignments()
+        $ownsAssignment = $teacher->teachingAssignments()->current()
             ->where('section_id', $category->section_id)
             ->where('subject_id', $category->subject_id)
             ->exists();

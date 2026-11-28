@@ -12,7 +12,6 @@ use App\Models\Section;
 use App\Models\StaffProfile;
 use App\Models\Student;
 use App\Models\SubjectOffering;
-use App\Models\TeachingAssignment;
 use App\Services\AuditService;
 use App\Services\SectionService;
 use App\Services\TeachingAssignmentService;
@@ -22,9 +21,7 @@ use Illuminate\Validation\ValidationException;
 
 class SectionController extends Controller
 {
-    public function __construct(private SectionService $sections)
-    {
-    }
+    public function __construct(private SectionService $sections) {}
 
     public function index(Request $request)
     {
@@ -45,7 +42,7 @@ class SectionController extends Controller
         if ($search !== '') {
             $query->where(fn ($q) => $q->where('name', 'like', "%{$search}%")
                 ->orWhereHas('homeroomTeacher.user', fn ($u) => $u->where('name', 'like', "%{$search}%"))
-                ->orWhereHas('teachingAssignments.teacher.user', fn ($u) => $u->where('name', 'like', "%{$search}%")));
+                ->orWhereHas('teachingAssignments', fn ($a) => $a->current()->whereHas('teacher.user', fn ($u) => $u->where('name', 'like', "%{$search}%"))));
         }
 
         // School order by grade level (KG1, KG2, 1 … 12), sections without a level last.
@@ -56,7 +53,7 @@ class SectionController extends Controller
             ->ordered()->get()->groupBy('grade_level_id');
         $coverage = $sections->mapWithKeys(function ($section) use ($offeringsByLevel) {
             $expected = $this->sections->expectedSubjects($section, $offeringsByLevel);
-            $assigned = $section->teachingAssignments->pluck('subject_id');
+            $assigned = $section->teachingAssignments->whereNull('ended_on')->pluck('subject_id');
 
             return [$section->id => ['assigned' => $expected->whereIn('id', $assigned)->count(), 'expected' => $expected->count()]];
         });
@@ -87,6 +84,8 @@ class SectionController extends Controller
             'departments' => Department::academic()->orderBy('name')->get(),
             'gradeLevels' => GradeLevel::active()->ordered()->get(),
             'academicYears' => AcademicYear::orderByDesc('year_label')->get(),
+            'departmentsByLevel' => $this->sections->departmentsByLevel(),
+            'previousYear' => ($viewed = AcademicYear::find($yearId)) ? $this->sections->previousYear($viewed) : null,
             'activeYear' => $activeYear,
             'yearId' => $yearId,
             'teachers' => $teachers,
@@ -106,12 +105,13 @@ class SectionController extends Controller
         $section->load(['department', 'gradeLevel', 'academicYear', 'homeroomTeacher.user', 'teachingAssignments.teacher.user', 'teachingAssignments.subject']);
 
         $expected = $this->sections->expectedSubjects($section);
-        $current = $section->teachingAssignments->keyBy('subject_id');
+        $current = $section->teachingAssignments->whereNull('ended_on')->keyBy('subject_id');
         // Expected subjects first, then any extra subject already assigned outside the expected set.
-        $subjects = $expected->concat($section->teachingAssignments->pluck('subject')->filter()
+        $subjects = $expected->concat($current->pluck('subject')->filter()
             ->reject(fn ($s) => $expected->contains('id', $s->id)))->values();
 
-        $gradeCounts = $subjects->mapWithKeys(fn ($s) => [$s->id => $assignments->gradeCount($section->id, $s->id)]);
+        // What each current teacher entered: if anything, removing ends the assignment instead of deleting it.
+        $entered = $current->mapWithKeys(fn ($a) => [$a->subject_id => $assignments->enteredDuring($a)]);
 
         return view('registrar.sections.show', [
             'section' => $section,
@@ -120,7 +120,8 @@ class SectionController extends Controller
             'subjects' => $subjects,
             'expectedIds' => $expected->pluck('id'),
             'current' => $current,
-            'gradeCounts' => $gradeCounts,
+            'entered' => $entered,
+            'ended' => $section->teachingAssignments->whereNotNull('ended_on')->sortByDesc('ended_on')->values(),
             'teachers' => StaffProfile::where('role_type', 'Teacher')->whereIn('status', ['Active', 'Probation'])
                 ->with('user')->get()->sortBy('user.name')->values(),
             'deleteBlockers' => $this->sections->deleteBlockers($section),
@@ -153,15 +154,36 @@ class SectionController extends Controller
             return back()->withErrors($e->errors())->with('archiveOffer', $section->id);
         }
 
-        return redirect()->route('registrar.sections.index')->with('status', "Section {$section->name} deleted.");
+        return redirect()->route('registrar.sections.index', ['academic_year' => $section->academic_year_id])->with('status', "Section {$section->name} deleted.");
     }
 
     public function archive(Request $request, Section $section)
     {
-        $this->sections->archive($section, $request->user());
+        try {
+            $this->sections->archive($section, $request->user());
+        } catch (ValidationException $e) {
+            return back()->withErrors($e->errors());
+        }
 
-        return redirect()->route('registrar.sections.index')
+        return redirect()->route('registrar.sections.index', ['academic_year' => $section->academic_year_id])
             ->with('status', "Section {$section->name} archived. Its students, attendance and grades are kept; use “Show archived” to find it.");
+    }
+
+    /** New year: create this year's classes from last year's, without students or teachers. */
+    public function copyPreviousYear(Request $request)
+    {
+        $data = $request->validate(['academic_year_id' => ['required', 'exists:academic_years,id']]);
+        $year = AcademicYear::findOrFail($data['academic_year_id']);
+        $result = $this->sections->copyFromPreviousYear($year, $request->user());
+
+        $created = count($result['created']);
+        $message = $created
+            ? "Copied {$created} ".($created === 1 ? 'class' : 'classes')." from {$result['from']} into {$year->year_label}, without students or teachers."
+            : "No classes copied from {$result['from']}.";
+        $skipped = collect($result['skipped'])->map(fn ($why, $name) => "{$name} ({$why})")->values();
+
+        return redirect()->route('registrar.sections.index', ['academic_year' => $year->id])->with('status', $message)
+            ->with('warning', $skipped->isEmpty() ? null : 'Skipped: '.$skipped->implode(', ').'.');
     }
 
     public function restore(Request $request, Section $section)

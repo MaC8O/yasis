@@ -72,7 +72,7 @@ class UserManagementController extends Controller
             'guardian.students',
             'student.department',
         ]);
-        $user->staffProfile?->loadCount('teachingAssignments');
+        $user->staffProfile?->loadCount(['teachingAssignments' => fn ($q) => $q->current()]);
 
         return [
             'profileUser' => $user,
