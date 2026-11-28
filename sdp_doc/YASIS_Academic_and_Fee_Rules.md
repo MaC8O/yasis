@@ -434,26 +434,33 @@ Tuition for one year:
 
 | Grade levels | Amount |
 |---|---|
-| KG to Grade 4 | 2,400,000 Ks |
+| KG to Grade 4 | 2,400,000 Ks (KG1: see FQ5) |
 | Grade 5 to Grade 8 | 2,550,000 Ks |
 | Grade 10 | 2,500,000 Ks |
 | Grades 9, 11 and 12 | 2,600,000 Ks |
 
-Grade 9 is grouped with Grades 11 and 12, not with Grades 5-8. This matches the school's sheet; confirm it is not a typing error (Q17).
+Grade 9 is grouped with Grades 11 and 12, not with Grades 5-8, as on the school's sheet. Confirmed by the school (Q17, answered).
 
-Notes from the sheet:
+KG1 tuition stays at 2,400,000 Ks, from the final fee sheet. The fee spreadsheet's "Pre School" rate (160,000 a month for 10 months) gives 1,600,000 Ks, and the sheet's "Pre KG" probably means KG1, so it is flagged FQ5. The flag shows on the staff schedule pages, never to families.
 
-- Tuition is paid in four instalments, starting when the child is first registered.
+Notes from the sheet and the payment documents:
+
+- Tuition is paid in four instalments, due in June, August, October and January (the school's payment table). The yearly fee is due with the first instalment (June), and the refundable deposit at registration, for new students only (Q18, answered in part).
+- Fees are payable between the 1st and the 15th of the month.
 - Payment is preferably made at the school in cash, by MMQR, or by bank transfer to the school's accounts.
+- Discounts (Tuition Discount Schemes): second child 5% off tuition, third child 10%, fourth child no tuition; 10% off tuition paid in full on registration day, 5% off six months paid on registration day. In Sun they show as allowance lines against full charges, so nothing is calculated; families see them as text.
 
 Required:
 
-- A `fee_schedules` table keyed by academic year and grade level (or a grade range), with fee type (yearly, tuition, deposit), amount and number of instalments. Amounts are DECIMAL, currency MMK.
+- A `fee_schedules` table keyed by academic year and grade level (or a grade range), with fee type (yearly, tuition, deposit), amount and due month. Tuition has one row per instalment (`fee_schedule_instalments`: number, amount, due month), and a schedule can't be saved unless each grade's instalments add up to its tuition. Amounts are DECIMAL, currency MMK.
+- Two texts on each schedule, edited by the Treasurer and shown to families: when fees are payable, and the discount notes.
 - The Treasurer manages it, versioned per academic year, and every change is audited.
-- Guardians see the published schedule for their child's grade on the Fees page, alongside their imported records.
+- Guardians and students see the published schedule for their grade on the Fees page, alongside their fee statement: each instalment with its amount and due month, the payment note and the discount notes. The schedule only: the Sun ledger doesn't record which instalment a payment was for, so no instalment is shown as paid, unpaid or overdue. The family's position is the balance on their fee statement.
 - On import, flag (do not reject) a student whose imported annual charge does not match the schedule for their grade, for the Treasurer to review.
 
-How the yearly fee and deposit fall into the four instalments is not stated. Default: the schedule shows tuition per instalment as the annual amount divided by four (600,000, 637,500, 625,000 and 650,000 Ks), and the yearly fee and deposit as separate one-time lines. See Q18.
+The instalment amounts aren't equal: the payment table shows a smaller first instalment (for Grade 12, 250,000 and then 750,000 three times), but its amounts aren't 2026-2027's (it shows Grade 10 tuition at 2,450,000 and a yearly fee of 250,000 for Grades 10 and 12). Default while FQ6 is open: each grade's 2026-2027 tuition is split equally over the four instalments, in whole kyats with any remainder on the last. The Treasurer sets each instalment's amount once the school gives them. The import check accepts the year's tuition, or its first or last instalments (a student who left or joined mid-year).
+
+Report cards and transcripts: the school releases them only when every invoice is paid. ISMS only imports the ledger, so nothing is blocked. When the Registrar prepares a Statement of Marks for a student whose latest published fee statement is Owing, a warning shows the balance and its year, and the Registrar decides (a report rule, `outstanding_fees_check`: warn or off, flagged FQ8). A student with no linked account or no published statement gets no warning.
 
 ---
 
@@ -512,9 +519,9 @@ The school answered the first letter in November 2026 (`YASIS_School_Answers.md`
 - Q16. The exam eligibility rule says both "more than 10% absence" and "a minimum of 80% attendance". Which threshold applies?
   - **Answered:** both: the 80% rule over the whole school year, and the 10%-absence rule per subject, per term. Built in 9b (section 8; FQ2 for subject attendance).
 - Q17. Is Grade 9 tuition really 2,600,000 Ks (the same as Grades 11 and 12), and not 2,550,000 Ks like Grades 5-8?
-  - **Answered:** yes, 2,600,000 Ks. The flag is cleared in the fee PR.
+  - **Answered:** yes, 2,600,000 Ks. The flag is cleared (fee PR).
 - Q18. Which instalment includes the yearly fee and the refundable deposit, and are the four instalments equal?
-  - Partly answered by the fee documents: four instalments, not equal (June, August, October, January); the amounts are FQ6. Built in the fee PR.
+  - **Answered in part** by the fee documents: four instalments due June, August, October and January, not equal; the yearly fee with the first, the deposit at registration. The 2026-2027 amounts are FQ6. Built in the fee PR (section 10).
 - Q19. Grade 10: what is the result when a subject is below 40 marks? And what is the class of pass when the point total is below 40? For example, a student with D (40-48) in all seven counted subjects passes every subject but has only 35 points.
   - Not sent yet. Meanwhile the total is shown with "class pending school answer (Q19)" in those cases (section 5).
 - Q20. When ranking students for their position in class, are students who failed ranked together with those who passed, or are they placed after all passing students?
@@ -530,10 +537,10 @@ Follow-up questions for the VP (numbered FQ1 to FQ9 in the data and the code):
 - FQ2. Does each subject teacher take attendance every lesson today? Would daily attendance be acceptable for the 10% subject attendance mark? (9b default: daily attendance.)
 - FQ3. Does SUPW "Incomplete" stop a student being promoted? (Default: no; a report rule, `supw_incomplete_blocks_promotion`.)
 - FQ4. Does Grade 10 Computer count? (Default: no; the curriculum row is flagged FQ4.)
-- FQ5. Is Pre KG the same as KG1, and is KG1 tuition 1,600,000 or 2,400,000? (Fee PR.)
-- FQ6. What are the four 2026-2027 instalment amounts for each grade? (Fee PR.)
+- FQ5. Is Pre KG the same as KG1, and is KG1 tuition 1,600,000 or 2,400,000? (Default 2,400,000 Ks; KG1 tuition flagged FQ5.)
+- FQ6. What are the four 2026-2027 instalment amounts for each grade? (Default: an equal split; every grade's tuition flagged FQ6.)
 - FQ7. Is the earlier rule that SDA discounts aren't shown to families now withdrawn? (8b-2 follows the Treasurer: families see every line.)
-- FQ8. Should ISMS hold back report cards when fees are owing, or only warn the Registrar? (Not built.)
+- FQ8. Should ISMS hold back report cards when fees are owing, or only warn the Registrar? (Default: a warning when the Registrar prepares a Statement of Marks; `report_rules.outstanding_fees_check`, flagged FQ8.)
 - FQ9. Can a student's account code be given to a new student after they leave? (8b-2 handles either answer.)
 
 Still to send from the first letter: Q19, Q20 and Q21 (above). Q2 and Q10 are also still open.

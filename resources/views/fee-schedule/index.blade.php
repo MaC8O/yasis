@@ -54,8 +54,10 @@
                                 <li class="flex justify-between gap-3">
                                     <span class="text-neutral-600">{{ $run['levels'] }}</span>
                                     <span class="tabular-nums font-semibold text-right">{{ Money::format($run['amount']) }} Ks
-                                        @if ($type === 'tuition' && $run['instalments'] > 1)
-                                            <span class="block text-xs font-normal text-neutral-500">{{ $run['instalments'] }} instalments of {{ Money::format($service->instalments($run['amount'], $run['instalments'])[0]) }}</span>
+                                        @if ($type === 'tuition' && count($run['instalments']) > 1)
+                                            <span class="block text-xs font-normal text-neutral-500">{{ count(array_unique($run['instalments'])) === 1
+                                                ? count($run['instalments']).' instalments of '.Money::format($run['instalments'][0])
+                                                : implode(' + ', array_map(fn ($a) => Money::format($a), $run['instalments'])) }}</span>
                                         @endif
                                     </span>
                                 </li>
@@ -64,17 +66,21 @@
                     </div>
                 @endforeach
             </div>
-            <p class="mt-4 text-xs text-neutral-500">Tuition is paid in instalments starting when the child is first registered. The yearly fee and the deposit are one-time charges.</p>
+            @php $firstTuition = $schedule->items->firstWhere('fee_type', 'tuition'); $firstYearly = $schedule->items->firstWhere('fee_type', 'yearly'); @endphp
+            <p class="mt-4 text-xs text-neutral-500" data-due-months>
+                Tuition instalments are due {{ $firstTuition ? $firstTuition->instalmentRows->map(fn ($r) => $r->due_month->format('F Y'))->implode(', ') : '—' }}.
+                The yearly fee is due {{ $firstYearly?->due_month ? $firstYearly->due_month->format('F Y').', with the first instalment' : 'once' }}; the refundable deposit at registration, for new students only.
+            </p>
         </x-card>
 
-        <x-card :title="$readOnly ? 'Fees by grade' : 'Edit fees by grade'" subtitle="Whole kyats. Instalments apply to tuition; the last instalment takes any remainder.">
+        <x-card :title="$readOnly ? 'Fees by grade' : 'Edit fees by grade'" subtitle="Whole kyats. Each grade's tuition instalments must add up to its tuition for the year.">
             @unless ($readOnly)
                 <form method="POST" action="{{ route('treasurer.fee-schedule.update', $schedule) }}" data-fee-form>
                     @csrf @method('PUT')
             @endunless
 
-            <div class="hidden sm:grid sm:grid-cols-[1.2fr_1fr_1fr_0.7fr_1fr_1fr] gap-3 border-b border-neutral-200 pb-2 text-xs font-semibold text-neutral-500">
-                <span>Grade</span><span>Yearly fee</span><span>Tuition (year)</span><span>Instalments</span><span>Per instalment</span><span>Deposit (new)</span>
+            <div class="hidden sm:grid sm:grid-cols-[1.2fr_1fr_1fr_1fr] gap-3 border-b border-neutral-200 pb-2 text-xs font-semibold text-neutral-500">
+                <span>Grade</span><span>Yearly fee</span><span>Tuition (year)</span><span>Deposit (new students)</span>
             </div>
             <div class="divide-y divide-neutral-100">
                 @foreach ($levels as $level)
@@ -82,55 +88,48 @@
                         $row = $items[$level->id] ?? collect();
                         $tuition = $row['tuition'] ?? null;
                     @endphp
-                    <div class="grid grid-cols-2 sm:grid-cols-[1.2fr_1fr_1fr_0.7fr_1fr_1fr] gap-x-3 gap-y-2 py-3 text-sm" data-level="{{ $level->code }}">
-                        <div class="col-span-2 sm:col-span-1 font-semibold self-center">{{ $level->name }}</div>
-                        @foreach (['yearly', 'tuition'] as $type)
-                            @php $item = $row[$type] ?? null; @endphp
-                            <div>
-                                <span class="sm:sr-only block text-xs text-neutral-500">{{ \App\Models\FeeScheduleItem::TYPES[$type] }}{{ $type === 'tuition' ? ' (year)' : '' }}</span>
-                                @if ($item)
-                                    @if ($readOnly)
-                                        <span class="tabular-nums">{{ Money::format($item->amount) }}</span>{!! $flag($item->pending_question) !!}
-                                    @else
-                                        <input type="number" min="0" step="1" required name="items[{{ $item->id }}][amount]" aria-label="{{ $level->name }} {{ \App\Models\FeeScheduleItem::TYPES[$type] }}"
-                                               value="{{ old('items.'.$item->id.'.amount', (int) $item->amount) }}" class="w-full rounded-lg border border-neutral-200 bg-white px-2 py-2 text-sm tabular-nums min-h-[40px]">
-                                        {!! $flag($item->pending_question) !!}
-                                    @endif
-                                @else — @endif
+                    <div class="py-3 text-sm" data-level="{{ $level->code }}">
+                        <div class="grid grid-cols-2 sm:grid-cols-[1.2fr_1fr_1fr_1fr] gap-x-3 gap-y-2">
+                            <div class="col-span-2 sm:col-span-1 font-semibold self-center">{{ $level->name }}</div>
+                            @foreach (['yearly', 'tuition', 'deposit'] as $type)
+                                @php $item = $row[$type] ?? null; @endphp
+                                <div>
+                                    <span class="sm:sr-only block text-xs text-neutral-500">{{ \App\Models\FeeScheduleItem::TYPES[$type] }}{{ $type === 'tuition' ? ' (year)' : '' }}</span>
+                                    @if ($item)
+                                        @if ($readOnly)
+                                            <span class="tabular-nums">{{ Money::format($item->amount) }}</span>{!! $flag($item->pending_question) !!}
+                                        @else
+                                            <input type="number" min="0" step="1" required name="items[{{ $item->id }}][amount]" aria-label="{{ $level->name }} {{ \App\Models\FeeScheduleItem::TYPES[$type] }}"
+                                                   value="{{ old('items.'.$item->id.'.amount', (int) $item->amount) }}" @if ($type === 'tuition') data-tuition @endif
+                                                   class="w-full rounded-lg border border-neutral-200 bg-white px-2 py-2 text-sm tabular-nums min-h-[40px]">
+                                            {!! $flag($item->pending_question) !!}
+                                        @endif
+                                    @else — @endif
+                                </div>
+                            @endforeach
+                        </div>
+                        @if ($tuition && $tuition->instalmentRows->isNotEmpty())
+                            <div class="mt-2 rounded-lg bg-neutral-50 px-3 py-2" data-instalments="{{ $level->code }}">
+                                <p class="text-xs font-semibold text-neutral-500 mb-1">Tuition instalments</p>
+                                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                                    @foreach ($tuition->instalmentRows as $inst)
+                                        <label class="block">
+                                            <span class="block text-xs text-neutral-500">{{ $inst->ordinal() }} · due {{ $inst->due_month->format('M Y') }}</span>
+                                            @if ($readOnly)
+                                                <span class="tabular-nums" data-instalment>{{ Money::format($inst->amount) }}</span>
+                                            @else
+                                                <input type="number" min="0" step="1" required name="instalments[{{ $inst->id }}]" data-instalment
+                                                       value="{{ old('instalments.'.$inst->id, (int) $inst->amount) }}"
+                                                       class="w-full rounded-lg border border-neutral-200 bg-white px-2 py-2 text-sm tabular-nums min-h-[40px]">
+                                            @endif
+                                        </label>
+                                    @endforeach
+                                </div>
+                                @unless ($readOnly)
+                                    <p class="mt-1 text-xs text-neutral-500" data-instalment-sum></p>
+                                @endunless
                             </div>
-                        @endforeach
-                        <div>
-                            <span class="sm:sr-only block text-xs text-neutral-500">Instalments</span>
-                            @if ($tuition)
-                                @if ($readOnly)
-                                    {{ $tuition->instalments }}
-                                @else
-                                    <input type="number" min="1" max="12" step="1" required name="items[{{ $tuition->id }}][instalments]" aria-label="{{ $level->name }} tuition instalments"
-                                           value="{{ old('items.'.$tuition->id.'.instalments', $tuition->instalments) }}" class="w-full rounded-lg border border-neutral-200 bg-white px-2 py-2 text-sm min-h-[40px]">
-                                @endif
-                            @endif
-                        </div>
-                        <div class="self-center">
-                            <span class="sm:sr-only block text-xs text-neutral-500">Per instalment</span>
-                            @if ($tuition)
-                                @php $parts = $service->instalments((string) $tuition->amount, (int) $tuition->instalments); @endphp
-                                <span class="tabular-nums" data-per-instalment>{{ Money::format($parts[0]) }}</span>
-                                @if (end($parts) !== $parts[0])<span class="block text-xs text-neutral-500">last {{ Money::format(end($parts)) }}</span>@endif
-                            @endif
-                        </div>
-                        @php $deposit = $row['deposit'] ?? null; @endphp
-                        <div>
-                            <span class="sm:sr-only block text-xs text-neutral-500">Deposit (new students)</span>
-                            @if ($deposit)
-                                @if ($readOnly)
-                                    <span class="tabular-nums">{{ Money::format($deposit->amount) }}</span>{!! $flag($deposit->pending_question) !!}
-                                @else
-                                    <input type="number" min="0" step="1" required name="items[{{ $deposit->id }}][amount]" aria-label="{{ $level->name }} deposit"
-                                           value="{{ old('items.'.$deposit->id.'.amount', (int) $deposit->amount) }}" class="w-full rounded-lg border border-neutral-200 bg-white px-2 py-2 text-sm tabular-nums min-h-[40px]">
-                                    {!! $flag($deposit->pending_question) !!}
-                                @endif
-                            @endif
-                        </div>
+                        @endif
                     </div>
                 @endforeach
             </div>
@@ -138,7 +137,7 @@
             @if ($pending)
                 <div class="mt-4 rounded-xl border border-warning-line bg-warning-soft px-4 py-3 text-sm text-warning" data-pending>
                     <p class="font-semibold">Defaults waiting for the school's answer: {{ implode(', ', $pending) }}</p>
-                    <p class="mt-0.5 text-xs">Q17: Grade 9 tuition is 2,600,000 Ks as printed. Q18: tuition in four equal instalments; the yearly fee and the deposit are separate one-time lines.</p>
+                    <p class="mt-0.5 text-xs">FQ6: the 2026-2027 instalment amounts. Until the school gives them, each grade's tuition is split equally over June, August, October and January. FQ5: KG1 tuition is 2,400,000 Ks as on the final fee sheet; the fee spreadsheet's Pre School rate gives 1,600,000 Ks.</p>
                     @unless ($readOnly)
                         <div class="mt-2 flex flex-wrap gap-x-6">
                             @foreach ($pending as $q)
@@ -150,6 +149,29 @@
                     @endunless
                 </div>
             @endif
+
+            <div class="mt-5 border-t border-neutral-200 pt-4 grid gap-4 sm:grid-cols-2" data-fee-notes>
+                <div>
+                    <label for="fs-payment-note" class="block text-sm font-semibold mb-1">When fees are payable <span class="font-normal text-neutral-500">(shown to families)</span></label>
+                    @if ($readOnly)
+                        <p class="text-sm text-neutral-600">{{ $schedule->payment_note ?: '—' }}</p>
+                    @else
+                        <input id="fs-payment-note" type="text" name="payment_note" maxlength="255" value="{{ old('payment_note', $schedule->payment_note) }}"
+                               class="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2.5 text-sm">
+                    @endif
+                </div>
+                <div>
+                    <label for="fs-discounts" class="block text-sm font-semibold mb-1">Discounts <span class="font-normal text-neutral-500">(one per line; shown to families as text)</span></label>
+                    @if ($readOnly)
+                        <ul class="list-disc pl-5 text-sm text-neutral-600">
+                            @forelse (\App\Services\FeeScheduleService::noteLines($schedule->discount_notes) as $note)<li>{{ $note }}</li>@empty<li>—</li>@endforelse
+                        </ul>
+                    @else
+                        <textarea id="fs-discounts" name="discount_notes" rows="5" maxlength="2000"
+                                  class="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2.5 text-sm">{{ old('discount_notes', $schedule->discount_notes) }}</textarea>
+                    @endif
+                </div>
+            </div>
 
             @unless ($readOnly)
                     <div class="mt-4 grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
@@ -177,4 +199,25 @@
             @endunless
         </x-card>
     @endif
+
+    @unless ($readOnly)
+        <script>
+            // Shows, as the Treasurer types, whether each grade's instalments add up to its tuition (the server checks it too).
+            document.querySelectorAll('[data-level]').forEach((row) => {
+                const tuition = row.querySelector('[data-tuition]');
+                const parts = [...row.querySelectorAll('input[data-instalment]')];
+                const out = row.querySelector('[data-instalment-sum]');
+                if (!tuition || !out) return;
+                const fmt = (n) => n.toLocaleString('en-US');
+                const update = () => {
+                    const sum = parts.reduce((t, i) => t + (parseInt(i.value, 10) || 0), 0);
+                    const total = parseInt(tuition.value, 10) || 0;
+                    out.textContent = sum === total ? 'Adds up to the tuition.' : 'Adds up to ' + fmt(sum) + ' Ks; the tuition is ' + fmt(total) + ' Ks.';
+                    out.className = 'mt-1 text-xs ' + (sum === total ? 'text-neutral-500' : 'text-warning font-semibold');
+                };
+                [tuition, ...parts].forEach((i) => i.addEventListener('input', update));
+                update();
+            });
+        </script>
+    @endunless
 </x-app-layout>

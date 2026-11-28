@@ -15,7 +15,7 @@ use Brick\Math\BigDecimal;
  * §10 of the rules file: flag (never refuse) a student whose imported charges for a year don't
  * match the fee schedule for their grade, for the Treasurer to review. Compares the year's
  * totals only, so it assumes neither monthly nor instalment charging (T10):
- * - tuition matches the year's amount, or a whole number of its instalments (a student who joined mid-year);
+ * - tuition matches the year's amount, or its first or last instalments (a student who left or joined mid-year);
  * - the yearly fee matches its amount;
  * - a deposit, when charged, matches its amount (it is for new students only, so none is fine).
  * With no schedule for the ledger's year, nothing is flagged.
@@ -86,11 +86,16 @@ class SunScheduleCheck
             return $charged->isZero();
         }
         if ($type === 'tuition') {
-            $sum = BigDecimal::zero();
-            foreach ($line['per_instalment'] as $part) {
-                $sum = $sum->plus($part);
-                if ($charged->isEqualTo($sum)) {
-                    return true;
+            // A whole number of instalments: the first ones (a student who left) or the last ones (a
+            // student who joined mid-year). The instalments needn't be equal.
+            $parts = array_map(fn ($p) => $p['amount'], $line['instalments']);
+            foreach ([$parts, array_reverse($parts)] as $order) {
+                $sum = BigDecimal::zero();
+                foreach ($order as $part) {
+                    $sum = $sum->plus($part);
+                    if ($charged->isEqualTo($sum)) {
+                        return true;
+                    }
                 }
             }
         }

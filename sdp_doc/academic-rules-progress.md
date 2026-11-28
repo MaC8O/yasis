@@ -17,7 +17,8 @@ Source of truth: [YASIS_Academic_and_Fee_Rules.md](YASIS_Academic_and_Fee_Rules.
 | 8b-2. Family statements, reused codes (T3), guardian and student Fees pages, reports and dashboards, retiring the CSV upload, demo seeder | Merged | `sun-family-view`, PR #52 |
 | 9a. The school's answers: curriculum and results (KG-4 counting, SUPW words, Grade 10 and 11-12 tracks, Final column, dense ranking, Grade 10 G.P.A row, personality once a year, Statement of Marks) | Merged | `school-answers-results`, PR #53 |
 | 9b. The school's answers: the Grades 11-12 gradebook template and the attendance rules | Merged | `attendance-rules`, PR #54 |
-| 9c. Attendance follow-ups: flags against the whole period, frozen figures on the homeroom list, realistic seed attendance | PR open, awaiting review | `attendance-flags`, PR #55 |
+| 9c. Attendance follow-ups: flags against the whole period, frozen figures on the homeroom list, realistic seed attendance | Merged | `attendance-flags`, PR #55 |
+| 10. The school's fee documents: instalments with due months (FQ6), KG1 tuition (FQ5), the family fee card's notes, the Statement of Marks fees warning (FQ8) | PR open, awaiting review | `fee-documents`, PR #56 |
 
 ## Phase 1: grade levels (merged)
 
@@ -806,7 +807,7 @@ On a fresh seed all three roll back (restoring the old rule, flags and scheme) a
 2. `php artisan gradebook:adopt-template --actor=<admin email>`, or let teachers' first visits move their 11-12 gradebooks.
 3. An asset build.
 
-## Phase 9c: attendance follow-ups (done, in review)
+## Phase 9c: attendance follow-ups (merged)
 
 Two follow-ups from 9b, before the fee PR (owner, 2026-11-28).
 
@@ -865,6 +866,71 @@ Two follow-ups from 9b, before the fee PR (owner, 2026-11-28).
 - **Principal:** the same flags, and the two new rules read-only.
 - **Screenshots:** they timed out this time (Chrome's capture), so these were checked by reading the rendered pages and measuring the 390 px frame, not visually.
 
+## Phase 10: the school's fee documents (done, in review)
+
+From "The fee documents" in `YASIS_School_Answers.md`. FQ5, FQ6 and FQ8 stay open with the VP (below).
+
+**Owner's decisions:**
+- The instalment list on the guardian and student card is the schedule only: no paid, unpaid or overdue status, and no different colour for past months. The Sun ledger doesn't record which instalment a payment was for; the family's position is the balance on their fee statement, on the same page.
+- The Statement of Marks warning gives the fee statement's year with the balance. No linked account or no published statement: no warning.
+
+**Built:**
+- **Instalments as amounts with due months** (`fee_schedule_instalments`: number, amount, due month), replacing the equal split everywhere:
+  - The 2026-2027 default is four instalments due June 2026, August 2026, October 2026 and January 2027, with each grade's tuition split equally in whole kyats, flagged **FQ6**.
+  - The Treasurer edits each amount. A save is refused unless each grade's instalments add up to its tuition; the message names the grade and the difference, and a hint on the page shows it while typing.
+  - The yearly fee has a due month (June, with the first instalment, `fee_schedule_items.due_month`); the deposit is "at registration, new students only".
+  - Starting the next year's schedule copies the instalments and notes with every due month a year later.
+  - The number of instalments and their months aren't edited on the page.
+- **KG1 tuition** stays 2,400,000 Ks, flagged **FQ5**. The flags show on the staff schedule pages (the Treasurer's, and the read-only Principal, VP and Registrar pages, as in 8a), never to families.
+- **Flags moved:**
+  - Q17 cleared (confirmed).
+  - Q18 answered in part: tuition now waits on FQ6, and the yearly fee and the deposit on nothing.
+  - The "Confirmed by the school" tick takes FQ numbers.
+- **Family fee card** (guardian and student): each instalment with its amount and due month, the payment note ("Fees are payable between the 1st and the 15th of the month") and the discount notes as plain text. Both notes are editable text on the schedule (`fee_schedules.payment_note`, `discount_notes`); saves treat browser line endings (CRLF) as no change.
+- **Statement of Marks, fees owing (FQ8):**
+  - When the Registrar prepares a statement for a student whose latest published fee statement is Owing, the confirmation carries a warning with the balance and its year, and the draft row shows a "Fees owing" badge.
+  - Nothing is blocked.
+  - The report rule `outstanding_fees_check` is warn (default) or off.
+- **Ledger schedule check:** tuition matches the year, or its first or last instalments (a student who left or joined mid-year). Unequal instalments made "the first k" and "the last k" differ.
+- **`FeeSheet2026`** writes the new data for a fresh seed, and still writes 8a's form when the 8a migration runs before the new table exists, so that migration stays replayable.
+
+**Migrations (3):**
+1. `fee_schedule_instalments` and `fee_schedule_items.due_month`: existing schedules get the four equal instalments and June, and the flags are moved. Rollback restores 8a's flags and drops the table and column; it is refused once an instalment differs from the equal split.
+2. `fee_schedules.payment_note` and `discount_notes`, filled for existing schedules.
+3. The report rule `outstanding_fees_check` = warn, flagged FQ8.
+
+On a fresh seed all three roll back (8a's flags back exactly) and reapply cleanly.
+
+**Tests:**
+- `FeeScheduleTest` (9, rewritten for the instalments):
+  - the defaults, due months and flags
+  - the split
+  - unequal instalments and the refused save
+  - tuition and instalments changed together
+  - the CRLF notes
+  - a confirmed FQ6
+  - the next year a year later
+  - the family card with the notes and no status
+  - edited notes
+  - leadership seeing FQ6
+- `FeeDocumentsTest` (4):
+  - the Owing warning with its year, none in credit or unlinked, and the rule off
+  - no warning from an unpublished import
+  - the rollback refusal (only the refusal: the full rollback drops a table, which can't run inside a test's transaction)
+  - the ledger check with unequal instalments
+- The full suite passes.
+
+**Checked in the browser (fresh seed, 1280 px and 390 px):**
+- **Treasurer:**
+  - a Grade 12 save that didn't add up was refused, with the hint showing the gap
+  - 250,000 + 783,334 + 783,333 + 783,333 saved
+  - the instalment grid and flags at phone width
+- **Registrar:** preparing Naw Paw Eh's 2025-2026 statement showed "latest published fee statement (2026-2027) shows 650,000.00 Ks owing" and the draft's "Fees owing" badge; Saw Htoo Aung (settled) got none.
+- **Guardian and student:** the Grade 9 card with the four instalments and due months, the payment note and the five discount notes, and no status.
+- Screenshots worked this time.
+
+**Deploy (staging), when asked:** `php artisan migrate` (3 migrations) and an asset build.
+
 ## Defaults applied so far
 
 | Rule | Default | Question (rules file) | Where it lives |
@@ -907,8 +973,10 @@ Two follow-ups from 9b, before the fee PR (owner, 2026-11-28).
 | No statement | An incomplete or blocked year result gets no statement, with the reason. | not asked | `StatementOfMarksService::source()` |
 | Failed students | Issued with RESULT FAIL and CLASS OF PASS "—". | not asked (owner, 2026-11-27) | `StatementOfMarksService::content()` |
 | 11-12 conversion table | Generated from the scheme's bands, D+ included, with the class-of-pass GPA ranges under it. The sample's table placed D in Third and left out D+. | not asked (owner, 2026-11-27) | `StatementOfMarksService::conversion()`, `classes()` |
-| Grade 9 tuition | 2,600,000 Ks, as printed on the fee sheet (grouped with Grades 11-12, not 5-8). | Q17 | `fee_schedule_items.pending_question` on Grade 9 tuition |
-| Instalments | Tuition in four equal instalments (whole kyats, the last takes any remainder); the yearly fee and the refundable deposit as separate one-time lines. | Q18 | `fee_schedule_items.instalments`, every 2026-2027 row flagged Q18 |
+| Grade 9 tuition | 2,600,000 Ks, as printed on the fee sheet (grouped with Grades 11-12, not 5-8). | Q17 (confirmed) | — |
+| Instalments | Four, due June, August, October and January; each grade's 2026-2027 tuition split equally in whole kyats until the school gives the amounts. The yearly fee with the first; the deposit at registration, new students only. | Q18 (answered in part), FQ6 | `fee_schedule_instalments`, tuition rows flagged FQ6 |
+| KG1 tuition | 2,400,000 Ks from the final fee sheet (the spreadsheet's Pre School rate gives 1,600,000). | FQ5 | KG1 tuition row flagged FQ5 |
+| Fees owing at report time | A warning when the Registrar prepares a Statement of Marks for a student whose latest published fee statement is Owing; nothing blocked. | FQ8 | `report_rules.outstanding_fees_check` = warn |
 | Sun period 01 | April (period 12 is March; the year is the one the financial year ends in). Confirmed by the Treasurer. | T2 (confirmed) | setting `fees.sun_period_one_month` = 4 |
 | Account codes | The Treasurer says a code can go to a different student (8b-1 assumed it never would). Links have a year range; a linked code printed under a different name is held until the Treasurer confirms the same student or links the new one. A student has at most one open code. | T3 (answered; follow-up 9 open) | `sun_account_links`, `sun_account_reviews` |
 | Hidden from families | Nothing by default: families see every line, allowances included. The Treasurer can hide a single line by hand; families see those as "Adjustments". | T4 (answered; follow-up 7 open) | `fee_categories.restricted_by_default`, flagged T4 |
@@ -925,17 +993,17 @@ The school's answers are in [YASIS_School_Answers.md](YASIS_School_Answers.md). 
 - Changed the build: T3 (codes can be reused), T4 and T5 (families see every transaction, no netting), T7 (Student Control carries charges too).
 - Noted, no change: T8 (adjustments after printing are possible, so the opening balance warning stays), T9 (the ferry fee is still charged monthly; the transport category stays), T11 (not sure about the star; it is stored, with no special handling).
 
-**The academic answers (Q1, Q3-Q9, Q11-Q17):** applied in 9a, and the attendance answers (Q8, Q16) and the Grades 11-12 template (Q9) in 9b. Q17 and the instalments (Q18) are the fee PR. Q10 (rounding) wasn't answered. The rules file's section 12 marks each one.
+**The academic answers (Q1, Q3-Q9, Q11-Q17):** applied in 9a, and the attendance answers (Q8, Q16) and the Grades 11-12 template (Q9) in 9b. Q17 (confirmed) and the instalments (Q18, answered in part) in the fee PR (phase 10). Q10 (rounding) wasn't answered. The rules file's section 12 marks each one.
 
 **Follow-up questions for the VP still open (numbered FQ1-FQ9 in the data):**
 - FQ1. Does an excused absence count as an absence for the 10% mark and the 80% rule? (Default yes: `report_rules.excused_absences`, flagged FQ1.)
 - FQ2. Does each subject teacher take attendance every lesson today? Would daily attendance be acceptable for the 10% subject attendance mark? (Default daily: `report_rules.subject_attendance_source`, flagged FQ2.)
 - FQ3. Does SUPW "Incomplete" stop a student being promoted? (Default no: `report_rules.supw_incomplete_blocks_promotion`, flagged FQ3.)
 - FQ4. Does Grade 10 Computer count? (Default no: the Grade 10 COMP curriculum row, flagged FQ4.)
-- FQ5. Is Pre KG the same as KG1, and is KG1 tuition 1,600,000 or 2,400,000? (Fee PR.)
-- FQ6. What are the four 2026-2027 instalment amounts for each grade? (Fee PR.)
+- FQ5. Is Pre KG the same as KG1, and is KG1 tuition 1,600,000 or 2,400,000? (Default 2,400,000: KG1 tuition flagged FQ5.)
+- FQ6. What are the four 2026-2027 instalment amounts for each grade? (Default equal split: tuition flagged FQ6.)
 - FQ7. Is the earlier rule that SDA discounts aren't shown to families now withdrawn? (8b-2 follows the Treasurer: families see every line.)
-- FQ8. Should ISMS hold back report cards when fees are owing, or only warn the Registrar? (Not built.)
+- FQ8. Should ISMS hold back report cards when fees are owing, or only warn the Registrar? (Default warn: `report_rules.outstanding_fees_check`, flagged FQ8.)
 - FQ9. Can a student's account code be given to a new student after they leave? (8b-2 handles either answer.)
 
 **Not sent yet:** Q19, Q20, Q21. **Still open:** Q2 (never asked) and Q10.

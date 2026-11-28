@@ -77,6 +77,9 @@
                                 {{ $doc->type }}
                                 @if ($statement)
                                     <span class="block text-xs text-neutral-500">{{ $statement->academicYear->year_label }} · examination {{ $statement->examination_date }} · issue {{ $statement->issue_date->format('j M Y') }}</span>
+                                    @if (isset($owing[$doc->id]))
+                                        <span class="block text-xs text-warning" data-fees-owing title="{{ $owing[$doc->id] }}"><x-badge color="yellow">Fees owing</x-badge> {{ $owing[$doc->id] }}</span>
+                                    @endif
                                     @if (in_array($doc->id, $outdated))
                                         <span class="block text-xs text-warning" data-outdated>The year's results were re-frozen after this was issued. Prepare a new statement.</span>
                                     @endif

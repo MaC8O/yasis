@@ -25,9 +25,11 @@ class StatementOfMarksController extends Controller
         $year = AcademicYear::findOrFail($data['academic_year_id']);
 
         $statements->prepare($student, $year, $data['examination_date'], $data['issue_date'], $request->user());
+        $warning = $statements->feeWarning($student);
 
         return redirect()->route('registrar.documents.index')
-            ->with('status', "Statement of Marks prepared for {$student->name} ({$year->year_label}). Preview it, then print it to issue it.");
+            ->with('status', "Statement of Marks prepared for {$student->name} ({$year->year_label}). Preview it, then print it to issue it.")
+            ->with($warning ? ['warning' => $warning] : []);
     }
 
     public function update(UpdateStatementOfMarksRequest $request, StatementOfMarks $statement, StatementOfMarksService $statements)

@@ -10,6 +10,8 @@ use App\Models\FeeScheduleItem;
 use App\Models\GradeLevel;
 use App\Models\Student;
 use App\Models\User;
+use App\Support\FeeInstalments;
+use App\Support\Money;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 use Illuminate\Support\Collection;
@@ -19,7 +21,10 @@ use Illuminate\Support\Facades\DB;
  * §10: the fee schedule, reference data only (the ISMS never records payments). The Treasurer
  * edits amounts per school year, every change audited (with a reason once families can see it),
  * and publishes it; families see the published schedule for their child's grade. Amounts are
- * whole kyats; the last instalment takes any remainder.
+ * whole kyats. Tuition is paid in instalments, one row each with its amount and due month; their
+ * amounts must add up to the year's tuition. The yearly fee is due with the first instalment and
+ * the deposit at registration. The family card shows the schedule only: the Sun ledger doesn't say
+ * which instalment a payment was for, so there is no paid or overdue status per instalment.
  */
 class FeeScheduleService
 {
@@ -27,15 +32,16 @@ class FeeScheduleService
 
     public function forYear(AcademicYear $year): ?FeeSchedule
     {
-        return FeeSchedule::with(['items.gradeLevel', 'publishedBy'])->where('academic_year_id', $year->id)->first();
+        return FeeSchedule::with(['items.gradeLevel', 'items.instalmentRows', 'publishedBy'])->where('academic_year_id', $year->id)->first();
     }
 
     /**
-     * One grade level's fees for a year, by type: amount, instalments and each instalment's
-     * amount. Null when there is no schedule (or, with $publishedOnly, no published one) for the
-     * year, or the level has no fees in it. Used by the family view and the import check (8b).
+     * One grade level's fees for a year, by type: amount, due month and, for tuition, each
+     * instalment's amount and due month. Null when there is no schedule (or, with $publishedOnly,
+     * no published one) for the year, or the level has no fees in it. Used by the family view and
+     * the import check (8b).
      *
-     * @return array<string, array{label: string, amount: string, instalments: int, per_instalment: list<string>, new_students_only: bool, pending: ?string}>|null
+     * @return array<string, array<string, mixed>>|null
      */
     public function forLevel(?GradeLevel $level, AcademicYear $year, bool $publishedOnly = false): ?array
     {
@@ -43,7 +49,7 @@ class FeeScheduleService
             return null;
         }
         $schedule = FeeSchedule::where('academic_year_id', $year->id)->when($publishedOnly, fn ($q) => $q->whereNotNull('published_at'))->first();
-        $items = $schedule?->items()->where('grade_level_id', $level->id)->get()->keyBy('fee_type');
+        $items = $schedule?->items()->with('instalmentRows')->where('grade_level_id', $level->id)->get()->keyBy('fee_type');
         if (! $items || $items->isEmpty()) {
             return null;
         }
@@ -53,10 +59,11 @@ class FeeScheduleService
     }
 
     /**
-     * The family's card: this school year's published fees for the child's grade, or null (no
-     * enrollment this year, a level without fees, or no published schedule). No question flags.
+     * The family's card: this school year's published fees for the child's grade, with the
+     * schedule's payment and discount notes, or null (no enrollment this year, a level without
+     * fees, or no published schedule). No question flags, and no paid or overdue status.
      *
-     * @return array{year: string, grade: string, lines: array}|null
+     * @return array{year: string, grade: string, lines: array, payment_note: ?string, discount_notes: list<string>}|null
      */
     public function familyCard(Student $student): ?array
     {
@@ -64,46 +71,41 @@ class FeeScheduleService
         $level = $year ? Enrollment::with('section.gradeLevel')->where('student_id', $student->id)->where('status', 'Active')
             ->whereHas('section', fn ($q) => $q->where('academic_year_id', $year->id))->latest('id')->first()?->section?->gradeLevel : null;
         $lines = $year ? $this->forLevel($level, $year, publishedOnly: true) : null;
+        if (! $lines) {
+            return null;
+        }
+        $schedule = FeeSchedule::where('academic_year_id', $year->id)->first();
 
-        return $lines ? ['year' => $year->year_label, 'grade' => $level->name, 'lines' => $lines] : null;
+        return ['year' => $year->year_label, 'grade' => $level->name, 'lines' => $lines,
+            'payment_note' => $schedule?->payment_note ?: null, 'discount_notes' => self::noteLines($schedule?->discount_notes)];
     }
 
-    /** A schedule row as shown: the amount in whole kyats and its instalments. */
+    /** @return list<string> the non-empty lines of a note */
+    public static function noteLines(?string $text): array
+    {
+        return array_values(array_filter(array_map('trim', preg_split('/\R/', (string) $text))));
+    }
+
+    /** A schedule row as shown: the amount in whole kyats, its due month and, for tuition, its instalments. */
     public function line(FeeScheduleItem $item): array
     {
-        $amount = $this->kyats((string) $item->amount);
-
         return [
             'label' => FeeScheduleItem::TYPES[$item->fee_type] ?? $item->fee_type,
-            'amount' => $amount,
-            'instalments' => (int) $item->instalments,
-            'per_instalment' => $this->instalments($amount, (int) $item->instalments),
+            'amount' => $this->kyats((string) $item->amount),
+            'due_month' => $item->due_month,
+            'instalments' => $item->fee_type === 'tuition' ? $item->instalmentRows->map(fn ($r) => [
+                'number' => $r->number, 'ordinal' => $r->ordinal(), 'amount' => $this->kyats((string) $r->amount), 'due_month' => $r->due_month,
+            ])->values()->all() : [],
             'new_students_only' => (bool) $item->new_students_only,
             'pending' => $item->pending_question,
         ];
     }
 
     /**
-     * Split an amount into whole-kyat instalments: each is the amount divided by the count,
-     * rounded down, and the last takes the remainder (2,550,001 in 4 is 637,500 × 3 and 637,501).
-     *
-     * @return list<string>
-     */
-    public function instalments(string $amount, int $count): array
-    {
-        $total = BigDecimal::of($amount)->toScale(0, RoundingMode::DOWN);
-        $count = max(1, $count);
-        $each = $total->dividedBy($count, 0, RoundingMode::DOWN);
-        $last = $total->minus($each->multipliedBy($count - 1));
-
-        return [...array_fill(0, $count - 1, (string) $each), (string) $last];
-    }
-
-    /**
      * The schedule as on the school's sheet: for each fee type, runs of consecutive grade levels
      * with the same amount, e.g. ["KG1 to Grade 6", "250000"].
      *
-     * @return array<string, list<array{levels: string, amount: string, instalments: int}>>
+     * @return array<string, list<array{levels: string, amount: string, instalments: list<string>}>>
      */
     public function summary(FeeSchedule $schedule): array
     {
@@ -113,11 +115,12 @@ class FeeScheduleService
             $runs = [];
             foreach ($items->where('fee_type', $type) as $item) {
                 $amount = $this->kyats((string) $item->amount);
+                $parts = $item->instalmentRows->map(fn ($r) => $this->kyats((string) $r->amount))->all();
                 $last = array_key_last($runs);
-                if ($last !== null && $runs[$last]['amount'] === $amount && $runs[$last]['instalments'] === (int) $item->instalments) {
+                if ($last !== null && $runs[$last]['amount'] === $amount && $runs[$last]['instalments'] === $parts) {
                     $runs[$last]['to'] = $item->gradeLevel->name;
                 } else {
-                    $runs[] = ['from' => $item->gradeLevel->name, 'to' => null, 'amount' => $amount, 'instalments' => (int) $item->instalments];
+                    $runs[] = ['from' => $item->gradeLevel->name, 'to' => null, 'amount' => $amount, 'instalments' => $parts];
                 }
             }
             $out[$type] = array_map(fn ($r) => [
@@ -130,13 +133,15 @@ class FeeScheduleService
     }
 
     /**
-     * Save the Treasurer's edits: $values item id => [amount, instalments], $confirmed the question
-     * numbers the school has confirmed (e.g. ['Q18']), which are cleared from every row. Once the schedule is published a reason is
-     * required; it goes into the audit entry with each change's before and after values.
+     * Save the Treasurer's edits: $values item id => [amount], $instalments instalment id =>
+     * amount, $notes [payment_note, discount_notes] (null: not sent), and $confirmed the question
+     * numbers the school has confirmed (e.g. ['FQ6']), cleared from every row. Refused unless each
+     * grade's tuition instalments add up to its tuition for the year. Once the schedule is published
+     * a reason is required; it goes into the audit entry with each change's before and after values.
      */
-    public function save(FeeSchedule $schedule, array $values, array $confirmed, ?string $reason, User $actor): int
+    public function save(FeeSchedule $schedule, array $values, array $confirmed, ?string $reason, User $actor, array $instalments = [], ?array $notes = null): int
     {
-        return DB::transaction(function () use ($schedule, $values, $confirmed, $reason, $actor) {
+        return DB::transaction(function () use ($schedule, $values, $confirmed, $reason, $actor, $instalments, $notes) {
             $schedule = FeeSchedule::with('academicYear')->lockForUpdate()->findOrFail($schedule->id);
             $reason = trim((string) $reason);
             if ($schedule->isPublished() && $reason === '') {
@@ -144,30 +149,61 @@ class FeeScheduleService
             }
 
             $changes = [];
-            foreach ($schedule->items()->with('gradeLevel')->lockForUpdate()->get() as $item) {
+            $mismatches = [];
+            foreach ($schedule->items()->with(['gradeLevel', 'instalmentRows'])->lockForUpdate()->get() as $item) {
                 $input = $values[$item->id] ?? null;
-                if ($input !== null) {
-                    if (array_key_exists('amount', $input) && BigDecimal::of((string) $input['amount'])->compareTo((string) $item->amount) !== 0) {
-                        $item->amount = (string) $input['amount'];
-                    }
-                    if ($item->fee_type === 'tuition' && isset($input['instalments'])) {
-                        $item->instalments = (int) $input['instalments'];
-                    }
+                if ($input !== null && array_key_exists('amount', $input) && BigDecimal::of((string) $input['amount'])->compareTo((string) $item->amount) !== 0) {
+                    $item->amount = (string) $input['amount'];
                 }
                 if ($item->pending_question && $confirmed !== []) {
                     $left = array_diff(array_map('trim', explode(',', $item->pending_question)), $confirmed);
                     $item->pending_question = $left === [] ? null : implode(', ', $left);
                 }
-                if ($item->isDirty()) {
+
+                $rowChanges = [];
+                if ($item->fee_type === 'tuition') {
+                    $sum = BigDecimal::zero();
+                    foreach ($item->instalmentRows as $row) {
+                        if (array_key_exists($row->id, $instalments) && BigDecimal::of((string) $instalments[$row->id])->compareTo((string) $row->amount) !== 0) {
+                            $rowChanges[$row->ordinal().' instalment ('.$row->due_month->format('M Y').')'] = [
+                                'from' => $this->kyats((string) $row->amount), 'to' => $this->kyats((string) $instalments[$row->id]),
+                            ];
+                            $row->amount = (string) $instalments[$row->id];
+                            $row->save();
+                        }
+                        $sum = $sum->plus((string) $row->amount);
+                    }
+                    if ($item->instalmentRows->isNotEmpty() && ! $sum->isEqualTo((string) $item->amount)) {
+                        $mismatches[] = $item->gradeLevel->name.': the instalments add up to '.Money::format($this->kyats((string) $sum))
+                            .' Ks, the tuition is '.Money::format($this->kyats((string) $item->amount)).' Ks';
+                    }
+                }
+
+                if ($item->isDirty() || $rowChanges) {
                     $changes[] = [
                         'grade' => $item->gradeLevel->name, 'fee' => FeeScheduleItem::TYPES[$item->fee_type],
                         'changes' => collect($item->getDirty())->map(fn ($to, $field) => [
                             'from' => $field === 'amount' ? $this->kyats((string) $item->getOriginal($field)) : $item->getOriginal($field),
                             'to' => $field === 'amount' ? $this->kyats((string) $to) : $to,
-                        ])->all(),
+                        ])->all() + $rowChanges,
                     ];
                     $item->save();
                 }
+            }
+            if ($mismatches) {
+                throw new ActionRefused('Not saved: each grade'."'".'s instalments must add up to its tuition for the year. '.implode('; ', $mismatches).'.');
+            }
+
+            if ($notes !== null) {
+                foreach (['payment_note', 'discount_notes'] as $field) {
+                    // Browsers send textarea lines with CRLF: stored with LF, so an unchanged note isn't a change.
+                    $value = trim(str_replace(["\r\n", "\r"], "\n", (string) ($notes[$field] ?? ''))) ?: null;
+                    if ($value !== $schedule->{$field}) {
+                        $changes[] = ['note' => $field, 'from' => $schedule->{$field}, 'to' => $value];
+                        $schedule->{$field} = $value;
+                    }
+                }
+                $schedule->save();
             }
             if ($changes === []) {
                 throw new ActionRefused('Nothing was changed.');
@@ -185,9 +221,10 @@ class FeeScheduleService
     }
 
     /**
-     * Start a year's schedule from the latest earlier one: amounts and instalments copied,
-     * unpublished, and no question flags (the school's questions were about that year only). With
-     * no earlier schedule, every grade level starts at 0.
+     * Start a year's schedule from the latest earlier one: amounts, instalments and notes copied,
+     * every due month a year later, unpublished, and no question flags (the school's questions were
+     * about that year only). With no earlier schedule, every grade level starts at 0 with the
+     * default four instalments and notes.
      */
     public function start(AcademicYear $year, User $actor): FeeSchedule
     {
@@ -195,22 +232,40 @@ class FeeScheduleService
             if (FeeSchedule::where('academic_year_id', $year->id)->lockForUpdate()->exists()) {
                 throw new ActionRefused("{$year->year_label} already has a fee schedule.");
             }
-            $source = FeeSchedule::with(['items', 'academicYear'])
+            $source = FeeSchedule::with(['items.instalmentRows', 'academicYear'])
                 ->whereHas('academicYear', fn ($q) => $q->where('year_label', '<', $year->year_label))
                 ->get()->sortByDesc(fn ($s) => $s->academicYear->year_label)->first();
 
-            $schedule = FeeSchedule::create(['academic_year_id' => $year->id, 'currency' => $source?->currency ?? 'MMK']);
-            $rows = $source
-                ? $source->items->map(fn ($i) => [
-                    'grade_level_id' => $i->grade_level_id, 'fee_type' => $i->fee_type, 'amount' => $i->amount,
-                    'instalments' => $i->instalments, 'new_students_only' => $i->new_students_only,
-                ])
-                : GradeLevel::active()->ordered()->get()->flatMap(fn ($level) => collect(FeeScheduleItem::TYPES)->keys()->map(fn ($type) => [
-                    'grade_level_id' => $level->id, 'fee_type' => $type, 'amount' => 0,
-                    'instalments' => $type === 'tuition' ? 4 : 1, 'new_students_only' => $type === 'deposit',
-                ]));
-            foreach ($rows as $row) {
-                $schedule->items()->create($row + ['pending_question' => null]);
+            $schedule = FeeSchedule::create(['academic_year_id' => $year->id, 'currency' => $source?->currency ?? 'MMK',
+                'payment_note' => $source ? $source->payment_note : FeeInstalments::PAYMENT_NOTE,
+                'discount_notes' => $source ? $source->discount_notes : FeeInstalments::DISCOUNT_NOTES]);
+            if ($source) {
+                foreach ($source->items as $i) {
+                    $item = $schedule->items()->create([
+                        'grade_level_id' => $i->grade_level_id, 'fee_type' => $i->fee_type, 'amount' => $i->amount,
+                        'instalments' => $i->instalments, 'new_students_only' => $i->new_students_only,
+                        'due_month' => $i->due_month?->copy()->addYear(), 'pending_question' => null,
+                    ]);
+                    foreach ($i->instalmentRows as $r) {
+                        $item->instalmentRows()->create(['number' => $r->number, 'amount' => $r->amount, 'due_month' => $r->due_month->copy()->addYear()]);
+                    }
+                }
+            } else {
+                foreach (GradeLevel::active()->ordered()->get() as $level) {
+                    foreach (array_keys(FeeScheduleItem::TYPES) as $type) {
+                        $item = $schedule->items()->create([
+                            'grade_level_id' => $level->id, 'fee_type' => $type, 'amount' => 0,
+                            'instalments' => $type === 'tuition' ? 4 : 1, 'new_students_only' => $type === 'deposit',
+                            'due_month' => $type === 'yearly' ? FeeInstalments::dueDate($year->year_label, FeeInstalments::YEARLY_DUE) : null,
+                            'pending_question' => null,
+                        ]);
+                        if ($type === 'tuition') {
+                            foreach (FeeInstalments::defaults($year->year_label, '0') as $r) {
+                                $item->instalmentRows()->create($r);
+                            }
+                        }
+                    }
+                }
             }
 
             $this->audit->log($actor, 'Started fee schedule', 'FeeSchedule', $schedule->id, [
@@ -240,7 +295,7 @@ class FeeScheduleService
         return (string) BigDecimal::of($amount)->toScale(0, RoundingMode::DOWN);
     }
 
-    /** The question numbers still flagged anywhere in a schedule, e.g. ['Q17', 'Q18']. */
+    /** The question numbers still flagged anywhere in a schedule, e.g. ['FQ5', 'FQ6']. */
     public function pendingQuestions(FeeSchedule $schedule): array
     {
         return $schedule->items->pluck('pending_question')->filter()

@@ -26,6 +26,10 @@ class ReportRule extends Model
             'term' => 'Each term on its own',
         ]],
         'max_subject_absence_pct' => ['Absence in a subject in a term above which a student is flagged (%)', null],
+        'outstanding_fees_check' => ['Preparing a Statement of Marks for a student whose latest fee statement shows money owing', [
+            'warn' => 'Shows a warning with the balance; the Registrar decides',
+            'off' => 'Shows nothing',
+        ]],
         'flag_basis' => ['Attendance flags fire', [
             'whole_period' => 'Once the limit is certainly broken for the whole term or year (school days from the dates and the calendar)',
             'so_far' => 'As soon as the days so far are over the limit',
