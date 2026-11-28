@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Teacher;
 use App\Http\Controllers\Controller;
 use App\Models\Announcement;
 use App\Services\AuditService;
+use App\Services\TeacherScope;
 use Illuminate\Http\Request;
 
 class TeacherAnnouncementController extends Controller
@@ -12,8 +13,7 @@ class TeacherAnnouncementController extends Controller
     public function index(Request $request)
     {
         $teacher = $request->user()->staffProfile;
-        $sections = $teacher->teachingAssignments()->current()->with('section')->get()->pluck('section')
-            ->concat($teacher->homeroomSections)->unique('id')->values();
+        $sections = app(TeacherScope::class)->sections($teacher);
 
         return view('teacher.announcements.index', [
             'sections' => $sections,
@@ -31,6 +31,9 @@ class TeacherAnnouncementController extends Controller
         ]);
 
         $teacher = $request->user()->staffProfile;
+        // A class the teacher teaches or is homeroom teacher of, this school year (phase 11b).
+        abort_unless(app(TeacherScope::class)->sections($teacher)->contains('id', (int) $data['section_id']), 403,
+            'You can only post to your own classes this school year.');
 
         $announcement = Announcement::create([
             'author_id' => $teacher->id,

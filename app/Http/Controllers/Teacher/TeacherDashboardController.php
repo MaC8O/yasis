@@ -11,6 +11,7 @@ use App\Models\AttendanceRecord;
 use App\Models\Enrollment;
 use App\Models\LeaveBalance;
 use App\Models\Student;
+use App\Services\TeacherScope;
 use Illuminate\Http\Request;
 
 class TeacherDashboardController extends Controller
@@ -19,8 +20,10 @@ class TeacherDashboardController extends Controller
     {
         $teacher = $request->user()->staffProfile;
 
-        $taught = $teacher->teachingAssignments()->current()->with(['section', 'subject'])->get();
-        $homerooms = $teacher->homeroomSections;
+        // This school year's classes only (phase 11b).
+        $scope = app(TeacherScope::class);
+        $taught = $scope->assignments($teacher);
+        $homerooms = $scope->homerooms($teacher);
         $allSections = $taught->pluck('section')->concat($homerooms)->unique('id')->values();
 
         $activeYear = AcademicYear::where('is_active', true)->first();

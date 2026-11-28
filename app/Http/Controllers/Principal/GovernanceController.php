@@ -31,6 +31,8 @@ class GovernanceController extends Controller
             'previousFreeze' => $currentTerm && ! $currentTerm->is_locked ? $freezes->previousFreeze($currentTerm) : null,
             'emptyCategories' => $currentTerm && ! $currentTerm->is_locked ? $templates->emptyItemCategories($currentTerm) : [],
             'unconfirmedSections' => $currentTerm && ! $currentTerm->results_released ? app(ReportCardActionsService::class)->unconfirmedSections($currentTerm) : [],
+            // After a rollover last year's cards can't be confirmed any more (phase 11b): shown, not skipped.
+            'unconfirmedLastYear' => app(ReportCardActionsService::class)->unconfirmedLastYear(),
             'gradingSchemes' => GradingScheme::with([
                 'gradeLevels' => fn ($q) => $q->ordered(),
                 'bands' => fn ($q) => $q->active()->where('kind', 'result')->orderByDesc('min'),
@@ -75,9 +77,19 @@ class GovernanceController extends Controller
 
         // Released anyway, but the Principal is told which classes still have unconfirmed cards.
         $response = back()->with('status', 'Governance controls updated.');
+        $lastYear = $releasing ? $reports->unconfirmedLastYear() : ['rows' => []];
+        $warnings = [];
         if ($unconfirmed) {
-            $response->with('warning', $currentTerm->name.' results are released, but these classes have report cards the class teacher has not confirmed: '
-                .collect($unconfirmed)->map(fn ($s) => "{$s['section']} ({$s['unconfirmed']} of {$s['total']})")->implode(', ').'.');
+            $warnings[] = $currentTerm->name.' results are released, but these classes have report cards the class teacher has not confirmed: '
+                .collect($unconfirmed)->map(fn ($s) => "{$s['section']} ({$s['unconfirmed']} of {$s['total']})")->implode(', ').'.';
+        }
+        if ($lastYear['rows']) {
+            // Last year's class teachers can no longer confirm: the Principal's release is the sign-off.
+            $warnings[] = "From {$lastYear['year']}, these classes still have report cards their class teacher never confirmed, and they can no longer be confirmed: "
+                .collect($lastYear['rows'])->map(fn ($s) => "{$s['section']}, {$s['term']} ({$s['unconfirmed']} of {$s['total']})")->implode('; ').'.';
+        }
+        if ($warnings) {
+            $response->with('warning', implode(' ', $warnings));
         }
 
         return $response;

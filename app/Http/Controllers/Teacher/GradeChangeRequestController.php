@@ -7,6 +7,7 @@ use App\Models\Assessment;
 use App\Models\Grade;
 use App\Models\GradeChangeRequest;
 use App\Services\AuditService;
+use App\Services\TeacherScope;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
@@ -32,12 +33,8 @@ class GradeChangeRequestController extends Controller
         $category = $assessment->category;
         $term = $category->term;
 
-        // Only the teacher assigned to this section-subject may request a change for it.
-        $ownsAssignment = $teacher->teachingAssignments()->current()
-            ->where('section_id', $category->section_id)
-            ->where('subject_id', $category->subject_id)
-            ->exists();
-        abort_unless($ownsAssignment, 403);
+        // Only the teacher who teaches this class and subject this school year may request a change for it.
+        app(TeacherScope::class)->assertTeaches($teacher, $category->section_id, $category->subject_id);
 
         if (! $term->is_locked) {
             throw ValidationException::withMessages([

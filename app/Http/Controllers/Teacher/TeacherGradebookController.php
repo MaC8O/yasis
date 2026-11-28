@@ -24,24 +24,23 @@ use App\Services\AuditService;
 use App\Services\GradebookTemplateService;
 use App\Services\ResultService;
 use App\Services\SubjectStatusService;
+use App\Services\TeacherScope;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Maatwebsite\Excel\Facades\Excel;
 
 class TeacherGradebookController extends Controller
 {
+    /** What the teacher teaches this school year (TeacherScope, phase 11b). */
     protected function assignments(StaffProfile $teacher)
     {
-        return $teacher->teachingAssignments()->current()->with(['section', 'subject'])->get();
+        return app(TeacherScope::class)->assignments($teacher);
     }
 
-    /** Every gradebook write is limited to a section + subject the teacher is assigned to teach. */
+    /** Every gradebook write is limited to a class + subject the teacher teaches this school year. */
     protected function assertTeaches(Request $request, int $sectionId, int $subjectId): void
     {
-        $teaches = $this->assignments($request->user()->staffProfile)
-            ->contains(fn ($a) => $a->section_id === $sectionId && $a->subject_id === $subjectId);
-
-        abort_unless($teaches, 403, 'You are not assigned to this class and subject.');
+        app(TeacherScope::class)->assertTeaches($request->user()->staffProfile, $sectionId, $subjectId);
     }
 
     /** Active roster student ids for a section. */
@@ -67,17 +66,22 @@ class TeacherGradebookController extends Controller
     public function index(Request $request, ResultService $resultService, GradebookTemplateService $templates, AttendanceScoreService $attendanceScores)
     {
         $teacher = $request->user()->staffProfile;
-        $assignments = $this->assignments($teacher);
-        abort_if($assignments->isEmpty(), 403, 'No subject assignments yet.');
+        $scope = app(TeacherScope::class);
+        $assignments = $scope->assignments($teacher);
+        // This year's classes and subjects they no longer teach: read-only (phase 11b).
+        $earlier = $scope->earlierAssignments($teacher);
+        abort_if($assignments->isEmpty() && $earlier->isEmpty(), 403, 'No subject assignments this school year.');
 
         // A teacher can hold several subjects in one section, so pick by assignment (or section + subject)
         // before falling back to the section alone.
-        $assignment = $assignments->firstWhere('id', $request->integer('assignment'))
-            ?? $assignments->first(fn ($a) => $a->section_id === $request->integer('section') && $a->subject_id === $request->integer('subject'))
-            ?? $assignments->firstWhere('section_id', $request->integer('section'))
-            ?? $assignments->first();
+        $all = $assignments->concat($earlier);
+        $assignment = $all->firstWhere('id', $request->integer('assignment'))
+            ?? $all->first(fn ($a) => $a->section_id === $request->integer('section') && $a->subject_id === $request->integer('subject'))
+            ?? $all->firstWhere('section_id', $request->integer('section'))
+            ?? $all->first();
         $section = Section::findOrFail($assignment->section_id);
         $subject = Subject::findOrFail($assignment->subject_id);
+        $readOnly = ! $scope->canTeach($teacher, $section->id, $subject->id);
 
         $activeYear = AcademicYear::where('is_active', true)->first();
         $terms = $activeYear?->terms()->orderBy('sequence')->get() ?? collect();
@@ -92,7 +96,7 @@ class TeacherGradebookController extends Controller
             $roster = $section->enrollments()->with('student')->where('status', 'Active')->get()->pluck('student')->sortBy('name')->values();
 
             return view('teacher.gradebook.completion', [
-                'assignments' => $assignments, 'section' => $section, 'subject' => $subject, 'terms' => $terms, 'term' => $term,
+                'assignments' => $assignments, 'earlier' => $earlier, 'readOnly' => $readOnly, 'section' => $section, 'subject' => $subject, 'terms' => $terms, 'term' => $term,
                 'offering' => $offering, 'roster' => $roster,
                 'words' => $term ? app(SubjectStatusService::class)->words($section, $subject->id, $term) : [],
             ]);
@@ -100,7 +104,7 @@ class TeacherGradebookController extends Controller
 
         // KG1 to Grade 12: an open term's gradebook is put on the school's fixed template first (§4.1).
         $usesTemplate = $templates->appliesTo($section);
-        if ($usesTemplate && $term && ! $term->is_locked) {
+        if ($usesTemplate && $term && ! $term->is_locked && ! $readOnly) {
             $templates->adopt($section, $subject->id, $term, $request->user());
         }
 
@@ -138,7 +142,7 @@ class TeacherGradebookController extends Controller
             ? $roster->mapWithKeys(fn ($student) => [$student->id => $sectionResults->for($student)?->subject($subject->code)])
             : null;
 
-        $isHomeroom = $teacher->homeroomSections->contains('id', $section->id);
+        $isHomeroom = ! $readOnly && $scope->isHomeroom($teacher, $section->id);
         $comments = $isHomeroom
             ? ReportCardComment::where('term_id', $term?->id)->whereIn('student_id', $roster->pluck('id'))->get()->keyBy('student_id')
             : collect();
@@ -157,6 +161,9 @@ class TeacherGradebookController extends Controller
         return view('teacher.gradebook.index', [
             'changeRequests' => $changeRequests,
             'assignments' => $assignments,
+            'earlier' => $earlier,
+            'readOnly' => $readOnly,
+            'endedOn' => $readOnly ? $earlier->first(fn ($a) => $a->section_id === $section->id && $a->subject_id === $subject->id)?->ended_on : null,
             'section' => $section,
             'subject' => $subject,
             'terms' => $terms,
@@ -424,11 +431,7 @@ class TeacherGradebookController extends Controller
         $category = $assessment->category;
         abort_if($category === null, 404);
 
-        $teacher = $request->user()->staffProfile;
-        $teaches = $this->assignments($teacher)
-            ->contains(fn ($a) => $a->section_id === $category->section_id && $a->subject_id === $category->subject_id);
-
-        abort_unless($teaches, 403, 'You are not assigned to this class and subject.');
+        $this->assertTeaches($request, $category->section_id, $category->subject_id);
 
         return $category;
     }
@@ -702,9 +705,9 @@ class TeacherGradebookController extends Controller
 
         $teacher = $request->user()->staffProfile;
 
-        // Report-card comments are written by the student's homeroom teacher only.
+        // Report-card comments are written by the student's homeroom teacher only, this school year.
         $isHomeroomStudent = \App\Models\Enrollment::where('student_id', $data['student_id'])->where('status', 'Active')
-            ->whereIn('section_id', $teacher->homeroomSections->pluck('id'))->exists();
+            ->whereIn('section_id', app(TeacherScope::class)->homerooms($teacher)->pluck('id'))->exists();
         abort_unless($isHomeroomStudent, 403, 'Only the homeroom teacher can write this student\'s report-card comment.');
 
         $comment = ReportCardComment::updateOrCreate(

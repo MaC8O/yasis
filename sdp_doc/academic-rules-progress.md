@@ -19,8 +19,8 @@ Source of truth: [YASIS_Academic_and_Fee_Rules.md](YASIS_Academic_and_Fee_Rules.
 | 9b. The school's answers: the Grades 11-12 gradebook template and the attendance rules | Merged | `attendance-rules`, PR #54 |
 | 9c. Attendance follow-ups: flags against the whole period, frozen figures on the homeroom list, realistic seed attendance | Merged | `attendance-flags`, PR #55 |
 | 10. The school's fee documents: instalments with due months (FQ6), KG1 tuition (FQ5), the family fee card's notes, the Statement of Marks fees warning (FQ8) | Merged | `fee-documents`, PR #56 |
-| 11a. Classes and teacher assignments: a class is a grade level and a letter, the Registrar manages classes and assignments (curriculum only, one teacher per class and subject, a teacher change ends one assignment and opens another), copy last year's classes, read-only Classes & Teachers for Admin, Principal and VP | PR open, awaiting review | `class-management`, PR #57 |
-| 11b. Teacher scope: one place decides a teacher's classes; saves refused outside current assignments; current-year lists (QA #4 and the phase 7 homeroom bug) | Not started (plan after 11a) | — |
+| 11a. Classes and teacher assignments: a class is a grade level and a letter, the Registrar manages classes and assignments (curriculum only, one teacher per class and subject, a teacher change ends one assignment and opens another), copy last year's classes, read-only Classes & Teachers for Admin, Principal and VP | Merged | `class-management`, PR #57 |
+| 11b. Teacher scope: one place decides a teacher's classes (TeacherScope); every teacher save refused outside this year's assignments and homeroom classes (QA #4, announcements); current-year lists (the phase 7 homeroom bug); read-only gradebook after a teacher change; last year's unconfirmed cards shown to the Principal | PR open, awaiting review | `teacher-scope`, PR #58 |
 
 ## Phase 1: grade levels (merged)
 
@@ -933,7 +933,7 @@ On a fresh seed all three roll back (8a's flags back exactly) and reapply cleanl
 
 **Deploy (staging), when asked:** `php artisan migrate` (3 migrations) and an asset build.
 
-## Phase 11a: classes and teacher assignments (done, in review)
+## Phase 11a: classes and teacher assignments (merged)
 
 The owner's request: classes on the teacher assignment page looked fixed (as seeded). Classes and assignments should be fully manageable and follow the K-12 structure.
 
@@ -999,6 +999,59 @@ On the fresh seed both rolled back exactly (columns, unique pair and cascades re
 **Not checked in the browser:** the owner checks the pages.
 
 **Deploy (staging), when asked:** `php artisan migrate` (2 migrations) and an asset build. Staging gets a fresh seed at the next reset anyway.
+
+## Phase 11b: teacher scope (done, in review)
+
+Fixes QA #4 (a teacher saving for a class and subject they don't teach) and the phase 7 bug (a teacher's pages showing homeroom classes from every school year), on top of 11a's assignments.
+
+**Owner's decisions:**
+1. Announcements get the same class check (it was on hold since 23 November).
+2. After a rollover a homeroom teacher can't confirm last year's cards; the Principal's release is the sign-off, and the Principal is shown last year's unconfirmed classes so none is skipped silently.
+3. After a teacher change the old teacher reads the whole class and subject gradebook as it is now.
+4. Tests on small fixtures with a rolled-over year; the seed's last year gets its homeroom and subject teachers through the 11a services.
+
+QA #4 had no repro steps; the "teacher of another class" case of every save covers it.
+
+**Built:**
+- **`TeacherScope`** (service), the one place:
+  - *teaches*: an open assignment in a non-archived class of the current school year that has started;
+  - *homeroom*: the current year's non-archived classes;
+  - *attendance*: homeroom or taught classes, this year;
+  - *reads*: the above plus this year's assignments of theirs that have ended (read-only).
+  Admin, Principal, VP and Registrar access is unchanged. Enforced in the service (its assert methods give a 403), not with separate gates.
+- **Saves, 403 and no change outside the scope:**
+  - gradebook items (create, edit, move, archive, restore) and categories;
+  - marks (grid, per item, CSV import);
+  - SUPW words;
+  - grade change requests;
+  - personality ratings and report confirmation;
+  - report-card comments and absence-notice acknowledgements;
+  - attendance (the term must also be in the class's year);
+  - lesson plans;
+  - class announcements.
+- **Lists:** Dashboard, My Classes, Attendance, the gradebook picker, the announcement picker and the report-card list show this year's classes only. Lesson plans keep their read-only past years (the only teacher page that offered a look back).
+- **After a teacher change:** the old teacher's gradebook picker has "Earlier this year (read-only)"; it opens the class and subject's gradebook as it is now, with a note and no edit controls, no score page and no import. The new teacher saves from the change date.
+- **Principal, Setup & Controls:** last year's classes whose cards a class teacher never confirmed (locked terms, every enrolment that wasn't withdrawn, since last year's students are usually Completed) are listed on the page and added to the release warning.
+- **Seed:** last year's Grade 8-A and 11-A have the homeroom teacher of this year's 9-A and 12-A, and each subject the teacher who teaches it in this year's class (through the 11a services). The demo teacher had 8-A (homeroom, English, Maths) last year and has 9-A now. No ended assignments, so 11a's rollback still works on a fresh seed.
+
+**Migrations:** none.
+
+**Tests:** `TeacherScopeTest` (12):
+- for gradebook items, marks, SUPW words, personality ratings, attendance, lesson plans, announcements and grade change requests:
+  - the assigned teacher is allowed;
+  - a teacher of another class is refused;
+  - the same teacher in the class they had last year is refused;
+  - after the assignment ended the teacher is refused and the new teacher allowed;
+- comments, absence notices and confirmation are this year's homeroom only;
+- last year's homeroom class is on none of the five teacher lists;
+- the old teacher's read-only gradebook;
+- the Principal's page and release warning list last year's unconfirmed class.
+
+The full suite passes (593).
+
+**Not checked in the browser:** the owner checks the pages; the steps are in PR #58.
+
+**Deploy (staging), when asked:** an asset build; no migrations.
 
 ## Defaults applied so far
 

@@ -8,6 +8,13 @@
                     @foreach ($assignments as $a)
                         <option value="{{ $a->id }}" @selected($a->section_id === $section->id && $a->subject_id === $subject->id)>{{ $a->section->name }} — {{ $a->subject->name }}</option>
                     @endforeach
+                    @if (($earlier ?? collect())->isNotEmpty())
+                        <optgroup label="Earlier this year (read-only)" data-earlier>
+                            @foreach ($earlier as $a)
+                                <option value="{{ $a->id }}" @selected($a->section_id === $section->id && $a->subject_id === $subject->id)>{{ $a->section->name }} — {{ $a->subject->name }} (until {{ $a->ended_on->format('j M') }})</option>
+                            @endforeach
+                        </optgroup>
+                    @endif
                 </select>
             </div>
             <div>
@@ -48,7 +55,14 @@
         </div>
     @endif
 
-    @if ($term?->is_locked)
+    @if ($readOnly ?? false)
+        <div class="bg-info-soft border border-info-line text-info text-sm rounded-xl px-5 py-3" data-read-only role="status">
+            <span class="font-semibold">You taught {{ $subject->name }} in {{ $section->name }}{{ ($endedOn ?? null) ? ' until '.$endedOn->format('j M Y') : '' }}.</span>
+            Another teacher has it now, so this gradebook is read-only for you: it shows the class and subject as they are today.
+        </div>
+    @endif
+
+    @if ($term?->is_locked && ! $readOnly)
         <div class="bg-warning-soft border border-warning-line text-warning text-sm rounded-xl px-5 py-3">
             <span class="font-semibold">{{ $term->name }} is locked by the Principal.</span>
             This gradebook is read-only — submit a grade-change request below; it needs VP Academic review and Principal co-approval (two-key) before it is applied.
@@ -134,7 +148,7 @@
     <x-card title="Categories & items" :subtitle="$usesTemplate
             ? 'This grade uses the school\'s fixed categories and weights. Add your own items inside each category; Attendance is calculated from the attendance records. A category\'s score is the marks earned over the marks possible.'
             : 'Group work into weighted categories, then add the graded items (quizzes, tests, projects…) inside each. Weights should total 100%.'">
-        @if (! $term?->is_locked)
+        @if (! $term?->is_locked && ! $readOnly)
             @include('teacher.gradebook.partials.category-groups', ['editable' => true])
 
             @unless ($usesTemplate)
@@ -169,7 +183,9 @@
             @endunless
         @else
             @include('teacher.gradebook.partials.category-groups', ['editable' => false])
-            <p class="text-xs text-warning">Term is locked — categories and items are read-only. Open an item to view its scores.</p>
+            @unless ($readOnly)
+                <p class="text-xs text-warning">Term is locked — categories and items are read-only. Open an item to view its scores.</p>
+            @endunless
         @endif
 
         @if ($archivedCategories->isNotEmpty())
@@ -179,7 +195,7 @@
                     <div class="mt-2 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm">
                         <div class="flex flex-wrap items-center gap-2">
                             <p class="font-medium">{{ $archived->name }} <span class="text-xs font-normal text-neutral-500">· {{ rtrim(rtrim(number_format($archived->weight_pct, 2), '0'), '.') }}% weight</span></p>
-                            @if (! $usesTemplate && ! $term?->is_locked)
+                            @if (! $usesTemplate && ! $term?->is_locked && ! $readOnly)
                                 <form method="POST" action="{{ route('teacher.gradebook.categories.restore', $archived) }}">
                                     @csrf
                                     <button type="submit" class="min-h-[36px] text-xs font-semibold text-brand hover:underline">Restore category</button>
@@ -206,7 +222,7 @@
                     <div class="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm">
                         <span class="font-medium">{{ $item->name }}</span>
                         <span class="text-xs text-neutral-500">{{ $item->category->name }} · out of {{ rtrim(rtrim(number_format($item->max_score, 2), '0'), '.') }} · {{ $item->grades_count }} {{ Str::plural('score', $item->grades_count) }}</span>
-                        @unless ($term?->is_locked)
+                        @unless ($term?->is_locked || $readOnly)
                             <form method="POST" action="{{ route('teacher.gradebook.assessments.restore', $item) }}">
                                 @csrf
                                 <button type="submit" class="min-h-[36px] text-xs font-semibold text-brand hover:underline">Restore</button>
@@ -218,7 +234,7 @@
         @endif
     </x-card>
 
-    @if ($allAssessments->isNotEmpty() && ! $term?->is_locked)
+    @if ($allAssessments->isNotEmpty() && ! $term?->is_locked && ! $readOnly)
         <x-card title="Bulk import scores" subtitle="Pick an assessment, download its roster template, fill the score column, and upload — one assessment at a time.">
             @php $firstAssessment = $allAssessments->first(); @endphp
             <div x-data="{ aid: '{{ $firstAssessment->id }}' }" class="space-y-4">
@@ -303,7 +319,7 @@
                 }
             }
         }
-        $readonly = (bool) $term?->is_locked;
+        $readonly = (bool) $term?->is_locked || $readOnly;
     @endphp
 
     <script>

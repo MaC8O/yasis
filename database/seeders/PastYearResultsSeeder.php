@@ -9,10 +9,13 @@ use App\Models\PersonalityRating;
 use App\Models\Section;
 use App\Models\StaffProfile;
 use App\Models\StudentTrack;
+use App\Models\SubjectOffering;
+use App\Models\TeachingAssignment;
 use App\Models\Term;
 use App\Models\User;
 use App\Services\ResultFreezeService;
 use App\Services\SectionService;
+use App\Services\TeachingAssignmentService;
 use Database\Seeders\Concerns\SeedsTermResults;
 use Illuminate\Database\Seeder;
 
@@ -56,16 +59,25 @@ class PastYearResultsSeeder extends Seeder
             if (! $now || ! $level) {
                 continue;
             }
-            // Through the Registrar's service (phase 11a), in the department this level's classes use
-            // this year. No homeroom teacher: the teacher pages list a teacher's homeroom sections of
-            // every year, so last year's class would show beside this year's (noted in PR #49; 11b).
+            // Through the Registrar's services (phase 11a), in the department this level's classes use
+            // this year. A real rolled-over year (phase 11b): last year's class had the homeroom
+            // teacher of this year's class, and each subject the teacher who teaches it this year.
+            // The teacher pages show only this year's classes, so last year's stays out of them.
             $letter = substr($pastName, strrpos($pastName, '-') + 1);
             $department = Section::where('academic_year_id', $current->id)->where('grade_level_id', $level->id)->value('department_id') ?? $now->department_id;
             $section = Section::where('academic_year_id', $year->id)->where('grade_level_id', $level->id)->where('letter', $letter)->first()
                 ?? app(SectionService::class)->create([
                     'academic_year_id' => $year->id, 'grade_level_id' => $level->id, 'letter' => $letter,
-                    'department_id' => $department, 'capacity' => $now->capacity,
+                    'department_id' => $department, 'capacity' => $now->capacity, 'homeroom_teacher_id' => $now->homeroom_teacher_id,
                 ], $registrar);
+            $nowTeachers = TeachingAssignment::current()->where('section_id', $now->id)->pluck('teacher_id', 'subject_id');
+            $assignments = app(TeachingAssignmentService::class);
+            foreach (SubjectOffering::active()->where('grade_level_id', $level->id)->ordered()->pluck('subject_id') as $i => $subjectId) {
+                $teacherId = $nowTeachers[$subjectId] ?? $nowTeachers->values()[$i % max($nowTeachers->count(), 1)] ?? $fallbackTeacher;
+                if (! TeachingAssignment::where('section_id', $section->id)->where('subject_id', $subjectId)->exists()) {
+                    $assignments->assign($section->id, $subjectId, $teacherId, $registrar);
+                }
+            }
             $section->load('gradeLevel.gradingScheme');
 
             $students = Enrollment::where('section_id', $now->id)->where('status', 'Active')->orderBy('student_id')->pluck('student_id');

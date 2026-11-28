@@ -61,8 +61,10 @@
                             <span class="text-xs text-neutral-500">out of {{ $num($assessment->max_score) }}</span>
                             <span class="text-xs {{ $roster->count() && $scored >= $roster->count() ? 'text-success' : 'text-neutral-400' }}">scored {{ $scored }}/{{ $roster->count() }}</span>
                             <span class="flex-1"></span>
-                            <a href="{{ route('teacher.gradebook.assessments.scores', $assessment) }}"
-                               class="inline-flex items-center min-h-[36px] px-3 rounded-lg bg-brand text-white text-xs font-semibold hover:bg-brand-dark">{{ $editable ? 'Enter scores' : 'View scores' }}</a>
+                            @unless ($readOnly ?? false)
+                                <a href="{{ route('teacher.gradebook.assessments.scores', $assessment) }}"
+                                   class="inline-flex items-center min-h-[36px] px-3 rounded-lg bg-brand text-white text-xs font-semibold hover:bg-brand-dark">{{ $editable ? 'Enter scores' : 'View scores' }}</a>
+                            @endunless
                             @if ($editable)
                                 <button type="button" @click="edit = true" class="min-h-[36px] text-xs font-semibold text-neutral-500 hover:underline">Edit</button>
                                 @include('teacher.gradebook.partials.move-item', ['item' => $assessment, 'from' => $category])

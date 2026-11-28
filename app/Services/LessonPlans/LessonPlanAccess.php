@@ -4,8 +4,8 @@ namespace App\Services\LessonPlans;
 
 use App\Models\AcademicYear;
 use App\Models\LessonPlan;
-use App\Models\TeachingAssignment;
 use App\Models\User;
+use App\Services\TeacherScope;
 use App\Support\LessonPlanPermissions;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
@@ -89,30 +89,21 @@ class LessonPlanAccess
         return AcademicYear::where('is_active', true)->first();
     }
 
-    /** The teacher's classes (section + subject) in the active year — what they can plan for now. */
+    /** The teacher's classes (section + subject) this school year — what they can plan for now (TeacherScope, phase 11b). */
     public function currentAssignments(User $user): Collection
     {
-        $year = $this->activeYear();
-        if (! $year || ! $this->canSubmit($user)) {
+        if (! $this->canSubmit($user)) {
             return collect();
         }
 
-        return TeachingAssignment::current()->with(['section', 'subject'])
-            ->where('teacher_id', $user->id)
-            ->whereHas('section', fn ($q) => $q->where('academic_year_id', $year->id)->whereNull('archived_at'))
-            ->get()
+        return app(TeacherScope::class)->assignments($user)
             ->sortBy(fn ($a) => $a->subject?->name.' '.$a->section?->name)
             ->values();
     }
 
     public function teachesNow(User $user, int $sectionId, int $subjectId): bool
     {
-        $year = $this->activeYear();
-
-        return $year !== null && TeachingAssignment::current()->where('teacher_id', $user->id)
-            ->where('section_id', $sectionId)->where('subject_id', $subjectId)
-            ->whereHas('section', fn ($q) => $q->where('academic_year_id', $year->id)->whereNull('archived_at'))
-            ->exists();
+        return app(TeacherScope::class)->canTeach($user, $sectionId, $subjectId);
     }
 
     private function owns(User $user, LessonPlan $plan): bool
