@@ -35,6 +35,9 @@ class DocumentRequestController extends Controller
             'documents' => $documents,
             // Issued statements whose year results were re-frozen since: a new statement should be prepared.
             'outdated' => $documents->filter(fn ($d) => $d->statement && $statements->isOutdated($d->statement))->pluck('id')->all(),
+            // FQ8: drafts for students whose latest published fee statement is Owing (a warning, never a block).
+            'owing' => $documents->filter(fn ($d) => $d->statement && ! $d->statement->isIssued())
+                ->mapWithKeys(fn ($d) => [$d->id => $statements->feeWarning($d->student)])->filter()->all(),
             'types' => $this->types,
             'filters' => $request->only(['search', 'type']),
             // §7.2: the Statement of Marks form and the print gate.

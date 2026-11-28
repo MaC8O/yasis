@@ -16,16 +16,22 @@ class FeeScheduleItem extends Model
         'deposit' => 'Refundable deposit',
     ];
 
-    protected $fillable = ['fee_schedule_id', 'grade_level_id', 'fee_type', 'amount', 'instalments', 'new_students_only', 'pending_question'];
+    protected $fillable = ['fee_schedule_id', 'grade_level_id', 'fee_type', 'amount', 'instalments', 'new_students_only', 'due_month', 'pending_question'];
 
     protected function casts(): array
     {
-        return ['amount' => 'decimal:2', 'new_students_only' => 'boolean'];
+        return ['amount' => 'decimal:2', 'new_students_only' => 'boolean', 'due_month' => 'date'];
     }
 
     public function schedule()
     {
         return $this->belongsTo(FeeSchedule::class, 'fee_schedule_id');
+    }
+
+    /** Tuition's instalments, in order (one row each: amount and due month). */
+    public function instalmentRows()
+    {
+        return $this->hasMany(FeeScheduleInstalment::class)->orderBy('number');
     }
 
     public function gradeLevel()

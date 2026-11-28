@@ -18,6 +18,8 @@ use App\Models\User;
 use App\Services\Results\SchemeRules;
 use App\Services\Results\StudentResultData;
 use App\Services\Results\SubjectResult;
+use App\Services\Sun\SunFamilyStatements;
+use App\Support\LedgerFormat;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 use Carbon\CarbonInterface;
@@ -160,6 +162,27 @@ class StatementOfMarksService
         }
 
         return $changed;
+    }
+
+    /**
+     * FQ8: the school releases report cards and transcripts only when every invoice is paid, but
+     * ISMS only imports the ledger, so nothing is blocked. With the `outstanding_fees_check` rule on
+     * `warn` (the default), a student whose latest published fee statement is Owing gets a warning
+     * with the balance and its year; the Registrar decides. No linked account or no published
+     * statement: no warning.
+     */
+    public function feeWarning(Student $student): ?string
+    {
+        if (ReportRule::value('outstanding_fees_check', 'warn') !== 'warn') {
+            return null;
+        }
+        $latest = app(SunFamilyStatements::class)->forStudent($student)->first();
+        if (! $latest || $latest->status() !== 'Owing') {
+            return null;
+        }
+
+        return "{$student->name}'s latest published fee statement (".LedgerFormat::year($latest->fiscal_year).') shows '.LedgerFormat::money((string) $latest->closing_balance)
+            .' Ks owing. Nothing is blocked: the Registrar decides whether to issue the statement.';
     }
 
     /** Prepare a statement as a Draft, with the two dates the Registrar enters. Audited. */

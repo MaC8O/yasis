@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 /** §10: a school year's fee schedule. The Treasurer manages it; families see it once published. */
 class FeeSchedule extends Model
 {
-    protected $fillable = ['academic_year_id', 'currency', 'published_at', 'published_by'];
+    protected $fillable = ['academic_year_id', 'currency', 'payment_note', 'discount_notes', 'published_at', 'published_by'];
 
     protected function casts(): array
     {

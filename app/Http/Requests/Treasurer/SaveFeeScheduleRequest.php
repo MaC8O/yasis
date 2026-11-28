@@ -21,9 +21,12 @@ class SaveFeeScheduleRequest extends FormRequest
         return [
             'items' => ['required', 'array'],
             'items.*.amount' => ['required', 'integer', 'min:0', 'max:999999999'],
-            'items.*.instalments' => ['nullable', 'integer', 'min:1', 'max:12'],
+            'instalments' => ['array'],
+            'instalments.*' => ['required', 'integer', 'min:0', 'max:999999999'],
+            'payment_note' => ['nullable', 'string', 'max:255'],
+            'discount_notes' => ['nullable', 'string', 'max:2000'],
             'confirmed' => ['array'],
-            'confirmed.*' => ['string', 'regex:/^Q\d+$/'],
+            'confirmed.*' => ['string', 'regex:/^F?Q\d+$/'],
             'reason' => [Rule::requiredIf(fn () => $this->route('feeSchedule')?->isPublished()), 'nullable', 'string', 'max:255'],
         ];
     }
@@ -32,7 +35,7 @@ class SaveFeeScheduleRequest extends FormRequest
     {
         return [
             'items.*.amount.*' => 'Each amount is a whole number of kyats, 0 or more.',
-            'items.*.instalments.*' => 'Instalments are a whole number from 1 to 12.',
+            'instalments.*.*' => 'Each instalment is a whole number of kyats, 0 or more.',
             'reason.required' => 'Families can see this schedule, so give a short reason for the change.',
         ];
     }

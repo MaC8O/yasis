@@ -38,7 +38,10 @@ class FeeScheduleController extends Controller
     public function update(SaveFeeScheduleRequest $request, FeeSchedule $feeSchedule, FeeScheduleService $schedules)
     {
         $data = $request->validated();
-        $count = $schedules->save($feeSchedule, $data['items'], $data['confirmed'] ?? [], $data['reason'] ?? null, $request->user());
+        $notes = $request->has('payment_note') || $request->has('discount_notes')
+            ? ['payment_note' => $data['payment_note'] ?? null, 'discount_notes' => $data['discount_notes'] ?? null] : null;
+        $count = $schedules->save($feeSchedule, $data['items'], $data['confirmed'] ?? [], $data['reason'] ?? null, $request->user(),
+            $data['instalments'] ?? [], $notes);
 
         return back()->with('status', "Fee schedule saved ({$count} ".str('change')->plural($count).').');
     }
