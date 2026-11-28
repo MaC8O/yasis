@@ -35,5 +35,14 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        //
+        // Logging out always works. A logout form left open past the session's lifetime (or after
+        // another tab signed out) sends a stale CSRF token, which would show "Page expired" (419).
+        // For the logout route only, sign out anyway and go to the sign-in page.
+        $exceptions->render(function (\Symfony\Component\HttpKernel\Exception\HttpException $e, \Illuminate\Http\Request $request) {
+            if ($e->getStatusCode() === 419
+                && $e->getPrevious() instanceof \Illuminate\Session\TokenMismatchException
+                && $request->routeIs('logout')) {
+                return app()->call([app(\App\Http\Controllers\Auth\AuthController::class), 'logout']);
+            }
+        });
     })->create();

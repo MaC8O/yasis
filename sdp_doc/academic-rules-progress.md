@@ -20,7 +20,7 @@ Source of truth: [YASIS_Academic_and_Fee_Rules.md](YASIS_Academic_and_Fee_Rules.
 | 9c. Attendance follow-ups: flags against the whole period, frozen figures on the homeroom list, realistic seed attendance | Merged | `attendance-flags`, PR #55 |
 | 10. The school's fee documents: instalments with due months (FQ6), KG1 tuition (FQ5), the family fee card's notes, the Statement of Marks fees warning (FQ8) | Merged | `fee-documents`, PR #56 |
 | 11a. Classes and teacher assignments: a class is a grade level and a letter, the Registrar manages classes and assignments (curriculum only, one teacher per class and subject, a teacher change ends one assignment and opens another), copy last year's classes, read-only Classes & Teachers for Admin, Principal and VP | Merged | `class-management`, PR #57 |
-| 11b. Teacher scope: one place decides a teacher's classes (TeacherScope); every teacher save refused outside this year's assignments and homeroom classes (QA #4, announcements); current-year lists (the phase 7 homeroom bug); read-only gradebook after a teacher change; last year's unconfirmed cards shown to the Principal | PR open, awaiting review | `teacher-scope`, PR #58 |
+| 11b. Teacher scope: one place decides a teacher's classes (TeacherScope); every teacher save refused outside this year's assignments and homeroom classes (QA #4, announcements); current-year lists (the phase 7 homeroom bug); read-only gradebook after a teacher change; last year's unconfirmed cards shown to the Principal | Merged | `teacher-scope`, PR #58 |
 
 ## Phase 1: grade levels (merged)
 
@@ -1000,7 +1000,7 @@ On the fresh seed both rolled back exactly (columns, unique pair and cascades re
 
 **Deploy (staging), when asked:** `php artisan migrate` (2 migrations) and an asset build. Staging gets a fresh seed at the next reset anyway.
 
-## Phase 11b: teacher scope (done, in review)
+## Phase 11b: teacher scope (merged)
 
 Fixes QA #4 (a teacher saving for a class and subject they don't teach) and the phase 7 bug (a teacher's pages showing homeroom classes from every school year), on top of 11a's assignments.
 
@@ -1159,6 +1159,12 @@ The letter sent to the school left out Q2 (Nursery), so from Q2 onwards each let
 | T1 to T11 | T1 to T11 (same numbers) |
 
 ## Notes for the next session
+- **PR #38 (refusal logging) was merged after 11b** (main 7a03f6b, 2026-11-29), though it was opened before phase 1. Checked against phases 1-11b: no clash, full suite green. Refusals thrown with `new ActionRefused(...)` log nothing; `ActionRefused::unexpected('key', ...)` (actions no page offers) logs one WARNING with the user ID and the key only.
+- **Out-of-phase fixes (branch `login-logout-flaky-fixes`):**
+  - Logging out with a stale CSRF token signs out and opens the sign-in page instead of "Page expired" (419). Only the logout route; every other form still gets the 419.
+  - Issue #33 (the flaky AbsenceCorrectionTest): two test runs at the same time both ran `migrate:fresh` on `yasis_test`, so the first tests of each failed with QueryExceptions. `tests/bootstrap.php` now holds a MySQL named lock for the whole run, and a second run stops with a message.
+  - The signed-in redirect loop on `/` and `/login` was already fixed on 2026-11-20 (c7b32e7); two more cases were added to `SignedInRedirectTest`.
+  - The Admin dashboard's no-active-year notice now says teachers have no classes without an active year.
 - Later phases look rules up by `grade_levels.code` and `subjects.code`, never by id or name. Fee ranges such as "KG to Grade 6" are ranges of `sort_order`, so they cover KG1 and KG2. Grading is not a range: each level points at its scheme (`grade_levels.grading_scheme_id`).
 - **Curriculum as an input to later phases:**
   - Only active offerings (`archived_at` null) are counted.

@@ -4,7 +4,8 @@
         <div role="status" id="no-active-year" class="flex flex-col sm:flex-row sm:items-center gap-3 bg-warning-soft border border-warning-line text-warning text-sm rounded-xl px-4 py-3">
             <x-icon name="alert" class="w-5 h-5 shrink-0" />
             <p class="flex-1"><span class="font-semibold">There is no active school year.</span>
-                Until one is activated, staff can’t record new behavior reports, deduct or restore points, or upload lesson plans.</p>
+                Until one is activated, staff can’t record new behavior reports, deduct or restore points, or upload lesson plans.
+                Teachers have no classes at all, since their classes come from the active year only.</p>
             <a href="{{ route('admin.academic-year.index') }}" class="shrink-0 font-semibold underline">Activate a school year</a>
         </div>
     @endunless
