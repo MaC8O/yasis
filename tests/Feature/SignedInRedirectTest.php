@@ -60,6 +60,28 @@ class SignedInRedirectTest extends TestCase
         $this->actingAs($user)->followingRedirects()->get('/')->assertOk();
     }
 
+    public function test_a_user_who_must_set_a_new_password_reaches_the_set_password_page_not_a_loop(): void
+    {
+        $this->seedRoles();
+        $this->seedAcademicCalendar();
+        $user = $this->makeStaff('teacher', 'Teacher')->user;
+        $user->forceFill(['must_reset_password' => true])->save();
+
+        $this->actingAs($user)->get('/login')->assertRedirect(route('password.set'));
+        $this->actingAs($user)->followingRedirects()->get('/')->assertOk()->assertSee('name="password"', false);
+    }
+
+    public function test_a_user_with_two_roles_reaches_a_dashboard_not_a_loop(): void
+    {
+        $this->seedRoles();
+        $this->seedAcademicCalendar();
+        $user = $this->makeStaff('registrar', 'Registrar')->user;
+        $user->assignRole('teacher');
+
+        $this->actingAs($user)->followingRedirects()->get('/login')->assertOk();
+        $this->actingAs($user)->followingRedirects()->get('/')->assertOk();
+    }
+
     public function test_signed_out_visitors_still_get_the_login_page(): void
     {
         $this->get('/')->assertRedirect('/login');

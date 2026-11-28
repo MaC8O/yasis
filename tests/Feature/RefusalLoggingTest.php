@@ -209,6 +209,7 @@ class RefusalLoggingTest extends TestCase
 
         $this->actingAs($this->admin)->get(route('admin.dashboard'))->assertOk()
             ->assertSee('There is no active school year.')
+            ->assertSee('Teachers have no classes at all, since their classes come from the active year only.')
             ->assertSee(route('admin.academic-year.index'));
     }
 
