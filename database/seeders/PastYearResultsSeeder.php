@@ -12,6 +12,7 @@ use App\Models\StudentTrack;
 use App\Models\Term;
 use App\Models\User;
 use App\Services\ResultFreezeService;
+use App\Services\SectionService;
 use Database\Seeders\Concerns\SeedsTermResults;
 use Illuminate\Database\Seeder;
 
@@ -47,6 +48,7 @@ class PastYearResultsSeeder extends Seeder
         }
         $terms = Term::where('academic_year_id', $year->id)->orderBy('sequence')->get();
         $fallbackTeacher = StaffProfile::where('staff_id_number', 'USR-0005')->value('id');
+        $registrar = User::where('email', 'registrar@yasis.edu')->firstOrFail();
 
         foreach (self::SECTIONS as $currentName => [$pastName, $levelCode]) {
             $now = Section::where('academic_year_id', $current->id)->where('name', $currentName)->first();
@@ -54,11 +56,16 @@ class PastYearResultsSeeder extends Seeder
             if (! $now || ! $level) {
                 continue;
             }
-            $section = Section::firstOrCreate(['academic_year_id' => $year->id, 'name' => $pastName], [
-                // No homeroom teacher: the teacher pages list a teacher's homeroom sections of every
-                // year, so last year's class would show beside this year's (noted in PR #49).
-                'department_id' => $now->department_id, 'grade_level_id' => $level->id, 'capacity' => $now->capacity,
-            ]);
+            // Through the Registrar's service (phase 11a), in the department this level's classes use
+            // this year. No homeroom teacher: the teacher pages list a teacher's homeroom sections of
+            // every year, so last year's class would show beside this year's (noted in PR #49; 11b).
+            $letter = substr($pastName, strrpos($pastName, '-') + 1);
+            $department = Section::where('academic_year_id', $current->id)->where('grade_level_id', $level->id)->value('department_id') ?? $now->department_id;
+            $section = Section::where('academic_year_id', $year->id)->where('grade_level_id', $level->id)->where('letter', $letter)->first()
+                ?? app(SectionService::class)->create([
+                    'academic_year_id' => $year->id, 'grade_level_id' => $level->id, 'letter' => $letter,
+                    'department_id' => $department, 'capacity' => $now->capacity,
+                ], $registrar);
             $section->load('gradeLevel.gradingScheme');
 
             $students = Enrollment::where('section_id', $now->id)->where('status', 'Active')->orderBy('student_id')->pluck('student_id');

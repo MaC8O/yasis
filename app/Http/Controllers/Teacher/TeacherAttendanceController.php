@@ -18,7 +18,7 @@ class TeacherAttendanceController extends Controller
 {
     protected function accessibleSections(\App\Models\StaffProfile $teacher)
     {
-        $taught = $teacher->teachingAssignments()->with('section')->get()->pluck('section');
+        $taught = $teacher->teachingAssignments()->current()->with('section')->get()->pluck('section');
         $homerooms = $teacher->homeroomSections;
 
         return $taught->concat($homerooms)->unique('id')->sortBy('name')->values();

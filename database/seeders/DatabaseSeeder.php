@@ -19,9 +19,10 @@ use App\Models\Section;
 use App\Models\StaffProfile;
 use App\Models\Student;
 use App\Models\Subject;
-use App\Models\TeachingAssignment;
 use App\Models\Term;
 use App\Models\User;
+use App\Services\SectionService;
+use App\Services\TeachingAssignmentService;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -252,18 +253,18 @@ class DatabaseSeeder extends Seeder
 
         // Sections for the active year, with the demo Teacher as homeroom for Grade 9-A.
         $teacherProfile = StaffProfile::where('staff_id_number', 'USR-0005')->first();
+        // Built through the Registrar's service (phase 11a): the name comes from the level and letter.
         $levelIds = GradeLevel::pluck('id', 'code');
+        $registrarUser = User::where('email', 'registrar@yasis.edu')->firstOrFail();
         $sectionDefs = [
-            ['name' => 'Grade 9-A', 'department_id' => $highSchool->id, 'grade_level_id' => $levelIds['9'], 'homeroom_teacher_id' => $teacherProfile->id],
-            ['name' => 'Grade 8-B', 'department_id' => $middleSchool->id, 'grade_level_id' => $levelIds['8'], 'homeroom_teacher_id' => null],
+            ['grade_level_id' => $levelIds['9'], 'letter' => 'A', 'department_id' => $highSchool->id, 'homeroom_teacher_id' => $teacherProfile->id],
+            ['grade_level_id' => $levelIds['8'], 'letter' => 'B', 'department_id' => $middleSchool->id, 'homeroom_teacher_id' => null],
         ];
         foreach ($sectionDefs as $def) {
-            Section::firstOrCreate(
-                ['academic_year_id' => $academicYear->id, 'name' => $def['name']],
-                array_merge(['academic_year_id' => $academicYear->id, 'capacity' => 35], $def)
-            );
+            Section::where('academic_year_id', $academicYear->id)->where('grade_level_id', $def['grade_level_id'])->where('letter', $def['letter'])->exists()
+                || app(SectionService::class)->create($def + ['academic_year_id' => $academicYear->id, 'capacity' => 35], $registrarUser);
         }
-        $grade9A = Section::where('name', 'Grade 9-A')->first();
+        $grade9A = Section::where('academic_year_id', $academicYear->id)->where('name', 'Grade 9-A')->first();
 
         Enrollment::firstOrCreate(
             ['student_id' => $childA->id, 'section_id' => $grade9A->id],
@@ -278,12 +279,8 @@ class DatabaseSeeder extends Seeder
         // the 2026_11_26_090300_seed_school_curriculum migration.
         $math9 = Subject::where('code', 'MATH')->firstOrFail();
 
-        // Match on the (section_id, subject_id) unique key only; teacher_id is an attribute so
-        // a re-seed updates rather than double-inserts.
-        TeachingAssignment::firstOrCreate(
-            ['section_id' => $grade9A->id, 'subject_id' => $math9->id],
-            ['teacher_id' => $teacherProfile->id],
-        );
+        // Through the service: Grade 9's curriculum only, one open teacher per class and subject.
+        app(TeachingAssignmentService::class)->assign($grade9A->id, $math9->id, $teacherProfile->id, $registrarUser);
 
         // Leave balances, current calendar year — the demo Teacher plus a couple of auxiliary staff.
         $annual = LeaveType::where('name', 'Annual')->first();
@@ -358,7 +355,7 @@ class DatabaseSeeder extends Seeder
 
         // English teaching assignment for Grade 9-A.
         $english9 = Subject::where('code', 'ENG')->firstOrFail();
-        TeachingAssignment::firstOrCreate(['section_id' => $grade9A->id, 'subject_id' => $english9->id], ['teacher_id' => $teacherProfile->id]);
+        app(TeachingAssignmentService::class)->assign($grade9A->id, $english9->id, $teacherProfile->id, $registrarUser);
 
         // Term 1's full gradebooks and attendance (Grade 9-A, 10-A and 12-A) come from Term1ResultsSeeder below.
 
@@ -385,7 +382,7 @@ class DatabaseSeeder extends Seeder
             ['reason' => 'Travel', 'status' => 'Cancelled']
         );
 
-        // Full K-12 ladder (Nursery → Grade 12), subject catalogue, homeroom
+        // Full K-12 ladder (KG1 → Grade 12), subject catalogue, homeroom
         // teachers, rosters, attendance history, and fee spread.
         $this->call(K12StructureSeeder::class);
 

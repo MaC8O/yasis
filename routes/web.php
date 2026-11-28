@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ClassesController;
 use App\Http\Controllers\Admin\AcademicCalendarController;
 use App\Http\Controllers\Admin\AcademicYearController;
 use App\Http\Controllers\Admin\AdminDashboardController;
@@ -9,7 +10,6 @@ use App\Http\Controllers\Admin\DataExportController;
 use App\Http\Controllers\Admin\GradeLevelController;
 use App\Http\Controllers\Admin\RetentionActionController;
 use App\Http\Controllers\Admin\SystemSettingsController;
-use App\Http\Controllers\Admin\TeacherAssignmentController as AdminTeacherAssignmentController;
 use App\Http\Controllers\Admin\UserImportController;
 use App\Http\Controllers\Admin\UserManagementController;
 use App\Http\Controllers\Registrar\AccountStatusController as RegistrarAccountStatusController;
@@ -206,9 +206,9 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::delete('/users/{user}/photo', [UserManagementController::class, 'deletePhoto'])->name('users.photo.delete');
     Route::delete('/users/{user}', [UserManagementController::class, 'destroy'])->name('users.destroy');
 
-    Route::get('/teacher-assignments', [AdminTeacherAssignmentController::class, 'index'])->name('teacher-assignments.index');
-    Route::post('/teacher-assignments/set', [AdminTeacherAssignmentController::class, 'setSubjectTeacher'])->name('teacher-assignments.set');
-    Route::put('/teacher-assignments/sections/{section}/homeroom', [AdminTeacherAssignmentController::class, 'setHomeroom'])->name('teacher-assignments.homeroom');
+    // Classes & Teachers, read-only: only the Registrar manages classes and assignments (phase 11a).
+    Route::get('/classes', [ClassesController::class, 'index'])->name('classes.index');
+    Route::redirect('/teacher-assignments', '/admin/classes')->name('teacher-assignments.index');
 
     Route::get('/academic-year', [AcademicYearController::class, 'index'])->name('academic-year.index');
     Route::post('/academic-year', [AcademicYearController::class, 'store'])->name('academic-year.store');
@@ -311,6 +311,7 @@ Route::middleware(['auth', 'role:registrar'])->prefix('registrar')->name('regist
 
     Route::get('/sections', [SectionController::class, 'index'])->name('sections.index');
     Route::post('/sections', [SectionController::class, 'store'])->name('sections.store');
+    Route::post('/sections/copy-previous-year', [SectionController::class, 'copyPreviousYear'])->name('sections.copy-previous-year');
     Route::get('/sections/{section}', [SectionController::class, 'show'])->name('sections.show');
     Route::put('/sections/{section}', [SectionController::class, 'update'])->name('sections.update');
     Route::delete('/sections/{section}', [SectionController::class, 'destroy'])->name('sections.destroy');
@@ -496,6 +497,7 @@ Route::middleware(['auth', 'role:principal'])->prefix('principal')->name('princi
 
     Route::get('/fees', [FeeVisibilityController::class, 'index'])->name('fees.index');
     Route::get('/fees/{student}', [FeeVisibilityController::class, 'show'])->name('fees.show');
+    Route::get('/classes', [ClassesController::class, 'index'])->name('classes.index');
     Route::get('/fee-schedule', [FeeScheduleController::class, 'index'])->name('fee-schedule.index');
 });
 
@@ -514,8 +516,7 @@ Route::middleware(['auth', 'role:vp_academic'])->prefix('vp_academic')->name('vp
     Route::get('/subjects', [SubjectCatalogController::class, 'index'])->name('subjects.index');
     Route::post('/subjects', [SubjectCatalogController::class, 'storeSubject'])->name('subjects.store');
     Route::delete('/subjects/{subject}', [SubjectCatalogController::class, 'destroySubject'])->name('subjects.destroy');
-    Route::post('/assignments', [SubjectCatalogController::class, 'storeAssignment'])->name('assignments.store');
-    Route::delete('/assignments/{teachingAssignment}', [SubjectCatalogController::class, 'destroyAssignment'])->name('assignments.destroy');
+    Route::get('/classes', [ClassesController::class, 'index'])->name('classes.index');
 
     // Same composer as the Principal's (shared controller and view); this group's role check
     // limits publishing here to the VP.

@@ -97,7 +97,7 @@ class LessonPlanAccess
             return collect();
         }
 
-        return TeachingAssignment::with(['section', 'subject'])
+        return TeachingAssignment::current()->with(['section', 'subject'])
             ->where('teacher_id', $user->id)
             ->whereHas('section', fn ($q) => $q->where('academic_year_id', $year->id)->whereNull('archived_at'))
             ->get()
@@ -109,7 +109,7 @@ class LessonPlanAccess
     {
         $year = $this->activeYear();
 
-        return $year !== null && TeachingAssignment::where('teacher_id', $user->id)
+        return $year !== null && TeachingAssignment::current()->where('teacher_id', $user->id)
             ->where('section_id', $sectionId)->where('subject_id', $subjectId)
             ->whereHas('section', fn ($q) => $q->where('academic_year_id', $year->id)->whereNull('archived_at'))
             ->exists();

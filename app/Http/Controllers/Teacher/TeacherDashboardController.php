@@ -19,7 +19,7 @@ class TeacherDashboardController extends Controller
     {
         $teacher = $request->user()->staffProfile;
 
-        $taught = $teacher->teachingAssignments()->with(['section', 'subject'])->get();
+        $taught = $teacher->teachingAssignments()->current()->with(['section', 'subject'])->get();
         $homerooms = $teacher->homeroomSections;
         $allSections = $taught->pluck('section')->concat($homerooms)->unique('id')->values();
 

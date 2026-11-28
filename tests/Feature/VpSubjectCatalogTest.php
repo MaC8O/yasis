@@ -17,7 +17,7 @@ class VpSubjectCatalogTest extends TestCase
 {
     use RefreshDatabase, SeedsCoreData;
 
-    public function test_vp_can_add_a_subject_and_assign_a_teacher(): void
+    public function test_vp_can_add_a_subject_but_not_assign_a_teacher(): void
     {
         $this->seedRoles();
         $department = $this->seedDepartment();
@@ -32,13 +32,12 @@ class VpSubjectCatalogTest extends TestCase
 
         $subject = Subject::where('code', 'SCI9')->firstOrFail();
 
+        // Assigning teachers is the Registrar's (phase 11a): the VP's assignment form is gone.
         $this->actingAs($vp->user)->post('/vp_academic/assignments', [
             'section_id' => $section->id, 'subject_id' => $subject->id, 'teacher_id' => $teacher->id,
-        ])->assertSessionHasNoErrors();
+        ])->assertNotFound();
 
-        $this->assertDatabaseHas('teaching_assignments', [
-            'section_id' => $section->id, 'subject_id' => $subject->id, 'teacher_id' => $teacher->id,
-        ]);
+        $this->assertDatabaseCount('teaching_assignments', 0);
     }
 
     public function test_a_subject_with_assignments_cannot_be_removed(): void

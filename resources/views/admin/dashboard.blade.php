@@ -51,7 +51,7 @@
         <x-card title="Administrative shortcuts">
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm font-semibold">
                 @foreach ([
-                    ['admin.teacher-assignments.index', 'Teacher Class Assignment', 'layers'],
+                    ['admin.classes.index', 'Classes & Teachers', 'layers'],
                     ['admin.academic-year.index', 'Academic Year', 'calendar'],
                     ['admin.calendar.index', 'Academic Calendar', 'calendar'],
                     ['admin.grading-schemes.index', 'Grading Schemes', 'scale'],

@@ -18,7 +18,9 @@ Source of truth: [YASIS_Academic_and_Fee_Rules.md](YASIS_Academic_and_Fee_Rules.
 | 9a. The school's answers: curriculum and results (KG-4 counting, SUPW words, Grade 10 and 11-12 tracks, Final column, dense ranking, Grade 10 G.P.A row, personality once a year, Statement of Marks) | Merged | `school-answers-results`, PR #53 |
 | 9b. The school's answers: the Grades 11-12 gradebook template and the attendance rules | Merged | `attendance-rules`, PR #54 |
 | 9c. Attendance follow-ups: flags against the whole period, frozen figures on the homeroom list, realistic seed attendance | Merged | `attendance-flags`, PR #55 |
-| 10. The school's fee documents: instalments with due months (FQ6), KG1 tuition (FQ5), the family fee card's notes, the Statement of Marks fees warning (FQ8) | PR open, awaiting review | `fee-documents`, PR #56 |
+| 10. The school's fee documents: instalments with due months (FQ6), KG1 tuition (FQ5), the family fee card's notes, the Statement of Marks fees warning (FQ8) | Merged | `fee-documents`, PR #56 |
+| 11a. Classes and teacher assignments: a class is a grade level and a letter, the Registrar manages classes and assignments (curriculum only, one teacher per class and subject, a teacher change ends one assignment and opens another), copy last year's classes, read-only Classes & Teachers for Admin, Principal and VP | PR open, awaiting review | `class-management`, PR #57 |
+| 11b. Teacher scope: one place decides a teacher's classes; saves refused outside current assignments; current-year lists (QA #4 and the phase 7 homeroom bug) | Not started (plan after 11a) | — |
 
 ## Phase 1: grade levels (merged)
 
@@ -866,7 +868,7 @@ Two follow-ups from 9b, before the fee PR (owner, 2026-11-28).
 - **Principal:** the same flags, and the two new rules read-only.
 - **Screenshots:** they timed out this time (Chrome's capture), so these were checked by reading the rendered pages and measuring the 390 px frame, not visually.
 
-## Phase 10: the school's fee documents (done, in review)
+## Phase 10: the school's fee documents (merged)
 
 From "The fee documents" in `YASIS_School_Answers.md`. FQ5, FQ6 and FQ8 stay open with the VP (below).
 
@@ -930,6 +932,73 @@ On a fresh seed all three roll back (8a's flags back exactly) and reapply cleanl
 - Screenshots worked this time.
 
 **Deploy (staging), when asked:** `php artisan migrate` (3 migrations) and an asset build.
+
+## Phase 11a: classes and teacher assignments (done, in review)
+
+The owner's request: classes on the teacher assignment page looked fixed (as seeded). Classes and assignments should be fully manageable and follow the K-12 structure.
+
+**What existed before (from PR #26 and phase 1):**
+- The Registrar could already create, edit, archive, restore and delete (guarded) classes, place students, and set every subject's teacher on a class page.
+- The "fixed" feeling came from three places:
+  - The Admin's "Teacher Class Assignment" page: no create, edit or remove. Its subject list was keyed by department, but every subject is school-wide since phase 2, so every class showed no subjects.
+  - The seed: a hard-coded name list, Nursery with no grade level, "Kindergarten 1/2" with no letter, written without the services or audit.
+  - The VP's "Subjects & Teaching" page could also add and remove assignments, for any subject in any class.
+
+**Owner's decisions (A-H):**
+- A. The name is the grade level's name and the letter: "Kindergarten 1-A", "Grade 10-A". "KG1" would be a grade level rename.
+- B. Only the Registrar manages. Admin, Principal and VP read Classes & Teachers.
+- C. Nursery is dropped from the seed (Pre KG is open with the school).
+- D. The department stays a field on the class, pre-filled.
+- E. No co-teaching until the school asks.
+- F. A teacher change takes effect today; no back-dating.
+- G. The migration renames nothing.
+- H. Homeroom changes stay in place. A confirmed report card prints the teacher who confirmed it (built here: it printed the homeroom teacher of today before).
+
+**Built:**
+- **Classes (Registrar), per school year:**
+  - Create: school year, grade level, letter, department (pre-filled from the level's other classes), homeroom teacher and capacity. The name is built from the level and letter, never typed.
+  - One grade level and letter per year, archived classes included (the message says to restore that one). A unique index backs it.
+  - Edit: letter, department, homeroom and capacity, with the name rebuilt. The grade level changes only while no student has ever been enrolled.
+  - Delete only when nothing depends on the class: enrolments, assignments (current or ended), gradebook items, attendance, SUPW words, lesson plans, frozen results, Statements of Marks, report confirmations or promotion batches. Otherwise the refusal lists them and offers Archive. Assignments no longer cascade away with a deleted class.
+  - Archive is refused while students are actively enrolled.
+  - "Copy classes from <last year>": same level, letter, department and capacity, with no homeroom, students or teachers. Skips archived classes, classes with no level or letter, and ones that already exist, and lists them. All or nothing, one audit row per class.
+  - A class from before grade levels (Nursery) can still be edited without a level. Giving it a level needs a letter. A class whose old name gave no letter keeps its name until one is set.
+- **Teacher assignments (Registrar):**
+  - `starts_on` / `ended_on`. One open assignment per class and subject, enforced by a unique index over a generated `open_key`.
+  - Only the class's grade level curriculum can be assigned (FormRequest, bulk request and service). The Add form lists the class's curriculum, with subjects that already have a teacher disabled.
+  - A class and subject's first teacher starts with the school year.
+  - A change of teacher ends the current assignment today and opens one for the new teacher from today. Before the year starts, it just changes the teacher.
+  - Remove deletes the assignment when nothing was entered during it; otherwise it ends it today and keeps it ("kept because": grades the teacher entered, SUPW words they recorded, their lesson plans, gradebook items created while it ran).
+  - Every existing reader (teacher pages, gradebook notices, lesson plans, student pages, HR panel) reads open assignments only. Ending an assignment removes the old teacher's access, as reassigning did before. Read-only access to past work comes in 11b.
+- **Pages:**
+  - The Registrar's Teacher Assignment page: by class (every curriculum subject with its teacher, unassigned ones highlighted, out-of-curriculum ones flagged, ended ones listed) and by teacher (homeroom classes and class · subject, ended ones greyed). It has a year picker, the assign form and change/remove.
+  - The class page shows when each teacher started and what they entered, "End" instead of "Remove" when work exists, and an "Ended assignments" list.
+  - Read-only **Classes & Teachers** (`<role>/classes`) for Admin, Principal and VP, with the same overview and no controls.
+  - The Admin's override page and routes are removed (`/admin/teacher-assignments` redirects). The VP's add/remove assignment form and routes are removed; Subjects & Teaching links to Classes & Teachers.
+- **Seed:** every class and assignment goes through the services, audited as the demo Registrar: KG1-A, KG2-A, Grade 1-A to 12-A, Grade 8-B, and last year's Grade 8-A (now Middle School, as this year's) and 11-A. Nursery is gone. The other demo students keep their IDs and names. Fresh seed about 1 min 43 s.
+
+**Migrations (2):**
+1. `2027_01_05_090000_add_letter_to_sections`: `letter`, filled where the name already is "<level name>-<letter>", and unique (year, level, letter). Rollback gives the year key its own index back first (MySQL let it use the new unique).
+2. `2027_01_05_090100_add_dates_to_teaching_assignments`:
+   - `starts_on` (backfilled to the year's first term start), `ended_on` and the generated `open_key`.
+   - Unique (class, subject, open_key) replaces unique (class, subject).
+   - The class and teacher keys change from cascade to restrict.
+   - Rollback is refused once any assignment has ended.
+
+On the fresh seed both rolled back exactly (columns, unique pair and cascades restored) and reapplied (17 of 17 letters filled). The refusal was checked with an ended row.
+
+**Tests:**
+- `RegistrarClassManagementTest` (rewritten, 23):
+  - classes: built names, other years, duplicates (archived too), edits, the level change rule, each delete blocker, archive, copy and its skips
+  - assignments: curriculum only (form, bulk, service), one teacher, change of teacher, a change before the year starts, delete vs end (grades, gradebook items, SUPW words, lesson plans), bulk all-or-nothing, teacher pages reading open assignments only
+  - pages: by class and by teacher, Admin, Principal and VP read-only with every write refused, other roles refused, the rollback refusal
+- `ReportCardTest`: a confirmed card keeps the confirming teacher after a homeroom change.
+- `GradeLevelTest`, `SectionPlacementTest` and `VpSubjectCatalogTest` updated. `AdminTeacherAssignmentTest` removed with the Admin override.
+- Not a unit test: the seed's classes (a full seed takes about 100 s). Checked on the fresh seed instead.
+
+**Not checked in the browser:** the owner checks the pages.
+
+**Deploy (staging), when asked:** `php artisan migrate` (2 migrations) and an asset build. Staging gets a fresh seed at the next reset anyway.
 
 ## Defaults applied so far
 

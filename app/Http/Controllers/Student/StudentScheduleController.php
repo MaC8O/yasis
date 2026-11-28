@@ -13,7 +13,7 @@ class StudentScheduleController extends Controller
         $student = $request->user()->student;
         abort_unless($student, 403);
 
-        $assignments = TeachingAssignment::whereIn('section_id', $student->enrollments()->pluck('section_id'))
+        $assignments = TeachingAssignment::current()->whereIn('section_id', $student->enrollments()->pluck('section_id'))
             ->with(['subject', 'section', 'teacher.user'])->get();
 
         return view('student.schedule.index', ['student' => $student, 'assignments' => $assignments]);

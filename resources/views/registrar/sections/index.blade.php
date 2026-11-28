@@ -4,15 +4,18 @@
         'name' => $s->name,
         'department_id' => $s->department_id,
         'grade_level_id' => $s->grade_level_id,
+        'letter' => $s->letter ?? '',
+        'enrolled' => $s->enrollments->isNotEmpty(),
         'homeroom_teacher_id' => $s->homeroom_teacher_id,
         'capacity' => $s->capacity,
         'action' => route('registrar.sections.update', $s),
     ]]);
     // Re-open the drawer with the submitted values after a validation error.
     $reopen = old('_form');
+    $levelNames = $gradeLevels->pluck('name', 'id');
 @endphp
-<x-app-layout title="Class Sections" subtitle="Create, edit and archive sections, assign homeroom and subject teachers, and place students — Registrar-owned." badge="Registrar" role="registrar">
-    <div x-data="sectionDrawer(@js($sectionData), @js($reopen), @js(old()))" @keydown.escape.window="close()" class="space-y-6">
+<x-app-layout title="Class Sections" subtitle="Classes per school year: a grade level and a letter (Grade 10-A). Create, edit and archive them, assign homeroom and subject teachers, and place students — Registrar-owned." badge="Registrar" role="registrar">
+    <div x-data="sectionDrawer(@js($sectionData), @js($reopen), @js(old()), @js($levelNames), @js($departmentsByLevel))" @keydown.escape.window="close()" class="space-y-6">
 
         @if (session('archiveOffer') && ($offer = \App\Models\Section::find(session('archiveOffer'))) && ! $offer->isArchived())
             <div class="flex flex-col sm:flex-row sm:items-center gap-3 rounded-xl border border-warning-line bg-warning-soft px-4 py-3 text-sm text-warning">
@@ -62,8 +65,18 @@
             </form>
             <div class="mt-4 flex flex-wrap gap-3">
                 <button type="button" @click="openCreate()" class="bg-brand text-white font-semibold rounded-lg px-5 py-2.5 text-sm min-h-[44px] hover:bg-brand-dark transition-colors">+ New section</button>
-                <a href="{{ route('registrar.teaching-assignments.index') }}" class="inline-flex items-center border border-neutral-200 font-semibold rounded-lg px-5 py-2.5 text-sm min-h-[44px] hover:bg-neutral-50">All teaching assignments</a>
+                <a href="{{ route('registrar.teaching-assignments.index', ['academic_year' => $yearId]) }}" class="inline-flex items-center border border-neutral-200 font-semibold rounded-lg px-5 py-2.5 text-sm min-h-[44px] hover:bg-neutral-50">All teaching assignments</a>
+                @if ($previousYear)
+                    <form method="POST" action="{{ route('registrar.sections.copy-previous-year') }}" data-copy-classes
+                          data-confirm="Create this year's classes from {{ $previousYear->year_label }}'s? Each gets the same grade level, letter, department and capacity, with no students, homeroom teacher or subject teachers. Classes that already exist are skipped."
+                          onsubmit="return confirm(this.dataset.confirm);">
+                        @csrf
+                        <input type="hidden" name="academic_year_id" value="{{ $yearId }}">
+                        <button type="submit" class="inline-flex items-center border border-neutral-200 font-semibold rounded-lg px-5 py-2.5 text-sm min-h-[44px] hover:bg-neutral-50">Copy classes from {{ $previousYear->year_label }}</button>
+                    </form>
+                @endif
             </div>
+            @error('copy')<p class="mt-2 text-sm text-danger">{{ $message }}</p>@enderror
         </x-card>
 
         @php $unclassified = $sections->whereNull('grade_level_id'); @endphp
@@ -218,9 +231,30 @@
                     <input type="hidden" name="_form" :value="mode === 'edit' ? 'edit:' + form.id : 'create'">
 
                     <div>
-                        <label for="d-name" class="block text-sm font-semibold mb-1">Section name</label>
-                        <input id="d-name" type="text" name="name" x-model="form.name" required maxlength="255" placeholder="Grade 9-A"
+                        <label for="d-level" class="block text-sm font-semibold mb-1">Grade level</label>
+                        <select id="d-level" name="grade_level_id" x-model="form.grade_level_id" @change="levelChosen()" required
+                                :disabled="mode === 'edit' && form.enrolled && form.had_level"
+                                class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                            <option value="" x-text="mode === 'edit' && !form.had_level ? 'Not set' : 'Choose…'"></option>
+                            @foreach ($gradeLevels as $level)
+                                <option value="{{ $level->id }}">{{ $level->name }}</option>
+                            @endforeach
+                        </select>
+                        <template x-if="mode === 'edit' && form.enrolled && form.had_level">
+                            <input type="hidden" name="grade_level_id" :value="form.grade_level_id">
+                        </template>
+                        <p class="mt-1 text-xs text-neutral-400" x-text="mode === 'edit' && form.enrolled && form.had_level
+                            ? 'Students are enrolled, so the grade level can\'t change: curriculum, grading and fees follow it.'
+                            : 'Grading, subjects, report cards and fees follow the grade level.'"></p>
+                    </div>
+                    <div>
+                        <label for="d-letter" class="block text-sm font-semibold mb-1">Letter</label>
+                        <input id="d-letter" type="text" name="letter" x-model="form.letter" required maxlength="10" placeholder="A" autocapitalize="characters"
+                               @input="form.letter = form.letter.toUpperCase().replace(/[^A-Z0-9]/g, '')"
                                class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                        <p class="mt-1 text-xs text-neutral-500" data-name-preview>Class name: <span class="font-semibold" x-text="preview()"></span></p>
+                        @error('letter')<p class="mt-1 text-xs text-danger">{{ $message }}</p>@enderror
+                        @error('grade_level_id')<p class="mt-1 text-xs text-danger">{{ $message }}</p>@enderror
                     </div>
                     <div>
                         <label for="d-dept" class="block text-sm font-semibold mb-1">Department</label>
@@ -230,16 +264,7 @@
                                 <option value="{{ $department->id }}">{{ $department->name }}</option>
                             @endforeach
                         </select>
-                    </div>
-                    <div>
-                        <label for="d-level" class="block text-sm font-semibold mb-1">Grade level</label>
-                        <select id="d-level" name="grade_level_id" x-model="form.grade_level_id" :required="mode === 'create' || form.had_level" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
-                            <option value="" x-text="mode === 'edit' && !form.had_level ? 'Not set' : 'Choose…'"></option>
-                            @foreach ($gradeLevels as $level)
-                                <option value="{{ $level->id }}">{{ $level->name }}</option>
-                            @endforeach
-                        </select>
-                        <p class="mt-1 text-xs text-neutral-400">Grading, subjects, report cards and fees follow the grade level, not the department.</p>
+                        <p class="mt-1 text-xs text-neutral-400">Filled in from the level's other classes; change it if needed.</p>
                     </div>
                     <div x-show="mode === 'create'">
                         <label for="d-year" class="block text-sm font-semibold mb-1">Academic year</label>
@@ -276,15 +301,15 @@
     </div>
 
     <script>
-        function sectionDrawer(sections, reopen, old) {
-            const blank = { id: null, name: '', department_id: '', grade_level_id: '', had_level: false, academic_year_id: '{{ $activeYear?->id }}', homeroom_teacher_id: '', capacity: 35 };
+        function sectionDrawer(sections, reopen, old, levelNames, departmentsByLevel) {
+            const blank = { id: null, name: '', letter: '', enrolled: false, department_id: '', grade_level_id: '', had_level: false, academic_year_id: '{{ $yearId ?? $activeYear?->id }}', homeroom_teacher_id: '', capacity: 35 };
             return {
                 open: false, mode: 'create', action: '{{ route('registrar.sections.store') }}', form: { ...blank },
                 init() {
                     if (!reopen) return;
                     if (reopen === 'create') { this.openCreate(); }
                     else if (reopen.startsWith('edit:') && sections[reopen.slice(5)]) { this.openEdit(reopen.slice(5)); }
-                    for (const k of ['name', 'department_id', 'grade_level_id', 'academic_year_id', 'homeroom_teacher_id', 'capacity']) {
+                    for (const k of ['letter', 'department_id', 'grade_level_id', 'academic_year_id', 'homeroom_teacher_id', 'capacity']) {
                         if (old[k] !== undefined && old[k] !== null) this.form[k] = String(old[k]);
                     }
                 },
@@ -296,7 +321,18 @@
                     this.open = true; this.focus();
                 },
                 close() { this.open = false; },
-                focus() { this.$nextTick(() => document.getElementById('d-name')?.focus()); },
+                focus() { this.$nextTick(() => document.getElementById(this.mode === 'create' ? 'd-level' : 'd-letter')?.focus()); },
+                // The name is built from the level and letter (SectionService), never typed.
+                preview() {
+                    const level = levelNames[this.form.grade_level_id];
+                    return level && this.form.letter ? level + '-' + this.form.letter : (this.form.name || '—');
+                },
+                // A new class's department starts as the one this level's classes use.
+                levelChosen() {
+                    if (this.mode === 'create' && departmentsByLevel[this.form.grade_level_id]) {
+                        this.form.department_id = String(departmentsByLevel[this.form.grade_level_id]);
+                    }
+                },
                 homeroomNote() {
                     const opt = document.querySelector(`#d-home option[value="${this.form.homeroom_teacher_id}"]`);
                     if (!opt || !opt.dataset.homeroom) return '';

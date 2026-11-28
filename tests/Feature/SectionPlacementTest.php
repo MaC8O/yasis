@@ -129,20 +129,18 @@ class SectionPlacementTest extends TestCase
         $this->assertNull($section->fresh()->homeroom_teacher_id);
     }
 
-    public function test_section_name_must_be_unique_per_year_and_department(): void
+    public function test_a_grade_level_and_letter_are_unique_per_year(): void
     {
         $this->seedRoles();
         $department = $this->seedDepartment();
         $term = $this->seedAcademicCalendar();
         $registrar = $this->makeStaff('registrar', 'Registrar');
-        Section::create(['academic_year_id' => $term->academic_year_id, 'department_id' => $department->id, 'name' => 'Grade 9-A', 'capacity' => 35]);
+        $level = \App\Models\GradeLevel::where('code', '9')->value('id');
+        Section::create(['academic_year_id' => $term->academic_year_id, 'department_id' => $department->id, 'grade_level_id' => $level, 'letter' => 'A', 'name' => 'Grade 9-A', 'capacity' => 35]);
 
         $this->actingAs($registrar->user)->post('/registrar/sections', [
-            'name' => 'Grade 9-A',
-            'department_id' => $department->id,
-            'grade_level_id' => \App\Models\GradeLevel::where('code', '9')->value('id'),
-            'capacity' => 35,
-        ])->assertSessionHasErrors('name');
+            'letter' => 'A', 'department_id' => $department->id, 'grade_level_id' => $level, 'capacity' => 35,
+        ])->assertSessionHasErrors('letter');
 
         $this->assertSame(1, Section::where('name', 'Grade 9-A')->count());
     }

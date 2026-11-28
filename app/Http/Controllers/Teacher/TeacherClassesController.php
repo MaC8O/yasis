@@ -11,7 +11,7 @@ class TeacherClassesController extends Controller
     {
         $teacher = $request->user()->staffProfile;
 
-        $taught = $teacher->teachingAssignments()->with(['section.department', 'subject'])->get();
+        $taught = $teacher->teachingAssignments()->current()->with(['section.department', 'subject'])->get();
         $homerooms = $teacher->homeroomSections()->with('department')->get();
 
         $rows = $taught->map(fn ($assignment) => [
