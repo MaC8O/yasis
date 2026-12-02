@@ -20,6 +20,7 @@ use App\Http\Controllers\Registrar\CalendarController as RegistrarCalendarContro
 use App\Http\Controllers\Auth\SetPasswordController;
 use App\Http\Controllers\Hr\HrDashboardController;
 use App\Http\Controllers\Hr\HrLeaveManagementController;
+use App\Http\Controllers\Hr\LeaveBalanceController;
 use App\Http\Controllers\Hr\HrStaffAttendanceController;
 use App\Http\Controllers\Guardian\GuardianAbsenceNoticeController;
 use App\Http\Controllers\Guardian\GuardianAttendanceController;
@@ -46,6 +47,7 @@ use App\Http\Controllers\CurriculumController;
 use App\Http\Controllers\GradingSchemeController;
 use App\Http\Controllers\FeeScheduleController;
 use App\Http\Controllers\GradebookTemplateController;
+use App\Http\Controllers\LeaveSettingsController;
 use App\Http\Controllers\ReportCardController;
 use App\Http\Controllers\ResultsReviewController;
 use App\Http\Controllers\ReportRulesController;
@@ -163,6 +165,12 @@ Route::middleware(['auth', 'role:vp_academic|principal|admin|registrar|teacher']
 // plan and file on every request, and LessonPlanService checks again.
 // Report cards (§7.1): homeroom teachers for their own classes (ratings, confirmation), the Registrar,
 // VP and Principal for every class. The attendance check (§8) is for the VP and Principal.
+// Phase 10c: leave defaults, the leave year and the low-balance number: HR and the Admin.
+Route::middleware(['auth', 'role:hr_office|admin'])->group(function () {
+    Route::get('/leave-settings', [LeaveSettingsController::class, 'edit'])->name('leave-settings.edit');
+    Route::put('/leave-settings', [LeaveSettingsController::class, 'update'])->name('leave-settings.update');
+});
+
 // Phase 10b: the Registrar reviews each class's term results (the VP and the Principal see the same,
 // read-only), and the top three of each class.
 Route::middleware(['auth', 'role:registrar|vp_academic|principal'])->group(function () {
@@ -472,6 +480,11 @@ Route::middleware(['auth', 'role:hr_office'])->prefix('hr_office')->name('hr_off
     Route::post('/attendance', [HrStaffAttendanceController::class, 'store'])->name('attendance.store');
 
     Route::get('/leave', [HrLeaveManagementController::class, 'index'])->name('leave.index');
+    // Phase 10c: every staff member's leave balances, CSV, adjusting one allocation, reminding by hand.
+    Route::get('/leave/balances', [LeaveBalanceController::class, 'index'])->name('leave.balances');
+    Route::get('/leave/balances.csv', [LeaveBalanceController::class, 'csv'])->name('leave.balances.csv');
+    Route::post('/leave/balances/adjust', [LeaveBalanceController::class, 'adjust'])->name('leave.balances.adjust');
+    Route::post('/leave/balances/remind', [LeaveBalanceController::class, 'remind'])->name('leave.balances.remind');
     Route::post('/leave/on-behalf', [HrLeaveManagementController::class, 'submitOnBehalf'])->name('leave.submit-on-behalf');
     Route::post('/leave/{leaveRequest}/approve', [HrLeaveManagementController::class, 'approve'])->name('leave.approve');
     Route::post('/leave/{leaveRequest}/reject', [HrLeaveManagementController::class, 'reject'])->name('leave.reject');

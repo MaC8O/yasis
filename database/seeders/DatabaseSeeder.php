@@ -88,9 +88,10 @@ class DatabaseSeeder extends Seeder
             );
         }
 
+        // Phase 10c: default yearly entitlements (the figures the seed always used), flagged L18 until the school answers.
         $leaveTypes = [
-            ['name' => 'Annual', 'is_paid' => true],
-            ['name' => 'Sick', 'is_paid' => true],
+            ['name' => 'Annual', 'is_paid' => true, 'default_days' => 12, 'pending_question' => 'L18'],
+            ['name' => 'Sick', 'is_paid' => true, 'default_days' => 10, 'pending_question' => 'L18'],
             ['name' => 'Unpaid', 'is_paid' => false],
         ];
         foreach ($leaveTypes as $type) {

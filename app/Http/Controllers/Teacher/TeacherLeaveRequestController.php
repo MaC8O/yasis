@@ -7,26 +7,27 @@ use App\Models\LeaveBalance;
 use App\Models\LeaveRequest;
 use App\Models\LeaveType;
 use App\Services\AuditService;
+use App\Services\LeaveEntitlementService;
+use App\Support\LeaveYear;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
+/**
+ * A teacher's own leave. Balances are kept per leave year (phase 10c: LeaveYear, calendar by
+ * default); a request counts in the leave year of its start date, even across the year end.
+ */
 class TeacherLeaveRequestController extends Controller
 {
+    public function __construct(private LeaveEntitlementService $entitlements) {}
+
     public function index(Request $request)
     {
         $teacher = $request->user()->staffProfile;
-        $year = now()->year;
+        $year = LeaveYear::current();
 
         $leaveTypes = LeaveType::all();
-        $balances = $leaveTypes->mapWithKeys(function ($type) use ($teacher, $year) {
-            $balance = LeaveBalance::firstOrCreate(
-                ['staff_id' => $teacher->id, 'leave_type_id' => $type->id, 'year' => $year],
-                ['allocated' => 0, 'pending' => 0, 'used' => 0]
-            );
-
-            return [$type->id => $balance];
-        });
+        $balances = $leaveTypes->mapWithKeys(fn ($type) => [$type->id => $this->entitlements->balance($teacher->id, $type, $year)]);
 
         return view('teacher.leave.index', [
             'leaveTypes' => $leaveTypes,
@@ -53,11 +54,8 @@ class TeacherLeaveRequestController extends Controller
         $leaveType = LeaveType::findOrFail($data['leave_type_id']);
         $days = $this->days($data['from_date'], $data['to_date']);
 
-        if ($leaveType->name !== 'Unpaid') {
-            $balance = LeaveBalance::firstOrCreate(
-                ['staff_id' => $teacher->id, 'leave_type_id' => $leaveType->id, 'year' => now()->year],
-                ['allocated' => 0, 'pending' => 0, 'used' => 0]
-            );
+        if ($leaveType->keepsBalance()) {
+            $balance = $this->entitlements->balance($teacher->id, $leaveType, LeaveYear::of($data['from_date']));
 
             if ($balance->allocated - $balance->used - $balance->pending < $days) {
                 throw ValidationException::withMessages(['from_date' => "Insufficient {$leaveType->name} balance for {$days} day(s)."]);
@@ -95,15 +93,18 @@ class TeacherLeaveRequestController extends Controller
 
         $newDays = $this->days($data['from_date'], $data['to_date']);
 
-        if ($leaveRequest->leaveType->name !== 'Unpaid') {
-            $balance = LeaveBalance::where('staff_id', $teacher->id)
-                ->where('leave_type_id', $leaveRequest->leave_type_id)->where('year', now()->year)->first();
-
-            $delta = $newDays - $leaveRequest->days;
-            if ($delta > 0 && $balance && ($balance->allocated - $balance->used - $balance->pending) < $delta) {
+        if ($leaveRequest->leaveType->keepsBalance()) {
+            $oldYear = LeaveYear::of($leaveRequest->from_date);
+            $newYear = LeaveYear::of($data['from_date']);
+            $old = $this->entitlements->balance($teacher->id, $leaveRequest->leaveType, $oldYear);
+            $new = $newYear === $oldYear ? $old : $this->entitlements->balance($teacher->id, $leaveRequest->leaveType, $newYear);
+            // The days asked for now, in the new start date's year, beside what this request already holds there.
+            $already = $newYear === $oldYear ? $leaveRequest->days : 0;
+            if ($newDays > $already && ($new->allocated - $new->used - $new->pending) < $newDays - $already) {
                 throw ValidationException::withMessages(['from_date' => 'Insufficient balance for the extended range.']);
             }
-            $balance?->increment('pending', $delta);
+            $old->decrement('pending', $leaveRequest->days);
+            $new->refresh()->increment('pending', $newDays);
         }
 
         $leaveRequest->update(array_merge($data, ['days' => $newDays]));
@@ -117,9 +118,9 @@ class TeacherLeaveRequestController extends Controller
         $teacher = $request->user()->staffProfile;
         abort_unless($leaveRequest->staff_id === $teacher->id && $leaveRequest->status === 'Pending', 403);
 
-        if ($leaveRequest->leaveType->name !== 'Unpaid') {
+        if ($leaveRequest->leaveType->keepsBalance()) {
             LeaveBalance::where('staff_id', $teacher->id)
-                ->where('leave_type_id', $leaveRequest->leave_type_id)->where('year', now()->year)
+                ->where('leave_type_id', $leaveRequest->leave_type_id)->where('year', LeaveYear::of($leaveRequest->from_date))
                 ->decrement('pending', $leaveRequest->days);
         }
 

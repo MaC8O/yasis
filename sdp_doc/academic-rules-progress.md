@@ -22,7 +22,8 @@ Source of truth: [YASIS_Academic_and_Fee_Rules.md](YASIS_Academic_and_Fee_Rules.
 | 11a. Classes and teacher assignments: a class is a grade level and a letter, the Registrar manages classes and assignments (curriculum only, one teacher per class and subject, a teacher change ends one assignment and opens another), copy last year's classes, read-only Classes & Teachers for Admin, Principal and VP | Merged | `class-management`, PR #57 |
 | 11b. Teacher scope: one place decides a teacher's classes (TeacherScope); every teacher save refused outside this year's assignments and homeroom classes (QA #4, announcements); current-year lists (the phase 7 homeroom bug); read-only gradebook after a teacher change; last year's unconfirmed cards shown to the Principal | Merged | `teacher-scope`, PR #58 |
 | 10a. Clearer fee views: families get Charged, Paid / credited and a running Balance from the lines they see (Fees page and PDF); the Treasurer gets Debit, Credit and Sun's Balance on the ledger lines and a read-only Changes tab per account | Merged | `fee-views`, PR #60 |
-| 10b. Registrar review and top three: a "Registrar reviewed" step per class and term between the lock and the release (audited, stops counting after a relock or re-freeze); the release warns about classes not reviewed, or is refused (`registrar_review`, L9); a Top three page per class (dense ties, L10; provisional while open) | PR open, awaiting review | `registrar-review`, PR #61 |
+| 10b. Registrar review and top three: a "Registrar reviewed" step per class and term between the lock and the release (audited, stops counting after a relock or re-freeze); the release warns about classes not reviewed, or is refused (`registrar_review`, L9); a Top three page per class (dense ties, L10; provisional while open) | Merged | `registrar-review`, PR #61 |
+| 10c. Leave entitlements and reminders: default yearly entitlement per type and the leave year (L18), HR adjusts one allocation with a reason, an all-staff Leave Balances page with CSV, a low-balance notice on approval (once, in-app; none for staff without a login, L19) and reminders by hand | PR open, awaiting review | `leave-balances`, PR #62 |
 
 ## Phase 1: grade levels (merged)
 
@@ -1112,7 +1113,7 @@ The school asked for clearer fee views. Both are built from data already kept; n
 
 **Open for the school:** L16, the school's own fee statement format.
 
-## Phase 10b: Registrar review and top three (done, in review)
+## Phase 10b: Registrar review and top three (merged)
 
 The school wants the Registrar to check teachers' grading and the top three in each class before results go out, and the VP to see the same.
 
@@ -1153,6 +1154,45 @@ On a fresh seed it rolled back (columns and the rule row removed) and reapplied.
 **Deploy (staging), when asked:** one migration and an asset build.
 
 **Open for the school:** L9 (block or warn), L10 (ties in the top three).
+
+## Phase 10c: leave entitlements and reminders (done, in review)
+
+The school wants HR to see each staff member's leave taken and remaining, and to remind staff. Balances existed (`leave_balances`: allocated, pending, used), but entitlements were only set by the seeder, there was no all-staff report and nothing sent reminders.
+
+**Owner's decisions (2026-12-03):**
+1. A request counts in the leave year of its **start date**. A request that crosses the year end (for example 28 December to 3 January) counts entirely in its start year. (Before 10c every balance lookup used the current calendar year, so a December request approved in January took "pending" off one year and "used" from the next.)
+2. The Admin and HR edit the leave settings (defaults, leave year, low-balance number); only HR adjusts one staff member's allocation.
+3. No cron job: reminders are sent when a request is approved, or by hand.
+
+**Built:**
+- **`LeaveYear`** (calendar by default; `school` = from the first day of a school year's first term until the next one's, stored as its start year; a date before any school year uses its calendar year). It replaces the hard-coded `now()->year` in the HR and teacher leave pages, the teacher dashboard and the staff record. The HR dashboard's approved/rejected counts still count requests by calendar year.
+- **`LeaveEntitlementService`:**
+  - a balance row starts from its type's default (`leave_types.default_days`) wherever one is first needed (it started at 0 before); a new staff member (`UserProvisioningService::provisionStaff`) gets the defaults for the current leave year;
+  - HR adjusts one allocation for a year with a required reason, never below used + pending (audited: from, to, reason);
+  - the low-balance notice (`LeaveBalanceNotice`): when an approval leaves the low-balance number of days or fewer (default 2), once per staff member, type and year (`leave_balances.low_balance_notified_at`, cleared when an adjustment lifts it back above). In-app; e-mailed too only when a real mailer is set (not `log` or `array`). Nothing for staff without a login (L19);
+  - reminders by hand from the page: in-app only, audited, refused for staff without a login.
+- **Leave Balances page** (`/hr_office/leave/balances`, HR): every Active, On Leave or Probation staff member, teaching and non-teaching, with allocated, taken, pending and remaining per type; "Low balance" and "No login" marks; filters by leave year, department, type and low balance only; CSV export (audited); Adjust and Remind per row; one card per staff member on phones. A year with no row yet shows the type's default in grey (nothing is written).
+- **Leave Settings page** (`/leave-settings`, HR and Admin): each type's default (with "Waiting on the school (L18)" and a "the school confirmed this" box), the leave year (L18), and the low-balance number. Audited (from → to).
+- **Seed:** Annual 12 and Sick 10 days as defaults, flagged L18 (the figures the seed always used).
+
+**Design defaults (not questions for the school):**
+- "Low balance" is 2 days or fewer, and is a setting.
+- Changing a default doesn't change balances already recorded.
+- Unpaid leave keeps no balance, as before.
+
+**Migration:** `2027_01_15_090000_add_leave_entitlements`: `leave_types.default_days` and `pending_question` (existing Annual and Sick get 12 and 10, flagged L18), `leave_balances.low_balance_notified_at`. Existing balances and requests untouched. The settings `leave_year` and `leave_low_balance_days` have defaults in code. On a fresh seed it rolled back and reapplied.
+
+**Tests:**
+- `LeaveEntitlementsTest` (10): defaults for a new staff member and for a new year's first request; an adjustment with its audit entry, and refused without a reason or below used + pending; the page's figures, filters, low-balance view and CSV; the notice once at the threshold, not again, and again after a raise (e-mailed when mail is configured); nothing for staff without a login, who are marked; the hand reminder (in-app, audited, seen by the teacher); a request across the year end counted in its start year; the school leave year; HR and the Admin edit the settings (audited, L18 cleared when confirmed) but the Admin can't adjust or open the balances page; teachers, guardians and students refused.
+- `LeaveBalanceTest`: balances created in the request's own leave year (it failed when run in the last days of December).
+
+The full suite passes (632).
+
+**Browser check (2026-12-03):** headless Playwright on `yasis_check` (fresh seed): HR at 1280px and 390px (the page, filters, CSV, an adjustment, a 10-day approval, settings, a hand reminder) and the teacher seeing both notices at both widths: 12 of 12 passed. Screenshots and the CSV in `D:\SDP\isms-local\checks\10c\`.
+
+**Deploy (staging), when asked:** one migration and an asset build.
+
+**Open for the school:** L18 (entitlements and the leave year), L19 (logins for non-teaching staff).
 
 ## Defaults applied so far
 

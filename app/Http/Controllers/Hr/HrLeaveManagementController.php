@@ -10,7 +10,9 @@ use App\Models\LeaveType;
 use App\Models\StaffAttendance;
 use App\Models\StaffProfile;
 use App\Services\AuditService;
+use App\Services\LeaveEntitlementService;
 use App\Services\NotificationService;
+use App\Support\LeaveYear;
 use Carbon\Carbon;
 use Carbon\CarbonPeriod;
 use Illuminate\Http\Request;
@@ -30,7 +32,7 @@ class HrLeaveManagementController extends Controller
                 'Approved' => LeaveRequest::where('status', 'Approved')->count(),
                 'Rejected' => LeaveRequest::where('status', 'Rejected')->count(),
             ],
-            'balances' => LeaveBalance::where('year', now()->year)->with(['staff.user', 'leaveType'])->get()->groupBy('staff_id'),
+            'balances' => LeaveBalance::where('year', LeaveYear::current())->with(['staff.user', 'leaveType'])->get()->groupBy('staff_id'),
             'staffList' => StaffProfile::with('user')->whereIn('status', ['Active', 'On Leave', 'Probation'])->get(),
             'leaveTypes' => LeaveType::all(),
         ]);
@@ -41,7 +43,7 @@ class HrLeaveManagementController extends Controller
         return Carbon::parse($from)->diffInDays(Carbon::parse($to)) + 1;
     }
 
-    public function submitOnBehalf(Request $request, AuditService $audit)
+    public function submitOnBehalf(Request $request, AuditService $audit, LeaveEntitlementService $entitlements)
     {
         $data = $request->validate([
             'staff_id' => ['required', 'exists:staff_profiles,id'],
@@ -55,11 +57,9 @@ class HrLeaveManagementController extends Controller
         $leaveType = LeaveType::findOrFail($data['leave_type_id']);
         $days = $this->days($data['from_date'], $data['to_date']);
 
-        if ($leaveType->name !== 'Unpaid') {
-            $balance = LeaveBalance::firstOrCreate(
-                ['staff_id' => $data['staff_id'], 'leave_type_id' => $leaveType->id, 'year' => now()->year],
-                ['allocated' => 0, 'pending' => 0, 'used' => 0]
-            );
+        if ($leaveType->keepsBalance()) {
+            // Phase 10c: the leave year of the start date, starting from the type's default.
+            $balance = $entitlements->balance((int) $data['staff_id'], $leaveType, LeaveYear::of($data['from_date']));
 
             if ($balance->allocated - $balance->used - $balance->pending < $days) {
                 throw ValidationException::withMessages(['from_date' => "Insufficient {$leaveType->name} balance for {$days} day(s)."]);
@@ -83,15 +83,17 @@ class HrLeaveManagementController extends Controller
         return back()->with('status', 'Leave request entered on behalf of staff.');
     }
 
-    public function approve(Request $request, LeaveRequest $leaveRequest, AuditService $audit, NotificationService $notifier)
+    public function approve(Request $request, LeaveRequest $leaveRequest, AuditService $audit, NotificationService $notifier, LeaveEntitlementService $entitlements)
     {
         abort_unless($leaveRequest->status === 'Pending', 403);
 
         $hr = $request->user()->staffProfile;
 
-        if ($leaveRequest->leaveType->name !== 'Unpaid') {
-            $balanceQuery = LeaveBalance::where('staff_id', $leaveRequest->staff_id)
-                ->where('leave_type_id', $leaveRequest->leave_type_id)->where('year', now()->year);
+        // Phase 10c: the leave year of the request's start date (even across the year end).
+        $balance = null;
+        if ($leaveRequest->leaveType->keepsBalance()) {
+            $balance = $entitlements->balance($leaveRequest->staff_id, $leaveRequest->leaveType, LeaveYear::of($leaveRequest->from_date));
+            $balanceQuery = LeaveBalance::whereKey($balance->id);
             $balanceQuery->decrement('pending', $leaveRequest->days);
             $balanceQuery->increment('used', $leaveRequest->days);
         }
@@ -109,6 +111,10 @@ class HrLeaveManagementController extends Controller
 
         $leaveRequest->load(['staff.user', 'leaveType', 'decidedBy.user']);
         $notifier->sendEmail($leaveRequest->staff->user->email, new LeaveDecisionMail($leaveRequest));
+        // Phase 10c: one reminder when this approval leaves the low-balance number of days or fewer.
+        if ($balance) {
+            $entitlements->afterApproval($balance);
+        }
 
         return back()->with('status', 'Leave request approved.');
     }
@@ -119,9 +125,9 @@ class HrLeaveManagementController extends Controller
 
         $hr = $request->user()->staffProfile;
 
-        if ($leaveRequest->leaveType->name !== 'Unpaid') {
+        if ($leaveRequest->leaveType->keepsBalance()) {
             LeaveBalance::where('staff_id', $leaveRequest->staff_id)
-                ->where('leave_type_id', $leaveRequest->leave_type_id)->where('year', now()->year)
+                ->where('leave_type_id', $leaveRequest->leave_type_id)->where('year', LeaveYear::of($leaveRequest->from_date))
                 ->decrement('pending', $leaveRequest->days);
         }
 

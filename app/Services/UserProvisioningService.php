@@ -164,7 +164,7 @@ class UserProvisioningService
      * login (role_type falls back to "Staff").
      *
      * @param  array<string, mixed>  $attributes  User columns (name, email, ...).
-     * @param  array<string, mixed>  $profile     StaffProfile columns (staff_id_number, job_title, department_id, joined_date, phone). Defaults status to "Active".
+     * @param  array<string, mixed>  $profile  StaffProfile columns (staff_id_number, job_title, department_id, joined_date, phone). Defaults status to "Active".
      */
     public function provisionStaff(
         array $attributes,
@@ -183,6 +183,8 @@ class UserProvisioningService
                 'id' => $user->id,
                 'role_type' => $this->staffRoleType($role),
             ]));
+            // Phase 10c: a new staff member starts with each leave type's default entitlement.
+            app(LeaveEntitlementService::class)->applyDefaults($user->id);
 
             return $user;
         });

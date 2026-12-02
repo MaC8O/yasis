@@ -26,7 +26,7 @@ class LeaveBalanceTest extends TestCase
         $hr = $this->makeStaff('hr_office', 'HR_Office', 'hr@test.local');
         $annual = LeaveType::where('name', 'Annual')->firstOrFail();
 
-        LeaveBalance::create(['staff_id' => $teacher->id, 'leave_type_id' => $annual->id, 'year' => now()->year, 'allocated' => 10, 'pending' => 0, 'used' => 0]);
+        LeaveBalance::create(['staff_id' => $teacher->id, 'leave_type_id' => $annual->id, 'year' => \App\Support\LeaveYear::of(today()->addDays(5)), 'allocated' => 10, 'pending' => 0, 'used' => 0]);
 
         $this->actingAs($teacher->user)->post('/teacher/leave', [
             'leave_type_id' => $annual->id,
@@ -66,7 +66,7 @@ class LeaveBalanceTest extends TestCase
         $hr = $this->makeStaff('hr_office', 'HR_Office', 'hr@test.local');
         $annual = LeaveType::where('name', 'Annual')->firstOrFail();
 
-        LeaveBalance::create(['staff_id' => $teacher->id, 'leave_type_id' => $annual->id, 'year' => now()->year, 'allocated' => 10, 'pending' => 0, 'used' => 0]);
+        LeaveBalance::create(['staff_id' => $teacher->id, 'leave_type_id' => $annual->id, 'year' => \App\Support\LeaveYear::of(today()->addDays(5)), 'allocated' => 10, 'pending' => 0, 'used' => 0]);
 
         $this->actingAs($teacher->user)->post('/teacher/leave', [
             'leave_type_id' => $annual->id,
@@ -92,7 +92,7 @@ class LeaveBalanceTest extends TestCase
         $teacher = $this->makeStaff('teacher', 'Teacher', 'teacher@test.local');
         $annual = LeaveType::where('name', 'Annual')->firstOrFail();
 
-        LeaveBalance::create(['staff_id' => $teacher->id, 'leave_type_id' => $annual->id, 'year' => now()->year, 'allocated' => 2, 'pending' => 0, 'used' => 0]);
+        LeaveBalance::create(['staff_id' => $teacher->id, 'leave_type_id' => $annual->id, 'year' => \App\Support\LeaveYear::of(today()->addDays(5)), 'allocated' => 2, 'pending' => 0, 'used' => 0]);
 
         $this->actingAs($teacher->user)->post('/teacher/leave', [
             'leave_type_id' => $annual->id,
