@@ -2,6 +2,8 @@
 <x-app-layout :title="'Account '.$account->code" :subtitle="$account->name_as_printed.($fy ? ' · '.LedgerFormat::year($fy) : '')" badge="Treasurer" role="treasurer">
     <a href="{{ route('treasurer.ledger.accounts', ['year' => $fy]) }}" class="inline-flex items-center min-h-[44px] text-sm font-semibold text-brand hover:underline">← Ledger Accounts</a>
 
+    @include('treasurer.ledger.partials.account-tabs', ['account' => $account, 'active' => 'lines', 'fy' => $fy])
+
     <div class="grid gap-6 lg:grid-cols-[1fr_1.2fr]">
         <x-card title="Student">
             @if ($account->is_control)
@@ -79,9 +81,13 @@
         @if ($lines->isEmpty())
             <p class="text-sm text-neutral-400">No lines this year.</p>
         @else
+            <div class="hidden sm:grid sm:grid-cols-[7rem_1fr_7rem_7rem_8rem] gap-2 pb-2 border-b border-neutral-200 text-xs font-semibold uppercase tracking-wide text-neutral-500" data-line-columns>
+                <span>Month</span><span>Memo</span><span class="text-right">Debit</span><span class="text-right">Credit</span><span class="text-right">Balance</span>
+            </div>
             <div class="divide-y divide-neutral-100" data-lines>
                 @foreach ($lines as $line)
-                    <div class="py-3 grid gap-2 sm:grid-cols-[7rem_1fr_9rem] sm:items-start text-sm {{ $line->missing_from_latest ? 'opacity-70' : '' }}" data-line="{{ $line->id }}">
+                    @php $debit = (float) $line->amount > 0; @endphp
+                    <div class="py-3 grid gap-2 sm:grid-cols-[7rem_1fr_7rem_7rem_8rem] sm:items-start text-sm {{ $line->missing_from_latest ? 'opacity-70' : '' }}" data-line="{{ $line->id }}">
                         <div>
                             <span class="font-semibold">{{ $line->period_month->format('M Y') }}</span>
                             <span class="block text-xs {{ $line->date_suspect ? 'text-warning font-semibold' : 'text-neutral-500' }}">typed {{ $line->txn_date?->format('d/m/Y') ?? '—' }}{{ $line->date_suspect ? ' (suspect)' : '' }}</span>
@@ -108,9 +114,15 @@
                                 </form>
                             </div>
                         </div>
-                        <div class="sm:text-right tabular-nums">
-                            <span class="font-semibold">{{ LedgerFormat::money($line->amount) }}</span>
-                            <span class="block text-xs text-neutral-500">balance {{ LedgerFormat::money($line->running_balance) }}</span>
+                        {{-- Sun's columns: Debit, Credit and Sun's own running balance. Treasurer only; families get their own balance. --}}
+                        <div class="flex justify-between sm:block sm:text-right tabular-nums" data-debit>
+                            <span class="sm:hidden text-xs text-neutral-500">Debit</span>{{ $debit ? number_format((float) $line->amount, 2) : '' }}
+                        </div>
+                        <div class="flex justify-between sm:block sm:text-right tabular-nums" data-credit>
+                            <span class="sm:hidden text-xs text-neutral-500">Credit</span>{{ (float) $line->amount < 0 ? number_format(abs((float) $line->amount), 2) : '' }}
+                        </div>
+                        <div class="flex justify-between sm:block sm:text-right tabular-nums font-semibold" data-sun-balance>
+                            <span class="sm:hidden text-xs font-normal text-neutral-500">Balance</span>{{ LedgerFormat::money($line->running_balance) }}
                         </div>
                     </div>
                 @endforeach

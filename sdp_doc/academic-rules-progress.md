@@ -21,6 +21,7 @@ Source of truth: [YASIS_Academic_and_Fee_Rules.md](YASIS_Academic_and_Fee_Rules.
 | 10. The school's fee documents: instalments with due months (FQ6), KG1 tuition (FQ5), the family fee card's notes, the Statement of Marks fees warning (FQ8) | Merged | `fee-documents`, PR #56 |
 | 11a. Classes and teacher assignments: a class is a grade level and a letter, the Registrar manages classes and assignments (curriculum only, one teacher per class and subject, a teacher change ends one assignment and opens another), copy last year's classes, read-only Classes & Teachers for Admin, Principal and VP | Merged | `class-management`, PR #57 |
 | 11b. Teacher scope: one place decides a teacher's classes (TeacherScope); every teacher save refused outside this year's assignments and homeroom classes (QA #4, announcements); current-year lists (the phase 7 homeroom bug); read-only gradebook after a teacher change; last year's unconfirmed cards shown to the Principal | Merged | `teacher-scope`, PR #58 |
+| 10a. Clearer fee views: families get Charged, Paid / credited and a running Balance from the lines they see (Fees page and PDF); the Treasurer gets Debit, Credit and Sun's Balance on the ledger lines and a read-only Changes tab per account | PR open, awaiting review | `fee-views`, PR #60 |
 
 ## Phase 1: grade levels (merged)
 
@@ -1053,6 +1054,63 @@ The full suite passes (593).
 
 **Deploy (staging), when asked:** an asset build; no migrations.
 
+## Phase 10a: clearer fee views (done, in review)
+
+The school asked for clearer fee views. Both are built from data already kept; nothing about amounts can be edited (Sun stays the source).
+
+**Owner's decisions (2026-12-02):**
+1. The family credit column is "Paid / credited", not "Paid": allowances and scholarships appear there.
+2. The running balance is worked out from the lines the family sees, never from Sun's running balance (it jumps where a hidden line is left out).
+3. The memos and printed names kept in `sun_ledger_versions.previous` are cleared on erasure, like the rest of the ledger text.
+4. The statement layout may change when the school sends its own format (L16): one class builds the rows and both templates only print them.
+
+**Built:**
+- **Families (guardian and student Fees pages, statement PDF):**
+  - `FamilyStatementRows` turns a published statement into rows: month, description, Charged, Paid / credited, Balance.
+  - The balance starts at the opening balance and adds each row in Sun's order (month, then the order the lines came in).
+  - Lines hidden by hand are one "Adjustments" row (their total), where the first of them falls. Hidden lines that cancel out leave no row.
+  - The last balance equals the ledger's closing balance; the summary totals are the columns' totals, so opening + charged − credited = closing.
+  - Owing / Settled / In credit at the bottom. A table from tablet width up, one card per line on phones. Already-published statements need no rebuild (rows are worked out when shown).
+  - Leadership's read-only view with "show hidden lines" on: the same balance, hidden lines listed one by one, marked.
+- **Treasurer, account page:**
+  - The ledger lines have Debit, Credit and Balance (Sun's running balance) columns.
+  - A Lines / Changes tab pair. **Changes** (`SunAccountHistory`, read-only, newest first, each with who and when):
+    - imports: lines added, lines changed with old → new values (from `sun_ledger_versions`), lines missing from the file, balance changes;
+    - reverts: lines removed and lines put back;
+    - category and visibility changed by hand, "not an ISMS student";
+    - links, ended links, unlinks (voided);
+    - possible reused codes flagged and resolved;
+    - publishing and unpublishing of imports that cover the account.
+  - Opening the tab is logged as "Viewed student financial record", like the account page.
+- **Erasure:** `RetentionService` also clears the memos and printed names in `sun_ledger_versions.previous`; amounts stay.
+
+**Design defaults (not questions for the school):**
+- The "Adjustments" row sits at the month of the first hidden line.
+- Family rows show the month only, not Sun's typed date (published statements hold months).
+- Only the Treasurer sees the Changes tab (not the Admin or leadership).
+- Re-applying the category *rules* isn't in the per-account change log: it doesn't record which lines it changed. Changes by hand are.
+- A change made by an import that was later reverted shows the values before that import only: the revert put them back, and the import's own new values aren't kept. Lines an import added keep their values.
+
+**Migrations:** none.
+
+**Tests:**
+- `SunFeeViewsTest` (8):
+  - the family running balance adds up for every fixture account (hidden lines in the middle, first, last, two apart, all hidden, none, cancelling out; openings owing, in credit and zero), with and without the hidden lines listed;
+  - the same for the demo seeder's accounts;
+  - families see Charged, Paid / credited and their own balance on the Fees page, the student's page and the PDF, never Sun's running balance or a link to the ledger;
+  - the Treasurer's lines show Debit, Credit and Sun's balance;
+  - the Changes tab shows every kind of change with who and when, newest first; unlink and "not an ISMS student";
+  - only the Treasurer opens it (Admin, Principal, VP, Registrar, Teacher, HR, guardian and student get 403);
+  - no amount or memo can be changed through the line route.
+- `SunLedgerImportTest`: erasure also clears the values kept in `sun_ledger_versions` (fails without the fix).
+- `SunFamilyStatementsTest`: the Adjustments amount is now under Paid / credited.
+
+**Not checked in the browser:** the owner checks the pages; the steps are in PR #60.
+
+**Deploy (staging), when asked:** an asset build; no migrations.
+
+**Open for the school:** L16, the school's own fee statement format.
+
 ## Defaults applied so far
 
 | Rule | Default | Question (rules file) | Where it lives |
@@ -1128,7 +1186,7 @@ The school's answers are in [YASIS_School_Answers.md](YASIS_School_Answers.md). 
 - FQ8. Should ISMS hold back report cards when fees are owing, or only warn the Registrar? (Default warn: `report_rules.outstanding_fees_check`, flagged FQ8.)
 - FQ9. Can a student's account code be given to a new student after they leave? (8b-2 handles either answer.)
 
-**Not sent yet:** Q19, Q20, Q21. **Still open:** Q2 (never asked) and Q10.
+**Sent on 2 December (the follow-up letter, see below):** Q19 (replaced by L6), Q20 (L7), Q21 (L8), and FQ1-FQ9 (L1-L4, L11-L15). **Still open:** Q2 (never asked) and Q10.
 
 ### Question numbers: letter to the school vs rules file
 The letter sent to the school left out Q2 (Nursery), so from Q2 onwards each letter number is one less than the rules file's number. **The rules file's numbers are the ones used in the code, the data (`pending_question`) and this file.**
@@ -1157,6 +1215,31 @@ The letter sent to the school left out Q2 (Nursery), so from Q2 onwards each let
 | — (not sent yet) | Q20 (added 2026-11-26) |
 | — (not sent yet) | Q21 (added 2026-11-27) |
 | T1 to T11 | T1 to T11 (same numbers) |
+
+### Follow-up letter of 2 December (L1 to L19)
+The follow-up letter sent to the school on 2 December numbers its questions L1 to L19. The FQ flags in the code and data stay as they are; this table matches an answer either way.
+
+| Letter | In the code, data and this file | Question |
+|---|---|---|
+| L1 | FQ1 | Excused absences |
+| L2 | FQ2 | Subject attendance |
+| L3 | FQ3 | SUPW Incomplete and promotion |
+| L4 | FQ4 | Grade 10 Computer |
+| L5 | — (new) | What the MYUM Grade 10 result contains |
+| L6 | — (new; replaces Q19) | DHSC eligibility rule, and what the Grade 10 card's Final column shows |
+| L7 | Q20 | Position for students who fail |
+| L8 | Q21 | PE on the Grade 5-9 statement |
+| L9 | — (new, for 10b) | Whether the Registrar's check blocks release or only warns |
+| L10 | — (new, for 10b) | Ties in the top three |
+| L11 | FQ5 | KG1 tuition |
+| L12 | FQ6 | Instalment amounts |
+| L13 | FQ7 | Families seeing discounts |
+| L14 | FQ8 | Report cards and owing fees |
+| L15 | FQ9 | Account code reuse |
+| L16 | — (new, for 10a) | The school's fee statement format |
+| L17 | — (new) | Salary sheet |
+| L18 | — (new, for 10c) | Leave entitlements and leave year |
+| L19 | — (new) | Logins for non-teaching staff |
 
 ## Notes for the next session
 - **PR #38 (refusal logging) was merged after 11b** (main 7a03f6b, 2026-11-29), though it was opened before phase 1. Checked against phases 1-11b: no clash, full suite green. Refusals thrown with `new ActionRefused(...)` log nothing; `ActionRefused::unexpected('key', ...)` (actions no page offers) logs one WARNING with the user ID and the key only.

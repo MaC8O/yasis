@@ -91,7 +91,7 @@ class SunFamilyStatementsTest extends TestCase
         $page = $this->guardianFees($guardian, $this->saw);
         $page->assertSee('Providing 20% edu allow on tuition fee for Dec 2020')  // T4: allowances shown
             ->assertSee('Payment monthly fee for Dec 2020')
-            ->assertSee('data-adjustments', false)->assertSee('3,000.00 Cr')
+            ->assertSee('data-adjustments', false)->assertSee('3,000.00') // Adjustments, under Paid / credited
             ->assertSee('22,000.00')->assertSee('Owing')
             ->assertDontSee('Internal correction')->assertDontSee('hidden from families');
 

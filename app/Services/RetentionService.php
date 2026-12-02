@@ -15,6 +15,7 @@ use App\Models\SunAccountBalance;
 use App\Models\SunAccountLink;
 use App\Models\SunAccountReview;
 use App\Models\SunLedgerLine;
+use App\Models\SunLedgerVersion;
 use App\Models\User;
 use App\Services\Sun\SunFamilyStatements;
 use Illuminate\Support\Facades\DB;
@@ -100,8 +101,32 @@ class RetentionService
         SunAccountReview::whereIn('sun_account_id', $accountIds)->update(['previous_name' => $erased, 'printed_name' => $erased]);
         SunAccountLink::whereIn('sun_account_id', $accountIds)->update(['accepted_name' => $erased]);
         app(SunFamilyStatements::class)->scrub($accountIds);
+        $this->scrubLedgerVersions($accountIds, $erased);
 
         return SunLedgerLine::whereIn('sun_account_id', $accountIds)->update(['memo' => '']);
+    }
+
+    /**
+     * The values each import replaced (sun_ledger_versions.previous, shown on the Treasurer's
+     * Changes tab) hold the same memos and printed names: clear them too. Amounts stay.
+     */
+    protected function scrubLedgerVersions($accountIds, string $erased): void
+    {
+        $lineIds = SunLedgerLine::whereIn('sun_account_id', $accountIds)->pluck('id');
+        $balanceIds = SunAccountBalance::whereIn('sun_account_id', $accountIds)->pluck('id');
+        $versions = SunLedgerVersion::whereNotNull('previous')
+            ->where(fn ($q) => $q->where(fn ($w) => $w->where('record_type', 'line')->whereIn('record_id', $lineIds))
+                ->orWhere(fn ($w) => $w->where('record_type', 'balance')->whereIn('record_id', $balanceIds)))
+            ->get();
+        foreach ($versions as $version) {
+            $previous = $version->previous;
+            if ($version->record_type === 'line') {
+                $previous['memo'] = '';
+            } else {
+                $previous['account_name_as_printed'] = $erased;
+            }
+            $version->update(['previous' => $previous]);
+        }
     }
 
     /**
