@@ -21,7 +21,7 @@ Source of truth: [YASIS_Academic_and_Fee_Rules.md](YASIS_Academic_and_Fee_Rules.
 | 10. The school's fee documents: instalments with due months (FQ6), KG1 tuition (FQ5), the family fee card's notes, the Statement of Marks fees warning (FQ8) | Merged | `fee-documents`, PR #56 |
 | 11a. Classes and teacher assignments: a class is a grade level and a letter, the Registrar manages classes and assignments (curriculum only, one teacher per class and subject, a teacher change ends one assignment and opens another), copy last year's classes, read-only Classes & Teachers for Admin, Principal and VP | Merged | `class-management`, PR #57 |
 | 11b. Teacher scope: one place decides a teacher's classes (TeacherScope); every teacher save refused outside this year's assignments and homeroom classes (QA #4, announcements); current-year lists (the phase 7 homeroom bug); read-only gradebook after a teacher change; last year's unconfirmed cards shown to the Principal | Merged | `teacher-scope`, PR #58 |
-| 10a. Clearer fee views: families get Charged, Paid / credited and a running Balance from the lines they see (Fees page and PDF); the Treasurer gets Debit, Credit and Sun's Balance on the ledger lines and a read-only Changes tab per account | PR open, awaiting review | `fee-views` |
+| 10a. Clearer fee views: families get Charged, Paid / credited and a running Balance from the lines they see (Fees page and PDF); the Treasurer gets Debit, Credit and Sun's Balance on the ledger lines and a read-only Changes tab per account | PR open, awaiting review | `fee-views`, PR #60 |
 
 ## Phase 1: grade levels (merged)
 
@@ -1105,7 +1105,7 @@ The school asked for clearer fee views. Both are built from data already kept; n
 - `SunLedgerImportTest`: erasure also clears the values kept in `sun_ledger_versions` (fails without the fix).
 - `SunFamilyStatementsTest`: the Adjustments amount is now under Paid / credited.
 
-**Not checked in the browser:** the owner checks the pages; the steps are in the PR.
+**Not checked in the browser:** the owner checks the pages; the steps are in PR #60.
 
 **Deploy (staging), when asked:** an asset build; no migrations.
 
