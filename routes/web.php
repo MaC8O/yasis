@@ -47,6 +47,7 @@ use App\Http\Controllers\GradingSchemeController;
 use App\Http\Controllers\FeeScheduleController;
 use App\Http\Controllers\GradebookTemplateController;
 use App\Http\Controllers\ReportCardController;
+use App\Http\Controllers\ResultsReviewController;
 use App\Http\Controllers\ReportRulesController;
 use App\Http\Controllers\Registrar\DocumentRequestController;
 use App\Http\Controllers\Registrar\TrackController;
@@ -162,6 +163,15 @@ Route::middleware(['auth', 'role:vp_academic|principal|admin|registrar|teacher']
 // plan and file on every request, and LessonPlanService checks again.
 // Report cards (§7.1): homeroom teachers for their own classes (ratings, confirmation), the Registrar,
 // VP and Principal for every class. The attendance check (§8) is for the VP and Principal.
+// Phase 10b: the Registrar reviews each class's term results (the VP and the Principal see the same,
+// read-only), and the top three of each class.
+Route::middleware(['auth', 'role:registrar|vp_academic|principal'])->group(function () {
+    Route::get('/results-review', [ResultsReviewController::class, 'index'])->name('results-review.index');
+    Route::post('/results-review/{section}/{term}', [ResultsReviewController::class, 'store'])->middleware('role:registrar')->name('results-review.store');
+    Route::post('/results-review/{section}/{term}/withdraw', [ResultsReviewController::class, 'withdraw'])->middleware('role:registrar')->name('results-review.withdraw');
+    Route::get('/results/top-three', [ResultsReviewController::class, 'topThree'])->name('top-three.index');
+});
+
 Route::middleware(['auth', 'role:teacher|registrar|vp_academic|principal'])->prefix('report-cards')->name('report-cards.')->group(function () {
     Route::get('/', [ReportCardController::class, 'index'])->name('index');
     Route::get('/attendance', [ReportCardController::class, 'attendance'])->middleware('role:vp_academic|principal')->name('attendance');

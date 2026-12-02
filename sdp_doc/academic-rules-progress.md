@@ -21,7 +21,8 @@ Source of truth: [YASIS_Academic_and_Fee_Rules.md](YASIS_Academic_and_Fee_Rules.
 | 10. The school's fee documents: instalments with due months (FQ6), KG1 tuition (FQ5), the family fee card's notes, the Statement of Marks fees warning (FQ8) | Merged | `fee-documents`, PR #56 |
 | 11a. Classes and teacher assignments: a class is a grade level and a letter, the Registrar manages classes and assignments (curriculum only, one teacher per class and subject, a teacher change ends one assignment and opens another), copy last year's classes, read-only Classes & Teachers for Admin, Principal and VP | Merged | `class-management`, PR #57 |
 | 11b. Teacher scope: one place decides a teacher's classes (TeacherScope); every teacher save refused outside this year's assignments and homeroom classes (QA #4, announcements); current-year lists (the phase 7 homeroom bug); read-only gradebook after a teacher change; last year's unconfirmed cards shown to the Principal | Merged | `teacher-scope`, PR #58 |
-| 10a. Clearer fee views: families get Charged, Paid / credited and a running Balance from the lines they see (Fees page and PDF); the Treasurer gets Debit, Credit and Sun's Balance on the ledger lines and a read-only Changes tab per account | PR open, awaiting review | `fee-views`, PR #60 |
+| 10a. Clearer fee views: families get Charged, Paid / credited and a running Balance from the lines they see (Fees page and PDF); the Treasurer gets Debit, Credit and Sun's Balance on the ledger lines and a read-only Changes tab per account | Merged | `fee-views`, PR #60 |
+| 10b. Registrar review and top three: a "Registrar reviewed" step per class and term between the lock and the release (audited, stops counting after a relock or re-freeze); the release warns about classes not reviewed, or is refused (`registrar_review`, L9); a Top three page per class (dense ties, L10; provisional while open) | PR open, awaiting review | `registrar-review`, PR #61 |
 
 ## Phase 1: grade levels (merged)
 
@@ -1054,7 +1055,7 @@ The full suite passes (593).
 
 **Deploy (staging), when asked:** an asset build; no migrations.
 
-## Phase 10a: clearer fee views (done, in review)
+## Phase 10a: clearer fee views (merged)
 
 The school asked for clearer fee views. Both are built from data already kept; nothing about amounts can be edited (Sun stays the source).
 
@@ -1105,11 +1106,53 @@ The school asked for clearer fee views. Both are built from data already kept; n
 - `SunLedgerImportTest`: erasure also clears the values kept in `sun_ledger_versions` (fails without the fix).
 - `SunFamilyStatementsTest`: the Adjustments amount is now under Paid / credited.
 
-**Not checked in the browser:** the owner checks the pages; the steps are in PR #60.
+**Browser check (2026-12-02, before merging):** headless Playwright on the owner's local database: guardian, student and Treasurer pages at 1280px and 390px, the PDFs and the guardian's 403 all passed (11 of 11); screenshots in `D:\SDP\isms-local\checks\10a\`. Merged as #60 (main 41da29c).
 
 **Deploy (staging), when asked:** an asset build; no migrations.
 
 **Open for the school:** L16, the school's own fee statement format.
+
+## Phase 10b: Registrar review and top three (done, in review)
+
+The school wants the Registrar to check teachers' grading and the top three in each class before results go out, and the VP to see the same.
+
+**Owner's decisions (2026-12-02):**
+1. A review covers the marks the Registrar actually saw: it stops counting after the Principal unlocks and relocks the term, or the class is re-frozen after a grade change.
+2. Releasing with classes not reviewed warns by default; `require` refuses the release (L9).
+3. Ties in the top three: dense positions, every tied student shown (L10).
+4. No change to how positions are calculated.
+
+**Built:**
+- **Review** (`RegistrarReviewService`): a `report_acknowledgements` row, role `registrar`, the class and term, no student, with who, when, an optional note and the freeze reviewed; audited ("Reviewed class results"). Only once the term is locked. The Registrar can withdraw it until the term is released (audited). A review still counts only while its freeze is active and none of the class's rows in it were superseded after it.
+- **Results Review page** (`/results-review`): one class and term; students against each subject's mark (fails in red, SUPW's word), the result, a point total's average, and the position. Frozen figures once locked, otherwise live and marked provisional. The Registrar marks it reviewed (with a note); the VP and the Principal see the same, read-only. Phones: one card per student. Opens on the first class with positions.
+- **Release** (Principal, Setup & Controls): once today's term is locked, the classes not reviewed are listed (with why a review stopped counting) and linked to the review page. Releasing warns with the list (`registrar_review` = warn) or is refused with nothing changed (`require`).
+- **Top Three** (`/results/top-three`): per class, places 1 to 3 for a term or the year, from `ResultService::sectionTerm()` / `sectionYear()` (stored positions once frozen, live otherwise, marked "Provisional"). Tied students share a place and all are shown. A point total (Grade 10) shows its average too, since Grade 10 is ranked by the printed average. Registrar, VP, and the Principal (read-only).
+- **Navigation:** Results Review and Top Three for the Registrar, the VP and the Principal.
+
+**Design defaults (not questions for the school):**
+- A review can be recorded after the release too (with `warn`), but not withdrawn then.
+- The Setup & Controls list shows only once today's term is locked; the release warning lists every class without a current review.
+
+**Migration:** `2027_01_10_090000_add_registrar_review` (after the latest, 2027_01_05; the repo's prefixes run ahead of today's date):
+- `report_acknowledgements.note` (500) and `result_freeze_id` (nullable FK): existing rows untouched;
+- report rule `registrar_review` = `warn`, flagged L9.
+On a fresh seed it rolled back (columns and the rule row removed) and reapplied.
+
+**Tests:**
+- `RegistrarReviewTest` (6):
+  - reviewed and audited with the note, refused before the lock and twice; VP and Principal read-only;
+  - a relock or a re-freeze makes it stale; withdrawal;
+  - only the Registrar reviews; teachers, guardians and students get 403 on both pages;
+  - the release warns about classes not reviewed;
+  - with `require` the release is refused, nothing changes, and it goes through once reviewed;
+  - Top three: a tie at 1st (dense), a frozen term, an open term provisional, the year, read-only for the VP and Principal.
+- `ReportCardTest` and `StatementOfMarksTest`: the Admin's report rules form now includes `registrar_review`.
+
+**Browser check (2026-12-02):** headless Playwright on `yasis_check` (fresh seed): Registrar, VP and Principal at 1280px and 390px, the review recorded, read-only views, Top three final and provisional, and Setup & Controls after locking today's term: 18 of 18 passed. Screenshots in `D:\SDP\isms-local\checks\10b\`.
+
+**Deploy (staging), when asked:** one migration and an asset build.
+
+**Open for the school:** L9 (block or warn), L10 (ties in the top three).
 
 ## Defaults applied so far
 

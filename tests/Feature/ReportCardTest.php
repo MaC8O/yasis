@@ -385,7 +385,7 @@ class ReportCardTest extends TestCase
     {
         $admin = $this->makeStaff('admin', 'Admin', 'admin@test.local');
         $values = ['min_attendance_pct' => '85', 'excused_absences' => 'leave_out', 'personality_shown' => 'latest_term', 'lates_per_absence' => '3', 'attendance_check_period' => 'year', 'max_subject_absence_pct' => '10', 'subject_attendance_source' => 'daily', 'flag_basis' => 'whole_period', 'school_week' => 'mon_fri', 'outstanding_fees_check' => 'warn',
-            'examination_centre' => 'YANGON ADVENTIST SEMINARY INTERNATIONAL SCHOOL', 'supw_incomplete_blocks_promotion' => 'no'];
+            'examination_centre' => 'YANGON ADVENTIST SEMINARY INTERNATIONAL SCHOOL', 'supw_incomplete_blocks_promotion' => 'no', 'registrar_review' => 'warn'];
 
         $this->actingAs($admin->user)->put('/admin/report-rules', ['values' => $values, 'confirmed' => ['min_attendance_pct']])->assertSessionHas('status');
         $this->assertSame(85, ReportRule::minAttendancePct());
