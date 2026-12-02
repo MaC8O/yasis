@@ -83,6 +83,24 @@
                         </ul>
                     </div>
                 @endif
+                @if ($unreviewedSections)
+                    <div class="-mt-1 rounded-xl border border-warning-line bg-warning-soft p-3 text-sm text-warning" data-unreviewed-sections>
+                        <p class="font-semibold">Not reviewed by the Registrar yet: {{ count($unreviewedSections) }} {{ Str::plural('class', count($unreviewedSections)) }}</p>
+                        <p class="mt-0.5 text-xs">
+                            @if ($reviewRequired)
+                                Releasing is refused until every class is reviewed (report rule "registrar review": require).
+                            @else
+                                You can still release; you'll be told which classes weren't reviewed.
+                            @endif
+                            <a href="{{ route('top-three.index') }}" class="font-semibold underline">Top three</a>
+                        </p>
+                        <ul class="mt-2 max-h-40 overflow-y-auto list-disc pl-5 text-xs">
+                            @foreach ($unreviewedSections as $row)
+                                <li><a href="{{ route('results-review.index', ['section' => $row['section_id'], 'term' => $currentTerm->id]) }}" class="underline">{{ $row['section'] }}</a>{{ $row['stale'] ? ': reviewed earlier, but '.lcfirst($row['stale']) : '' }}</li>
+                            @endforeach
+                        </ul>
+                    </div>
+                @endif
                 @if ($unconfirmedLastYear['rows'])
                     <div class="-mt-1 rounded-xl border border-warning-line bg-warning-soft p-3 text-sm text-warning" data-unconfirmed-last-year>
                         <p class="font-semibold">{{ $unconfirmedLastYear['year'] }}: {{ count($unconfirmedLastYear['rows']) }} class {{ Str::plural('term', count($unconfirmedLastYear['rows'])) }} with report cards the class teacher never confirmed.</p>

@@ -48,6 +48,10 @@ class ReportRule extends Model
             'report_term' => 'The ratings of the report\'s own term',
         ]],
         'examination_centre' => ['Examination centre on the Statement of Marks', 'text'],
+        'registrar_review' => ["Releasing a term's results while the Registrar hasn't reviewed every class", [
+            'warn' => "Releases, and tells the Principal which classes weren't reviewed",
+            'require' => 'Is refused until every class is reviewed',
+        ]],
         'supw_incomplete_blocks_promotion' => ['SUPW Incomplete at the end of the year', [
             'no' => 'Is shown beside the promotion recommendation, and does not change it',
             'yes' => 'Makes the recommendation Retain',

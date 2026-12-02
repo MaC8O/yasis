@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Principal;
 
+use App\Exceptions\ActionRefused;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Principal\UpdateGovernanceRequest;
 use App\Models\AcademicYear;
@@ -12,6 +13,7 @@ use App\Models\SystemSetting;
 use App\Models\Term;
 use App\Services\AuditService;
 use App\Services\GradebookTemplateService;
+use App\Services\RegistrarReviewService;
 use App\Services\ReportCardActionsService;
 use App\Services\ResultFreezeService;
 use Illuminate\Support\Facades\DB;
@@ -31,6 +33,9 @@ class GovernanceController extends Controller
             'previousFreeze' => $currentTerm && ! $currentTerm->is_locked ? $freezes->previousFreeze($currentTerm) : null,
             'emptyCategories' => $currentTerm && ! $currentTerm->is_locked ? $templates->emptyItemCategories($currentTerm) : [],
             'unconfirmedSections' => $currentTerm && ! $currentTerm->results_released ? app(ReportCardActionsService::class)->unconfirmedSections($currentTerm) : [],
+            // Phase 10b: classes the Registrar hasn't reviewed (L9: warn by default, or require).
+            'unreviewedSections' => $currentTerm && $currentTerm->is_locked && ! $currentTerm->results_released ? app(RegistrarReviewService::class)->unreviewedSections($currentTerm) : [],
+            'reviewRequired' => RegistrarReviewService::required(),
             // After a rollover last year's cards can't be confirmed any more (phase 11b): shown, not skipped.
             'unconfirmedLastYear' => app(ReportCardActionsService::class)->unconfirmedLastYear(),
             'gradingSchemes' => GradingScheme::with([
@@ -57,6 +62,12 @@ class GovernanceController extends Controller
 
         $releasing = $currentTerm && $request->boolean('results_released') && ! $currentTerm->results_released;
         $unconfirmed = $releasing ? $reports->unconfirmedSections($currentTerm) : [];
+        $unreviewed = $releasing ? app(RegistrarReviewService::class)->unreviewedSections($currentTerm) : [];
+        $unreviewedNames = collect($unreviewed)->pluck('section')->implode(', ');
+        if ($unreviewed && RegistrarReviewService::required()) {
+            // L9 = require: nothing is changed, not even the other controls on the form.
+            throw new ActionRefused("{$currentTerm->name} results can't be released yet: the Registrar hasn't reviewed these classes: {$unreviewedNames}.");
+        }
 
         DB::transaction(function () use ($request, $audit, $freezes, $reports, $currentTerm) {
             // Locking freezes the term's results; unlocking lifts the freeze. Only a change does anything.
@@ -82,6 +93,9 @@ class GovernanceController extends Controller
         if ($unconfirmed) {
             $warnings[] = $currentTerm->name.' results are released, but these classes have report cards the class teacher has not confirmed: '
                 .collect($unconfirmed)->map(fn ($s) => "{$s['section']} ({$s['unconfirmed']} of {$s['total']})")->implode(', ').'.';
+        }
+        if ($unreviewed) {
+            $warnings[] = "{$currentTerm->name} results are released, but the Registrar hasn't reviewed these classes: {$unreviewedNames}.";
         }
         if ($lastYear['rows']) {
             // Last year's class teachers can no longer confirm: the Principal's release is the sign-off.

@@ -6,8 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 /**
  * A signature on the report card (§7.1): the class teacher's confirmation, the Principal's release
- * of the term (one row per term, student null) or the guardian's acknowledgement. Withdrawn, never
- * deleted.
+ * of the term (one row per term, student null), the guardian's acknowledgement or the Registrar's
+ * review of a class (one row per class and term, student null). Withdrawn, never deleted.
  */
 class ReportAcknowledgement extends Model
 {
@@ -17,7 +17,10 @@ class ReportAcknowledgement extends Model
 
     public const GUARDIAN = 'guardian';
 
-    protected $fillable = ['term_id', 'student_id', 'section_id', 'role', 'user_id', 'acknowledged_at', 'withdrawn_at', 'withdrawn_by'];
+    /** Phase 10b: the Registrar reviewed a class's results for a term (section set, no student; the freeze reviewed). */
+    public const REGISTRAR = 'registrar';
+
+    protected $fillable = ['term_id', 'student_id', 'section_id', 'role', 'user_id', 'acknowledged_at', 'note', 'result_freeze_id', 'withdrawn_at', 'withdrawn_by'];
 
     protected function casts(): array
     {
