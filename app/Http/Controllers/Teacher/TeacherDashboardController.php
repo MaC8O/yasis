@@ -48,7 +48,7 @@ class TeacherDashboardController extends Controller
             ];
         });
 
-        $leaveBalances = LeaveBalance::where('staff_id', $teacher->id)->where('year', now()->year)->with('leaveType')->get();
+        $leaveBalances = LeaveBalance::where('staff_id', $teacher->id)->where('year', \App\Support\LeaveYear::current())->with('leaveType')->get();
 
         // §3.6 dashboard spec: flag students in my sections whose 3 most recent
         // recorded days are all Absent (consecutive-absence early warning).

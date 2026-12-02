@@ -1,0 +1,134 @@
+<?php
+
+namespace App\Http\Controllers\Hr;
+
+use App\Http\Controllers\Controller;
+use App\Models\Department;
+use App\Models\LeaveBalance;
+use App\Models\LeaveType;
+use App\Models\StaffProfile;
+use App\Services\AuditService;
+use App\Services\LeaveEntitlementService;
+use App\Support\LeaveYear;
+use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+/**
+ * Phase 10c: every staff member's leave for a leave year, teaching and non-teaching: allocated,
+ * taken, pending and remaining per type. Filters, CSV export, adjusting one allocation (with a
+ * reason) and reminding by hand. HR only.
+ */
+class LeaveBalanceController extends Controller
+{
+    public function __construct(private LeaveEntitlementService $entitlements) {}
+
+    private function filters(Request $request): array
+    {
+        $current = LeaveYear::current();
+        $years = LeaveBalance::distinct()->orderByDesc('year')->pluck('year')->push($current)->unique()->sortDesc()->values();
+        $year = $years->contains($request->integer('year')) ? $request->integer('year') : $current;
+        $types = LeaveType::orderBy('id')->get()->filter->keepsBalance()->values();
+        $type = $types->firstWhere('id', $request->integer('type'));
+        $department = $request->filled('department') ? $request->input('department') : null;
+
+        return compact('years', 'year', 'types', 'type', 'department');
+    }
+
+    /**
+     * One row per staff member: per type, the balance row, or the type's default when the year has none yet
+     * (shown, not written).
+     */
+    private function rows(array $f): Collection
+    {
+        $types = $f['type'] ? collect([$f['type']]) : $f['types'];
+        $staff = StaffProfile::with(['user.roles', 'department'])->whereIn('status', ['Active', 'On Leave', 'Probation'])
+            ->when($f['department'] === 'none', fn ($q) => $q->whereNull('department_id'))
+            ->when($f['department'] !== null && $f['department'] !== 'none', fn ($q) => $q->where('department_id', (int) $f['department']))
+            ->get()->sortBy(fn ($s) => $s->user?->name)->values();
+        $balances = LeaveBalance::where('year', $f['year'])->whereIn('staff_id', $staff->pluck('id'))->get()->groupBy('staff_id');
+        $low = LeaveEntitlementService::lowBalanceDays();
+
+        return $staff->map(function (StaffProfile $s) use ($types, $balances, $low) {
+            $cells = $types->map(function (LeaveType $t) use ($s, $balances, $low) {
+                $b = ($balances[$s->id] ?? collect())->firstWhere('leave_type_id', $t->id);
+                $allocated = $b ? $b->allocated : (int) ($t->default_days ?? 0);
+                $used = $b?->used ?? 0;
+                $pending = $b?->pending ?? 0;
+                $remaining = $allocated - $used - $pending;
+
+                return ['type' => $t, 'allocated' => $allocated, 'used' => $used, 'pending' => $pending, 'remaining' => $remaining,
+                    'low' => $remaining <= $low, 'default' => $b === null, 'notified' => $b?->low_balance_notified_at];
+            });
+
+            return ['staff' => $s, 'name' => $s->user?->name ?? '—', 'hasLogin' => (bool) $s->user?->hasPortalAccess(), 'cells' => $cells,
+                'low' => $cells->contains('low', true)];
+        });
+    }
+
+    public function index(Request $request)
+    {
+        $f = $this->filters($request);
+        $rows = $this->rows($f);
+
+        return view('hr.leave.balances', $f + [
+            'rows' => $request->boolean('low') ? $rows->where('low', true)->values() : $rows,
+            'allRows' => $rows,
+            'departments' => Department::orderBy('name')->get(),
+            'lowDays' => LeaveEntitlementService::lowBalanceDays(),
+            'onlyLow' => $request->boolean('low'),
+        ]);
+    }
+
+    public function csv(Request $request, AuditService $audit): StreamedResponse
+    {
+        $f = $this->filters($request);
+        $rows = $this->rows($f);
+        if ($request->boolean('low')) {
+            $rows = $rows->where('low', true)->values();
+        }
+        $audit->log($request->user(), 'Exported leave balances', 'LeaveBalance', null, ['year' => LeaveYear::label($f['year']), 'rows' => $rows->count()]);
+
+        return response()->streamDownload(function () use ($rows) {
+            $out = fopen('php://output', 'w');
+            fputcsv($out, ['Staff ID', 'Name', 'Job title', 'Department', 'Login', 'Leave type', 'Allocated', 'Taken', 'Pending', 'Remaining', 'Low balance']);
+            foreach ($rows as $r) {
+                foreach ($r['cells'] as $c) {
+                    fputcsv($out, [$r['staff']->staff_id_number, $r['name'], $r['staff']->job_title, $r['staff']->department?->name ?? '',
+                        $r['hasLogin'] ? 'yes' : 'no', $c['type']->name, $c['allocated'], $c['used'], $c['pending'], $c['remaining'], $c['low'] ? 'yes' : 'no']);
+                }
+            }
+            fclose($out);
+        }, 'leave-balances-'.LeaveYear::label($f['year']).'.csv', ['Content-Type' => 'text/csv']);
+    }
+
+    public function adjust(Request $request)
+    {
+        $data = $request->validate([
+            'staff_id' => ['required', 'exists:staff_profiles,id'],
+            'leave_type_id' => ['required', 'exists:leave_types,id'],
+            'year' => ['required', 'integer', 'min:2000', 'max:2100'],
+            'allocated' => ['required', 'integer', 'min:0', 'max:366'],
+            'reason' => ['required', 'string', 'max:255'],
+        ]);
+        $staff = StaffProfile::with('user')->findOrFail($data['staff_id']);
+        $type = LeaveType::findOrFail($data['leave_type_id']);
+        $this->entitlements->adjust($staff, $type, (int) $data['year'], (int) $data['allocated'], $data['reason'], $request->user());
+
+        return back()->with('status', "{$staff->user->name}'s {$type->name} leave for ".LeaveYear::label((int) $data['year'])." is now {$data['allocated']} days.");
+    }
+
+    public function remind(Request $request)
+    {
+        $data = $request->validate([
+            'staff_id' => ['required', 'exists:staff_profiles,id'],
+            'leave_type_id' => ['required', 'exists:leave_types,id'],
+            'year' => ['required', 'integer', 'min:2000', 'max:2100'],
+        ]);
+        $staff = StaffProfile::with('user')->findOrFail($data['staff_id']);
+        $type = LeaveType::findOrFail($data['leave_type_id']);
+        $this->entitlements->remind($staff, $type, (int) $data['year'], $request->user());
+
+        return back()->with('status', "Reminder sent to {$staff->user->name} ({$type->name} leave).");
+    }
+}

@@ -63,7 +63,7 @@ class StaffRecordController extends Controller
             'homeroomSections' => fn ($q) => $q->whereHas('academicYear', fn ($y) => $y->where('is_active', true)),
             'teachingAssignments' => fn ($q) => $q->current()->whereHas('section.academicYear', fn ($y) => $y->where('is_active', true))
                 ->with(['section', 'subject']),
-            'leaveBalances' => fn ($q) => $q->where('year', now()->year)->with('leaveType'),
+            'leaveBalances' => fn ($q) => $q->where('year', \App\Support\LeaveYear::current())->with('leaveType'),
             'leaveRequests' => fn ($q) => $q->with('leaveType')->latest('from_date')->limit(5),
         ]);
 

@@ -6,11 +6,17 @@ use Illuminate\Database\Eloquent\Model;
 
 class LeaveType extends Model
 {
-    protected $fillable = ['name', 'is_paid'];
+    protected $fillable = ['name', 'is_paid', 'default_days', 'pending_question'];
 
     protected function casts(): array
     {
-        return ['is_paid' => 'boolean'];
+        return ['is_paid' => 'boolean', 'default_days' => 'integer'];
+    }
+
+    /** Whether a balance is kept for this type (not for Unpaid, as before phase 10c). */
+    public function keepsBalance(): bool
+    {
+        return $this->name !== 'Unpaid';
     }
 
     public function leaveRequests()
