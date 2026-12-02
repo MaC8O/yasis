@@ -12,6 +12,7 @@ use App\Models\SunAccountReview;
 use App\Models\SunFamilyStatement;
 use App\Models\SunImportBatch;
 use App\Models\SunLedgerLine;
+use App\Models\SunLedgerVersion;
 use App\Models\User;
 use App\Services\RetentionService;
 use App\Services\Sun\AccountListingParser;
@@ -449,6 +450,15 @@ class SunLedgerImportTest extends TestCase
         // The next year prints the code under another name: a review holds real names too.
         $this->import(str_replace('Saw Example Student', 'Saw Another Person ', $this->fixture(2022)->render()));
         $this->assertSame(1, SunAccountReview::count());
+        // Sun corrected the Dec charge: the values it replaced (memo, printed name) are kept in sun_ledger_versions.
+        $this->import((new ListingWriter(2021, 30))->account('1000286000', 'Saw Example Student', '25000.00', [
+            [9, '52600.00', 'Charging tuition fee in Dec 2020.'], [9, '-10500.00', 'Providing 20% edu allow on tuition fee for Dec 2020'],
+            [10, '-42000.00', 'Payment monthly fee for Dec 2020', 'CR'], [10, '52500.00', '.harging tuition fee for Jan 2021'],
+            [11, '-25000.00', 'Received on a/c', 'CR'], [11, '15000.00', 'Charging school ferry fee for Feb 2021'], [12, '-15000.00', 'Sundry receipt', 'CR'],
+        ])->render());
+        $kept = json_encode(SunLedgerVersion::whereNotNull('previous')->pluck('previous'));
+        $this->assertStringContainsString('tuition fee for Dec 2020', $kept);
+        $this->assertStringContainsString('Saw Example Student', $kept);
         $admin = $this->makeStaff('admin', 'Admin', 'admin@test.local');
 
         app(RetentionService::class)->eraseStudent($student, 'Erasure request', $admin->user);
@@ -462,6 +472,14 @@ class SunLedgerImportTest extends TestCase
         $content = json_encode(SunFamilyStatement::where('sun_account_id', $account->id)->pluck('content'));
         $this->assertStringNotContainsString('tuition fee for Dec 2020', $content);
         $this->assertStringContainsString('52500.00', $content); // amounts stay
-        $this->assertSame('52500.00', (string) SunAccountBalance::where('sun_account_id', $account->id)->where('fiscal_year', 2021)->value('closing_balance'));
+        $this->assertSame('52600.00', (string) SunAccountBalance::where('sun_account_id', $account->id)->where('fiscal_year', 2021)->value('closing_balance'));
+        // The replaced values on the Treasurer's Changes tab: memos and the printed name cleared, amounts kept.
+        $kept = json_encode(SunLedgerVersion::whereNotNull('previous')->pluck('previous'));
+        $this->assertStringNotContainsString('tuition fee for Dec 2020', $kept);
+        $this->assertStringNotContainsString('Saw Example', $kept);
+        $this->assertStringContainsString('52500.00', $kept);
+        $this->assertStringContainsString($erased, $kept);
+        $this->actingAs($this->treasurer->user)->get("/treasurer/ledger/accounts/{$account->id}/changes")->assertOk()
+            ->assertDontSee('tuition fee for Dec 2020')->assertDontSee('Saw Example')->assertSee('52,600.00');
     }
 }

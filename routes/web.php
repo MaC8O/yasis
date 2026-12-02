@@ -413,6 +413,7 @@ Route::middleware(['auth', 'role:treasurer'])->prefix('treasurer')->name('treasu
     Route::get('/ledger/review', [SunLedgerController::class, 'review'])->name('ledger.review');
     Route::get('/ledger/accounts', [SunLedgerController::class, 'accounts'])->name('ledger.accounts');
     Route::get('/ledger/accounts/{account}', [SunLedgerController::class, 'account'])->name('ledger.account');
+    Route::get('/ledger/accounts/{account}/changes', [SunLedgerController::class, 'changes'])->name('ledger.changes');
     Route::post('/ledger/accounts/{account}/link', [SunLedgerController::class, 'link'])->name('ledger.link');
     Route::post('/ledger/accounts/{account}/unlink', [SunLedgerController::class, 'unlink'])->name('ledger.unlink');
     Route::post('/ledger/accounts/{account}/not-isms', [SunLedgerController::class, 'notIsms'])->name('ledger.not-isms');

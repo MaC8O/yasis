@@ -1,9 +1,11 @@
 {{--
     Statement of account for a family, from the published Sun ledger statements (one section per
     financial year). Lines the Treasurer hid by hand appear only as "Adjustments". $statements:
-    SunFamilyStatement rows, newest year first.
+    SunFamilyStatement rows, newest year first. The rows and running balance come from
+    App\Support\Sun\FamilyStatementRows. L16: the school's own format may replace this layout.
 --}}
 @use('App\Support\LedgerFormat')
+@use('App\Support\Sun\FamilyStatementRows')
 @php
     $section = $student->enrollments->firstWhere('status', 'Active')?->section;
     $latest = $statements->first();
@@ -33,7 +35,8 @@
         .lines td { border-bottom: 1px solid #e3e3e3; padding: 4px 6px; }
         .lines .num { text-align: right; white-space: nowrap; }
         .lines tr.sub td { background: #fafaf7; font-weight: bold; }
-        .lines tfoot td { border-top: 2px solid #1F573D; border-bottom: 0; font-weight: bold; padding-top: 6px; }
+        .lines tfoot td { border-bottom: 0; font-weight: bold; padding-top: 6px; }
+        .lines tfoot tr:first-child td { border-top: 2px solid #1F573D; }
         .footer { margin-top: 24px; font-size: 9px; color: #777; border-top: 1px solid #ddd; padding-top: 8px; }
     </style>
 </head>
@@ -82,29 +85,30 @@
     </table>
 
     @foreach ($statements as $statement)
-        @php $c = $statement->content; @endphp
+        @php
+            $c = $statement->content;
+            $rows = FamilyStatementRows::rows($c);
+            $totals = FamilyStatementRows::totals($rows);
+            $num = fn (?string $v) => $v === null ? '' : number_format((float) $v, 2);
+        @endphp
         <h3>Financial year {{ $c['year_label'] }}</h3>
         <table class="lines">
-            <thead><tr><th style="width:18%">Month</th><th>Description</th><th class="num">Charged</th><th class="num">Paid / credited</th></tr></thead>
+            <thead><tr><th style="width:12%">Month</th><th>Description</th><th class="num">Charged</th><th class="num">Paid / credited</th><th class="num">Balance</th></tr></thead>
             <tbody>
-                <tr class="sub"><td colspan="3">Balance at the start of the year</td><td class="num">{{ LedgerFormat::money($c['opening']) }}</td></tr>
-                @foreach ($c['lines'] as $line)
-                    @php $credit = (float) $line['amount'] < 0; @endphp
+                <tr class="sub"><td colspan="4">Balance at the start of the year</td><td class="num">{{ LedgerFormat::money($c['opening']) }}</td></tr>
+                @foreach ($rows as $row)
                     <tr>
-                        <td>{{ \Illuminate\Support\Carbon::parse($line['month'])->format('M Y') }}</td>
-                        <td>{{ $line['memo'] !== '' ? $line['memo'] : ucfirst(str_replace('_', ' ', $line['category'])) }}</td>
-                        <td class="num">{{ $credit ? '' : number_format((float) $line['amount'], 2) }}</td>
-                        <td class="num">{{ $credit ? number_format(abs((float) $line['amount']), 2) : '' }}</td>
+                        <td>{{ \Illuminate\Support\Carbon::parse($row['month'])->format('M Y') }}</td>
+                        <td>{{ $row['description'] }}</td>
+                        <td class="num">{{ $num($row['charged']) }}</td>
+                        <td class="num">{{ $num($row['credited']) }}</td>
+                        <td class="num">{{ LedgerFormat::money($row['balance']) }}</td>
                     </tr>
                 @endforeach
-                @if ((float) $c['adjustments'] != 0)
-                    <tr><td></td><td>Adjustments</td>
-                        <td class="num">{{ (float) $c['adjustments'] > 0 ? number_format((float) $c['adjustments'], 2) : '' }}</td>
-                        <td class="num">{{ (float) $c['adjustments'] < 0 ? number_format(abs((float) $c['adjustments']), 2) : '' }}</td></tr>
-                @endif
             </tbody>
             <tfoot>
-                <tr><td colspan="2">Balance at the end of the year · {{ $statement->status() }}</td><td class="num" colspan="2">{{ LedgerFormat::money($c['closing']) }}</td></tr>
+                <tr><td colspan="2">Totals for the year</td><td class="num">{{ $num($totals['charged']) }}</td><td class="num">{{ $num($totals['credited']) }}</td><td></td></tr>
+                <tr><td colspan="4">Balance at the end of the year · {{ $statement->status() }}</td><td class="num">{{ LedgerFormat::money($c['closing']) }}</td></tr>
             </tfoot>
         </table>
     @endforeach

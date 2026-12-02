@@ -17,6 +17,7 @@ use App\Models\SunImportBatch;
 use App\Models\SunLedgerLine;
 use App\Services\AuditService;
 use App\Services\Sun\FeeCategoryService;
+use App\Services\Sun\SunAccountHistory;
 use App\Services\Sun\SunAccountService;
 use App\Services\Sun\SunLedgerImporter;
 use App\Services\Sun\SunLinks;
@@ -201,6 +202,17 @@ class SunLedgerController extends Controller
             'categories' => FeeCategory::orderBy('position')->pluck('label', 'key'),
             'suggestions' => $account->openLink() || $account->is_control ? [] : $service->suggestions($account),
         ]);
+    }
+
+    /** Every change to the account, newest first (read-only): imports, reverts, hand changes, links, reviews, publishing. */
+    public function changes(Request $request, SunAccount $account, SunAccountHistory $history)
+    {
+        $studentId = $account->links()->whereNull('voided_at')->orderByDesc('from_fiscal_year')->value('student_id');
+        if ($studentId) {
+            app(AuditService::class)->log($request->user(), 'Viewed student financial record', 'Student', $studentId, ['account' => $account->code]);
+        }
+
+        return view('treasurer.ledger.changes', ['account' => $account, 'events' => $history->for($account)]);
     }
 
     public function link(LinkSunAccountRequest $request, SunAccount $account, SunAccountService $service)
