@@ -25,7 +25,8 @@ Source of truth: [YASIS_Academic_and_Fee_Rules.md](YASIS_Academic_and_Fee_Rules.
 | 10b. Registrar review and top three: a "Registrar reviewed" step per class and term between the lock and the release (audited, stops counting after a relock or re-freeze); the release warns about classes not reviewed, or is refused (`registrar_review`, L9); a Top three page per class (dense ties, L10; provisional while open) | Merged | `registrar-review`, PR #61 |
 | 10c. Leave entitlements and reminders: default yearly entitlement per type and the leave year (L18), HR adjusts one allocation with a reason, an all-staff Leave Balances page with CSV, a low-balance notice on approval (once, in-app; none for staff without a login, L19) and reminders by hand | Merged | `leave-balances`, PR #62 |
 | A. School answers, round 2 (settings and data): flags cleared (L1, L10, L11, L13, L14, L19), Registrar review required (L9), no Grade 10 Computer (L4), PE checked on the 5-9 statement (L8), the school's instalments (L12), Personal 5 / Sick 5 (L18), name changes warn and the grade tag is ignored (L15), no default control account, the Statement of Account layout (L16) | Merged | `school-answers-2`, PR #63 |
-| B. School answers, round 2 (results): SUPW Incomplete holds promotion (L3), students who fail read "Fail" and aren't ranked (L7), Grade 10 term results are the average only, DHSC eligibility (L6 default) and MYUM's DHSC result entered by the Registrar (L5) | PR open, awaiting review | `results-answers-2`, PR #64 |
+| B. School answers, round 2 (results): SUPW Incomplete holds promotion (L3), students who fail read "Fail" and aren't ranked (L7), Grade 10 term results are the average only, DHSC eligibility (L6 default) and MYUM's DHSC result entered by the Registrar (L5) | Merged | `results-answers-2`, PR #64 |
+| R1. Online registration: registration periods, the public application form (`/apply`) with optional documents, the status page and the Registrar's applications list ([YASIS_Online_Registration.md](YASIS_Online_Registration.md)) | PR open, awaiting review | `online-registration-r1`, PR #65 |
 
 ## Phase 1: grade levels (merged)
 
@@ -1227,7 +1228,7 @@ The school answered the 2 December letter on 3 December 2026 ([YASIS_School_Answ
 
 **Browser check (2026-12-03):** headless Playwright on `yasis_check` (fresh seed), Treasurer, Registrar, HR, a guardian (and the Admin's report rules) at 1280px and 390px: 23 of 23 passed. Screenshots and the statement PDF in `D:\SDP\isms-local\checks\A\`.
 
-## Round 2 of the school's answers: results (done, in review)
+## Round 2 of the school's answers: results (merged)
 
 Applies L3, L5 and L7 from the school's answers of 3 December ([YASIS_School_Answers_2.md](YASIS_School_Answers_2.md)), and L6's defaults. Q19 is replaced. Frozen terms and years keep their results and positions unless the Principal recalculates with the current rules; every change is audited with the actor's role.
 
@@ -1270,6 +1271,39 @@ Applies L3, L5 and L7 from the school's answers of 3 December ([YASIS_School_Ans
 **Migrate check:** a copy of `yasis_check` with the old values (the round 2 seed: a frozen 2025-2026 year with 11 recommendations, a frozen Grade 10 Term 1, SUPW rule `no`, Incomplete SUPW words). Migrated: only the rules, flags, rankings, the Hold enum value and the new columns and tables changed; every freeze got `{"supw_incomplete":"no"}`; no stored result changed. Rolled back: identical to before (rules, schemes, bands, freezes, results, columns, tables and every table's row count). Migrated again: identical to the first time. Re-freezing the 2025-2026 year with its own rules gave the same rows; the frozen Grade 10 Term 1 still reads "Point total 64 · First".
 
 **Browser check (2026-12-03):** headless Playwright on `yasis_check` (fresh seed, then all four terms locked: Grade 9-A with SUPW Incomplete for the guardian's child and a failed student, Grade 10-A with a student below 40) for the Registrar, VP, Principal and a guardian at 1280px and 390px: 41 of 41 passed (DHSC entry with a calculated and a hand-set class, the Grade 10 recommendations, Promote refused for a held student, Hold batch approved and applied, the follow-up batch, "Fail" positions, top three, report cards). Screenshots in `D:\SDP\isms-local\checks\B\`. Fixed during the check: the DHSC table's Enter/Change link was off-screen at 1280px; the link is now under the student's name and the subject marks come last.
+
+## Online registration R1: periods, the public form and the applications list (done, in review)
+
+Specified in [YASIS_Online_Registration.md](YASIS_Online_Registration.md) (committed with this PR). R2 (office review and turning an application into a student) and R3 (sign-in by phone, reset codes, real mail) follow. The open questions M6 to M12 went to the school on 3 December; their defaults are in the table below, flagged by M number.
+
+**Decisions (owner, 2026-12-03):**
+1. The confirmation e-mail is sent only when a real mailer is set up (`LeaveEntitlementService::mailConfigured()`). With the log mailer nothing is sent, so no applicant's address or reference reaches `laravel.log`; the reference and a printable summary are on screen. The Submitted event notes why no e-mail went.
+2. Files can't be refilled after a refused submit, so the browser checks every step (required fields, the agreements, item 2.8, a parent's name and phone, file types and sizes) before sending. When the server still refuses, a message at the top asks the parent to attach the files again; typed fields are kept (not the NRC).
+3. The VP sees every document except item 2.6 (the church letter shows religion). The Admin manages periods but doesn't see applications. The reference year is the year the school year ends (2026-2027 gives `APP-2027-00042`), numbered per school year.
+4. The Myanmar wording of Parts III and IV isn't in the repository: each period has a Myanmar box per statement, and the form shows English only until it is filled in.
+
+**Migration `2027_02_01_090000_create_admission_tables`** (new tables only; down() drops them):
+- `admission_periods` (school year, opens and closes in Yangon time, note, agreement wording in English and Myanmar, closed early, archived, created/updated by) and `admission_period_grade_levels`.
+- `admission_applications`: reference (unique) and its running number, status (Submitted, Under review, Granted, Withheld, Denied) and when it last changed, Part I, the NRC (encrypted cast), typed signatures with date and time, a copy of the agreement wording ticked, `ip_hash` (an HMAC with the app key, never the IP), and `converted_student_id` / `converted_at` for R2.
+- `admission_application_contacts` (father, mother, other: name, relationship, occupation, address, same as the father's, phone, Viber, e-mail, main contact), `admission_application_checklist` (2.1 to 2.8, will bring), `admission_application_documents` (on the private `applications` disk, random names under the application's id, `removed_at` for a later retention action) and `admission_application_events` (status changes; no actor = the applicant).
+- **R2 adds** `admission_application_signoffs` and the new student and guardian columns; **R3** changes `users` (nullable e-mail, `login_phone`) and adds `password_reset_codes`. Neither changes these tables.
+
+**What it does:**
+- **Periods** (`/admissions/periods`, Registrar and Admin): create, edit, close now, archive; audited ("Created / Changed / Closed early / Archived registration period"). The status comes from the dates on each request (no cron). Periods that aren't archived can't overlap. A new period copies the latest period's wording. Nursery has no grade level, so it can't be offered.
+- **Public form** (`/apply`, linked from the login page): four steps in the browser (Student, Documents, Parents, Agreement), sent once. English labels with the Myanmar ones beside them. Outside a period: "opens on", "is closed" or "Registration is closed. Please contact the school." The receipt (`/apply/submitted`) shows the reference and a printable summary to the browser that sent it, for 30 minutes; the NRC isn't on it.
+- **Documents:** optional for 2.1, 2.2, 2.3, 2.5, 2.6 and 2.7 (M8). JPG, PNG or PDF checked by content (`Admissions\DocumentInspector`), 5 MB each, 10 in all; the browser makes photos over 5 MB smaller (a 25 MB photo arrived as 2.9 MB). Files are written inside the submit's transaction and deleted if it fails. Downloads only through `ApplicationController::document` (permission checked, audited, `nosniff`, `no-store`).
+- **Status page** (`/apply/status`): reference plus date of birth gives the status and the date of its last change only; the same "no match" for a wrong reference or date; 10 lookups a minute per IP and 5 wrong tries per reference per 10 minutes.
+- **Protection:** 5 submits an hour per IP, a hidden honeypot (a filled one stores nothing and gets a neutral page), a 55 MB request limit (413), CSRF, the NRC kept out of the session's old input (`dontFlash`).
+- **Applications list** (`/admissions/applications`: Registrar; read-only for the Principal and the VP): per period, filter by grade and status, search by name or reference, count per grade (M9), a "Possible duplicate" flag for the same name (case and spacing ignored) and date of birth in the period. Ethnicity, blood type, religion, denomination, baptism date and NRC only for the Registrar and the Principal. CSV without them (audited, formula-safe cells, UTF-8 with BOM for Myanmar names).
+- **Seed:** an open period for 2026-2027 (all grades) and three invented applications, two of them a possible duplicate.
+
+**Rules for R2 and R3 from what R1 stores:** the contact rule follows the form: at least one parent's or the other guardian's name and phone, and the main contact must have both (M10). A child whose guardian isn't a parent can be sent with the other guardian alone.
+
+**Before deploying:** run the migration; create `storage/app/private/applications` and **add it to the staging backups** next to lesson-plans and fee-imports; check staging's PHP `upload_max_filesize` (at least 5 MB), `post_max_size` (at least 55 MB) and `max_file_uploads` (at least 10); rebuild the assets.
+
+**Tests:** `OnlineRegistrationTest` (11: opening and closing by date, a full submission with every part and the reference format, outside a period and a grade not open, agreements and a phone required, uploads refused by content, size and count with nothing kept, the honeypot and the submit limit, the status page and its limits, downloads by role, private fields hidden from the VP and left out of the CSV, nothing logged with the log mailer, the e-mail only with real mail) and `AdmissionPeriodTest` (3). Full suite: 669 passed.
+
+**Browser check (2026-12-03):** headless Playwright on a fresh `yasis_check` seed: the public form at 1280px and 390px, a submission with a PDF, a 25 MB photo and a PNG, a refused file with the re-attach message, the status page at both widths, the Registrar's list, application page, download, CSV and periods (1280 and 390), the VP and the Principal: 38 of 38 passed, and nothing from the submissions in `laravel.log`. Screenshots in `D:\SDP\isms-local\checks\R1\`.
 
 ## Defaults applied so far
 
@@ -1324,6 +1358,13 @@ Applies L3, L5 and L7 from the school's answers of 3 December ([YASIS_School_Ans
 | Credit balances | Shown as "In credit" (Owing above 0, Settled at 0, In credit below 0): payment in advance or overpayment. Confirmed by the Treasurer. | T6 (confirmed) | `SunAccountBalance::status()` |
 | Student Control | Account 1000285005. It carries charges as well as receipts, so it is labelled "Student Control balance". Never matched, never shown to families. | T7 (answered) | setting `fees.sun_control_account` |
 | Charging pattern | Four instalments, as on the fee sheet (confirmed). The import still reads what the ledger has, and the schedule check compares annual totals. | T10 (confirmed) | `SunScheduleCheck` |
+| Who applies online | New students and former students returning; current students continue through promotion. | M6 | the public form's "New student / Former YAS student returning" (R1) |
+| Chaplain & Disciplinary, Transportation sign-offs | The Registrar ticks them on their behalf and types the signer's name. | M7 | R2 |
+| Documents | Uploads optional (JPG, PNG, PDF, 5 MB each, 10 in all); originals on registration day. | M8 | `ApplicationForm::CHECKLIST`, `applications` disk |
+| Places per grade | No limit and no waiting list; the list shows the count per grade. | M9 | Admissions list |
+| Contact without e-mail | E-mail optional; at least one parent's (or the other guardian's) name and phone required. Sign-in by phone comes in R3. | M10 | the public form; R3 |
+| Mail | Staging: a Hostinger mailbox (R3). Production waits for the school. Until then no confirmation is sent. | M11 | `mailConfigured()`; R3 |
+| Religion, ethnicity, NRC on the form | Optional. Seen only by the Registrar and the Principal; the NRC is encrypted. | M12 | `ApplicationForm::SENSITIVE_FIELDS` |
 
 ## Open questions waiting on the school
 The school's answers are in [YASIS_School_Answers.md](YASIS_School_Answers.md). A KG1/KG2 decision has been recorded under Q2 while the school's answer is pending.
@@ -1346,7 +1387,7 @@ The school's answers are in [YASIS_School_Answers.md](YASIS_School_Answers.md). 
 - FQ8. Should ISMS hold back report cards when fees are owing, or only warn the Registrar? (Default warn: `report_rules.outstanding_fees_check`, flagged FQ8.)
 - FQ9. Can a student's account code be given to a new student after they leave? (8b-2 handles either answer.)
 
-**Sent on 2 December (the follow-up letter, see below):** Q19 (replaced by L6), Q20 (L7), Q21 (L8), and FQ1-FQ9 (L1-L4, L11-L15). **Answered on 3 December**, see the L table below. **Applied in the results PR:** L3, L5, L7 (Q19 and Q20 cleared). **Still open:** Q2 (never asked), Q10, L6 (eligibility rule and the Grade 10 Final column, defaults flagged), L2 (subject attendance) and L17 (payroll) to build, the leave year (L18), T12 (the Student Control code), the payroll and double-period points in the answers file.
+**Sent on 2 December (the follow-up letter, see below):** Q19 (replaced by L6), Q20 (L7), Q21 (L8), and FQ1-FQ9 (L1-L4, L11-L15). **Answered on 3 December**, see the L table below. **Applied in the results PR:** L3, L5, L7 (Q19 and Q20 cleared). **Online registration (sent 3 December, open):** M6 to M12, defaults in the table above. **Still open:** Q2 (never asked), Q10, L6 (eligibility rule and the Grade 10 Final column, defaults flagged), L2 (subject attendance) and L17 (payroll) to build, the leave year (L18), T12 (the Student Control code), the payroll and double-period points in the answers file.
 
 ### Question numbers: letter to the school vs rules file
 The letter sent to the school left out Q2 (Nursery), so from Q2 onwards each letter number is one less than the rules file's number. **The rules file's numbers are the ones used in the code, the data (`pending_question`) and this file.**

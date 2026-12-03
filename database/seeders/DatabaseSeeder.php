@@ -408,5 +408,6 @@ class DatabaseSeeder extends Seeder
 
         // A synthetic 2026-2027 Sun ledger for the seeded students, imported, linked and published.
         $this->call(SunLedgerDemoSeeder::class);
+        $this->call(AdmissionsDemoSeeder::class);
     }
 }

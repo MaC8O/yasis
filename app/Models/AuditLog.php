@@ -74,6 +74,8 @@ class AuditLog extends Model
         'Term' => 'Academic Records',
         'PromotionBatch' => 'Academic Records',
         'DocumentRequest' => 'Academic Records',
+        'AdmissionPeriod' => 'Academic Records',
+        'AdmissionApplication' => 'Academic Records',
         'Grade' => 'Grades & Assessment',
         'GradeScaleBand' => 'Grades & Assessment',
         'GradingScheme' => 'Grades & Assessment',

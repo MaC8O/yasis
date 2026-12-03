@@ -35,6 +35,9 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // An applicant's NRC number is never kept in the session (old input after a validation error).
+        $exceptions->dontFlash(['nrc_number']);
+
         // Logging out always works. A logout form left open past the session's lifetime (or after
         // another tab signed out) sends a stale CSRF token, which would show "Page expired" (419).
         // For the logout route only, sign out anyway and go to the sign-in page.

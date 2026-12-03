@@ -1,0 +1,88 @@
+<?php
+
+namespace App\Support\Admissions;
+
+/**
+ * The school's 2026-2027 Application Form as data (sdp_doc/YASIS_Online_Registration.md, section
+ * 2): the checklist items, which of them take an upload, the choices, and the agreement wording a
+ * new registration period starts from. The Myanmar wording of Parts III and IV isn't in the
+ * repository yet; the Registrar can type it into a period, and until then the form shows English.
+ */
+final class ApplicationForm
+{
+    public const GENDERS = ['Male', 'Female'];
+
+    public const BLOOD_TYPES = ['A', 'B', 'AB', 'O', "Don't know"];
+
+    public const APPLICANT_TYPES = ['new' => 'New student', 'returning' => 'Former YAS student returning'];
+
+    /** Contact roles, in the form's order. */
+    public const CONTACT_ROLES = ['father' => 'Father', 'mother' => 'Mother', 'other' => 'Other guardian'];
+
+    /**
+     * Part II. `upload` is the form's file field for the item (M8: optional), or null for a tick only.
+     *
+     * @var array<string, array{label: string, applies: string, upload: ?string}>
+     */
+    public const CHECKLIST = [
+        '2.1' => ['label' => 'Latest academic report (CPR), original, from the previous school', 'applies' => 'New students', 'upload' => 'cpr'],
+        '2.2' => ['label' => 'Character recommendation from the previous school (administrator, subject or class teacher)', 'applies' => 'New students', 'upload' => 'character'],
+        '2.3' => ['label' => 'Copy of the birth certificate', 'applies' => 'KG students', 'upload' => 'birth_certificate'],
+        '2.4' => ['label' => 'Refundable deposit of 20,000 MMK, refunded only on leaving the school with the clearance form. Paid at school, never online', 'applies' => 'New students', 'upload' => null],
+        '2.5' => ['label' => 'Three current passport-size colour photographs', 'applies' => 'New students', 'upload' => 'photos'],
+        '2.6' => ['label' => 'Recommendation letter from the church pastor and baptismal or child dedication certificate', 'applies' => "If the student's parents are SDA", 'upload' => 'church'],
+        '2.7' => ['label' => 'General medical certificate, taken within three months', 'applies' => 'All students', 'upload' => 'medical'],
+        '2.8' => ['label' => 'Must be able to use online platforms (Viber, Telegram, Zoom) and attend on-campus teaching', 'applies' => 'All students', 'upload' => null],
+    ];
+
+    /** Item 2.8 must be ticked: it is a condition, not a document. */
+    public const REQUIRED_TICKS = ['2.8'];
+
+    /** Documents only the Registrar and the Principal may open: 2.6 shows the family's religion. */
+    public const SENSITIVE_DOCUMENTS = ['2.6'];
+
+    public const MAX_FILE_BYTES = 5 * 1024 * 1024;
+
+    public const MAX_FILES = 10;
+
+    /** The whole request, files and fields (10 files of 5 MB plus the form). */
+    public const MAX_REQUEST_BYTES = 55 * 1024 * 1024;
+
+    /** Fields shown only to the Registrar and the Principal, and left out of the CSV (section 7). */
+    public const SENSITIVE_FIELDS = ['religion', 'denomination', 'baptism_date', 'ethnicity', 'blood_type', 'nrc_number'];
+
+    /** The upload field name for each checklist item that takes one. */
+    public static function uploadFields(): array
+    {
+        return collect(self::CHECKLIST)->filter(fn ($i) => $i['upload'])->mapWithKeys(fn ($i, $code) => [$i['upload'] => $code])->all();
+    }
+
+    /**
+     * The wording a new period starts from when there is no earlier period to copy.
+     *
+     * @return array{student: list<array{code: string, en: string, my: string}>, parent: array{en: string, my: string}}
+     */
+    public static function defaultAgreementTexts(): array
+    {
+        $student = [
+            '3.1' => 'I do not indulge in smoking, vaping, chewing pan or tobacco, or in the use of narcotics and alcoholic beverages.',
+            '3.2' => 'I will uphold Biblical principles of life and conduct.',
+            '3.3' => 'I will take Christian religious instruction and attend religious meetings.',
+            '3.4' => 'I understand and agree to study Moral (Value Education) which is incorporated in the curriculum.',
+            '3.5' => 'I will uphold the dress standards of the school including the non-use of jewelry, rings, make-up, hair dyeing and other eye-catching fashions.',
+            '3.6' => 'I will abide by the rule that bringing electronic gadgets (smart phone, mobile phone, ear phone, laptop, iPad, tablet, etc.) to school is prohibited.',
+            '3.7' => 'I will abide by all the rules and regulations of the school and conform to any decision taken by the faculty if I fail to keep any of them.',
+            '3.8' => 'I understand that attending this school is a privilege, not a right, and will support it by being an excellent student.',
+            '3.9' => 'I understand that bullying (physical, social media, verbal and harassment, individual or group) is prohibited and is a serious violation of the school code of conduct.',
+            '3.10' => 'I will study the student handbook (issued by the school) and comply accordingly.',
+        ];
+
+        return [
+            'student' => collect($student)->map(fn ($en, $code) => ['code' => (string) $code, 'en' => $en, 'my' => ''])->values()->all(),
+            'parent' => [
+                'en' => 'I desire that my child study in this school. Therefore, I understand that my child\'s admission and continuance in the school depend on his/her adherence to the rules and regulations of the school, and I will cooperate and conform to the decisions taken by the school for any upcoming issue. I agree to pay all the educational and other expenses incurred by my child for the academic year in due dates.',
+                'my' => '',
+            ],
+        ];
+    }
+}
