@@ -13,7 +13,7 @@ class GradingScheme extends Model
 {
     public const RESULT_BASES = [
         'average' => 'Average of the counted subjects',
-        'point_total' => 'Point total of the counted subjects',
+        'point_total' => 'Point total of the counted subjects (Grade 10: MYUM\'s DHSC result; the school\'s own results are the average)',
         'gpa' => 'Credit-hour GPA',
     ];
 
@@ -28,10 +28,11 @@ class GradingScheme extends Model
         'none' => 'A failed subject does not fail the year on its own',
     ];
 
-    /** Q20: where students who failed are placed when ranking for position in class. */
+    /** L7 (Q20): where students who failed are placed when ranking for position in class. */
     public const FAILED_RANKINGS = [
-        'together' => 'Everyone is ranked together by their result',
+        'not_ranked' => 'Students who failed are not ranked: their position reads "Fail"',
         'failed_last' => 'Students who failed are ranked after all who passed',
+        'together' => 'Everyone is ranked together by their result',
     ];
 
     public const BAND_KINDS = ['mark' => 'Subject marks', 'result' => 'Class of pass'];

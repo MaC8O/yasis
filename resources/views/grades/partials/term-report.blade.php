@@ -15,7 +15,7 @@
 
 <div class="grid grid-cols-2 sm:grid-cols-3 gap-4">
     <x-stat-tile :label="'Term '.($report->resultLabel() === 'GPA' ? 'GPA' : mb_strtolower($report->resultLabel()))" color="blue">{{ $report->resultDisplay() ?? '—' }}</x-stat-tile>
-    <x-stat-tile label="Class of pass" color="green">{{ $result?->isComplete() ? ($result->classPending ? 'Pending ('.$result->classPending.')' : $result->classLabel) : '—' }}</x-stat-tile>
+    <x-stat-tile label="Class of pass" color="green">{{ $result?->isComplete() ? ($result->classPending ? 'Pending ('.$result->classPending.')' : ($result->classLabel ?? '—')) : '—' }}</x-stat-tile>
     <x-stat-tile label="Subjects" color="yellow">{{ count($subjects) }}</x-stat-tile>
 </div>
 

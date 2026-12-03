@@ -8,9 +8,18 @@ namespace App\Services\Results;
  * status: `complete`, `incomplete` (a counted subject has no mark, or an elective is missing) or
  * `blocked` (no grade level or scheme, or the result waits on an unanswered blocking question).
  * Only a complete result has a value, class of pass, pass/fail and position.
+ *
+ * The outcome is Pass, Fail, or Incomplete: the year passed on marks with SUPW still Incomplete,
+ * which holds promotion (L3). Grade 10 has none: MYUM's DHSC result decides (L5).
  */
 final class StudentResultData
 {
+    public const PASS = 'pass';
+
+    public const FAIL = 'fail';
+
+    public const INCOMPLETE = 'incomplete';
+
     /**
      * @param  list<string>  $reasons
      * @param  list<SubjectResult>  $subjects
@@ -35,9 +44,43 @@ final class StudentResultData
         public readonly bool $frozen = false,
         /** The average of the counted subjects where the result is a point total (Grade 10's G.P.A row and position). */
         public readonly ?string $average = null,
-        /** The question the class of pass waits on (Grade 10, Q19): the total is shown, the class isn't decided. */
+        /** Results frozen before L5 only: the question Grade 10's class of pass waited on (Q19). */
         public readonly ?string $classPending = null,
+        /** pass, fail or incomplete (L3); null for results frozen before it (read from $passed) and for Grade 10. */
+        private readonly ?string $outcome = null,
+        /** Grade 10's year: whether every counted subject reaches the DHSC eligibility mark (L6). */
+        public readonly ?bool $dhscEligible = null,
     ) {}
+
+    /** pass, fail or incomplete; null without a complete result or for Grade 10. */
+    public function outcome(): ?string
+    {
+        if (! $this->isComplete()) {
+            return null;
+        }
+
+        return $this->outcome ?? match ($this->passed) {
+            true => self::PASS,
+            false => self::FAIL,
+            null => null,
+        };
+    }
+
+    /** Promotion held by SUPW Incomplete (L3). */
+    public function isHeld(): bool
+    {
+        return $this->outcome() === self::INCOMPLETE;
+    }
+
+    /** The Position row: the place, or "Fail" for a student who failed and isn't ranked (L7). */
+    public function positionText(): ?string
+    {
+        if ($this->position !== null) {
+            return (string) $this->position;
+        }
+
+        return $this->isComplete() && $this->passed === false ? 'Fail' : null;
+    }
 
     public function subject(string $code): ?SubjectResult
     {
@@ -65,15 +108,18 @@ final class StudentResultData
         return $this->basis === 'average' ? "{$this->value}%" : $this->value;
     }
 
-    /** "Average 90 · First", "GPA 3.04 · Second", or the reasons there is no result. */
+    /** "Average 90 · First", "GPA 3.04 · Second", "Average 78" (Grade 10), or the reasons there is no result. */
     public function summary(): string
     {
-        return $this->isComplete()
-            ? "{$this->resultLabel} {$this->value} · ".$this->classText()
-            : implode(' ', $this->reasons);
+        if (! $this->isComplete()) {
+            return implode(' ', $this->reasons);
+        }
+        $class = $this->classText();
+
+        return "{$this->resultLabel} {$this->value}".($class === '' ? '' : " · {$class}");
     }
 
-    /** The class of pass as shown: "First", or "class pending school answer (Q19)". */
+    /** The class of pass as shown: "First"; "class pending school answer (Q19)" in Grade 10 results frozen before L5. */
     public function classText(): string
     {
         return $this->classPending ? "class pending school answer ({$this->classPending})" : (string) $this->classLabel;

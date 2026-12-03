@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Registrar;
 
 use App\Exceptions\ActionRefused;
+use App\Models\PromotionBatch;
 use App\Models\Student;
 use App\Models\SystemSetting;
 use App\Services\ResultService;
@@ -11,7 +12,9 @@ use Illuminate\Validation\Validator;
 
 /**
  * Prepare a promotion batch for a section (route has {section}). Section 9: a decision that differs
- * from the calculated recommendation needs a reason.
+ * from the calculated recommendation needs a reason. L3: a student held by SUPW Incomplete can't
+ * be promoted (Hold, or Retain with a reason), and after an applied batch only held students can
+ * be in a new one.
  */
 class PreparePromotionBatchRequest extends FormRequest
 {
@@ -49,7 +52,7 @@ class PreparePromotionBatchRequest extends FormRequest
         return [
             'actions' => ['required', 'array'],
             'actions.*.student_id' => ['required', 'exists:students,id'],
-            'actions.*.action' => ['required', 'in:Promote,Retain,Graduate'],
+            'actions.*.action' => ['required', 'in:Promote,Retain,Graduate,Hold'],
             'actions.*.to_section_id' => ['nullable', 'exists:sections,id'],
             'actions.*.override_reason' => ['nullable', 'string', 'max:1000'],
         ];
@@ -62,8 +65,26 @@ class PreparePromotionBatchRequest extends FormRequest
                 return;
             }
             $names = Student::whereIn('id', collect($this->input('actions'))->pluck('student_id'))->pluck('name', 'id');
+            $held = PromotionBatch::heldStudentIds($this->route('section')->id);
             foreach ($this->input('actions') as $i => $row) {
                 $recommended = $this->recommendations()[(int) $row['student_id']]['action'] ?? null;
+                $name = $names[$row['student_id']];
+                if ($held !== null && ! $held->contains((int) $row['student_id'])) {
+                    $validator->errors()->add("actions.{$i}.action", "{$name}: this class's batch was already applied. A new batch is only for the students it held (SUPW Incomplete).");
+
+                    continue;
+                }
+                // L3: SUPW Incomplete holds promotion; no reason lets a batch promote past it.
+                if ($recommended === ResultService::HOLD && in_array($row['action'], ['Promote', 'Graduate'], true)) {
+                    $validator->errors()->add("actions.{$i}.action", "{$name}: SUPW is Incomplete, so {$name} can't be promoted until it is Complete. Choose Hold, or Retain with a reason.");
+
+                    continue;
+                }
+                if ($row['action'] === ResultService::HOLD && $recommended !== ResultService::HOLD) {
+                    $validator->errors()->add("actions.{$i}.action", "{$name}: Hold is only for a student whose SUPW is Incomplete at the end of the year.");
+
+                    continue;
+                }
                 if ($recommended !== null && $row['action'] !== $recommended && $row['override_reason'] === null) {
                     $validator->errors()->add("actions.{$i}.override_reason",
                         "{$names[$row['student_id']]}: the recommendation is {$recommended}. Say why you chose {$row['action']}.");

@@ -35,8 +35,13 @@ class PromotionBatchController extends Controller
     {
         abort_unless($this->promotionWindowOpen(), 403, 'The promotion window is currently closed by the Principal.');
 
+        // L3: after a batch has been applied, a new one is for the students it held (SUPW Incomplete).
+        $held = PromotionBatch::heldStudentIds($section->id);
+
         return view('registrar.promotions.create', [
-            'section' => $section->load(['enrollments' => fn ($q) => $q->where('status', '!=', 'Withdrawn')->with('student'), 'department']),
+            'section' => $section->load(['enrollments' => fn ($q) => $q->where('status', '!=', 'Withdrawn')
+                ->when($held !== null, fn ($q) => $q->whereIn('student_id', $held))->with('student'), 'department']),
+            'heldOnly' => $held !== null,
             'targetSections' => Section::where('id', '!=', $section->id)->orderBy('name')->get(),
             'recommendations' => $results->promotionRecommendations($section),
             'blocker' => $results->promotionBlocker($section),

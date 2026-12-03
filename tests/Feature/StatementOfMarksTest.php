@@ -222,7 +222,7 @@ class StatementOfMarksTest extends TestCase
         $student = $this->pupil('Ko Ten', $this->levelSection('Grade 10-A', '10'));
         $this->lockTerms();
 
-        $this->prepare($student)->assertSessionHas('warning', 'No Statement of Marks for Grade 10 until the school answers Q11 (whether it issues one, and how the DHSC result is recorded).');
+        $this->prepare($student)->assertSessionHas('warning', 'No Statement of Marks for Grade 10: MYUM issues it (Q11). The Registrar enters the DHSC result on DHSC Results.');
         $this->assertSame(0, StatementOfMarks::count());
     }
 
@@ -319,7 +319,7 @@ class StatementOfMarksTest extends TestCase
         $this->assertNull(ReportRule::where('key', 'examination_centre')->value('pending_question')); // Q15 answered
         $this->actingAs($this->principal->user)->get('/principal/report-rules')->assertOk()->assertSee('YANGON ADVENTIST SEMINARY INTERNATIONAL SCHOOL');
 
-        $values = ['min_attendance_pct' => '80', 'personality_shown' => 'final_report', 'supw_incomplete_blocks_promotion' => 'no', 'excused_absences' => 'count_as_absent', 'lates_per_absence' => '3', 'attendance_check_period' => 'year', 'max_subject_absence_pct' => '10', 'subject_attendance_source' => 'daily', 'flag_basis' => 'whole_period', 'school_week' => 'mon_fri', 'outstanding_fees_check' => 'warn', 'registrar_review' => 'warn'];
+        $values = ['min_attendance_pct' => '80', 'personality_shown' => 'final_report', 'supw_incomplete_blocks_promotion' => 'no', 'excused_absences' => 'count_as_absent', 'lates_per_absence' => '3', 'attendance_check_period' => 'year', 'max_subject_absence_pct' => '10', 'subject_attendance_source' => 'daily', 'flag_basis' => 'whole_period', 'school_week' => 'mon_fri', 'outstanding_fees_check' => 'warn', 'registrar_review' => 'warn', 'dhsc_eligibility_min_mark' => '40'];
         $this->actingAs($admin->user)->put('/admin/report-rules', ['values' => $values + ['examination_centre' => '  YANGON ADVENTIST SEMINARY ']])
             ->assertSessionHas('status');
         $this->assertSame('YANGON ADVENTIST SEMINARY', ReportRule::examinationCentre());

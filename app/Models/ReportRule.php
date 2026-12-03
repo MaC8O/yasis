@@ -53,9 +53,10 @@ class ReportRule extends Model
             'require' => 'Is refused until every class is reviewed',
         ]],
         'supw_incomplete_blocks_promotion' => ['SUPW Incomplete at the end of the year', [
+            'hold' => 'Makes the result Incomplete and holds promotion until SUPW is Complete',
             'no' => 'Is shown beside the promotion recommendation, and does not change it',
-            'yes' => 'Makes the recommendation Retain',
         ]],
+        'dhsc_eligibility_min_mark' => ['Grade 10: the year mark every counted subject needs to be eligible to sit the DHSC', null],
     ];
 
     /** Q14: traits are rated once a year and printed on the final report only. */

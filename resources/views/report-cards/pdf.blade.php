@@ -61,6 +61,9 @@
             @if ($card['personality']['term'])<p class="foot">Rated in {{ $card['personality']['term']->name }}.</p>@endif
 
             <h2 style="margin-top:18px">CLASS PLACEMENT NEXT YEAR</h2>
+            @if ($isFinal && ! $card['placement'] && ($card['promotionHeld'] ?? false))
+                <p data-promotion-held><strong>PROMOTION HELD: SUPW IS INCOMPLETE.</strong> The student is promoted once SUPW is complete.</p>
+            @endif
             <p style="line-height:2">
                 Assigned to Grade {!! $isFinal ? $blank($card['placement']['grade'] ?? null, 8) : str_repeat('_', 8) !!}
                 for School Year {!! $isFinal ? $blank($card['placement']['year'] ?? null, 14) : str_repeat('_', 14) !!}.<br>

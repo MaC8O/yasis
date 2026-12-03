@@ -98,6 +98,11 @@
 
     @if ($card['term']->sequence === max(array_keys($cols)))
         <x-card title="Class placement next year">
+            @if (! $card['placement'] && ($card['promotionHeld'] ?? false))
+                <p class="mb-2 rounded-lg border border-warning-line bg-warning-soft px-3 py-2 text-sm text-warning" data-promotion-held>
+                    <span class="font-semibold">Promotion held: SUPW is Incomplete.</span> The student is promoted once SUPW is complete.
+                </p>
+            @endif
             <p class="text-sm" data-placement>
                 Assigned to Grade <span class="font-semibold">{{ $card['placement']['grade'] ?? '_______' }}</span>
                 for School Year <span class="font-semibold">{{ $card['placement']['year'] ?? '__________' }}</span>.

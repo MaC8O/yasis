@@ -5,7 +5,6 @@ namespace App\Services;
 use App\Exceptions\ActionRefused;
 use App\Models\Enrollment;
 use App\Models\GradeLevel;
-use App\Models\ReportRule;
 use App\Models\ResultFreeze;
 use App\Models\Section;
 use App\Models\StudentResult;
@@ -14,6 +13,7 @@ use App\Models\Subject;
 use App\Models\SubjectStatus;
 use App\Models\Term;
 use App\Models\User;
+use App\Services\Results\StudentResultData;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -23,8 +23,9 @@ use Illuminate\Support\Facades\DB;
  * While the term is open any word can be set. Once it is locked, only Incomplete can become
  * Complete: the school gives Complete when the work is finished later. The frozen word changes
  * in place, and, for the year's last term, the year's frozen word and the issued Statements of
- * Marks too. SUPW counts in no average or GPA, so nothing else is recalculated; the year's
- * promotion recommendation changes only when the FQ3 rule makes Incomplete stop promotion.
+ * Marks too. SUPW counts in no average or GPA, so nothing else is recalculated. A year held by
+ * SUPW Incomplete (L3) becomes a pass: its outcome, its recommendation (Promote or Graduate) and
+ * the statements' RESULT.
  */
 class SubjectStatusService
 {
@@ -95,9 +96,9 @@ class SubjectStatusService
 
     /**
      * A late Complete on a locked term: the term's frozen word, and for the year's last term the
-     * year's frozen word, its recommendation (FQ3 rule only) and the issued statements.
+     * year's frozen word, the outcome and recommendation of a year held by it (L3) and the issued statements.
      *
-     * @return array{term: int, year: int, statements: int}
+     * @return array{term: int, year: int, statements: int, outcome?: array}
      */
     private function completeFrozen(Section $section, Subject $subject, Term $term, int $studentId): array
     {
@@ -111,14 +112,16 @@ class SubjectStatusService
         $yearFreeze = ResultFreeze::active()->whereNull('term_id')->where('academic_year_id', $term->academic_year_id)->latest('id')->first();
         if ($last === $term->id && $yearFreeze) {
             $done['year'] = $this->setFrozenWord($yearFreeze, $section, $subject, $studentId);
-            if (ReportRule::value('supw_incomplete_blocks_promotion', 'no') === 'yes') {
-                $result = StudentResult::where('result_freeze_id', $yearFreeze->id)->where('student_id', $studentId)
-                    ->where('section_id', $section->id)->current()->first();
-                if ($result?->passed && $result->recommendation === 'Retain') {
-                    $level = GradeLevel::find($result->grade_level_id);
-                    $top = $level && ! GradeLevel::active()->where('sort_order', '>', $level->sort_order)->exists();
-                    $result->update(['recommendation' => $top ? 'Graduate' : 'Promote']);
-                }
+            $result = StudentResult::where('result_freeze_id', $yearFreeze->id)->where('student_id', $studentId)
+                ->where('section_id', $section->id)->current()->first();
+            // L3 (`hold`), or a freeze made under the old `yes` rule (Retain).
+            $held = $result?->outcome === StudentResultData::INCOMPLETE
+                || ($result?->passed && $result->recommendation === 'Retain' && ($yearFreeze->result_rules['supw_incomplete'] ?? 'no') === 'yes');
+            if ($held) {
+                $level = GradeLevel::find($result->grade_level_id);
+                $top = $level && ! GradeLevel::active()->where('sort_order', '>', $level->sort_order)->exists();
+                $done['outcome'] = ['from' => $result->outcome ?? $result->recommendation, 'to' => StudentResultData::PASS];
+                $result->update(['outcome' => $result->outcome === null ? null : StudentResultData::PASS, 'recommendation' => $top ? 'Graduate' : 'Promote']);
             }
             $done['statements'] = $this->statements->completeSupw($studentId, $term->academic_year_id);
         }

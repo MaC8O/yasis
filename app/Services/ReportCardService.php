@@ -127,12 +127,13 @@ class ReportCardService
             'hasHours' => $hasHours,
             'subjects' => $subjects,
             // Q12: the card's "G.P.A" row holds the average for KG1-10 (Grade 10's average of its counted
-            // subjects, though its point total decides the class) and the GPA for 11-12. Grade 10's card
-            // keeps its printed label "G.P.A".
+            // subjects; its class comes from MYUM's DHSC result, L5) and the GPA for 11-12. Grade 10's
+            // card keeps its printed label "G.P.A". Grade 10's Final column is the four-term average (L6).
             'gpaLabel' => ['average' => 'G.P.A (AVERAGE %)', 'point_total' => 'G.P.A', 'gpa' => 'G.P.A'][$basis] ?? 'G.P.A',
             'gpaRow' => collect($columns)->map(fn ($c) => $c['shown'] && $c['result']?->isComplete()
                 ? ($basis === 'point_total' ? (string) $c['result']->average : $c['result']->value) : '')->all(),
-            'positionRow' => collect($columns)->map(fn ($c) => $c['shown'] && $c['result']?->position ? (string) $c['result']->position : '')->all(),
+            // L7: a student who fails isn't ranked; the row reads "Fail".
+            'positionRow' => collect($columns)->map(fn ($c) => $c['shown'] ? ($c['result']?->positionText() ?? '') : '')->all(),
             'totalRow' => collect($columns)->map(fn ($c) => $c['shown'] ? (string) $c['total'] : '')->all(),
             'daysAbsentRow' => collect($columns)->map(fn ($c) => $c['shown'] && $c['daysAbsent'] !== null ? (string) $c['daysAbsent'] : '')->all(),
             'notes' => $this->notes($columns),
@@ -140,6 +141,8 @@ class ReportCardService
             'personality' => $this->personality($student, $term, $terms),
             'acknowledgements' => $this->acknowledgements($student, $terms, $term),
             'placement' => $term->sequence === $terms->max('sequence') ? $this->placement($student, $section->id) : null,
+            // L3: the year passed with SUPW still Incomplete, so promotion is held.
+            'promotionHeld' => $term->sequence === $terms->max('sequence') && (bool) collect($columns)->first(fn ($c) => $c['year'])['result']?->isHeld(),
         ];
     }
 

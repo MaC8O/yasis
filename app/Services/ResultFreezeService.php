@@ -87,13 +87,13 @@ class ResultFreezeService
 
             $this->supersede($freeze, $section, $reason);
             $count = $this->store($freeze, $this->results->liveSectionTerm($section, $term, $this->snapshotResolver($freeze), final: true,
-                curriculumFor: $this->curriculumResolver($freeze), attendanceRules: $freeze->attendance_rules),
+                curriculumFor: $this->curriculumResolver($freeze), attendanceRules: $freeze->attendance_rules, resultRules: $freeze->result_rules),
                 $this->attendance->forSectionTerm($section, $term, $freeze->attendance_rules));
 
             $year = ResultFreeze::active()->whereNull('term_id')->where('academic_year_id', $term->academic_year_id)->lockForUpdate()->first();
             if ($year) {
                 $this->supersede($year, $section, $reason);
-                $this->store($year, $this->results->liveSectionYear($section, $this->snapshotResolver($year), $this->curriculumResolver($year)));
+                $this->store($year, $this->results->liveSectionYear($section, $this->snapshotResolver($year), $this->curriculumResolver($year), $year->result_rules));
             }
 
             $this->audit->log($actor, 'Re-froze section results', 'Term', $term->id, [
@@ -157,7 +157,7 @@ class ResultFreezeService
         $students = 0;
         foreach ($sections as $section) {
             $students += $this->store($freeze, $this->results->liveSectionTerm($section, $term, $resolver, final: true, curriculumFor: $curriculum,
-                attendanceRules: $freeze->attendance_rules), $this->attendance->forSectionTerm($section, $term, $freeze->attendance_rules));
+                attendanceRules: $freeze->attendance_rules, resultRules: $freeze->result_rules), $this->attendance->forSectionTerm($section, $term, $freeze->attendance_rules));
         }
 
         $details = [
@@ -197,6 +197,7 @@ class ResultFreezeService
             'reason' => $termFreeze->reason,
             'curriculum' => $termFreeze->curriculum,
             'attendance_rules' => $termFreeze->attendance_rules,
+            'result_rules' => $termFreeze->result_rules,
             'frozen_at' => now(),
             'frozen_by' => $actor->id,
         ]);
@@ -207,7 +208,7 @@ class ResultFreezeService
         $resolver = $this->snapshotResolver($year);
         $curriculum = $this->curriculumResolver($year);
         foreach (Section::where('academic_year_id', $term->academic_year_id)->orderBy('id')->get() as $section) {
-            $this->store($year, $this->results->liveSectionYear($section, $resolver, $curriculum));
+            $this->store($year, $this->results->liveSectionYear($section, $resolver, $curriculum, $year->result_rules));
         }
 
         return $year;
@@ -224,8 +225,13 @@ class ResultFreezeService
         foreach ($from?->curriculum ?? [] as $levelId => $rows) {
             $curriculum[$levelId] = $rows;
         }
-        // The attendance rules (excused days, late arrivals) the Attendance category is worked out with.
-        $freeze->update(['curriculum' => $curriculum, 'attendance_rules' => $from?->attendance_rules ?? AttendanceScoreService::rules()]);
+        // The attendance rules (excused days, late arrivals) the Attendance category is worked out with,
+        // and the result rules from Report Rules (SUPW Incomplete, L3; the DHSC eligibility mark, L6).
+        $freeze->update([
+            'curriculum' => $curriculum,
+            'attendance_rules' => $from?->attendance_rules ?? AttendanceScoreService::rules(),
+            'result_rules' => ResultService::resultRulesFrom($from?->result_rules),
+        ]);
 
         $previous = $from ? $from->schemes->keyBy('grading_scheme_id') : collect();
         foreach (GradingScheme::orderBy('id')->get() as $scheme) {
@@ -297,6 +303,8 @@ class ResultFreezeService
                 'class_label' => $r->classLabel,
                 'class_pending' => $r->classPending,
                 'passed' => $r->passed,
+                'outcome' => $r->outcome(),
+                'dhsc_eligible' => $r->dhscEligible,
                 'position' => $r->position,
                 'ranked_count' => $r->rankedCount,
                 'days_absent' => $attendance ? AttendanceScoreService::daysAbsent($att) : null,

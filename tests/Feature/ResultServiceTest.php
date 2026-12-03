@@ -238,16 +238,18 @@ class ResultServiceTest extends TestCase
         return $student;
     }
 
-    public function test_grade_10_counts_seven_subjects_and_shows_the_total_and_class_when_nothing_waits_on_q19(): void
+    public function test_grade_10_counts_seven_subjects_and_shows_only_the_average(): void
     {
         $section = $this->levelSection('Grade 10-A', '10');
         $student = $this->tenth($section, 'Ten Distinction', [90, 90, 90, 90, 90, 90, 90]);
 
         $r = $this->results->sectionTerm($section, $this->term())->for($student);
 
-        // Seven A grades: 70 points, Distinction; the G.P.A row's average is 90.
-        $this->assertSame(['complete', 'point_total', '70', 'Distinction', true, '90', null],
-            [$r->status, $r->basis, $r->value, $r->classLabel, $r->passed, $r->average, $r->classPending]);
+        // L5: the school's term result is the average only; MYUM's DHSC gives the points and class.
+        $this->assertSame(['complete', 'average', '90', null, null, '90', null, null],
+            [$r->status, $r->basis, $r->value, $r->classLabel, $r->passed, $r->average, $r->classPending, $r->outcome()]);
+        $this->assertSame('Average 90', $r->summary());
+        $this->assertSame([null, null, null], [$r->subject('MATH')->bandLabel, $r->subject('MATH')->bandValue, $r->subject('MATH')->isFail]);
         $this->assertSame(7, collect($r->subjects)->where('counted', true)->count());
         // L4: Grade 10 has no Computer; a Computer mark is outside the curriculum and not counted.
         $this->assertFalse($r->subject('COMP')?->inCurriculum ?? false);
@@ -256,27 +258,25 @@ class ResultServiceTest extends TestCase
         $this->assertFalse($r->subject('MUSIC')->taken); // Music is on the arts track
     }
 
-    public function test_grade_10_cases_q19_covers_show_the_total_with_the_class_pending(): void
+    public function test_grade_10_marks_below_40_have_no_class_or_fail_and_everyone_is_ranked_by_the_average(): void
     {
         $section = $this->levelSection('Grade 10-A', '10');
-        // A counted subject below 40: the Fail band, flagged Q19.
+        // A counted subject below 40, and seven marks of 45 (a 35-point DHSC total before L5).
         $low = $this->tenth($section, 'Ten Low Subject', [90, 90, 90, 90, 90, 90, 30]);
-        // Seven D grades (40-48, 5 points each): 35 points, in the Q19-flagged band below 40.
         $total35 = $this->tenth($section, 'Ten Thirty Five', [45, 45, 45, 45, 45, 45, 45]);
-        // Four C (7) and three D (5): 43 points, Third, nothing unclear.
         $third = $this->tenth($section, 'Ten Third', [60, 60, 60, 60, 45, 45, 45]);
 
         $all = $this->results->sectionTerm($section, $this->term());
 
-        $this->assertSame(['complete', '60', null, null, 'Q19'],
-            [$all->for($low)->status, $all->for($low)->value, $all->for($low)->classLabel, $all->for($low)->passed, $all->for($low)->classPending]);
-        $this->assertSame('Point total 60 · class pending school answer (Q19)', $all->for($low)->summary());
-        $this->assertSame(['35', null, 'Q19'], [$all->for($total35)->value, $all->for($total35)->classLabel, $all->for($total35)->classPending]);
-        $this->assertSame(['43', 'Third', true, null], [$all->for($third)->value, $all->for($third)->classLabel, $all->for($third)->passed, $all->for($third)->classPending]);
-
-        // Position by the average (Q12): 81 (Low Subject), 54 (Third), 45 (Thirty Five).
-        $this->assertSame(['81', '54', '45'], [$all->for($low)->average, $all->for($third)->average, $all->for($total35)->average]);
+        foreach ([$low, $total35, $third] as $student) {
+            $r = $all->for($student);
+            $this->assertSame(['complete', null, null, null, null], [$r->status, $r->classLabel, $r->passed, $r->classPending, $r->positionText() === 'Fail' ? 'Fail' : null]);
+        }
+        // Position by the average (Q12): 81 (Low Subject), 54 (Third), 45 (Thirty Five); no one is left out (decision 1).
+        $this->assertSame(['81', '54', '45'], [$all->for($low)->value, $all->for($third)->value, $all->for($total35)->value]);
         $this->assertSame([1, 2, 3], [$all->for($low)->position, $all->for($third)->position, $all->for($total35)->position]);
+        // Eligibility is a year matter: a term has none.
+        $this->assertNull($all->for($low)->dhscEligible);
     }
 
     public function test_no_result_until_every_counted_subject_has_a_mark(): void
@@ -346,7 +346,7 @@ class ResultServiceTest extends TestCase
         $this->assertNull($all->for(\App\Models\Student::where('name', 'Withdrawn')->sole()));
     }
 
-    // --- Q20: where failed students are ranked ---------------------------------------------------
+    // --- L7 (Q20): where failed students are ranked --------------------------------------------
 
     /** Passing 70, passing 60, and a higher average (88) that fails on Mathematics. */
     private function rankingSection(): array
@@ -365,13 +365,25 @@ class ResultServiceTest extends TestCase
         return [$section, $seventy, $sixty, $failed, $failedToo];
     }
 
-    public function test_by_default_failed_students_are_ranked_together_with_passing_ones(): void
+    public function test_by_default_failed_students_are_not_ranked_and_read_fail(): void
     {
         [$section, $seventy, $sixty, $failed, $failedToo] = $this->rankingSection();
 
         $all = $this->results->sectionTerm($section, $this->term());
 
-        $this->assertSame(['88', false], [$all->for($failed)->value, $all->for($failed)->passed]);
+        $this->assertSame(['88', false, 'fail'], [$all->for($failed)->value, $all->for($failed)->passed, $all->for($failed)->outcome()]);
+        $this->assertSame([null, null, 1, 2], [$all->for($failed)->position, $all->for($failedToo)->position, $all->for($seventy)->position, $all->for($sixty)->position]);
+        $this->assertSame(['Fail', 'Fail', '1'], [$all->for($failed)->positionText(), $all->for($failedToo)->positionText(), $all->for($seventy)->positionText()]);
+        $this->assertSame(2, $all->for($seventy)->rankedCount);
+    }
+
+    public function test_with_together_failed_students_are_ranked_among_everyone(): void
+    {
+        [$section, $seventy, $sixty, $failed, $failedToo] = $this->rankingSection();
+        GradingScheme::where('code', 'KG_9')->update(['failed_ranking' => 'together']);
+
+        $all = $this->results->sectionTerm($section, $this->term());
+
         $this->assertSame([1, 1, 2, 3], [$all->for($failed)->position, $all->for($failedToo)->position, $all->for($seventy)->position, $all->for($sixty)->position]);
     }
 
