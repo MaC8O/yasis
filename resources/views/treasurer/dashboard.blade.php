@@ -4,7 +4,7 @@
         <x-stat-tile label="Owed to the school (Ks)" color="yellow" :href="route('treasurer.reports.index')" :hint="$distribution['Owing'].' '.Str::plural('student', $distribution['Owing']).' owing'">{{ number_format($totals['owing']) }}</x-stat-tile>
         <x-stat-tile label="In credit (Ks)" color="green" :hint="$distribution['In credit'].' paid in advance or overpaid'">{{ number_format($totals['credit']) }}</x-stat-tile>
         <x-stat-tile label="Accounts to match" color="blue" :href="route('treasurer.ledger.review', array_filter(['year' => $fy]))">{{ $unmatched }}</x-stat-tile>
-        <x-stat-tile label="Possible reused codes" color="pink" :href="route('treasurer.ledger.review', array_filter(['year' => $fy]))" hint="held until you confirm">{{ $pendingReviews }}</x-stat-tile>
+        <x-stat-tile label="Name changes to confirm" color="pink" :href="route('treasurer.ledger.review', array_filter(['year' => $fy]))" hint="on Ledger Review">{{ $pendingReviews }}</x-stat-tile>
     </div>
 
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -27,7 +27,7 @@
             <ul class="divide-y divide-neutral-100 text-sm" data-todo>
                 @foreach ([
                     ['Ledger accounts to match to a student', $unmatched, route('treasurer.ledger.review', array_filter(['year' => $fy]))],
-                    ['Possible reused codes to confirm', $pendingReviews, route('treasurer.ledger.review', array_filter(['year' => $fy]))],
+                    ['Account name changes to confirm', $pendingReviews, route('treasurer.ledger.review', array_filter(['year' => $fy]))],
                     ['Imports not yet published', $unpublished, route('treasurer.ledger.index')],
                 ] as [$label, $count, $href])
                     <li class="flex items-center justify-between gap-3 py-2.5">

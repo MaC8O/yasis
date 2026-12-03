@@ -87,20 +87,20 @@ class FeeScheduleTest extends TestCase
         $this->assertSame(42, $this->schedule->items()->count());
         $this->assertFalse($this->schedule->isPublished());
 
-        foreach (['KG1' => ['250000', '2400000', '600000'], '6' => ['250000', '2550000', '637500'], '7' => ['300000', '2550000', '637500'],
-            '9' => ['300000', '2600000', '650000'], '10' => ['300000', '2500000', '625000'], '12' => ['300000', '2600000', '650000']] as $code => [$yearly, $tuition, $each]) {
+        // L12: the school's instalments, one month of tuition in the first and three in each of the others.
+        foreach (['KG1' => ['250000', '2400000', '240000', '720000'], '4' => ['250000', '2400000', '240000', '720000'], '6' => ['250000', '2550000', '255000', '765000'],
+            '7' => ['300000', '2550000', '255000', '765000'], '9' => ['300000', '2600000', '260000', '780000'], '10' => ['300000', '2500000', '250000', '750000'],
+            '11' => ['300000', '2600000', '260000', '780000'], '12' => ['300000', '2600000', '260000', '780000']] as $code => [$yearly, $tuition, $first, $each]) {
             $lines = $service->forLevel(GradeLevel::where('code', $code)->first(), $this->year);
-            $this->assertSame([$yearly, $tuition, [$each, $each, $each, $each], '20000', true],
+            $this->assertSame([$yearly, $tuition, [$first, $each, $each, $each], '20000', true],
                 [$lines['yearly']['amount'], $lines['tuition']['amount'], array_column($lines['tuition']['instalments'], 'amount'),
                     $lines['deposit']['amount'], $lines['deposit']['new_students_only']], "Grade {$code}");
             // Due June, August, October and January; the yearly fee with the first, the deposit at registration.
             $this->assertSame(['2026-06', '2026-08', '2026-10', '2027-01'], array_map(fn ($i) => $i['due_month']->format('Y-m'), $lines['tuition']['instalments']));
             $this->assertSame(['2026-06', null], [$lines['yearly']['due_month']->format('Y-m'), $lines['deposit']['due_month']]);
         }
-        // Q17 is confirmed and Q18 answered in part: tuition waits on FQ6, KG1's on FQ5 too.
-        $this->assertSame('FQ6', $this->item('9', 'tuition')->pending_question);
-        $this->assertSame('FQ5, FQ6', $this->item('KG1', 'tuition')->pending_question);
-        $this->assertSame('FQ6', $this->item('KG2', 'tuition')->pending_question);
+        // L11 and L12 answered: no row waits on the school.
+        $this->assertSame(0, $this->schedule->items()->whereNotNull('pending_question')->count());
         $this->assertNull($this->item('8', 'deposit')->pending_question);
         $this->assertNull($this->item('8', 'yearly')->pending_question);
         $this->assertSame([FeeInstalments::PAYMENT_NOTE, FeeInstalments::DISCOUNT_NOTES], [$this->schedule->payment_note, $this->schedule->discount_notes]);
@@ -122,7 +122,7 @@ class FeeScheduleTest extends TestCase
             ->assertSessionHas('status', 'Fee schedule saved (1 change).');
         $this->assertSame(['250000.00', '783334.00', '783333.00', '783333.00'], $tuition12->instalmentRows()->pluck('amount')->map(fn ($a) => (string) $a)->all());
         $log = AuditLog::where('action', 'Updated fee schedule')->sole();
-        $this->assertSame(['from' => '650000', 'to' => '250000'], $log->details['changes'][0]['changes']['1st instalment (Jun 2026)']);
+        $this->assertSame(['from' => '260000', 'to' => '250000'], $log->details['changes'][0]['changes']['1st instalment (Jun 2026)']);
 
         // Not adding up: refused, nothing saved, and the message names the grade.
         $this->actingAs($this->treasurer->user)->put("/treasurer/fee-schedule/{$this->schedule->id}",
@@ -178,6 +178,9 @@ class FeeScheduleTest extends TestCase
 
     public function test_confirming_a_question_clears_only_that_flag(): void
     {
+        // Flags as they were before the school's answers (L11, L12).
+        $this->schedule->items()->where('fee_type', 'tuition')->update(['pending_question' => 'FQ6']);
+        $this->item('KG1', 'tuition')->update(['pending_question' => 'FQ5, FQ6']);
         $this->save(['items' => $this->grid(), 'confirmed' => ['FQ6']])->assertSessionHas('status');
 
         $this->assertSame('FQ5', $this->item('KG1', 'tuition')->pending_question);
@@ -220,8 +223,11 @@ class FeeScheduleTest extends TestCase
         $this->actingAs($guardian)->get($url)->assertOk()
             ->assertSee('2026-2027 fees for Grade 9')
             ->assertSeeInOrder(['Yearly fee', 'due June 2026 with the first instalment', '300,000 Ks', 'Tuition', 'in 4 instalments', '2,600,000 Ks',
-                '1st instalment · due June 2026', '650,000 Ks', '2nd instalment · due August 2026', '3rd instalment · due October 2026', '4th instalment · due January 2027',
+                '1st instalment · due June 2026', '260,000 Ks', '2nd instalment · due August 2026', '780,000 Ks', '3rd instalment · due October 2026', '4th instalment · due January 2027',
                 'Refundable deposit', 'at registration, new students only', '20,000 Ks',
+                // L12: the first payment is the yearly fee plus the first instalment.
+                'When to pay', 'June 2026, on registration day', '560,000 Ks', 'yearly fee 300,000 + tuition 260,000',
+                'August 2026', '780,000 Ks', 'tuition', 'October 2026', 'January 2027', 'The refundable deposit, for new students only, is paid separately at registration.',
                 'Fees are payable between the 1st and the 15th of the month.', 'Discounts', 'Second child: 5% off tuition.', 'Fourth child: no tuition.'])
             // The schedule only: no question flags, and no paid, unpaid or overdue status per instalment.
             ->assertDontSee('FQ6')->assertDontSee('FQ5')->assertDontSee('overdue')->assertDontSee('Overdue')->assertDontSee('Unpaid');
@@ -243,7 +249,7 @@ class FeeScheduleTest extends TestCase
         foreach (['principal' => 'Principal', 'vp_academic' => 'VP_Academic', 'registrar' => 'Registrar'] as $role => $type) {
             $staff = $this->makeStaff($role, $type, "{$role}@test.local");
             $this->actingAs($staff->user)->get("/{$role}/fee-schedule")->assertOk()
-                ->assertSee('Grade 9')->assertSee('2,600,000')->assertSee('FQ6')->assertDontSee('Q17')->assertDontSee('Save fees');
+                ->assertSee('Grade 9')->assertSee('2,600,000')->assertDontSee('FQ6')->assertDontSee('Q17')->assertDontSee('Save fees');
             $this->actingAs($staff->user)->put("/treasurer/fee-schedule/{$this->schedule->id}", ['items' => $this->grid()])->assertForbidden();
         }
 

@@ -167,7 +167,7 @@ class AttendanceRulesTest extends TestCase
         $this->actingAs($admin->user)->put('/admin/report-rules', ['values' => ['lates_per_absence' => '0', 'excused_absences' => 'leave_out'] + $values])->assertSessionHas('status');
         $this->assertSame(['0', 'leave_out'], [ReportRule::value('lates_per_absence'), ReportRule::value('excused_absences')]);
         $this->actingAs($this->principal->user)->get('/principal/report-rules')->assertOk()
-            ->assertSee('Late arrivals that count as one absence')->assertSee('Needs confirmation from the school (FQ1)')->assertSee('(FQ2)');
+            ->assertSee('Late arrivals that count as one absence')->assertDontSee('(FQ1)')->assertSee('Needs confirmation from the school (FQ2)'); // L1 answered; L2 later
 
         // Rolling the rules migration back gives the old setting its matching value, and forward again.
         $migration = require database_path('migrations/2026_12_26_090200_apply_school_answers_to_attendance_rules.php');

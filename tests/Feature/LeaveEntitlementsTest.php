@@ -45,7 +45,7 @@ class LeaveEntitlementsTest extends TestCase
         parent::setUp();
         $this->seedRoles();
         $this->seedLeaveTypes();
-        $this->annual = LeaveType::where('name', 'Annual')->firstOrFail();
+        $this->annual = LeaveType::where('name', 'Personal')->firstOrFail();
         $this->annual->update(['default_days' => 12, 'pending_question' => 'L18']);
         $this->sick = LeaveType::where('name', 'Sick')->firstOrFail();
         $this->sick->update(['default_days' => 10, 'pending_question' => 'L18']);
@@ -113,7 +113,7 @@ class LeaveEntitlementsTest extends TestCase
         $this->assertSame(15, $this->balance($this->teacher, $year)->allocated);
         $log = AuditLog::where('action', 'Adjusted leave allocation')->sole();
         $this->assertSame([$this->hr->user->id, 'StaffProfile', $this->teacher->id], [$log->user_id, $log->entity_type, $log->entity_id]);
-        $this->assertSame(['leave_type' => 'Annual', 'year' => (string) $year, 'from' => 12, 'to' => 15, 'reason' => 'Carried over 3 days approved by the Principal'], $log->details);
+        $this->assertSame(['leave_type' => 'Personal', 'year' => (string) $year, 'from' => 12, 'to' => 15, 'reason' => 'Carried over 3 days approved by the Principal'], $log->details);
 
         // Never below what is used or pending.
         $this->balance($this->teacher, $year)->update(['used' => 6, 'pending' => 2]);
@@ -134,23 +134,23 @@ class LeaveEntitlementsTest extends TestCase
 
         $page = $this->actingAs($this->hr->user)->get('/hr_office/leave/balances')->assertOk();
         // Teacher: 12 allocated, 3 taken, 2 pending, 7 left. Cleaner: 12, 11 taken, 1 left, low, no login. HR (no row yet): the default, 12.
-        $page->assertSeeInOrder(['Example Cleaner', 'No login', 'Annual', '12', '11', '0', '1', 'Low balance'], false)
-            ->assertSeeInOrder(['Teacher Test User', 'Annual', '12', '3', '2', '7'], false)
+        $page->assertSeeInOrder(['Example Cleaner', 'No login', 'Personal', '12', '11', '0', '1', 'Low balance'], false)
+            ->assertSeeInOrder(['Teacher Test User', 'Personal', '12', '3', '2', '7'], false)
             ->assertSee('Hr_office Test User');
 
         // Filters: the department shows the cleaner only; the type shows only that type.
         $this->actingAs($this->hr->user)->get("/hr_office/leave/balances?department={$admin->id}")->assertOk()
             ->assertSee('Example Cleaner')->assertDontSee('Teacher Test User');
         $this->actingAs($this->hr->user)->get("/hr_office/leave/balances?type={$this->sick->id}")->assertOk()
-            ->assertSee('data-type="Sick"', false)->assertDontSee('data-type="Annual"', false);
+            ->assertSee('data-type="Sick"', false)->assertDontSee('data-type="Personal"', false);
         $this->actingAs($this->hr->user)->get('/hr_office/leave/balances?low=1')->assertOk()
             ->assertSee('Example Cleaner')->assertDontSee('Teacher Test User');
 
         $csv = $this->actingAs($this->hr->user)->get("/hr_office/leave/balances.csv?type={$this->annual->id}")->assertOk()->streamedContent();
         $lines = array_values(array_filter(explode("\n", trim($csv))));
         $this->assertSame('"Staff ID",Name,"Job title",Department,Login,"Leave type",Allocated,Taken,Pending,Remaining,"Low balance"', $lines[0]);
-        $this->assertContains("{$cleaner->staff_id_number},\"Example Cleaner\",Cleaner,Administration,no,Annual,12,11,0,1,yes", $lines);
-        $this->assertContains("{$this->teacher->staff_id_number},\"Teacher Test User\",Teacher,,yes,Annual,12,3,2,7,no", $lines);
+        $this->assertContains("{$cleaner->staff_id_number},\"Example Cleaner\",Cleaner,Administration,no,Personal,12,11,0,1,yes", $lines);
+        $this->assertContains("{$this->teacher->staff_id_number},\"Teacher Test User\",Teacher,,yes,Personal,12,3,2,7,no", $lines);
         $this->assertSame(1, AuditLog::where('action', 'Exported leave balances')->count());
     }
 
@@ -170,7 +170,7 @@ class LeaveEntitlementsTest extends TestCase
         $this->approve($this->request($this->teacher, $day(20), $day(20)));
         Notification::assertSentToTimes($this->teacher->user, LeaveBalanceNotice::class, 1);
         Notification::assertSentTo($this->teacher->user, LeaveBalanceNotice::class,
-            fn ($n, $channels) => $n->remaining === 2 && $channels === ['database'] && $n->title() === 'Annual leave: 2 days left');
+            fn ($n, $channels) => $n->remaining === 2 && $channels === ['database'] && $n->title() === 'Personal leave: 2 days left');
         // 2 → 1: not again.
         $this->approve($this->request($this->teacher, $day(30), $day(30)));
         Notification::assertSentToTimes($this->teacher->user, LeaveBalanceNotice::class, 1);
@@ -197,7 +197,7 @@ class LeaveEntitlementsTest extends TestCase
         $this->assertNull($this->balance($cleaner, $year)->low_balance_notified_at);
 
         $this->actingAs($this->hr->user)->get('/hr_office/leave/balances')->assertOk()
-            ->assertSeeInOrder(['Example Cleaner', 'No login', 'Annual', '1', 'Low balance'], false);
+            ->assertSeeInOrder(['Example Cleaner', 'No login', 'Personal', '1', 'Low balance'], false);
         // No reminder by hand either.
         $this->actingAs($this->hr->user)->post('/hr_office/leave/balances/remind', ['staff_id' => $cleaner->id, 'leave_type_id' => $this->annual->id, 'year' => $year])
             ->assertSessionHas('warning', fn ($m) => str_contains($m, 'has no login'));
@@ -212,12 +212,12 @@ class LeaveEntitlementsTest extends TestCase
             ->assertSessionHas('status');
 
         $notice = $this->teacher->user->notifications()->sole();
-        $this->assertSame('Annual leave: 12 days left', $notice->data['title']);
+        $this->assertSame('Personal leave: 12 days left', $notice->data['title']);
         $this->assertTrue($notice->data['by_hand']);
         Mail::assertNothingOutgoing();
         $this->assertSame(1, AuditLog::where('action', 'Sent leave balance reminder')->where('entity_id', $this->teacher->id)->count());
         // The teacher sees it.
-        $this->actingAs($this->teacher->user)->get('/notifications')->assertOk()->assertSee('Annual leave: 12 days left')->assertSee('A reminder from the HR Office.');
+        $this->actingAs($this->teacher->user)->get('/notifications')->assertOk()->assertSee('Personal leave: 12 days left')->assertSee('A reminder from the HR Office.');
     }
 
     // ── The leave year ─────────────────────────────────────────────────────
@@ -265,7 +265,7 @@ class LeaveEntitlementsTest extends TestCase
         $this->assertNull($this->sick->fresh()->pending_question);
         $this->assertSame('3', SystemSetting::get('leave_low_balance_days'));
         $changes = AuditLog::where('action', 'Updated leave settings')->sole()->details['changes'];
-        $this->assertSame(['from' => 12, 'to' => 14, 'flag' => 'L18'], $changes['Annual default']);
+        $this->assertSame(['from' => 12, 'to' => 14, 'flag' => 'L18'], $changes['Personal default']);
         $this->assertSame(['from' => '2', 'to' => '3'], $changes['leave_low_balance_days']);
 
         $this->actingAs($this->hr->user)->put('/leave-settings', ['defaults' => [$this->annual->id => 14, $this->sick->id => 10], 'leave_year' => 'school', 'leave_year_confirmed' => '1', 'low_balance_days' => 3])

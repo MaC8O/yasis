@@ -31,6 +31,7 @@ class SunFeePagesTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        \App\Models\SystemSetting::set('fees.sun_control_account', \App\Support\Sun\ListingWriter::CONTROL); // the synthetic listings' control account
         $this->seedRoles();
         $this->seedYearWithTerms();
         $this->treasurer = $this->makeStaff('treasurer', 'Treasurer', 'treasurer@test.local');
@@ -102,6 +103,6 @@ class SunFeePagesTest extends TestCase
         // Four accounts with Student Control, whose balancing line makes five lines.
         $this->assertSame([4, 5, 2027, '0.00'], [count($r['accounts']), $r['line_count'], $r['header']['fiscal_year'], $r['closing_sum']]);
         $this->assertSame(['0.00', '0.00', '5000.00', '-5000.00'],
-            [$r['accounts']['1000290010']['closing'], $r['accounts']['1000290020']['closing'], $r['accounts']['1000290030']['closing'], $r['accounts']['1000285005']['closing']]);
+            [$r['accounts']['1000290010']['closing'], $r['accounts']['1000290020']['closing'], $r['accounts']['1000290030']['closing'], $r['accounts'][ListingWriter::CONTROL]['closing']]);
     }
 }

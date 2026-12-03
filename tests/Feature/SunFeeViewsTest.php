@@ -26,7 +26,7 @@ use Tests\TestCase;
 
 /**
  * Phase 10a: clearer fee views.
- *  - Families: Charged, Paid / credited and a running Balance worked out from the lines they see
+ *  - Families: the school's Statement of Account (L16) with a running Balance worked out from the lines they see
  *    (hand-hidden lines as one "Adjustments" row where the first of them falls), never Sun's own
  *    running balance; the last balance is the ledger's closing balance.
  *  - Treasurer: Debit, Credit and Sun's Balance on the ledger lines, and a read-only Changes tab.
@@ -41,6 +41,7 @@ class SunFeeViewsTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        \App\Models\SystemSetting::set('fees.sun_control_account', \App\Support\Sun\ListingWriter::CONTROL); // the synthetic listings' control account
         $this->seedRoles();
         $this->seedYearWithTerms();
         // The demo seeder imports as treasurer@yasis.edu.
@@ -186,7 +187,7 @@ class SunFeeViewsTest extends TestCase
         $this->assertSame(1, $adjusted, 'the demo hides one line by hand');
     }
 
-    public function test_families_see_charged_paid_and_their_own_balance_never_suns_running_balance(): void
+    public function test_families_see_the_schools_statement_layout_and_their_own_balance_never_suns_running_balance(): void
     {
         $this->publishedFixtures();
         $student = $this->pupil('Example Delta', $this->levelSection('Grade 5-A', '5'));
@@ -197,10 +198,14 @@ class SunFeeViewsTest extends TestCase
             SunLedgerLine::where('sun_account_code', '1000287300')->orderBy('period')->pluck('running_balance')->map(fn ($b) => (string) $b)->all());
 
         $page = $this->guardianFees($guardian, $student);
-        $page->assertSeeInOrder(['Charged', 'Paid / credited', 'Balance'])
-            ->assertSeeInOrder(['Charging tuition D', '100,000.00', 'Adjustments', '103,000.00', 'Payment D', '53,000.00', 'Charging ferry D', '63,000.00'])
+        // L16: the school's Statement of Account, with the running balance.
+        $page->assertSeeInOrder(['Date', 'Reference', 'Description', 'Debit', 'Credit', 'Balance'])
+            ->assertSeeInOrder(['01 Apr 2020', 'Balance brought forward', '0.00',
+                '15 Apr 2020', 'Jv 100', 'Charging tuition D', '100,000.00', 'Adjustments', '103,000.00', '15 Jun 2020', 'Cr 102', 'Payment D', '53,000.00',
+                'Charging ferry D', '63,000.00', 'Balance as of 31 Mar 2021', '63,000.00'])
+            ->assertSee('data-balance-as-of-line', false)
             ->assertSee('data-statement-cards', false)
-            ->assertSee('63,000.00 · Owing')
+            ->assertSeeInOrder(['data-balance-as-of-line', 'Balance as of 31 Mar 2021:', '63,000.00', 'data-status-line', 'Owing'], false)
             ->assertDontSee('105,000.00')->assertDontSee('55,000.00')
             ->assertDontSee('Posting error')->assertDontSee('/treasurer/ledger', false)->assertDontSee('data-changes', false);
 
@@ -220,7 +225,8 @@ class SunFeeViewsTest extends TestCase
             return $pdf;
         });
         $this->actingAs($guardian)->get("/guardian/fees/statement?child={$student->id}")->assertOk();
-        foreach (['Charged', 'Paid / credited', 'Balance', 'Adjustments', '103,000.00', '53,000.00', '63,000.00', 'Owing'] as $text) {
+        foreach (['Date', 'Reference', 'Debit', 'Credit', 'Balance', 'BALANCE BROUGHT FORWARD', '01 Apr 2020', '15 Jun 2020', 'Cr 102', 'Adjustments', '103,000.00', '53,000.00', '63,000.00',
+            'Account Balance as of 31 Mar 2021', 'Owing'] as $text) {
             $this->assertStringContainsString($text, $html);
         }
         $this->assertStringNotContainsString('105,000.00', $html);

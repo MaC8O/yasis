@@ -40,7 +40,7 @@ class SunFamilyStatements
             ->orderBy('period')->orderBy('id')->get()->groupBy('sun_account_id');
 
         foreach ($balances as $balance) {
-            $content = $this->content($balance, $lines[$balance->sun_account_id] ?? collect());
+            $content = $this->content($balance, $lines[$balance->sun_account_id] ?? collect(), self::asOf($batch));
             SunFamilyStatement::updateOrCreate(
                 ['sun_account_id' => $balance->sun_account_id, 'fiscal_year' => $fy, 'batch_id' => $batch->id],
                 ['student_id' => $students[$balance->sun_account_id] ?? null, 'content' => $content, 'closing_balance' => $content['closing']],
@@ -51,14 +51,17 @@ class SunFamilyStatements
     }
 
     /** One account's statement for a year, from the current ledger. */
-    public function content(SunAccountBalance $balance, Collection $lines): array
+    public function content(SunAccountBalance $balance, Collection $lines, ?string $asOf = null): array
     {
+        // L16: the typed date and Sun's reference are shown, as on the school's Statement of Account.
         $row = fn (SunLedgerLine $l) => [
-            'id' => $l->id, 'month' => $l->period_month->toDateString(), 'memo' => $l->memo,
-            'category' => $l->category, 'amount' => (string) $l->amount,
+            'id' => $l->id, 'month' => $l->period_month->toDateString(), 'date' => $l->txn_date?->toDateString(),
+            'reference' => $l->reference, 'memo' => $l->memo, 'category' => $l->category, 'amount' => (string) $l->amount,
         ];
         $content = [
             'year_label' => SunPeriods::label($balance->fiscal_year),
+            'year_start' => SunPeriods::month(1, $balance->fiscal_year, SunLedgerImporter::firstMonth()),
+            'as_of' => $asOf,
             'opening' => (string) $balance->opening_balance,
             'closing' => (string) $balance->closing_balance,
             'lines' => $lines->reject->is_restricted->map($row)->values()->all(),
@@ -92,6 +95,22 @@ class SunFamilyStatements
     }
 
     // --- Reading ------------------------------------------------------------------------------------------
+
+    /**
+     * "Balance as of": the date Sun printed the listing (dd/mm/yyyy), else the day it was imported.
+     * A printed date before the year's latest ledger month can't be right, so the import day is used.
+     */
+    public static function asOf(SunImportBatch $batch): string
+    {
+        $imported = $batch->created_at->toDateString();
+        if (! preg_match('#^(\d{2})/(\d{2})/(\d{4})#', (string) $batch->printed_at, $m) || ! checkdate((int) $m[2], (int) $m[1], (int) $m[3])) {
+            return $imported;
+        }
+        $printed = sprintf('%04d-%02d-%02d', $m[3], $m[2], $m[1]);
+        $latest = SunLedgerLine::where('fiscal_year', $batch->fiscal_year)->whereNull('removed_at')->max('period_month');
+
+        return $latest && $printed < substr((string) $latest, 0, 10) ? $imported : $printed;
+    }
 
     /**
      * The latest published statement per account and year (reverted imports left out).

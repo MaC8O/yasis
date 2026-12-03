@@ -60,11 +60,11 @@ final class FeeSheet2026
             // The yearly fee is due with the first instalment (June); the deposit at registration, new students only.
             DB::table('fee_schedule_items')->insert($base + ['fee_type' => 'yearly', 'amount' => $yearly, 'instalments' => 1, 'new_students_only' => false,
                 'due_month' => FeeInstalments::dueDate(self::YEAR_LABEL, FeeInstalments::YEARLY_DUE), 'pending_question' => null]);
-            // Tuition: four instalments due June, August, October and January, split equally until the school gives the
-            // 2026-2027 amounts (FQ6). KG1's 2,400,000 Ks is from the final fee sheet; the spreadsheet's rate gives 1,600,000 (FQ5).
+            // Tuition: four instalments due June, August, October and January, in the school's amounts (L12; KG1's
+            // 2,400,000 Ks confirmed, L11).
             $tuitionId = DB::table('fee_schedule_items')->insertGetId($base + ['fee_type' => 'tuition', 'amount' => $tuition, 'instalments' => self::INSTALMENTS,
-                'new_students_only' => false, 'due_month' => null, 'pending_question' => (string) $code === 'KG1' ? 'FQ5, FQ6' : 'FQ6']);
-            foreach (FeeInstalments::defaults(self::YEAR_LABEL, (string) $tuition, self::INSTALMENTS) as $row) {
+                'new_students_only' => false, 'due_month' => null, 'pending_question' => null]);
+            foreach (FeeInstalments::school2026((string) $code, (string) $tuition) ?? FeeInstalments::defaults(self::YEAR_LABEL, (string) $tuition, self::INSTALMENTS) as $row) {
                 DB::table('fee_schedule_instalments')->insert($row + ['fee_schedule_item_id' => $tuitionId, 'created_at' => $now, 'updated_at' => $now]);
             }
             DB::table('fee_schedule_items')->insert($base + ['fee_type' => 'deposit', 'amount' => self::DEPOSIT, 'instalments' => 1, 'new_students_only' => true,

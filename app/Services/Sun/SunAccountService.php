@@ -159,7 +159,7 @@ class SunAccountService
 
     private function pending(SunAccountReview $review): void
     {
-        if ($review->status !== SunAccountReview::PENDING) {
+        if (! $review->isOpen()) {
             throw new ActionRefused('This review was already resolved.');
         }
     }

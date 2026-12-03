@@ -187,14 +187,14 @@ class GradeLevelTest extends TestCase
 
     public function test_expected_subjects_follow_the_stored_level_not_the_name(): void
     {
-        // Named "Grade 9-A" but stored as Grade 10: the stored level's curriculum (13 subjects,
+        // Named "Grade 9-A" but stored as Grade 10: the stored level's curriculum (12 subjects since L4,
         // Biology among them, which Grade 9 doesn't have) decides.
         $section = $this->section('Grade 9-A', '10');
 
         $this->actingAs($this->registrar->user)->get("/registrar/sections/{$section->id}")
             ->assertOk()->assertSee('Biology')->assertSee('World Geography')->assertDontSee('Social Study')
             ->assertSee('Grade 10 · High School', false);
-        $this->actingAs($this->registrar->user)->get('/registrar/sections')->assertOk()->assertSee('0 / 13');
+        $this->actingAs($this->registrar->user)->get('/registrar/sections')->assertOk()->assertSee('0 / 12');
     }
 
     public function test_a_kindergarten_section_expects_its_curriculum_and_an_unclassified_one_expects_none(): void

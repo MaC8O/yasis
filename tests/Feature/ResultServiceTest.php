@@ -249,8 +249,9 @@ class ResultServiceTest extends TestCase
         $this->assertSame(['complete', 'point_total', '70', 'Distinction', true, '90', null],
             [$r->status, $r->basis, $r->value, $r->classLabel, $r->passed, $r->average, $r->classPending]);
         $this->assertSame(7, collect($r->subjects)->where('counted', true)->count());
-        $this->assertFalse($r->subject('COMP')->counted); // FQ4: not counted by default
-        $this->assertSame('FQ4', $r->subject('COMP')->pendingQuestion);
+        // L4: Grade 10 has no Computer; a Computer mark is outside the curriculum and not counted.
+        $this->assertFalse($r->subject('COMP')?->inCurriculum ?? false);
+        $this->assertFalse($r->subject('COMP')?->counted ?? false);
         $this->assertFalse($r->subject('PE')->counted);
         $this->assertFalse($r->subject('MUSIC')->taken); // Music is on the arts track
     }

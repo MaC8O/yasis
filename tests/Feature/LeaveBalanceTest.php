@@ -24,7 +24,7 @@ class LeaveBalanceTest extends TestCase
         $this->seedLeaveTypes();
         $teacher = $this->makeStaff('teacher', 'Teacher', 'teacher@test.local');
         $hr = $this->makeStaff('hr_office', 'HR_Office', 'hr@test.local');
-        $annual = LeaveType::where('name', 'Annual')->firstOrFail();
+        $annual = LeaveType::where('name', 'Personal')->firstOrFail();
 
         LeaveBalance::create(['staff_id' => $teacher->id, 'leave_type_id' => $annual->id, 'year' => \App\Support\LeaveYear::of(today()->addDays(5)), 'allocated' => 10, 'pending' => 0, 'used' => 0]);
 
@@ -64,7 +64,7 @@ class LeaveBalanceTest extends TestCase
         $this->seedLeaveTypes();
         $teacher = $this->makeStaff('teacher', 'Teacher', 'teacher@test.local');
         $hr = $this->makeStaff('hr_office', 'HR_Office', 'hr@test.local');
-        $annual = LeaveType::where('name', 'Annual')->firstOrFail();
+        $annual = LeaveType::where('name', 'Personal')->firstOrFail();
 
         LeaveBalance::create(['staff_id' => $teacher->id, 'leave_type_id' => $annual->id, 'year' => \App\Support\LeaveYear::of(today()->addDays(5)), 'allocated' => 10, 'pending' => 0, 'used' => 0]);
 
@@ -90,7 +90,7 @@ class LeaveBalanceTest extends TestCase
         $this->seedRoles();
         $this->seedLeaveTypes();
         $teacher = $this->makeStaff('teacher', 'Teacher', 'teacher@test.local');
-        $annual = LeaveType::where('name', 'Annual')->firstOrFail();
+        $annual = LeaveType::where('name', 'Personal')->firstOrFail();
 
         LeaveBalance::create(['staff_id' => $teacher->id, 'leave_type_id' => $annual->id, 'year' => \App\Support\LeaveYear::of(today()->addDays(5)), 'allocated' => 2, 'pending' => 0, 'used' => 0]);
 

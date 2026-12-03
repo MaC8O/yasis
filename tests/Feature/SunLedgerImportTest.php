@@ -41,6 +41,7 @@ class SunLedgerImportTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        \App\Models\SystemSetting::set('fees.sun_control_account', \App\Support\Sun\ListingWriter::CONTROL); // the synthetic listings' control account
         $this->seedRoles();
         $this->seedYearWithTerms();
         $this->treasurer = $this->makeStaff('treasurer', 'Treasurer', 'treasurer@test.local');
@@ -117,7 +118,7 @@ class SunLedgerImportTest extends TestCase
         $this->assertSame('Providing 20% edu allow on tuition fee for Dec 2020', $saw['lines'][1]['memo']);
         $this->assertSame(['-5000.00', '0.00'], [$r['accounts']['1000286200']['opening'], $r['accounts']['1000286200']['closing']]);
         $this->assertSame('0.00', $r['accounts']['1000286300']['opening']); // no opening line
-        $this->assertSame(['1000285005', '1000286300', '01/2021', '12/2021'], [$r['header']['account_from'], $r['header']['account_to'], $r['header']['period_from'], $r['header']['period_to']]);
+        $this->assertSame([ListingWriter::CONTROL, '1000286300', '01/2021', '12/2021'], [$r['header']['account_from'], $r['header']['account_to'], $r['header']['period_from'], $r['header']['period_to']]);
     }
 
     /** @return array<string, array{0: array}> */
@@ -148,6 +149,34 @@ class SunLedgerImportTest extends TestCase
 
     // --- Upload, summary, import, cancel ---------------------------------------------------------------------
 
+    public function test_no_account_is_student_control_unless_the_setting_names_it_and_its_name_says_control(): void
+    {
+        // T7: 1000285005 was Student Control in 2019-2021 but is a Grade 1 student in 2026-2027, so there is no default.
+        \App\Models\SystemSetting::set('fees.sun_control_account', '');
+        $this->upload($this->fixture()->render())->assertOk()->assertSee('data-control-missing', false)
+            ->assertSee("The control account isn't set")->assertSee('No account is treated as Student Control.');
+        $batch = $this->import($this->fixture()->render());
+        $this->assertSame(['0.00', 0], [(string) $batch->control_balance, SunAccount::where('is_control', true)->count()]);
+        $this->actingAs($this->treasurer->user)->get('/treasurer/ledger/review')->assertOk()
+            ->assertSee('data-control-not-set', false)->assertSee('data-account="'.ListingWriter::CONTROL.'"', false); // waiting to be matched
+
+        // The setting names a student's code: its name doesn't say "Control", so it isn't treated as one.
+        \App\Models\SystemSetting::set('fees.sun_control_account', '1000286000');
+        $this->upload($this->fixture()->render())->assertOk()->assertSee('Not in this file')->assertSee('No account 1000286000 named', false);
+        $this->import($this->fixture()->render());
+        $this->assertSame(0, SunAccount::where('is_control', true)->count());
+
+        // The right code: the next import flags the account and the year's balance.
+        \App\Models\SystemSetting::set('fees.sun_control_account', ListingWriter::CONTROL);
+        $batch = $this->import($this->fixture()->render());
+        $this->assertSame('-77000.00', (string) $batch->control_balance);
+        $control = SunAccount::where('code', ListingWriter::CONTROL)->sole();
+        $this->assertTrue($control->is_control);
+        $this->assertTrue((bool) SunAccountBalance::where('sun_account_id', $control->id)->where('fiscal_year', 2021)->value('is_control'));
+        $this->actingAs($this->treasurer->user)->get('/treasurer/ledger/review')->assertOk()
+            ->assertDontSee('data-control-not-set', false)->assertDontSee('data-account="'.ListingWriter::CONTROL.'"', false);
+    }
+
     public function test_the_summary_comes_first_and_import_saves_everything_once(): void
     {
         $this->upload($this->fixture()->render())->assertOk()
@@ -162,7 +191,7 @@ class SunLedgerImportTest extends TestCase
         $this->assertSame('-77000.00', (string) $batch->control_balance); // the students' accounts sum to 77,000; Student Control balances it
         $this->assertSame(16, SunLedgerLine::count());
         $this->assertSame(5, SunAccountBalance::count());
-        $this->assertTrue(SunAccount::where('code', '1000285005')->value('is_control'));
+        $this->assertTrue(SunAccount::where('code', ListingWriter::CONTROL)->value('is_control'));
         // Only the first upload (shown, never imported) is still pending, for the hourly clean-up.
         $this->assertCount(1, Storage::disk(SunLedgerImporter::DISK)->files('pending'));
         Storage::disk(SunLedgerImporter::DISK)->assertExists("2021/{$batch->file_sha256}.prn");
@@ -326,7 +355,7 @@ class SunLedgerImportTest extends TestCase
         $this->import($this->fixture()->render());
 
         $this->actingAs($this->treasurer->user)->get('/treasurer/ledger/review?year=2021')->assertOk()
-            ->assertSee('Opening balance differs from last year (2)')->assertSee('Possible reused codes (0)')->assertSee('Student Control balance:');
+            ->assertSee('Opening balance differs from last year (2)')->assertSee('Name changes (0)')->assertSee('Student Control balance:');
     }
 
     // --- Matching ------------------------------------------------------------------------------------------
@@ -342,7 +371,7 @@ class SunLedgerImportTest extends TestCase
             ->assertSee('Accounts to match (4)')->assertSee('Link to Saw Example Student');
         $this->assertSame(0, SunAccountLink::count());
 
-        $control = SunAccount::where('code', '1000285005')->sole();
+        $control = SunAccount::where('code', ListingWriter::CONTROL)->sole();
         $this->actingAs($this->treasurer->user)->post("/treasurer/ledger/accounts/{$control->id}/link", ['student_id_number' => $saw->student_id_number])
             ->assertSessionHas('warning', 'The Student Control account is never linked to a student.');
 
@@ -376,16 +405,16 @@ class SunLedgerImportTest extends TestCase
         $this->actingAs($this->treasurer->user)->get('/treasurer/ledger/review?year=2021')->assertOk()
             ->assertSee("No fee schedule for 2020-2021, so this year's charges aren't checked against one.", false);
 
-        // 2026-2027 has one (Grade 9: tuition 2,600,000 in 4 of 650,000; yearly fee 300,000).
+        // 2026-2027 has one (Grade 9: tuition 2,600,000 as 260,000 then 780,000 three times, L12; yearly fee 300,000).
         FeeSheet2026::load();
         $nine = $this->levelSection('Grade 9-A', '9');
         $onTime = $this->pupil('Thiri Example', $nine);
         $joinedLate = $this->pupil('Zaw Example', $nine);
         $overcharged = $this->pupil('Hnin Example', $nine);
         $this->import((new ListingWriter(2027, 30))
-            ->account('1000291000', 'Thiri Example', '0.00', [[1, '300000.00', 'Charging yearly fee'], [1, '650000.00', 'Charging tuition fee 1st instalment'],
-                [4, '650000.00', 'Charging tuition fee 2nd instalment'], [7, '650000.00', 'Charging tuition fee 3rd instalment'], [10, '650000.00', 'Charging tuition fee 4th instalment']])
-            ->account('1000291100', 'Zaw Example', '0.00', [[1, '300000.00', 'Charging yearly fee'], [7, '650000.00', 'Charging tuition fee 3rd instalment'], [10, '650000.00', 'Charging tuition fee 4th instalment']])
+            ->account('1000291000', 'Thiri Example', '0.00', [[1, '300000.00', 'Charging yearly fee'], [1, '260000.00', 'Charging tuition fee 1st instalment'],
+                [4, '780000.00', 'Charging tuition fee 2nd instalment'], [7, '780000.00', 'Charging tuition fee 3rd instalment'], [10, '780000.00', 'Charging tuition fee 4th instalment']])
+            ->account('1000291100', 'Zaw Example', '0.00', [[1, '300000.00', 'Charging yearly fee'], [7, '780000.00', 'Charging tuition fee 3rd instalment'], [10, '780000.00', 'Charging tuition fee 4th instalment']])
             ->account('1000291200', 'Hnin Example', '0.00', [[1, '350000.00', 'Charging yearly fee'], [1, '2600000.00', 'Charging tuition fee for the year'], [2, '25000.00', 'Charging refundable deposit']])
             ->render());
         foreach (['1000291000' => $onTime, '1000291100' => $joinedLate, '1000291200' => $overcharged] as $code => $student) {

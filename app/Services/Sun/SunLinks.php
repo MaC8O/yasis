@@ -43,7 +43,11 @@ class SunLinks
         return SunAccountReview::pending()->where('fiscal_year', $fiscalYear)->pluck('sun_account_id')->all();
     }
 
-    /** Names compared ignoring case, surrounding and repeated spaces (Sun cuts names off at about 30 characters). */
+    /**
+     * Names compared ignoring case, surrounding and repeated spaces (Sun cuts names off at about 30
+     * characters) and a trailing grade tag (L15): Sun names carry the grade, "(G-1)", "(G1)",
+     * "(Grade 1)" or "(KG-2)", so every name changes each year. A tag cut off by Sun ("(G-") counts too.
+     */
     public static function sameName(?string $a, ?string $b): bool
     {
         return self::normalise($a) === self::normalise($b);
@@ -51,6 +55,18 @@ class SunLinks
 
     public static function normalise(?string $name): string
     {
-        return mb_strtolower(trim(preg_replace('/\s+/', ' ', (string) $name)));
+        $name = mb_strtolower(trim(preg_replace('/\s+/', ' ', (string) $name)));
+
+        return trim(preg_replace('/\s*\((?:grade|kg|g)[\s.\-]*\d{0,2}\)?$/u', '', $name));
+    }
+
+    /**
+     * L15: what a linked code printed under another name does. `warn` (the default; codes aren't
+     * reused): a warning on Ledger Review, the lines stay matched. `hold`: the lines for the year
+     * match nobody until the Treasurer answers.
+     */
+    public static function nameCheck(): string
+    {
+        return \App\Models\SystemSetting::get('fees.sun_name_change', 'warn') === 'hold' ? 'hold' : 'warn';
     }
 }

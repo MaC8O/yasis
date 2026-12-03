@@ -351,6 +351,7 @@ class TeacherScopeTest extends TestCase
 
     public function test_the_principal_is_shown_last_years_unconfirmed_classes_when_releasing(): void
     {
+        \App\Models\ReportRule::where('key', 'registrar_review')->update(['value' => 'warn']); // the Registrar's check is RegistrarReviewTest's
         $principal = $this->makeStaff('principal', 'Principal', 'principal@test.local');
         $this->lastTerm->update(['is_locked' => true]);
         Enrollment::where('section_id', $this->lastEightA->id)->update(['status' => 'Completed']);   // promoted: not on the "active" roster any more

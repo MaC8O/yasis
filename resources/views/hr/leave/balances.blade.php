@@ -38,7 +38,7 @@
         </form>
         <p class="mt-3 text-xs text-neutral-500">
             "Low balance" means {{ $lowDays }} {{ Str::plural('day', $lowDays) }} or fewer left ({{ $lowCount }} {{ Str::plural('staff member', $lowCount) }}).
-            Staff with a login get a notice when an approval brings them that low; staff without a login can't be reminded (L19), so tell them in person.
+            Staff with a login get a notice when an approval brings them that low; staff without a login (non-teaching staff, whose documents HR prints) can't be reminded, so tell them in person.
             Figures in grey are the type's default: nothing is recorded for that year yet.
             <a href="{{ route('leave-settings.edit') }}" class="font-semibold text-brand underline">Leave settings</a>
         </p>

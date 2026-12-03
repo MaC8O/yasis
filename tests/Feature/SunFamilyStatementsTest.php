@@ -41,6 +41,7 @@ class SunFamilyStatementsTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        \App\Models\SystemSetting::set('fees.sun_control_account', \App\Support\Sun\ListingWriter::CONTROL); // the synthetic listings' control account
         $this->seedRoles();
         $this->seedYearWithTerms();
         $this->treasurer = $this->makeStaff('treasurer', 'Treasurer', 'treasurer@test.local');

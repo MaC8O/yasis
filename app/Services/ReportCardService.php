@@ -91,10 +91,24 @@ class ReportCardService
             ? SubjectOffering::with('subject')->where('grade_level_id', $level->id)->active()->ordered()->get()
             : collect();
         $hasHours = $layout === 'g11_12';
-        $subjects = $offerings->map(fn (SubjectOffering $o) => [
-            'label' => $o->report_label,
-            'hours' => $hasHours && $o->credit_hours !== null ? rtrim(rtrim((string) $o->credit_hours, '0'), '.') : '',
-            'cells' => collect($columns)->map(fn ($c) => $c['shown'] ? $this->cell($c['result'], $o->subject->code) : '')->all(),
+        $hours = fn ($h) => $hasHours && $h !== null ? rtrim(rtrim((string) $h, '0'), '.') : '';
+        $rows = $offerings->map(fn (SubjectOffering $o) => ['code' => $o->subject->code, 'label' => $o->report_label, 'hours' => $hours($o->credit_hours), 'sort' => $o->sort_order]);
+        // A frozen term keeps the curriculum it was frozen with: a row retired since (Grade 10
+        // Computer, L4) stays on the card while a frozen term shown on it has it.
+        foreach ($columns as $c) {
+            if (! $c['shown'] || ! $c['frozen'] || ! $c['result']) {
+                continue;
+            }
+            foreach ($c['result']->subjects as $sr) {
+                if ($sr->inCurriculum && ! $rows->contains('code', $sr->code)) {
+                    $rows->push(['code' => $sr->code, 'label' => $sr->label, 'hours' => $hours($sr->creditHours), 'sort' => $sr->sortOrder]);
+                }
+            }
+        }
+        $subjects = $rows->sortBy('sort')->values()->map(fn ($r) => [
+            'label' => $r['label'],
+            'hours' => $r['hours'],
+            'cells' => collect($columns)->map(fn ($c) => $c['shown'] ? $this->cell($c['result'], $r['code']) : '')->all(),
         ])->all();
 
         $basis = $level?->gradingScheme?->result_basis;
@@ -133,7 +147,8 @@ class ReportCardService
     private function cell(?StudentResultData $result, string $code): string
     {
         $subject = $result?->subject($code);
-        if (! $subject) {
+        // Marks for a subject outside that result's curriculum aren't printed (a row retired since a frozen term).
+        if (! $subject || ! $subject->inCurriculum) {
             return '';
         }
         if (! $subject->taken) {

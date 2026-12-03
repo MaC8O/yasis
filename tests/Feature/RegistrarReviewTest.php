@@ -173,10 +173,9 @@ class RegistrarReviewTest extends TestCase
 
     // ── The Principal's release ─────────────────────────────────────────────
 
-    public function test_releasing_warns_about_classes_not_reviewed_by_default(): void
+    public function test_with_warn_releasing_warns_about_classes_not_reviewed(): void
     {
-        $this->assertSame('warn', ReportRule::value('registrar_review'));
-        $this->assertSame('L9', ReportRule::where('key', 'registrar_review')->value('pending_question'));
+        ReportRule::where('key', 'registrar_review')->update(['value' => 'warn']);
         $this->lock();
         $this->actingAs($this->principal->user)->get('/principal/governance')->assertOk()
             ->assertSee('data-unreviewed-sections', false)->assertSee('Not reviewed by the Registrar yet: 1 class')->assertSee('Grade 2-A');
@@ -186,9 +185,10 @@ class RegistrarReviewTest extends TestCase
         $this->assertTrue($this->terms[0]->fresh()->results_released);
     }
 
-    public function test_with_require_the_release_is_refused_until_every_class_is_reviewed(): void
+    public function test_by_default_the_release_is_refused_until_every_class_is_reviewed(): void
     {
-        ReportRule::where('key', 'registrar_review')->update(['value' => 'require']);
+        // L9 (the school, 3 December 2026): results aren't released until the Registrar has verified them.
+        $this->assertSame(['require', null], [ReportRule::value('registrar_review'), ReportRule::where('key', 'registrar_review')->value('pending_question')]);
         $this->lock();
         $this->actingAs($this->principal->user)->get('/principal/governance')->assertOk()->assertSee('Releasing is refused until every class is reviewed');
 

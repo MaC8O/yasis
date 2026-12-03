@@ -23,7 +23,8 @@ Source of truth: [YASIS_Academic_and_Fee_Rules.md](YASIS_Academic_and_Fee_Rules.
 | 11b. Teacher scope: one place decides a teacher's classes (TeacherScope); every teacher save refused outside this year's assignments and homeroom classes (QA #4, announcements); current-year lists (the phase 7 homeroom bug); read-only gradebook after a teacher change; last year's unconfirmed cards shown to the Principal | Merged | `teacher-scope`, PR #58 |
 | 10a. Clearer fee views: families get Charged, Paid / credited and a running Balance from the lines they see (Fees page and PDF); the Treasurer gets Debit, Credit and Sun's Balance on the ledger lines and a read-only Changes tab per account | Merged | `fee-views`, PR #60 |
 | 10b. Registrar review and top three: a "Registrar reviewed" step per class and term between the lock and the release (audited, stops counting after a relock or re-freeze); the release warns about classes not reviewed, or is refused (`registrar_review`, L9); a Top three page per class (dense ties, L10; provisional while open) | Merged | `registrar-review`, PR #61 |
-| 10c. Leave entitlements and reminders: default yearly entitlement per type and the leave year (L18), HR adjusts one allocation with a reason, an all-staff Leave Balances page with CSV, a low-balance notice on approval (once, in-app; none for staff without a login, L19) and reminders by hand | PR open, awaiting review | `leave-balances`, PR #62 |
+| 10c. Leave entitlements and reminders: default yearly entitlement per type and the leave year (L18), HR adjusts one allocation with a reason, an all-staff Leave Balances page with CSV, a low-balance notice on approval (once, in-app; none for staff without a login, L19) and reminders by hand | Merged | `leave-balances`, PR #62 |
+| A. School answers, round 2 (settings and data): flags cleared (L1, L10, L11, L13, L14, L19), Registrar review required (L9), no Grade 10 Computer (L4), PE checked on the 5-9 statement (L8), the school's instalments (L12), Personal 5 / Sick 5 (L18), name changes warn and the grade tag is ignored (L15), no default control account, the Statement of Account layout (L16) | PR open, awaiting review | `school-answers-2`, PR #63 |
 
 ## Phase 1: grade levels (merged)
 
@@ -1155,7 +1156,7 @@ On a fresh seed it rolled back (columns and the rule row removed) and reapplied.
 
 **Open for the school:** L9 (block or warn), L10 (ties in the top three).
 
-## Phase 10c: leave entitlements and reminders (done, in review)
+## Phase 10c: leave entitlements and reminders (merged)
 
 The school wants HR to see each staff member's leave taken and remaining, and to remind staff. Balances existed (`leave_balances`: allocated, pending, used), but entitlements were only set by the seeder, there was no all-staff report and nothing sent reminders.
 
@@ -1193,6 +1194,37 @@ The full suite passes (632).
 **Deploy (staging), when asked:** one migration and an asset build.
 
 **Open for the school:** L18 (entitlements and the leave year), L19 (logins for non-teaching staff).
+
+## Round 2 of the school's answers: settings and data (done, in review)
+
+The school answered the 2 December letter on 3 December 2026 ([YASIS_School_Answers_2.md](YASIS_School_Answers_2.md)). This PR applies the answers that change settings and data. Results (L3, L5, L7), subject attendance (L2) and payroll (L17) come in later PRs. The Treasurer's `G-1 format sample.docx` (real statements) was not opened or copied; the layout comes from the answers file.
+
+**Migration `2027_01_20_090000_apply_school_answers_round_2`** (reversible: what it changed is kept in the setting `migration.school_answers_2` until rolled back):
+- `report_rules`: FQ1 (L1) and FQ8 (L14) cleared; `registrar_review` = `require`, L9 cleared.
+- Grade 10 Computer (L4): the curriculum row is retired (archived, not deleted), FQ4 cleared.
+- 2026-2027 tuition instalments (L11, L12): the school's amounts (`FeeInstalments::SCHOOL_2026`), flags FQ5 and FQ6 cleared. A grade whose tuition total isn't the school's is left as it was and listed in the output.
+- Leave (L18): "Annual" renamed "Personal"; Personal 5, Sick 5; the types' L18 flag cleared (the leave year stays open, the `leave_year` setting). This leave year's balances move to 5 unless HR adjusted them by hand (an "Adjusted leave allocation" audit entry for that staff member, type and year). Where more than 5 days are already taken or asked for, the allocation is what's taken (0 left), and the staff member is listed in the output.
+- Ledger: `fees.sun_control_account` emptied if it still holds 1000285005; `fees.sun_name_change` = `warn` added; held name-change reviews closed as "same student" when only the grade tag differs, the others turned into warnings; published statements get each line's typed date and reference, the year's first day and the "as of" date.
+
+**Code:**
+- **L8:** PE was already listed and counted on the Grade 5-9 Statement of Marks; a test now proves it (720 / 9 = 80; without PE it would be 78.13).
+- **L4, frozen results:** the report card lists today's curriculum plus any subject a frozen term shown on it still holds, so a frozen term keeps its Computer row and mark; marks for a subject outside a result's curriculum aren't printed.
+- **L12, family card:** a "When to pay" list. The first row is the yearly fee plus the first instalment ("June 2026, on registration day: 560,000 Ks, yearly fee 300,000 + tuition 260,000" for Grade 9); the deposit is separate.
+- **L15:** names are compared without a trailing grade tag ("(G-1)", "(G1)", "(Grade 1)", "(KG-2)", or cut off as "(G-"). The setting `fees.sun_name_change`: `warn` (default) shows the change on Ledger Review and the account page, and the lines stay with the linked student; `hold` holds them as before. Both are resolved with the same buttons.
+- **Control account (T7):** an account is Student Control only if its code is the setting's and its printed name contains "Control". With the setting empty, no account is; the import summary and Ledger Review say "The Student Control account isn't set". The control flag follows the setting at each import.
+- **Ledger settings box** on Ledger Review (Treasurer): the control code and the name check, audited ("Changed ledger settings").
+- **L16, family statement (page and PDF):** Date, Reference, Description, Debit, Credit, Balance; "Balance brought forward" dated 1 April first; "Balance as of <date>" last, with "Cr" after a credit balance and the Owing / Settled / In credit status. The date is when Sun printed the listing, or the import day if that date is before the ledger's latest month. Hidden lines are still one "Adjustments" row (no reference). Phones: one card per line with "date · reference".
+- **Seed:** the demo ledger's Student Control has a made-up code, 1000099999, and the seeder sets the setting to it; the demo charges follow the school's instalments; leave seeds use Personal 5 / Sick 5.
+
+**After this migration, staging** keeps its demo ledger (imported with the old seed), but the control setting is empty: Ledger Review shows "The Student Control account isn't set", and the old "Student Control" account keeps its flag until the next import. That's the prompt for the Treasurer (T12 below).
+
+**New question for the Treasurer: T12.** What is the current Student Control account code in Sun?
+
+**Tests:** `SchoolAnswersRound2MigrationTest` (4: settings, curriculum and fees with rollback; leave with rollback; held reviews and statements with rollback; the "as of" date), plus new tests in `SunAccountLinksTest` (grade tag, warn by default, the settings box), `SunLedgerImportTest` (the control rule), `StatementOfMarksTest` (PE), `ReportCardTest` (frozen Grade 10 Computer). Tests that asserted the old defaults were updated.
+
+**Migrate check:** a copy of `yasis_check` with the old values (the 10c seed and browser check): migrated, rolled back (rules, settings, leave types, the Computer row, flags, instalments and all 40 balances identical to before), and migrated again. Teacher A's hand-adjusted Personal balance was kept. Row counts unchanged.
+
+**Browser check (2026-12-03):** headless Playwright on `yasis_check` (fresh seed), Treasurer, Registrar, HR, a guardian (and the Admin's report rules) at 1280px and 390px: 23 of 23 passed. Screenshots and the statement PDF in `D:\SDP\isms-local\checks\A\`.
 
 ## Defaults applied so far
 
@@ -1269,7 +1301,7 @@ The school's answers are in [YASIS_School_Answers.md](YASIS_School_Answers.md). 
 - FQ8. Should ISMS hold back report cards when fees are owing, or only warn the Registrar? (Default warn: `report_rules.outstanding_fees_check`, flagged FQ8.)
 - FQ9. Can a student's account code be given to a new student after they leave? (8b-2 handles either answer.)
 
-**Sent on 2 December (the follow-up letter, see below):** Q19 (replaced by L6), Q20 (L7), Q21 (L8), and FQ1-FQ9 (L1-L4, L11-L15). **Still open:** Q2 (never asked) and Q10.
+**Sent on 2 December (the follow-up letter, see below):** Q19 (replaced by L6), Q20 (L7), Q21 (L8), and FQ1-FQ9 (L1-L4, L11-L15). **Answered on 3 December**, see the L table below. **Still open:** Q2 (never asked), Q10, L6, the leave year (L18), T12 (the Student Control code), the payroll and double-period points in the answers file.
 
 ### Question numbers: letter to the school vs rules file
 The letter sent to the school left out Q2 (Nursery), so from Q2 onwards each letter number is one less than the rules file's number. **The rules file's numbers are the ones used in the code, the data (`pending_question`) and this file.**
@@ -1300,29 +1332,29 @@ The letter sent to the school left out Q2 (Nursery), so from Q2 onwards each let
 | T1 to T11 | T1 to T11 (same numbers) |
 
 ### Follow-up letter of 2 December (L1 to L19)
-The follow-up letter sent to the school on 2 December numbers its questions L1 to L19. The FQ flags in the code and data stay as they are; this table matches an answer either way.
+The follow-up letter sent to the school on 2 December numbers its questions L1 to L19. The FQ flags in the code and data stay as they are; this table matches an answer either way. The school answered on 3 December ([YASIS_School_Answers_2.md](YASIS_School_Answers_2.md)).
 
-| Letter | In the code, data and this file | Question |
-|---|---|---|
-| L1 | FQ1 | Excused absences |
-| L2 | FQ2 | Subject attendance |
-| L3 | FQ3 | SUPW Incomplete and promotion |
-| L4 | FQ4 | Grade 10 Computer |
-| L5 | — (new) | What the MYUM Grade 10 result contains |
-| L6 | — (new; replaces Q19) | DHSC eligibility rule, and what the Grade 10 card's Final column shows |
-| L7 | Q20 | Position for students who fail |
-| L8 | Q21 | PE on the Grade 5-9 statement |
-| L9 | — (new, for 10b) | Whether the Registrar's check blocks release or only warns |
-| L10 | — (new, for 10b) | Ties in the top three |
-| L11 | FQ5 | KG1 tuition |
-| L12 | FQ6 | Instalment amounts |
-| L13 | FQ7 | Families seeing discounts |
-| L14 | FQ8 | Report cards and owing fees |
-| L15 | FQ9 | Account code reuse |
-| L16 | — (new, for 10a) | The school's fee statement format |
-| L17 | — (new) | Salary sheet |
-| L18 | — (new, for 10c) | Leave entitlements and leave year |
-| L19 | — (new) | Logins for non-teaching staff |
+| Letter | In the code, data and this file | Question | The school's answer (3 December 2026) | Where it's applied |
+|---|---|---|---|---|
+| L1 | FQ1 | Excused absences | Yes, an excused absence counts as an absence | Round 2: FQ1 cleared (the default stays) |
+| L2 | FQ2 | Subject attendance | Every class, not once a day | Later PR (subject attendance); FQ2 stays |
+| L3 | FQ3 | SUPW Incomplete and promotion | Not promoted until complete; shown as "Incomplete" | Later PR (results); FQ3 stays |
+| L4 | FQ4 | Grade 10 Computer | No Computer in Grade 10 | Round 2: the row is retired, FQ4 cleared; frozen results keep it |
+| L5 | — (new) | What the MYUM Grade 10 result contains | Marks per subject, letters, points and class | Later PR (results) |
+| L6 | — (new; replaces Q19) | DHSC eligibility rule, and what the Grade 10 card's Final column shows | Not answered | Asked again; defaults stay flagged |
+| L7 | Q20 | Position for students who fail | Shown as "Fail", not ranked | Later PR (results); Q20 stays |
+| L8 | Q21 | PE on the Grade 5-9 statement | Yes, listed and counted | Round 2: already so, now tested |
+| L9 | — (new, for 10b) | Whether the Registrar's check blocks release or only warns | Not released until the Registrar has verified | Round 2: `registrar_review` = require, L9 cleared |
+| L10 | — (new, for 10b) | Ties in the top three | Show everyone tied | Round 2: confirmed (10b already does it); note updated |
+| L11 | FQ5 | KG1 tuition | Pre KG is KG1; KG to Grade 4 is 2,400,000 Ks | Round 2: FQ5 cleared |
+| L12 | FQ6 | Instalment amounts | The school's table (one month of tuition in June with the yearly fee, then three months each) | Round 2: instalments set, FQ6 cleared; the family card shows the first payment as yearly fee + first instalment |
+| L13 | FQ7 | Families seeing discounts | Yes | Confirmed (8b-2 already shows them) |
+| L14 | FQ8 | Report cards and owing fees | Only warn the Registrar | Round 2: FQ8 cleared (the default stays) |
+| L15 | FQ9 | Account code reuse | No, codes aren't reused | Round 2: name changes only warn by default (`fees.sun_name_change`), the grade tag is ignored, year-ranged links kept |
+| L16 | — (new, for 10a) | The school's fee statement format | Sun's Statement of Account | Round 2: Date, Reference, Description, Debit, Credit (+ Balance), brought forward, "Balance as of" |
+| L17 | — (new) | Salary sheet | A blank monthly payroll report | Later PR (payroll) |
+| L18 | — (new, for 10c) | Leave entitlements and leave year | Five days sick, five days personal; the leave year not answered | Round 2: Annual renamed Personal, 5 and 5; L18 stays open for the leave year only |
+| L19 | — (new) | Logins for non-teaching staff | No logins; HR prints their documents | Confirmed (10c already does it) |
 
 ## Notes for the next session
 - **PR #38 (refusal logging) was merged after 11b** (main 7a03f6b, 2026-11-29), though it was opened before phase 1. Checked against phases 1-11b: no clash, full suite green. Refusals thrown with `new ActionRefused(...)` log nothing; `ActionRefused::unexpected('key', ...)` (actions no page offers) logs one WARNING with the user ID and the key only.
