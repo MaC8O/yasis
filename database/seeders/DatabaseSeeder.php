@@ -88,10 +88,11 @@ class DatabaseSeeder extends Seeder
             );
         }
 
-        // Phase 10c: default yearly entitlements (the figures the seed always used), flagged L18 until the school answers.
+        // Default yearly entitlements, the school's answer to L18 (3 December 2026): five days of personal and five of
+        // sick leave. The leave year itself is still open (L18, the leave_year setting).
         $leaveTypes = [
-            ['name' => 'Annual', 'is_paid' => true, 'default_days' => 12, 'pending_question' => 'L18'],
-            ['name' => 'Sick', 'is_paid' => true, 'default_days' => 10, 'pending_question' => 'L18'],
+            ['name' => 'Personal', 'is_paid' => true, 'default_days' => 5, 'pending_question' => null],
+            ['name' => 'Sick', 'is_paid' => true, 'default_days' => 5, 'pending_question' => null],
             ['name' => 'Unpaid', 'is_paid' => false],
         ];
         foreach ($leaveTypes as $type) {
@@ -284,21 +285,21 @@ class DatabaseSeeder extends Seeder
         app(TeachingAssignmentService::class)->assign($grade9A->id, $math9->id, $teacherProfile->id, $registrarUser);
 
         // Leave balances, current calendar year — the demo Teacher plus a couple of auxiliary staff.
-        $annual = LeaveType::where('name', 'Annual')->first();
+        $personal = LeaveType::where('name', 'Personal')->first();
         $sick = LeaveType::where('name', 'Sick')->first();
         $hrProfile = StaffProfile::where('staff_id_number', 'USR-0007')->first();
 
         LeaveBalance::firstOrCreate(
-            ['staff_id' => $teacherProfile->id, 'leave_type_id' => $annual->id, 'year' => now()->year],
-            ['allocated' => 12, 'pending' => 0, 'used' => 2]
+            ['staff_id' => $teacherProfile->id, 'leave_type_id' => $personal->id, 'year' => now()->year],
+            ['allocated' => 5, 'pending' => 0, 'used' => 2]
         );
         LeaveBalance::firstOrCreate(
             ['staff_id' => $teacherProfile->id, 'leave_type_id' => $sick->id, 'year' => now()->year],
-            ['allocated' => 10, 'pending' => 0, 'used' => 4]
+            ['allocated' => 5, 'pending' => 0, 'used' => 4]
         );
         foreach ([$auxiliaryProfiles['S008'], $auxiliaryProfiles['S009'], $auxiliaryProfiles['S010'], $auxiliaryProfiles['S011'], $hrProfile] as $profile) {
-            LeaveBalance::firstOrCreate(['staff_id' => $profile->id, 'leave_type_id' => $annual->id, 'year' => now()->year], ['allocated' => 12, 'pending' => 0, 'used' => 1]);
-            LeaveBalance::firstOrCreate(['staff_id' => $profile->id, 'leave_type_id' => $sick->id, 'year' => now()->year], ['allocated' => 10, 'pending' => 0, 'used' => 0]);
+            LeaveBalance::firstOrCreate(['staff_id' => $profile->id, 'leave_type_id' => $personal->id, 'year' => now()->year], ['allocated' => 5, 'pending' => 0, 'used' => 1]);
+            LeaveBalance::firstOrCreate(['staff_id' => $profile->id, 'leave_type_id' => $sick->id, 'year' => now()->year], ['allocated' => 5, 'pending' => 0, 'used' => 0]);
         }
 
         // Sample leave requests across all three states, so HR's Leave Management tabs are demoable.
@@ -311,10 +312,10 @@ class DatabaseSeeder extends Seeder
         LeaveBalance::where('staff_id', $auxiliaryProfiles['S010']->id)->where('leave_type_id', $sick->id)->where('year', now()->year)->increment('pending', $pendingReq->wasRecentlyCreated ? 4 : 0);
 
         $pendingReq2 = LeaveRequest::firstOrCreate(
-            ['staff_id' => $auxiliaryProfiles['S011']->id, 'leave_type_id' => $annual->id, 'from_date' => today()->addDays(7)->toDateString(), 'to_date' => today()->addDays(9)->toDateString()],
+            ['staff_id' => $auxiliaryProfiles['S011']->id, 'leave_type_id' => $personal->id, 'from_date' => today()->addDays(7)->toDateString(), 'to_date' => today()->addDays(9)->toDateString()],
             ['days' => 3, 'reason' => 'Family event · entered by HR on behalf (Maintenance staff)', 'status' => 'Pending', 'submitted_by' => $hrProfile->id]
         );
-        LeaveBalance::where('staff_id', $auxiliaryProfiles['S011']->id)->where('leave_type_id', $annual->id)->where('year', now()->year)->increment('pending', $pendingReq2->wasRecentlyCreated ? 3 : 0);
+        LeaveBalance::where('staff_id', $auxiliaryProfiles['S011']->id)->where('leave_type_id', $personal->id)->where('year', now()->year)->increment('pending', $pendingReq2->wasRecentlyCreated ? 3 : 0);
 
         LeaveRequest::firstOrCreate(
             ['staff_id' => $auxiliaryProfiles['S009']->id, 'leave_type_id' => $unpaid->id, 'from_date' => today()->subDays(20)->toDateString(), 'to_date' => today()->subDays(20)->toDateString()],
@@ -322,7 +323,7 @@ class DatabaseSeeder extends Seeder
         );
 
         LeaveRequest::firstOrCreate(
-            ['staff_id' => $auxiliaryProfiles['S008']->id, 'leave_type_id' => $annual->id, 'from_date' => today()->subDays(30)->toDateString(), 'to_date' => today()->subDays(29)->toDateString()],
+            ['staff_id' => $auxiliaryProfiles['S008']->id, 'leave_type_id' => $personal->id, 'from_date' => today()->subDays(30)->toDateString(), 'to_date' => today()->subDays(29)->toDateString()],
             ['days' => 2, 'reason' => 'Requested during peak transport schedule', 'status' => 'Rejected', 'submitted_by' => $hrProfile->id, 'decided_by' => $hrProfile->id, 'decided_at' => today()->subDays(28)]
         );
 

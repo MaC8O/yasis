@@ -143,6 +143,29 @@ class StatementOfMarksTest extends TestCase
         $this->assertSame('registrar', AuditLog::where('action', 'Issued statement of marks')->sole()->role);
     }
 
+    public function test_grade_5_to_9_lists_pe_and_counts_it_in_the_accumulative_score(): void
+    {
+        // L8 (the school, 3 December 2026): PE is on the Grade 5-9 statement and counts in the average.
+        $section = $this->levelSection('Grade 7-A', '7');
+        $student = $this->pupil('Invented Seven', $section);
+        $marks = ['MORAL' => 80, 'MYAN' => 70, 'ENG' => 75, 'MATH' => 90, 'SCI' => 85, 'SOCST' => 60, 'COMP' => 88, 'PE' => 95, 'MUSIC' => 77];
+        foreach ($this->terms as $term) {
+            $this->setMarks($student, $section, $term, $marks);
+            $this->setWord($student, $section, $term, 'Pass');
+        }
+        $this->lockTerms();
+
+        $this->prepare($student)->assertSessionHas('status');
+        $text = $this->text($this->pdfHtml('/registrar/statements-of-marks/'.StatementOfMarks::sole()->id.'/print'));
+        $this->assertStringContainsString('PE 95', $text);
+        $content = StatementOfMarks::sole()->content; // saved at the first print
+        $rows = collect([...$content['left'], ...$content['right']]);
+        $this->assertSame('95', (string) $rows->firstWhere('label', 'PE')['score']);
+        // Nine counted subjects: 720 / 9 = 80 (without PE it would be 625 / 8 = 78.13).
+        $this->assertSame(9, $rows->reject(fn ($r) => $r['completion'] ?? false)->count());
+        $this->assertEquals(80, (float) $content['accumulative']);
+    }
+
     public function test_the_grade_12_example_prints_letters_hours_options_gpa_and_the_schemes_conversion_table(): void
     {
         $student = $this->g12Student();

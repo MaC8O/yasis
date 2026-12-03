@@ -2,7 +2,7 @@
     Statement of account for a family, from the published Sun ledger statements (one section per
     financial year). Lines the Treasurer hid by hand appear only as "Adjustments". $statements:
     SunFamilyStatement rows, newest year first. The rows and running balance come from
-    App\Support\Sun\FamilyStatementRows. L16: the school's own format may replace this layout.
+    App\Support\Sun\FamilyStatementRows. L16: the school's Statement of Account layout, plus the running balance.
 --}}
 @use('App\Support\LedgerFormat')
 @use('App\Support\Sun\FamilyStatementRows')
@@ -93,12 +93,13 @@
         @endphp
         <h3>Financial year {{ $c['year_label'] }}</h3>
         <table class="lines">
-            <thead><tr><th style="width:12%">Month</th><th>Description</th><th class="num">Charged</th><th class="num">Paid / credited</th><th class="num">Balance</th></tr></thead>
+            <thead><tr><th style="width:13%">Date</th><th style="width:12%">Reference</th><th>Description</th><th class="num">Debit</th><th class="num">Credit</th><th class="num">Balance</th></tr></thead>
             <tbody>
-                <tr class="sub"><td colspan="4">Balance at the start of the year</td><td class="num">{{ LedgerFormat::money($c['opening']) }}</td></tr>
+                <tr class="sub"><td>{{ FamilyStatementRows::broughtForwardDate($c) }}</td><td></td><td>BALANCE BROUGHT FORWARD</td><td></td><td></td><td class="num">{{ LedgerFormat::money($c['opening']) }}</td></tr>
                 @foreach ($rows as $row)
                     <tr>
-                        <td>{{ \Illuminate\Support\Carbon::parse($row['month'])->format('M Y') }}</td>
+                        <td>{{ FamilyStatementRows::date($row) }}</td>
+                        <td>{{ $row['reference'] }}</td>
                         <td>{{ $row['description'] }}</td>
                         <td class="num">{{ $num($row['charged']) }}</td>
                         <td class="num">{{ $num($row['credited']) }}</td>
@@ -107,8 +108,8 @@
                 @endforeach
             </tbody>
             <tfoot>
-                <tr><td colspan="2">Totals for the year</td><td class="num">{{ $num($totals['charged']) }}</td><td class="num">{{ $num($totals['credited']) }}</td><td></td></tr>
-                <tr><td colspan="4">Balance at the end of the year · {{ $statement->status() }}</td><td class="num">{{ LedgerFormat::money($c['closing']) }}</td></tr>
+                <tr><td colspan="3">Totals</td><td class="num">{{ $num($totals['charged']) }}</td><td class="num">{{ $num($totals['credited']) }}</td><td></td></tr>
+                <tr><td colspan="5">Account Balance as of {{ FamilyStatementRows::asOfDate($c, $statement->updated_at) }} · {{ $statement->status() }}</td><td class="num">{{ LedgerFormat::money($c['closing']) }}</td></tr>
             </tfoot>
         </table>
     @endforeach

@@ -95,7 +95,7 @@ class FeeDocumentsTest extends TestCase
         // The rule switched off: no warning either; the statement can still be issued.
         ReportRule::where('key', 'outstanding_fees_check')->update(['value' => 'off']);
         $this->actingAs($this->registrar->user)->get('/registrar/documents')->assertOk()->assertDontSee('data-fees-owing', false);
-        $this->assertSame('FQ8', ReportRule::where('key', 'outstanding_fees_check')->value('pending_question'));
+        $this->assertNull(ReportRule::where('key', 'outstanding_fees_check')->value('pending_question')); // L14: the school confirmed the warning
     }
 
     public function test_an_unpublished_ledger_import_gives_no_warning(): void

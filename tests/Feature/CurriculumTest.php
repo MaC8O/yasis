@@ -53,6 +53,15 @@ class CurriculumTest extends TestCase
         return $this->rows($levelCode)->firstWhere('subject.code', $subjectCode);
     }
 
+    /** Grade 10 Computer as it was before the school's answer (L4): active, not counted, flagged FQ4. The flag workflow's example. */
+    private function flaggedComputer(): SubjectOffering
+    {
+        $row = $this->row('10', 'COMP');
+        $row->update(['archived_at' => null, 'pending_question' => 'FQ4']);
+
+        return $row->fresh();
+    }
+
     private function asAdmin()
     {
         return $this->actingAs($this->admin->user);
@@ -106,18 +115,18 @@ class CurriculumTest extends TestCase
 
     public function test_grade_10_counts_the_compulsory_four_and_one_track_of_three(): void
     {
-        $rows = $this->rows('10');
+        $rows = $this->rows('10')->whereNull('archived_at')->values();
 
-        $this->assertSame(['MORAL/VALUES EDU', 'MYANMAR', 'ENGLISH', 'MATHEMATICS', 'COMPUTER', 'BIOLOGY', 'CHEMISTRY', 'PHYSICS', 'WORLD HISTORY', 'WORLD GEOGRAPHY', 'MUSIC', 'SUPW', 'PE'], $rows->pluck('report_label')->all());
+        $this->assertSame(['MORAL/VALUES EDU', 'MYANMAR', 'ENGLISH', 'MATHEMATICS', 'BIOLOGY', 'CHEMISTRY', 'PHYSICS', 'WORLD HISTORY', 'WORLD GEOGRAPHY', 'MUSIC', 'SUPW', 'PE'], $rows->pluck('report_label')->all());
         $this->assertSame(['MORAL', 'MYAN', 'ENG', 'MATH'], $rows->where('is_compulsory', true)->where('counts_in_result', true)->pluck('subject.code')->values()->all());
         $tracks = $rows->whereNotNull('track')->groupBy('track')->map(fn ($g) => $g->pluck('subject.code')->all())->sortKeys()->all();
         $this->assertSame(['arts' => ['WHIST', 'WGEO', 'MUSIC'], 'science' => ['BIO', 'CHEM', 'PHYS']], $tracks);
         $this->assertTrue($rows->whereNotNull('track')->every(fn ($r) => $r->counts_in_result && ! $r->is_compulsory));
-        // Extras: SUPW and PE. Computer isn't counted by default: follow-up question 4.
+        // Extras: SUPW and PE. No Computer (L4): the row is retired, kept for frozen results.
         $this->assertSame([false, 'completion'], [$this->row('10', 'SUPW')->counts_in_result, $this->row('10', 'SUPW')->grading_mode]);
         $this->assertFalse($this->row('10', 'PE')->counts_in_result);
-        $this->assertSame([false, 'FQ4'], [$this->row('10', 'COMP')->counts_in_result, $this->row('10', 'COMP')->pending_question]);
-        $this->assertSame(['COMP'], $rows->whereNotNull('pending_question')->pluck('subject.code')->values()->all()); // Q6 answered
+        $this->assertSame([true, null], [$this->row('10', 'COMP')->isArchived(), $this->row('10', 'COMP')->pending_question]);
+        $this->assertSame([], $rows->whereNotNull('pending_question')->pluck('subject.code')->values()->all()); // Q6 and L4 answered
     }
 
     public function test_grades_11_and_12_have_credit_hours_a_track_and_supw_with_a_word(): void
@@ -172,6 +181,7 @@ class CurriculumTest extends TestCase
             ->assertDontSee('Needs confirmation from the school')
             ->assertSee('Curriculum'); // navigation
 
+        $this->flaggedComputer();
         $this->asAdmin()->get('/admin/curriculum?level=10')->assertOk()
             ->assertSee('7 counted per student (4 compulsory + 3 from their track)')
             ->assertSee('Track · science')
@@ -181,7 +191,7 @@ class CurriculumTest extends TestCase
 
     public function test_the_admin_edits_a_row_and_confirms_it(): void
     {
-        $row = $this->row('10', 'COMP');
+        $row = $this->flaggedComputer();
 
         $this->asAdmin()->put("/admin/curriculum/rows/{$row->id}", $this->rowPayload($row, ['counts_in_result' => '1', 'confirmed' => '1']))
             ->assertSessionHasNoErrors()->assertSessionHas('status');
@@ -203,7 +213,7 @@ class CurriculumTest extends TestCase
 
     public function test_editing_without_the_confirmed_tick_keeps_the_flag(): void
     {
-        $row = $this->row('10', 'COMP');
+        $row = $this->flaggedComputer();
 
         $this->asAdmin()->put("/admin/curriculum/rows/{$row->id}", $this->rowPayload($row, ['report_label' => 'COMPUTER STUDIES']))->assertSessionHasNoErrors();
 
@@ -314,6 +324,7 @@ class CurriculumTest extends TestCase
     public function test_the_principal_sees_the_curriculum_read_only(): void
     {
         $principal = $this->makeStaff('principal', 'Principal', 'principal@test.local');
+        $this->flaggedComputer();
 
         $this->actingAs($principal->user)->get('/principal/curriculum?level=10')->assertOk()
             ->assertSeeInOrder(['MORAL/VALUES EDU', 'MYANMAR', 'ENGLISH'])

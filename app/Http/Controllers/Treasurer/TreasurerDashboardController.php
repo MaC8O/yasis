@@ -25,7 +25,7 @@ class TreasurerDashboardController extends Controller
             'totals' => $fees->totals($rows),
             'control' => $fy ? SunAccountBalance::current()->where('fiscal_year', $fy)->where('is_control', true)->value('closing_balance') : null,
             'unmatched' => $fy ? $accounts->unmatchedQuery($fy)->count() : 0,
-            'pendingReviews' => SunAccountReview::pending()->count(),
+            'pendingReviews' => SunAccountReview::open()->count(),
             'unpublished' => SunImportBatch::current()->whereNull('published_at')->count(),
             'recentBatches' => SunImportBatch::current()->orderByDesc('id')->take(5)->get(),
         ]);

@@ -102,7 +102,9 @@ class ReportCardTest extends TestCase
         $c10 = $this->card($this->pupil('Ten', $ten));
         // Grade 10 keeps the card's printed "G.P.A" label; the row holds the average (Q12).
         $this->assertSame(['g10', 'yellow', 'G.P.A'], [$c10['layout'], $c10['accent'], $c10['gpaLabel']]);
-        $this->assertCount(13, $c10['subjects']);
+        // L4: Grade 10 has no Computer.
+        $this->assertCount(12, $c10['subjects']);
+        $this->assertNotContains('COMPUTER', array_column($c10['subjects'], 'label'));
 
         $twelve = $this->levelSection('Grade 12-A', '12');
         $c12 = $this->card($this->grade12Example($twelve, $this->terms[0]));
@@ -232,8 +234,37 @@ class ReportCardTest extends TestCase
         $this->assertSame('Invented Second Teacher', $this->card(null, 2)['classTeacher']);
     }
 
+    public function test_grade_10_computer_is_retired_but_a_frozen_term_keeps_the_curriculum_it_was_frozen_with(): void
+    {
+        // As before the school's answer (L4): Grade 10 had a Computer row, not counted, flagged FQ4.
+        $comp = \App\Models\SubjectOffering::whereHas('gradeLevel', fn ($q) => $q->where('code', '10'))->whereHas('subject', fn ($q) => $q->where('code', 'COMP'))->sole();
+        $this->assertNotNull($comp->archived_at);
+        $this->assertNull($comp->pending_question);
+        $comp->update(['archived_at' => null, 'pending_question' => 'FQ4']);
+
+        $ten = $this->levelSection('Grade 10-A', '10');
+        $pupil = $this->pupil('Ten', $ten);
+        foreach ([1, 2] as $term) {
+            $this->setMarks($pupil, $ten, $this->terms[$term - 1], ['MORAL' => 80, 'MYAN' => 70, 'ENG' => 75, 'MATH' => 90, 'COMP' => 88]);
+        }
+        $this->lock(1);
+        $comp->update(['archived_at' => now(), 'pending_question' => null]); // what the migration does
+
+        // Term 1 is frozen: its card keeps the Computer row and mark. Term 2's card shows term 1 too, so the row
+        // stays, with term 2's cell empty: the live result has no Computer.
+        $row = fn (array $card) => collect($card['subjects'])->firstWhere('label', 'COMPUTER');
+        $this->assertSame('88', $row($this->card($pupil, 1))['cells'][1]);
+        $this->assertSame(['88', ''], [$row($this->card($pupil, 2))['cells'][1], $row($this->card($pupil, 2))['cells'][2]]);
+        $this->assertFalse(app(\App\Services\ResultService::class)->sectionTerm($ten, $this->terms[1])->for($pupil)->subject('COMP')->inCurriculum);
+        $this->assertTrue(app(\App\Services\ResultService::class)->sectionTerm($ten, $this->terms[0])->for($pupil)->subject('COMP')->inCurriculum);
+        // A class with no frozen term: no Computer row at all.
+        $other = $this->pupil('Ten Other', $this->levelSection('Grade 10-B', '10'));
+        $this->assertNull($row($this->card($other, 1)));
+    }
+
     public function test_releasing_results_is_the_principals_sign_off_and_warns_about_unconfirmed_cards(): void
     {
+        ReportRule::where('key', 'registrar_review')->update(['value' => 'warn']); // the Registrar's check is RegistrarReviewTest's
         $controls = ['promotion_window_open' => '1', 'transcript_issuance_enabled' => '0', 'principal_may_assist_registration' => '1', 'acknowledge_empty_categories' => '1'];
         $this->actingAs($this->principal->user)->get('/principal/governance')->assertOk()
             ->assertSee("report cards the class teacher hasn't confirmed", false)->assertSee('Grade 2-A: 1 of 1 unconfirmed');
@@ -390,7 +421,7 @@ class ReportCardTest extends TestCase
         $this->actingAs($admin->user)->put('/admin/report-rules', ['values' => $values, 'confirmed' => ['min_attendance_pct']])->assertSessionHas('status');
         $this->assertSame(85, ReportRule::minAttendancePct());
         $this->assertNull(ReportRule::where('key', 'min_attendance_pct')->value('pending_question'));
-        $this->assertSame('FQ1', ReportRule::where('key', 'excused_absences')->value('pending_question'));
+        $this->assertSame('FQ3', ReportRule::where('key', 'supw_incomplete_blocks_promotion')->value('pending_question')); // not confirmed: kept
         $log = AuditLog::where('action', 'Updated report card rules')->sole();
         $this->assertSame(['from' => '80', 'to' => '85'], $log->details['changes']['min_attendance_pct']['value']);
 

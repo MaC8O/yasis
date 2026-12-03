@@ -43,7 +43,12 @@ class SunLedgerDemoSeeder extends Seeder
             return;
         }
 
-        $writer = new ListingWriter(self::FY, 50);
+        // The demo listing's own made-up control code, so the demo import has a Student Control account.
+        // Staging migrated from an older seed keeps the setting empty until the Treasurer gives the real code.
+        if (\App\Models\SystemSetting::get('fees.sun_control_account', '') === '') {
+            \App\Models\SystemSetting::set('fees.sun_control_account', ListingWriter::CONTROL);
+        }
+        $writer = new ListingWriter(self::FY, 50, now()->format('d/m/Y')); // printed today: the statements' "Balance as of"
         $codes = [];
         foreach ($students as $i => $student) {
             $code = (string) (1000290000 + ($i + 1) * 10);
@@ -86,12 +91,13 @@ class SunLedgerDemoSeeder extends Seeder
         $yearly = $i === 2 ? '350000.00' : '300000.00'; // one yearly fee differs from the schedule
         $lines = [
             $line(3, $yearly, 'Charging 2026-2027 yearly fee'),
-            $line(3, '650000.00', 'Charging tuition fee 1st instalment for Jun 2026'),
-            $line(5, '650000.00', 'Charging tuition fee 2nd instalment for Aug 2026'),
-            $line(7, '650000.00', 'Charging tuition fee 3rd instalment for Oct 2026'),
+            // The school's 2026-2027 instalments for Grades 9 and 12 (L12): 260,000 in June, then 780,000.
+            $line(3, '260000.00', 'Charging tuition fee 1st instalment for Jun 2026'),
+            $line(5, '780000.00', 'Charging tuition fee 2nd instalment for Aug 2026'),
+            $line(7, '780000.00', 'Charging tuition fee 3rd instalment for Oct 2026'),
         ];
         if ($i % 4 === 1) {
-            $lines[] = $line(3, '-130000.00', 'Providing 20% edu allow on tuition fee for Jun 2026');
+            $lines[] = $line(3, '-52000.00', 'Providing 20% edu allow on tuition fee for Jun 2026');
         }
         if ($i % 5 === 3) {
             foreach ([3, 4, 5, 6, 7] as $p) {
@@ -106,7 +112,7 @@ class SunLedgerDemoSeeder extends Seeder
         $charged = array_sum(array_map(fn ($l) => (float) $l[1], $lines));
         $paid = match ($i % 4) {
             0 => $charged,                // settled
-            1 => $charged - 650000,       // owes the October instalment
+            1 => $charged - 780000,       // owes the October instalment
             2 => $charged + 100000,       // paid in advance: in credit
             default => $charged - 300000, // part of the yearly fee still owed
         };

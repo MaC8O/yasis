@@ -86,7 +86,7 @@
                 <thead>
                     <tr class="text-left text-neutral-500 border-b border-neutral-200">
                         <th class="py-2 font-semibold">Staff</th>
-                        <th class="py-2 font-semibold">Annual</th>
+                        <th class="py-2 font-semibold">Personal</th>
                         <th class="py-2 font-semibold">Sick</th>
                     </tr>
                 </thead>
@@ -94,7 +94,7 @@
                     @foreach ($balances as $staffId => $rows)
                         <tr class="border-b border-neutral-100 last:border-0">
                             <td class="py-2.5">{{ $rows->first()->staff->user->name }}</td>
-                            @foreach (['Annual', 'Sick'] as $typeName)
+                            @foreach (['Personal', 'Sick'] as $typeName)
                                 @php $b = $rows->firstWhere('leaveType.name', $typeName); @endphp
                                 <td class="py-2.5">{{ $b ? $b->allocated - $b->used - $b->pending : '—' }}d</td>
                             @endforeach

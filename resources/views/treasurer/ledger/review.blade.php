@@ -1,5 +1,33 @@
 @use('App\Support\LedgerFormat')
 <x-app-layout title="Ledger Review" subtitle="Match ledger accounts to students and check what the import flagged. Nothing here changes Sun." badge="Treasurer" role="treasurer">
+    {{-- L15 and T7: the Treasurer's two ledger settings. --}}
+    @php $controlSetting = \App\Services\Sun\SunLedgerImporter::controlCode(); $nameCheck = \App\Services\Sun\SunLinks::nameCheck(); @endphp
+    @if ($controlSetting === '')
+        <div class="rounded-xl border border-warning-line bg-warning-soft px-5 py-3 text-sm text-warning" data-control-not-set>
+            <p class="font-semibold">The Student Control account isn't set.</p>
+            <p>No account is treated as Student Control until you enter its code in Ledger settings below. 1000285005 was Student Control in the 2019-2021 ledgers, but in 2026-2027 it is a Grade 1 student.</p>
+        </div>
+    @endif
+    <x-card title="Ledger settings" subtitle="How the import treats the Student Control account and accounts printed under a new name. Changes apply from the next import.">
+        <form method="POST" action="{{ route('treasurer.ledger.settings') }}" class="grid gap-4 md:grid-cols-2 text-sm" data-ledger-settings>
+            @csrf
+            @method('PUT')
+            <div>
+                <label for="ls-control" class="block font-semibold mb-1">Student Control account code</label>
+                <input id="ls-control" name="control_account" type="text" inputmode="numeric" value="{{ old('control_account', $controlSetting) }}" placeholder="Not set" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 min-h-[44px] tabular-nums">
+                <p class="mt-1 text-xs text-neutral-500">An account counts as Student Control only if it has this code and its printed name contains "Control". Leave empty if you don't know it yet.</p>
+                @error('control_account')<p class="mt-1 text-xs text-danger">{{ $message }}</p>@enderror
+            </div>
+            <fieldset>
+                <legend class="font-semibold mb-1">A linked account printed under another name</legend>
+                <label class="flex items-start gap-2 py-1"><input type="radio" name="name_change" value="warn" @checked(old('name_change', $nameCheck) === 'warn') class="mt-1"> <span>Warn on Ledger Review; the lines stay with the student (codes aren't reused)</span></label>
+                <label class="flex items-start gap-2 py-1"><input type="radio" name="name_change" value="hold" @checked(old('name_change', $nameCheck) === 'hold') class="mt-1"> <span>Hold the lines for the year until I confirm</span></label>
+                <p class="mt-1 text-xs text-neutral-500">A grade tag at the end of the name, such as "(G-1)", "(G1)" or "(Grade 1)", is ignored.</p>
+            </fieldset>
+            <div class="md:col-span-2"><button type="submit" class="bg-brand text-white font-semibold rounded-lg px-4 py-2.5 text-sm min-h-[44px]">Save settings</button></div>
+        </form>
+    </x-card>
+
     @if ($years->isEmpty())
         <x-card><p class="text-sm text-neutral-400">Nothing imported yet. Start on <a href="{{ route('treasurer.ledger.index') }}" class="text-brand font-semibold hover:underline">Ledger Import</a>.</p></x-card>
     @else
@@ -17,9 +45,10 @@
             </form>
         </x-card>
 
-        {{-- T3: possible reused codes --}}
-        @php $pendingReviews = $reviews->where('status', \App\Models\SunAccountReview::PENDING); @endphp
-        <x-card :title="'Possible reused codes ('.$pendingReviews->count().')'" subtitle="A linked code printed under a different name. Its lines for this year are held, matched to nobody and shown to no family, until you say whether the code still belongs to the same student. Case and spacing don't count as a different name.">
+        {{-- T3 and L15: linked codes printed under another name --}}
+        @php $openReviews = $reviews->filter->isOpen(); $heldReviews = $reviews->where('status', \App\Models\SunAccountReview::PENDING); @endphp
+        <x-card :title="'Name changes ('.$openReviews->count().')'" subtitle="A linked code printed under a different name. Codes aren't reused, so this is usually a corrected name: confirm it, or link the code to the right student. A warning leaves the lines with the linked student; a held account's lines for the year match nobody until you answer. Case, spacing and a trailing grade tag don't count as a different name.">
+            @if ($heldReviews->isNotEmpty())<p class="mb-2 text-sm text-warning" data-held-count>{{ $heldReviews->count() }} held: their lines match nobody until you answer.</p>@endif
             @if ($reviews->isEmpty())
                 <p class="text-sm text-success" data-no-reviews>None this year.</p>
             @else
@@ -32,8 +61,9 @@
                                 <span class="block">{{ $review->previous_name }} → <span class="font-semibold">{{ $review->printed_name }}</span></span>
                                 <span class="block text-xs text-neutral-500">Closing {{ LedgerFormat::money($reviewClosing[$review->sun_account_id] ?? 0) }}{{ $link?->student ? ' · linked to '.$link->student->name.' ('.$link->student->student_id_number.')' : '' }}</span>
                             </div>
-                            @if ($review->status === \App\Models\SunAccountReview::PENDING)
+                            @if ($review->isOpen())
                                 <div class="space-y-2">
+                                    <p class="text-xs font-semibold {{ $review->status === \App\Models\SunAccountReview::PENDING ? 'text-danger' : 'text-warning' }}" data-review-status="{{ $review->status }}">{{ $review->status === \App\Models\SunAccountReview::PENDING ? 'Held: the lines match nobody' : 'Warning: the lines stay with the linked student' }}</p>
                                     <form method="POST" action="{{ route('treasurer.ledger.review.same', $review) }}">
                                         @csrf
                                         <button type="submit" class="w-full sm:w-auto rounded-lg border border-brand px-3 py-2 text-xs font-semibold text-brand min-h-[40px]">Same student (the name was corrected)</button>

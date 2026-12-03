@@ -438,6 +438,7 @@ Route::middleware(['auth', 'role:treasurer'])->prefix('treasurer')->name('treasu
     Route::put('/ledger/lines/{line}', [SunLedgerController::class, 'line'])->name('ledger.line');
     Route::post('/ledger/reviews/{review}/same', [SunLedgerController::class, 'reviewSame'])->name('ledger.review.same');
     Route::post('/ledger/reviews/{review}/relink', [SunLedgerController::class, 'reviewRelink'])->name('ledger.review.relink');
+    Route::put('/ledger/settings', [SunLedgerController::class, 'saveSettings'])->name('ledger.settings');
     Route::get('/ledger/categories', [SunLedgerController::class, 'categories'])->name('ledger.categories');
     Route::put('/ledger/categories', [SunLedgerController::class, 'saveCategories'])->name('ledger.categories.update');
     Route::post('/ledger/categories/reapply', [SunLedgerController::class, 'reapply'])->name('ledger.categories.reapply');

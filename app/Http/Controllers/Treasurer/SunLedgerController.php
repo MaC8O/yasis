@@ -106,7 +106,7 @@ class SunLedgerController extends Controller
             $thisYear = (clone $balances)->with('account')->get();
             $lines = fn () => SunLedgerLine::current()->where('fiscal_year', $fy)->with('account')->orderBy('sun_account_code')->orderBy('period');
             $latest = SunImportBatch::current()->where('fiscal_year', $fy)->latest('id')->first();
-            $reviews = SunAccountReview::with('account')->where('fiscal_year', $fy)->orderByRaw("status = 'pending' DESC")->orderBy('sun_account_id')->get();
+            $reviews = SunAccountReview::with('account')->where('fiscal_year', $fy)->orderByRaw("status = 'pending' DESC, status = 'warning' DESC")->orderBy('sun_account_id')->get();
             $reviewLinks = SunAccountLink::with('student')->covering($fy)->whereIn('sun_account_id', $reviews->pluck('sun_account_id'))->get()->keyBy('sun_account_id');
 
             $data += [
@@ -116,7 +116,7 @@ class SunLedgerController extends Controller
                 'reviews' => $reviews,
                 'reviewLinks' => $reviewLinks,
                 'reviewClosing' => $thisYear->pluck('closing_balance', 'sun_account_id'),
-                'reviewSuggestions' => $reviews->where('status', SunAccountReview::PENDING)
+                'reviewSuggestions' => $reviews->filter->isOpen()
                     ->mapWithKeys(fn ($r) => [$r->id => $accounts->suggestions($r->account, name: $r->printed_name)]),
                 'unclassified' => $lines()->where('category', 'unclassified')->limit(self::LIST_LIMIT)->get(),
                 'unclassifiedCount' => SunLedgerLine::current()->where('fiscal_year', $fy)->where('category', 'unclassified')->count(),
@@ -194,7 +194,7 @@ class SunLedgerController extends Controller
             'links' => $account->links()->with('student')->orderBy('from_fiscal_year')->orderBy('id')->get(),
             'openLink' => $account->openLink(),
             'owner' => $owner ? Student::find($owner) : null,
-            'review' => $fy ? $account->reviews()->pending()->where('fiscal_year', $fy)->first() : null,
+            'review' => $fy ? $account->reviews()->open()->where('fiscal_year', $fy)->first() : null,
             'years' => $years,
             'fy' => $fy,
             'balance' => $account->balances()->current()->where('fiscal_year', $fy)->first(),
@@ -263,6 +263,28 @@ class SunLedgerController extends Controller
         $count = $service->save($data['restricted'] ?? [], $data['rules'] ?? [], $data['new'] ?? [], $request->user());
 
         return back()->with('status', "Category rules saved ({$count} ".str('change')->plural($count).'). Re-apply them to recategorise imported lines.');
+    }
+
+    /** T7 and L15: the Student Control account code and what a name change does. Audited. */
+    public function saveSettings(Request $request, AuditService $audit)
+    {
+        $data = $request->validate([
+            'control_account' => ['nullable', 'string', 'regex:/^\d{4,20}$/'],
+            'name_change' => ['required', 'in:warn,hold'],
+        ], ['control_account.regex' => 'An account code is 4 to 20 digits.']);
+        $new = ['fees.sun_control_account' => (string) ($data['control_account'] ?? ''), 'fees.sun_name_change' => $data['name_change']];
+        $old = ['fees.sun_control_account' => SunLedgerImporter::controlCode(), 'fees.sun_name_change' => SunLinks::nameCheck()];
+        $changed = array_diff_assoc($new, $old);
+        if (! $changed) {
+            return back()->with('status', 'Nothing was changed.');
+        }
+        foreach ($changed as $key => $value) {
+            \App\Models\SystemSetting::set($key, $value);
+        }
+        $audit->log($request->user(), 'Changed ledger settings', 'SystemSetting', null,
+            collect($changed)->map(fn ($v, $k) => ['from' => $old[$k], 'to' => $v])->all());
+
+        return back()->with('status', 'Ledger settings saved. They apply from the next import.');
     }
 
     public function reapply(Request $request, FeeCategoryService $service)

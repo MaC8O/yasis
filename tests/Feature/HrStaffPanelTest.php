@@ -46,7 +46,7 @@ class HrStaffPanelTest extends TestCase
         $subject = Subject::create(['code' => 'PHY10', 'name' => 'Physics', 'department_id' => $department->id]);
         TeachingAssignment::create(['section_id' => $section->id, 'subject_id' => $subject->id, 'teacher_id' => $teacher->id]);
 
-        $annual = LeaveType::where('name', 'Annual')->first();
+        $annual = LeaveType::where('name', 'Personal')->first();
         LeaveBalance::create(['staff_id' => $teacher->id, 'leave_type_id' => $annual->id, 'year' => now()->year, 'allocated' => 10, 'used' => 3, 'pending' => 2]);
         LeaveRequest::create([
             'staff_id' => $teacher->id, 'leave_type_id' => $annual->id, 'from_date' => now()->addWeek(), 'to_date' => now()->addWeek()->addDay(),

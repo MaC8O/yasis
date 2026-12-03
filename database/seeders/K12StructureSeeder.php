@@ -94,11 +94,11 @@ class K12StructureSeeder extends Seeder
             );
         }
 
-        $annual = LeaveType::where('name', 'Annual')->first();
+        $personal = LeaveType::where('name', 'Personal')->first();
         $sick = LeaveType::where('name', 'Sick')->first();
         foreach ($teachers as $teacher) {
-            LeaveBalance::firstOrCreate(['staff_id' => $teacher->id, 'leave_type_id' => $annual->id, 'year' => now()->year], ['allocated' => 12, 'pending' => 0, 'used' => 0]);
-            LeaveBalance::firstOrCreate(['staff_id' => $teacher->id, 'leave_type_id' => $sick->id, 'year' => now()->year], ['allocated' => 10, 'pending' => 0, 'used' => 0]);
+            LeaveBalance::firstOrCreate(['staff_id' => $teacher->id, 'leave_type_id' => $personal->id, 'year' => now()->year], ['allocated' => 5, 'pending' => 0, 'used' => 0]);
+            LeaveBalance::firstOrCreate(['staff_id' => $teacher->id, 'leave_type_id' => $sick->id, 'year' => now()->year], ['allocated' => 5, 'pending' => 0, 'used' => 0]);
         }
 
         // ------------------------------------------------------------------

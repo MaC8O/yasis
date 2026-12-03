@@ -3,7 +3,7 @@
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
             @foreach ($leaveTypes as $type)
                 @php $balance = $balances[$type->id]; @endphp
-                <div class="rounded-2xl border border-neutral-200 px-5 py-4 {{ $type->name === 'Annual' ? 'bg-tint-green' : ($type->name === 'Sick' ? 'bg-tint-blue' : 'bg-neutral-50') }}">
+                <div class="rounded-2xl border border-neutral-200 px-5 py-4 {{ $type->name === 'Personal' ? 'bg-tint-green' : ($type->name === 'Sick' ? 'bg-tint-blue' : 'bg-neutral-50') }}">
                     <p class="font-semibold text-sm">{{ $type->name }} leave</p>
                     @if ($type->name === 'Unpaid')
                         <p class="text-xs text-neutral-500 mt-1">No cap</p>

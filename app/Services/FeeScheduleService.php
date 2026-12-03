@@ -76,8 +76,32 @@ class FeeScheduleService
         }
         $schedule = FeeSchedule::where('academic_year_id', $year->id)->first();
 
-        return ['year' => $year->year_label, 'grade' => $level->name, 'lines' => $lines,
+        return ['year' => $year->year_label, 'grade' => $level->name, 'lines' => $lines, 'payments' => self::payments($lines),
             'payment_note' => $schedule?->payment_note ?: null, 'discount_notes' => self::noteLines($schedule?->discount_notes)];
+    }
+
+    /**
+     * L12: when the family pays, one row per tuition instalment. The yearly fee is paid with the
+     * instalment due the same month (the first, on registration day in June), so that row shows
+     * both: 490,000 = yearly fee 250,000 + tuition 240,000. The deposit (new students only) is apart.
+     *
+     * @return list<array{due_month: \Carbon\CarbonInterface, first: bool, total: string, yearly: ?string, tuition: string}>
+     */
+    public static function payments(array $lines): array
+    {
+        $instalments = $lines['tuition']['instalments'] ?? [];
+        $yearly = $lines['yearly'] ?? null;
+        $out = [];
+        foreach ($instalments as $i => $inst) {
+            $withYearly = $yearly && $yearly['due_month'] && $inst['due_month']->format('Y-m') === $yearly['due_month']->format('Y-m');
+            $out[] = [
+                'due_month' => $inst['due_month'], 'first' => $i === 0,
+                'total' => $withYearly ? (string) ((int) $inst['amount'] + (int) $yearly['amount']) : $inst['amount'],
+                'yearly' => $withYearly ? $yearly['amount'] : null, 'tuition' => $inst['amount'],
+            ];
+        }
+
+        return $out;
     }
 
     /** @return list<string> the non-empty lines of a note */

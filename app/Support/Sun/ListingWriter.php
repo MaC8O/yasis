@@ -11,16 +11,21 @@ use Brick\Math\BigDecimal;
  * lines, Cr amounts and balances, memo lines, period totals, closing lines, the report balance
  * and END OF REPORT. Invented names and amounts only: never real data.
  *
- * The Student Control account (1000285005) is added with one line that brings the report to 0.00.
+ * The Student Control account (CONTROL, a made-up code) is added with one line that brings the report to 0.00.
+ * 1000285005 was Student Control in the 2019-2021 ledgers but is a student's code in 2026-2027, so it isn't used.
  *
  * Used by the demo seeder (a synthetic 2026-2027 listing for the seeded invented students) and by
  * the tests, which can also ask for a file broken in each way the import refuses ($break).
  */
 class ListingWriter
 {
+    /** The made-up Student Control code of the demo and test listings. */
+    public const CONTROL = '1000099999';
+
     private array $accounts = [];
 
-    public function __construct(private int $fiscalYear = 2021, private int $pageLines = 40) {}
+    /** @param  ?string  $printed  the "Printed" date, dd/mm/yyyy (default: 31 March, the financial year's last day) */
+    public function __construct(private int $fiscalYear = 2021, private int $pageLines = 40, private ?string $printed = null) {}
 
     /**
      * @param  list<array{0: int, 1: string, 2: string, 3?: string, 4?: string, 5?: bool, 6?: int}>  $lines
@@ -42,10 +47,10 @@ class ListingWriter
         foreach ($this->accounts as $a) {
             $sum = $sum->plus($this->closing($a));
         }
-        $control = ['code' => '1000285005', 'name' => 'Student Control', 'opening' => '0.00', 'openingLine' => false,
+        $control = ['code' => self::CONTROL, 'name' => 'Student Control', 'opening' => '0.00', 'openingLine' => false,
             'lines' => $sum->isZero() ? [] : [[6, (string) $sum->negated(), 'Students - Payment for yearly fee', 'JV', null, true, 1]]];
         $all = array_merge([$control], array_map(fn ($c) => $this->accounts[$c], $codes));
-        $last = end($codes) ?: '1000285005';
+        $last = end($codes) ?: self::CONTROL;
 
         $out = [];
         $page = 0;
@@ -53,8 +58,8 @@ class ListingWriter
         $emit = function (string $line) use (&$out, &$page, &$current, $fy, $last) {
             if ($page === 0 || (count($out) % $this->pageLines) === 0) {
                 $page++;
-                array_push($out, '', '', sprintf('Yangon Adv. Inter. Academy                        ACCOUNT LISTING               Page %4d          Printed   19/08/2025        11:55', $page), '',
-                    sprintf('Account Code: 1000285005  Accounting Period: 01/%d', $fy),
+                array_push($out, '', '', sprintf('Yangon Adv. Inter. Academy                        ACCOUNT LISTING               Page %4d          Printed   %s        11:55', $page, $this->printed ?? sprintf('31/03/%04d', $fy)), '',
+                    sprintf('Account Code: %s  Accounting Period: 01/%d', self::CONTROL, $fy),
                     sprintf('          To: %s                 To: 12/%d', $last, $fy),
                     str_repeat('-', 132),
                     'Account  Trans  Reference  Journal   Journal             Memo        Amount              Balance        A n a l y s i s   C o d e s',

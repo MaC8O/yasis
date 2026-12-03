@@ -10,15 +10,19 @@
                 <p class="text-sm">Student Control: carries charges and receipts that aren't on a student's own account. Never linked to a student and never shown to families.</p>
             @else
                 @if ($review)
-                    <div class="mb-3 rounded-xl border border-warning-line bg-warning-soft px-3 py-2 text-sm text-warning" data-held>
-                        Held for {{ LedgerFormat::year($fy) }}: printed as "{{ $review->printed_name }}", not "{{ $review->previous_name }}". Its lines this year match nobody until you resolve it on
+                    <div class="mb-3 rounded-xl border border-warning-line bg-warning-soft px-3 py-2 text-sm text-warning" @if ($review->status === \App\Models\SunAccountReview::PENDING) data-held @else data-name-warning @endif>
+                        @if ($review->status === \App\Models\SunAccountReview::PENDING)
+                            Held for {{ LedgerFormat::year($fy) }}: printed as "{{ $review->printed_name }}", not "{{ $review->previous_name }}". Its lines this year match nobody until you resolve it on
+                        @else
+                            Name changed in {{ LedgerFormat::year($fy) }}: printed as "{{ $review->printed_name }}", not "{{ $review->previous_name }}". The lines stay with the linked student; confirm it on
+                        @endif
                         <a href="{{ route('treasurer.ledger.review', ['year' => $fy]) }}" class="font-semibold underline">Ledger Review</a>.
                     </div>
                 @endif
                 @if ($owner)
                     <p class="text-sm" data-linked>{{ LedgerFormat::year($fy) }}: <span class="font-semibold">{{ $owner->name }}</span> ({{ $owner->student_id_number }}).
                         <a href="{{ route('treasurer.reports.statement', $owner) }}" target="_blank" class="ml-1 text-xs font-semibold text-brand hover:underline">Family copy of the statement (PDF)</a></p>
-                @elseif (! $review)
+                @elseif (! $review || $review->status !== \App\Models\SunAccountReview::PENDING)
                     <p class="text-sm text-warning">{{ $fy ? 'No student for '.LedgerFormat::year($fy).'.' : 'Not matched yet.' }}</p>
                 @endif
 

@@ -26,7 +26,7 @@ class FamilyStatementRows
 {
     /**
      * @param  array  $content  a SunFamilyStatement's content
-     * @return list<array{kind: string, month: string, description: string, charged: ?string, credited: ?string, balance: string, hidden: bool}>
+     * @return list<array{kind: string, month: string, date: ?string, reference: ?string, description: string, charged: ?string, credited: ?string, balance: string, hidden: bool}>
      */
     public static function rows(array $content, bool $showHidden = false): array
     {
@@ -49,13 +49,13 @@ class FamilyStatementRows
                     continue; // hidden lines that cancel out: nothing to show
                 }
                 $balance = $balance->plus($amount);
-                $rows[] = self::row('adjustments', $line['month'], 'Adjustments', $amount, $balance, false);
+                $rows[] = self::row('adjustments', ['month' => $line['month']], 'Adjustments', $amount, $balance, false);
 
                 continue;
             }
             $amount = BigDecimal::of($line['amount']);
             $balance = $balance->plus($amount);
-            $rows[] = self::row('line', $line['month'], self::description($line), $amount, $balance, $line['hidden']);
+            $rows[] = self::row('line', $line, self::description($line), $amount, $balance, $line['hidden']);
         }
 
         return $rows;
@@ -85,11 +85,36 @@ class FamilyStatementRows
         return $line['memo'] !== '' ? $line['memo'] : ucfirst(str_replace('_', ' ', $line['category']));
     }
 
-    private static function row(string $kind, string $month, string $description, BigDecimal $amount, BigDecimal $balance, bool $hidden): array
+    /**
+     * L16: the date printed on a row, as on the school's Statement of Account: the typed date
+     * (statements built before L16 have none, so the month's first day), "d M Y".
+     */
+    public static function date(array $row): string
+    {
+        return \Illuminate\Support\Carbon::parse($row['date'] ?? $row['month'])->format('d M Y');
+    }
+
+    /** The "Balance brought forward" date: the financial year's first day (1 April). */
+    public static function broughtForwardDate(array $content): string
+    {
+        $start = $content['year_start'] ?? ((int) substr($content['year_label'], 0, 4)).'-04-01';
+
+        return \Illuminate\Support\Carbon::parse($start)->format('d M Y');
+    }
+
+    /** "Balance as of": the date Sun printed the listing the statement was built from (else $fallback). */
+    public static function asOfDate(array $content, ?\DateTimeInterface $fallback = null): string
+    {
+        return \Illuminate\Support\Carbon::parse($content['as_of'] ?? $fallback ?? now())->format('d M Y');
+    }
+
+    private static function row(string $kind, array $line, string $description, BigDecimal $amount, BigDecimal $balance, bool $hidden): array
     {
         return [
             'kind' => $kind,
-            'month' => $month,
+            'month' => $line['month'],
+            'date' => $line['date'] ?? null,
+            'reference' => $line['reference'] ?? null,
             'description' => $description,
             'charged' => $amount->isPositive() ? (string) $amount->toScale(2) : null,
             'credited' => $amount->isNegative() ? (string) $amount->negated()->toScale(2) : null,
