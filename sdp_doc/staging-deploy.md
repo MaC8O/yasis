@@ -1,0 +1,60 @@
+# Staging deploy checklist
+
+For a normal deploy to staging (`isms.morgan-dev.site`, Hostinger shared hosting): new code and migrations, **keeping staging's data and passwords**. A reset (fresh seed) is a different job and always needs its own plan.
+
+There is no automatic backup on the server. Backups are taken by hand at every deploy or reset, before anything changes.
+
+No secrets belong in this file or anywhere in the repository: the server login, the database password, the demo passwords and the basic-auth password stay on the server and in `D:\SDP\isms-local`.
+
+## Rules
+
+- No reseed, no password rotation, no real data on staging. Staging's database is never copied to a developer PC.
+- Don't edit the server's `.env`. Mail settings (the `MAIL_` keys) are added by the owner, then tested on Admin → Mail Test.
+- Never touch anything under `domains/morgan-dev.site` other than the `isms` web root.
+- If a step fails, stop and report. Roll back only when told to.
+
+## 1. Before touching the server
+
+1. On the server, in `~/isms-app`: `git log --oneline -1` (is it the commit you expect?), `git status`, and the size of `storage/logs/laravel.log`.
+2. List what is new: `git diff --name-only --diff-filter=A <staging commit> origin/main -- database/migrations`, and whether `composer.lock` or `package-lock.json` changed.
+3. **Take the backups** into `~/isms-backups/`, with the same timestamp on every name (`<what>_before-deploy_<YYYYMMDD-HHMMSS>`):
+   - the database dump: `mysqldump --single-transaction --no-tablespaces … | gzip`, then check it with `gzip -t` and count the `CREATE TABLE` lines;
+   - `storage/app/private/lesson-plans`, `storage/app/private/fee-imports` and `storage/app/private/applications`, each as a `.tgz` (a folder that doesn't exist yet gets an empty archive, so the set is always complete);
+   - the current `public/build`, copied to `public/build-before-deploy-<date>`;
+   - checksums of `.env`, `~/isms-app/.htpasswd` and the web root's `.htaccess`, to prove afterwards they are unchanged.
+4. Build the assets locally from the commit being deployed (`npm run build`), pack `public/build` as a `.tgz` and upload it with `scp` to `~/isms-backups/`. Check free space on C: first (stop below 3 GB).
+
+## 2. Deploy
+
+1. `php artisan down`
+2. `git pull --ff-only origin main`
+3. `php artisan migrate --pretend --force`: **after the pull**, because the migration files only arrive with it. Read the output: the list must be exactly the new migrations from step 1.2. Stop here if it isn't.
+4. Replace `public/build` with the uploaded one.
+5. Create any new private folder (for example `storage/app/private/applications`) with the same mode as `fee-imports` (700). Private disks have no URL.
+6. `php artisan migrate --force`; confirm the exit code and the number of migrations in `migrate:status`.
+7. `php artisan optimize:clear`, `php artisan optimize`, `php artisan up`.
+
+`vendor/` is only rebuilt when `composer.lock` changed: the host disables `proc_open` and friends, so `composer install` doesn't work there. Build it locally (`--no-dev --optimize-autoloader --no-scripts`), upload it as a tarball with relative paths, then run `php artisan package:discover` on the server.
+
+## 3. Checks after the deploy
+
+- **Data checks** for what the deploy was meant to change, with `php artisan tinker` (for example the settings or rules a migration sets). Write them down in the PR for the deploy.
+- **Mail:** `MailSetup::configured()` is false until the owner adds the SMTP settings. Admin → Mail Test says "Email isn't set up yet", and "Forgot password" says the same and creates no token.
+- **Smoke test** with the credential files in `D:\SDP\isms-local` (never print them): every role signs in and its pages load, plus the pages the deploy added. A headless Playwright script is the quickest way. Note that the host puts a short "Checking your browser" page in front of the first request from a new browser: wait it out before judging a page.
+- `storage/logs/laravel.log` is empty or missing.
+- The checksums from step 1.3 still match (`sha256sum -c`).
+
+## 4. Rollback
+
+Take the site down first (`php artisan down`), and do this only when told to.
+
+1. `php artisan migrate:rollback --step=<number of migrations deployed>`, then `git checkout -B main <previous commit>`, restore the old `public/build` from `build-before-deploy-<date>`, `optimize:clear`, `optimize`, `up`.
+2. Some migrations refuse to roll back when that would lose data. Example: `2027_02_20_090000_add_login_phone_to_users` refuses once any account has no e-mail (a guardian signing in by phone only). In that case, or if a migration failed halfway, restore the dump instead: `db:wipe --force`, import `isms_before-deploy_<timestamp>.sql.gz`, then the same code, build and cache steps.
+3. Restore `lesson-plans`, `fee-imports` and `applications` from their `.tgz` files only if files were lost: a rollback of code alone leaves them in place.
+
+## Log
+
+| Date | From → to | Backups (suffix) | Notes |
+|---|---|---|---|
+| 2026-12-02 | 0f64ef4 → 88d82c5 (#60 to #62) | `20261202-175258` | 2 migrations |
+| 2026-12-03 | 88d82c5 → 7f5c0f0 (#63 to #67) | `20261203-083942` | 8 migrations (136 in all); new folder `applications` |
