@@ -9,7 +9,7 @@
         @if ($canManagePeriods)
             <a href="{{ route('admissions.periods.index') }}" class="rounded-lg border border-neutral-300 bg-white px-5 py-3 text-sm font-semibold min-h-[44px] inline-flex items-center">Registration periods</a>
         @endif
-        @if ($period)
+        @if ($period && ! auth()->user()->hasRole('treasurer'))
             <a href="{{ route('admissions.applications.export', $period) }}" class="rounded-lg border border-neutral-300 bg-white px-5 py-3 text-sm font-semibold min-h-[44px] inline-flex items-center" data-export>Download CSV</a>
         @endif
     </div>

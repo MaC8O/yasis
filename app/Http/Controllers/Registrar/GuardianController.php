@@ -11,7 +11,6 @@ use App\Services\UserAccountService;
 use App\Services\UserProvisioningService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Password;
 use Illuminate\Validation\Rule;
 
 class GuardianController extends Controller
@@ -23,12 +22,17 @@ class GuardianController extends Controller
         $query = Guardian::query()->with(['user', 'students']);
 
         if ($search = $request->string('search')->trim()->value()) {
-            $query->whereHas('user', fn ($q) => $q->where('name', 'like', "%{$search}%")
-                ->orWhere('email', 'like', "%{$search}%"));
+            $query->where(fn ($w) => $w->whereHas('user', fn ($q) => $q->where('name', 'like', "%{$search}%")
+                ->orWhere('email', 'like', "%{$search}%"))
+                ->orWhere('guardians.name', 'like', "%{$search}%")
+                ->orWhere('guardians.phone', 'like', "%{$search}%"));
         }
 
         if ($status = $request->string('status')->value()) {
-            $query->whereHas('user', fn ($q) => $q->where('status', $status));
+            // "No login": added from an application without a usable e-mail (sign-in by phone comes in R3).
+            $status === 'No login'
+                ? $query->whereNull('user_id')
+                : $query->whereHas('user', fn ($q) => $q->where('status', $status));
         }
 
         return view('registrar.guardians.index', [
@@ -54,6 +58,7 @@ class GuardianController extends Controller
 
             $guardian = Guardian::create([
                 'user_id' => $user->id,
+                'name' => $data['name'],
                 'relationship' => $data['relationship'] ?? null,
                 'phone' => $data['phone'] ?? null,
             ]);
@@ -84,16 +89,21 @@ class GuardianController extends Controller
     /** §7.4: edit guardian contact details. */
     public function update(Request $request, Guardian $guardian, AuditService $audit)
     {
+        // A guardian without a login has no e-mail to edit; their login comes with sign-in by phone (R3).
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'email', Rule::unique('users', 'email')->ignore($guardian->user_id)],
+            'email' => $guardian->hasLogin() ? ['required', 'email', Rule::unique('users', 'email')->ignore($guardian->user_id)] : ['prohibited'],
             'relationship' => ['nullable', 'string', 'max:50'],
             'phone' => ['nullable', 'string', 'max:30'],
+            'occupation' => ['nullable', 'string', 'max:100'],
+            'viber' => ['nullable', 'string', 'max:30'],
+            'address' => ['nullable', 'string', 'max:500'],
         ]);
 
         DB::transaction(function () use ($guardian, $data, $request, $audit) {
-            $guardian->user->update(['name' => $data['name'], 'email' => $data['email']]);
-            $guardian->update(['relationship' => $data['relationship'] ?? null, 'phone' => $data['phone'] ?? null]);
+            $guardian->user?->update(['name' => $data['name'], 'email' => $data['email']]);
+            $guardian->update(['name' => $data['name'], 'relationship' => $data['relationship'] ?? null, 'phone' => $data['phone'] ?? null,
+                'occupation' => $data['occupation'] ?? null, 'viber' => $data['viber'] ?? null, 'address' => $data['address'] ?? null]);
             $audit->log($request->user(), 'Updated guardian contact', 'Guardian', $guardian->id);
         });
 
@@ -177,6 +187,7 @@ class GuardianController extends Controller
      */
     public function resendInvite(Request $request, Guardian $guardian, UserAccountService $accounts)
     {
+        abort_unless($guardian->hasLogin(), 404);
         $accounts->resendInvite($request->user(), $guardian->user);
 
         return back()->with('status', 'Portal invite re-sent.');

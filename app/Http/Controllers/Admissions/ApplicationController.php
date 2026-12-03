@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admissions;
 use App\Http\Controllers\Controller;
 use App\Models\AdmissionApplication;
 use App\Models\AdmissionApplicationDocument;
+use App\Models\AdmissionApplicationSignoff;
 use App\Models\AdmissionPeriod;
 use App\Models\User;
 use App\Services\AuditService;
@@ -14,7 +15,8 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 
 /**
- * The applications list (R1): the Registrar's, read-only for the Principal and the VP. Religion,
+ * The applications list (R1): the Registrar's, read-only for the Principal, the VP and (to sign their
+ * Part V box, R2) the Treasurer. Religion,
  * denomination, baptism date, ethnicity, blood type and NRC (and item 2.6's documents, which show
  * religion) are shown only to the Registrar and the Principal, and never in the CSV.
  */
@@ -56,8 +58,14 @@ class ApplicationController extends Controller
 
     public function show(Request $request, AdmissionApplication $application)
     {
-        $application->load(['period.academicYear', 'gradeLevel', 'contacts', 'checklist', 'documents', 'events.actor']);
-        $sensitive = self::seesSensitive($request->user());
+        $application->load(['period.academicYear', 'gradeLevel', 'contacts', 'checklist', 'documents', 'events.actor', 'signoffs.signer', 'convertedStudent']);
+        $user = $request->user();
+        $sensitive = self::seesSensitive($user);
+        $open = ! $application->isConverted();
+        $signoffs = $application->signoffs->keyBy('box');
+        $signable = $open && $application->status === AdmissionApplication::UNDER_REVIEW
+            ? collect(AdmissionApplicationSignoff::BOXES)->filter(fn ($b, $box) => $user->hasRole($b['role']) && ! $signoffs->has($box))
+            : collect();
         $siblings = $application->period->applications()->whereKeyNot($application->id)->get(['id', 'reference', 'student_name', 'date_of_birth']);
         $duplicates = $siblings->filter(fn ($a) => $a->date_of_birth->isSameDay($application->date_of_birth)
             && AdmissionApplication::normalizedName($a->student_name) === AdmissionApplication::normalizedName($application->student_name))->values();
@@ -69,6 +77,13 @@ class ApplicationController extends Controller
             'documents' => $application->documents->filter(fn ($d) => $sensitive || ! $d->isSensitive())->values(),
             'hiddenDocuments' => $sensitive ? 0 : $application->documents->filter->isSensitive()->count(),
             'duplicates' => $duplicates,
+            'signoffs' => $signoffs,
+            'signable' => $signable,
+            'canStart' => $open && $user->hasRole('registrar') && $application->status === AdmissionApplication::SUBMITTED,
+            'canDecide' => $open && $user->hasRole('principal') && $application->status === AdmissionApplication::UNDER_REVIEW,
+            'registrarSigned' => $signoffs->has('registrar'),
+            'canReturn' => $open && $user->hasAnyRole(['registrar', 'principal']) && $application->status === AdmissionApplication::WITHHELD,
+            'canConvert' => $open && $user->hasRole('registrar') && $application->status === AdmissionApplication::GRANTED,
         ])->header('Cache-Control', 'no-store, private, max-age=0');
     }
 

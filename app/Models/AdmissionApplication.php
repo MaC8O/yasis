@@ -76,6 +76,21 @@ class AdmissionApplication extends Model
         return $this->hasMany(AdmissionApplicationDocument::class)->whereNull('removed_at')->orderBy('item_code')->orderBy('id');
     }
 
+    public function signoffs()
+    {
+        return $this->hasMany(AdmissionApplicationSignoff::class)->orderBy('id');
+    }
+
+    public function convertedStudent()
+    {
+        return $this->belongsTo(Student::class, 'converted_student_id');
+    }
+
+    public function isConverted(): bool
+    {
+        return $this->converted_student_id !== null;
+    }
+
     public function events()
     {
         return $this->hasMany(AdmissionApplicationEvent::class)->orderBy('id');

@@ -42,6 +42,14 @@ class RetentionService
                 'date_of_birth' => null,
                 'gender' => null,
                 'religious_background' => null,
+                'name_my' => null,
+                'nationality' => null,
+                'ethnicity' => null,
+                'last_school' => null,
+                'blood_type' => null,
+                'denomination' => null,
+                'baptism_date' => null,
+                'nrc_number' => null,
                 'enrollment_status' => $student->enrollment_status === 'Enrolled' ? 'Dropped' : $student->enrollment_status,
             ]);
 
@@ -75,9 +83,12 @@ class RetentionService
 
         DB::transaction(function () use ($guardian, $reason, $actor) {
             $guardian->students()->detach();
-            $guardian->update(['relationship' => null, 'phone' => null]);
-            $this->anonymizeUser($guardian->user, 'guardian', $guardian->id);
-            $this->scrubNotices($guardian->user);
+            $guardian->update(['name' => 'Erased Guardian '.$guardian->id, 'relationship' => null, 'phone' => null, 'occupation' => null, 'viber' => null, 'address' => null]);
+            // A guardian added from an application without an e-mail has no login to anonymise.
+            if ($guardian->user) {
+                $this->anonymizeUser($guardian->user, 'guardian', $guardian->id);
+                $this->scrubNotices($guardian->user);
+            }
 
             $this->audit->log($actor, Str::limit("Retention erasure of guardian record: {$reason}", 255), 'Guardian', $guardian->id);
         });
