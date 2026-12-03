@@ -90,6 +90,7 @@ use App\Http\Controllers\VpAcademic\SubjectCatalogController;
 use App\Http\Controllers\VpAcademic\VpApprovalController;
 use App\Http\Controllers\VpAcademic\VpDashboardController;
 use App\Http\Middleware\LimitApplicationSize;
+use App\Http\Middleware\SetPublicLocale;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', fn () => redirect()->route('login'));
@@ -112,18 +113,22 @@ Route::middleware('guest')->group(function () {
     Route::get('/reset-password/{token}', [ForgotPasswordController::class, 'showReset'])->name('password.reset');
     Route::post('/reset-password', [ForgotPasswordController::class, 'reset'])->name('password.update');
     // R3: one-time codes from the school office (limits per identifier and IP in ResetCodeService).
-    Route::get('/reset-code', [ResetCodeController::class, 'show'])->name('password.code');
-    Route::post('/reset-code', [ResetCodeController::class, 'redeem'])->middleware('throttle:30,1')->name('password.code.redeem');
+    // R4: in English or Myanmar (SetPublicLocale), like the registration pages.
+    Route::get('/reset-code', [ResetCodeController::class, 'show'])->middleware(SetPublicLocale::class)->name('password.code');
+    Route::post('/reset-code', [ResetCodeController::class, 'redeem'])->middleware([SetPublicLocale::class, 'throttle:30,1'])->name('password.code.redeem');
 });
 Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->name('logout');
 
 // --- ONLINE REGISTRATION (public, no account) --- the application form, its receipt and the
 // status page. Rate-limited per IP; the submit also has a request size limit and a honeypot.
-Route::get('/apply', [PublicApplicationController::class, 'create'])->name('apply.create');
-Route::post('/apply', [PublicApplicationController::class, 'store'])->middleware(['throttle:apply-submit', LimitApplicationSize::class])->name('apply.store');
-Route::get('/apply/submitted', [PublicApplicationController::class, 'submitted'])->name('apply.submitted');
-Route::get('/apply/status', [PublicApplicationController::class, 'status'])->name('apply.status');
-Route::post('/apply/status', [PublicApplicationController::class, 'lookup'])->middleware('throttle:apply-status')->name('apply.status.lookup');
+// R4: every page in English or Myanmar (SetPublicLocale, ?lang=my), staff pages stay in English.
+Route::middleware(SetPublicLocale::class)->group(function () {
+    Route::get('/apply', [PublicApplicationController::class, 'create'])->name('apply.create');
+    Route::post('/apply', [PublicApplicationController::class, 'store'])->middleware(['throttle:apply-submit', LimitApplicationSize::class])->name('apply.store');
+    Route::get('/apply/submitted', [PublicApplicationController::class, 'submitted'])->name('apply.submitted');
+    Route::get('/apply/status', [PublicApplicationController::class, 'status'])->name('apply.status');
+    Route::post('/apply/status', [PublicApplicationController::class, 'lookup'])->middleware('throttle:apply-status')->name('apply.status.lookup');
+});
 
 // --- ADMISSIONS (staff) --- registration periods: Registrar and Admin. Applications: the
 // Registrar's list, read-only for the Principal and the VP.

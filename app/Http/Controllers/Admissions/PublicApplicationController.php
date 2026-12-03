@@ -8,6 +8,8 @@ use App\Models\AdmissionApplication;
 use App\Services\Admissions\AdmissionPeriodService;
 use App\Services\Admissions\ApplicationSubmissionService;
 use App\Support\Admissions\ApplicationForm;
+use App\Support\Admissions\DateParts;
+use App\Support\PhoneNumber;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Validator;
@@ -17,7 +19,9 @@ use Illuminate\Validation\ValidationException;
 /**
  * The public application form (/apply), its receipt and the status page (/apply/status). No
  * account is needed. Rate-limited by IP (routes), with a honeypot field and a request size limit.
- * Nothing from an application is written to the log.
+ * Nothing from an application is written to the log. Every word comes from lang/<locale>/apply.php
+ * (English or Myanmar, SetPublicLocale). R4: dates as day/month/year drop-downs (DateParts), fields
+ * that apply only to some children validated only when they apply, phone numbers normalised.
  */
 class PublicApplicationController extends Controller
 {
@@ -54,10 +58,11 @@ class PublicApplicationController extends Controller
 
         try {
             if ($request->input('wording_hash') !== $this->wordingHash($period->agreement_texts)) {
-                throw ValidationException::withMessages(['wording_hash' => 'The agreement wording changed while you were filling in the form. Please read Parts III and IV and tick them again.']);
+                throw ValidationException::withMessages(['wording_hash' => __('apply.errors.wording_changed')]);
             }
+            $this->prepare($request, $period);
             $data = $this->validated($request, $period);
-            $application = $this->submissions->submit($period, $data, $this->files($request), $request->ip());
+            $application = $this->submissions->submit($period, $data, $this->files($request, $data), $request->ip());
         } catch (ValidationException $e) {
             $back = redirect()->route('apply.create')->withErrors($e->errors())->withInput($request->except(['website', 'nrc_number']));
 
@@ -93,22 +98,23 @@ class PublicApplicationController extends Controller
     /** Only the status and the date of its last change. The same answer for any wrong detail. */
     public function lookup(Request $request)
     {
+        DateParts::merge($request, 'date_of_birth');
         $data = $request->validate([
             'reference' => ['required', 'string', 'max:20'],
             'date_of_birth' => ['required', 'date'],
-        ], [], ['date_of_birth' => "child's date of birth"]);
+        ], ['date_of_birth.date' => __('apply.errors.date_invalid')], ['reference' => __('apply.attributes.reference'), 'date_of_birth' => __('apply.status_page.date_of_birth')]);
 
         $reference = strtoupper(trim($data['reference']));
         $key = 'apply-status-ref:'.sha1($reference);
         if (RateLimiter::tooManyAttempts($key, 5)) {
-            return back()->withInput()->withErrors(['reference' => 'Too many tries for this reference number. Please wait '.ceil(RateLimiter::availableIn($key) / 60).' minutes and try again.']);
+            return back()->withInput()->withErrors(['reference' => __('apply.status_page.too_many', ['minutes' => ceil(RateLimiter::availableIn($key) / 60)])]);
         }
 
         $application = AdmissionApplication::where('reference', $reference)->first();
         if (! $application || $application->date_of_birth->toDateString() !== \Illuminate\Support\Carbon::parse($data['date_of_birth'])->toDateString()) {
             RateLimiter::hit($key, 600);
 
-            return back()->withInput()->withErrors(['reference' => 'No application matches this reference number and date of birth. Check both and try again.']);
+            return back()->withInput()->withErrors(['reference' => __('apply.status_page.not_found')]);
         }
 
         return response()->view('apply.status', ['result' => [
@@ -123,11 +129,22 @@ class PublicApplicationController extends Controller
         return md5(json_encode($texts));
     }
 
-    /** @return array<string, list<\Illuminate\Http\UploadedFile>> by checklist item code */
-    private function files(Request $request): array
+    /**
+     * Uploads by checklist item code. Items that don't apply to this child (section 11.2: 2.3 for
+     * KG only, 2.5 for new students only) are hidden in the form; anything sent for them is ignored.
+     *
+     * @return array<string, list<\Illuminate\Http\UploadedFile>>
+     */
+    private function files(Request $request, array $data): array
     {
         $files = [];
+        $shown = ApplicationForm::checklistFor($data['applicant_type'], $data['grade_code'] ?? null);
         foreach (ApplicationForm::uploadFields() as $field => $code) {
+            if (! in_array($code, $shown, true)) {
+                $files[$code] = [];
+
+                continue;
+            }
             $sent = $request->file("documents.{$field}");
             $files[$code] = array_values(array_filter(is_array($sent) ? $sent : [$sent]));
         }
@@ -135,9 +152,60 @@ class PublicApplicationController extends Controller
         return $files;
     }
 
+    /**
+     * Puts the form's parts together before validation: the day/month/year drop-downs, the
+     * religion and denomination choices ("Other" with its own text), phone numbers in one form,
+     * and the checklist items that apply to this child.
+     */
+    private function prepare(Request $request, $period): void
+    {
+        DateParts::merge($request, 'date_of_birth');
+        DateParts::merge($request, 'baptism_date');
+
+        foreach (['religion', 'denomination'] as $field) {
+            if ($request->has("{$field}_choice")) {
+                $choice = (string) $request->input("{$field}_choice");
+                $request->merge([$field => $choice === 'Other' ? trim((string) $request->input("{$field}_other")) : $choice]);
+            }
+        }
+        // The denomination belongs to a Christian family only; without it there's no baptism date either.
+        if ($request->input('religion') !== 'Christian') {
+            $request->merge(['denomination' => null]);
+        }
+
+        foreach (['father', 'mother', 'other'] as $role) {
+            foreach (['phone', 'viber'] as $field) {
+                $value = $request->input("{$role}.{$field}");
+                if (is_string($value) && trim($value) !== '') {
+                    $request->merge([$role => array_merge((array) $request->input($role), [$field => self::phone($value)])]);
+                }
+            }
+        }
+
+        $grade = $period->gradeLevels->firstWhere('id', (int) $request->input('grade_level_id'));
+        $shown = ApplicationForm::checklistFor((string) $request->input('applicant_type'), $grade?->code);
+        $request->merge(['checklist' => array_values(array_intersect((array) $request->input('checklist', []), $shown)), 'grade_code' => $grade?->code]);
+    }
+
+    /**
+     * One form for a phone number, as at sign-in: "+95 9 400 111 222" and "09 400 111 222" are both
+     * 09400111222. A number from another country keeps its +. Anything else is left for the rule.
+     */
+    public static function phone(string $value): string
+    {
+        $trimmed = trim($value);
+        if (str_starts_with($trimmed, '+') && ! str_starts_with(preg_replace('/\D+/', '', $trimmed), '95')) {
+            return '+'.preg_replace('/\D+/', '', $trimmed);
+        }
+        $normal = PhoneNumber::normalize($trimmed);
+
+        return $normal !== null && preg_match('/^[\d\s\-+().]+$/', $trimmed) ? $normal : $trimmed;
+    }
+
     private function validated(Request $request, $period): array
     {
-        $phone = ['nullable', 'string', 'max:30', 'regex:/^\+?[0-9][0-9 \-]{5,24}$/'];
+        // A Myanmar number (a leading 0 and 7 to 11 more digits) or another country's (+ and 8 to 15 digits).
+        $phone = ['nullable', 'string', 'max:30', 'regex:/^(0\d{7,11}|\+\d{8,15})$/'];
         $contact = fn (string $role) => [
             "{$role}.name" => ['nullable', 'string', 'max:255'],
             "{$role}.occupation" => ['nullable', 'string', 'max:100'],
@@ -150,6 +218,7 @@ class PublicApplicationController extends Controller
 
         $validator = Validator::make($request->all(), [
             'grade_level_id' => ['required', 'integer', Rule::in($period->gradeLevels->pluck('id')->all())],
+            'grade_code' => ['nullable', 'string'],
             'student_name' => ['required', 'string', 'max:255'],
             'student_name_my' => ['required', 'string', 'max:255'],
             'date_of_birth' => ['required', 'date', 'before:today', 'after:1990-01-01'],
@@ -157,12 +226,13 @@ class PublicApplicationController extends Controller
             'ethnicity' => ['nullable', 'string', 'max:60'],
             'gender' => ['required', Rule::in(ApplicationForm::GENDERS)],
             'applicant_type' => ['required', Rule::in(array_keys(ApplicationForm::APPLICANT_TYPES))],
-            'last_school' => ['nullable', 'required_if:applicant_type,new', 'string', 'max:255'],
-            'last_attended_yas' => ['nullable', 'required_if:applicant_type,returning', 'string', 'max:40'],
+            // Shown, and so checked, only for the kind of applicant they belong to.
+            'last_school' => ['exclude_unless:applicant_type,new', 'required', 'string', 'max:255'],
+            'last_attended_yas' => ['exclude_unless:applicant_type,returning', 'required', 'string', 'max:40'],
             'blood_type' => ['nullable', Rule::in(ApplicationForm::BLOOD_TYPES)],
             'religion' => ['nullable', 'string', 'max:60'],
-            'denomination' => ['nullable', 'string', 'max:60'],
-            'baptism_date' => ['nullable', 'date', 'before_or_equal:today'],
+            'denomination' => ['exclude_unless:religion,Christian', 'nullable', 'string', 'max:60'],
+            'baptism_date' => ['exclude_unless:denomination,'.ApplicationForm::SDA, 'nullable', 'date', 'before_or_equal:today'],
             'nrc_number' => ['nullable', 'string', 'max:40'],
             'checklist' => ['nullable', 'array'],
             'checklist.*' => ['string', Rule::in(array_keys(ApplicationForm::CHECKLIST))],
@@ -176,45 +246,43 @@ class PublicApplicationController extends Controller
             'parent_signature_name' => ['required', 'string', 'max:255'],
             'documents' => ['nullable', 'array'],
         ] + $contact('father') + $contact('mother') + $contact('other'), [
-            'last_school.required_if' => 'Enter the last school attended (1.6) for a new student.',
-            'last_attended_yas.required_if' => 'Enter when the child last attended YAS (1.6) for a former student.',
-            'date_of_birth.before' => 'The date of birth must be in the past.',
-            '*.phone.regex' => 'Enter the phone number with digits only, for example 09 123 456 789.',
-            '*.viber.regex' => 'Enter the Viber number with digits only, for example 09 123 456 789.',
-            'agree_parent.accepted' => "Tick the parent's or guardian's agreement (Part IV).",
-            'main_contact.required' => 'Choose who the school should contact first.',
-        ], [
-            'grade_level_id' => 'grade to attend', 'student_name' => "student's name in English", 'student_name_my' => "student's name in Myanmar",
-            'student_signature_name' => "student's signature (full name)", 'parent_signature_name' => "parent's or guardian's signature (full name)",
-            'father.email' => "father's e-mail", 'mother.email' => "mother's e-mail", 'other.email' => "the other guardian's e-mail",
-        ]);
+            'last_school.required' => __('apply.errors.last_school'),
+            'last_attended_yas.required' => __('apply.errors.last_attended_yas'),
+            'date_of_birth.date' => __('apply.errors.date_invalid'),
+            'baptism_date.date' => __('apply.errors.date_invalid'),
+            'date_of_birth.before' => __('apply.errors.dob_past'),
+            '*.phone.regex' => __('apply.errors.phone'),
+            '*.viber.regex' => __('apply.errors.viber'),
+            'agree_parent.accepted' => __('apply.errors.agree_parent'),
+            'main_contact.required' => __('apply.errors.main_contact_required'),
+        ], __('apply.attributes'));
 
         $validator->after(function ($v) use ($request, $statementCodes) {
             $agreed = (array) $request->input('agree_student', []);
             if (array_diff($statementCodes, $agreed)) {
-                $v->errors()->add('agree_student', 'Tick every statement in Part III ('.implode(', ', array_diff($statementCodes, $agreed)).' not ticked).');
+                $v->errors()->add('agree_student', __('apply.errors.statements', ['codes' => implode(', ', array_diff($statementCodes, $agreed))]));
             }
             foreach (ApplicationForm::REQUIRED_TICKS as $code) {
                 if (! in_array($code, (array) $request->input('checklist', []), true)) {
-                    $v->errors()->add('checklist', "Tick item {$code}: ".ApplicationForm::CHECKLIST[$code]['label'].'.');
+                    $v->errors()->add('checklist', __('apply.errors.checklist_tick', ['code' => $code, 'label' => ApplicationForm::itemText($code)]));
                 }
             }
             $withPhone = collect(['father', 'mother', 'other'])->filter(fn ($r) => filled($request->input("{$r}.name")) && filled($request->input("{$r}.phone")));
             if ($withPhone->isEmpty()) {
-                $v->errors()->add('father.phone', "Give at least one parent's (or the other guardian's) name and phone number, so the school can reach you.");
+                $v->errors()->add('father.phone', __('apply.errors.one_phone'));
             }
             foreach (['father', 'mother', 'other'] as $role) {
                 $any = collect(['occupation', 'address', 'phone', 'viber', 'email', 'relationship'])->contains(fn ($f) => filled($request->input("{$role}.{$f}")));
                 if ($any && blank($request->input("{$role}.name"))) {
-                    $v->errors()->add("{$role}.name", 'Enter the '.strtolower(ApplicationForm::CONTACT_ROLES[$role]).'\'s name, or leave that part empty.');
+                    $v->errors()->add("{$role}.name", __('apply.errors.contact_name', ['role' => mb_strtolower(__("apply.choices.contact.{$role}"))]));
                 }
             }
             $main = $request->input('main_contact');
             if ($main && (blank($request->input("{$main}.name")) || blank($request->input("{$main}.phone")))) {
-                $v->errors()->add('main_contact', 'The main contact needs a name and a phone number.');
+                $v->errors()->add('main_contact', __('apply.errors.main_contact'));
             }
             if (filled($request->input('other.name')) && blank($request->input('other.relationship'))) {
-                $v->errors()->add('other.relationship', 'Say how the other guardian is related to the child.');
+                $v->errors()->add('other.relationship', __('apply.errors.relationship'));
             }
         });
 

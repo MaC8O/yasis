@@ -1,20 +1,28 @@
 {{--
-    The public application form (R1), in the order of the school's paper form. One page in four
-    steps in the browser, sent once. The browser checks each step before moving on and before
-    sending, so the server rarely refuses a submit (files can't be refilled after a refusal).
+    The public application form, in the order of the school's paper form, in English or Myanmar
+    (R4, section 11). Five steps in the browser (Student, Parents and guardian, Documents,
+    Agreements, Review) and one submit at the end: no server drafts. A draft of the typed text is
+    kept in this browser only (localStorage, 7 days), never the NRC number, the private details of
+    section 7, the ticks of the agreements, the signatures or the files. Fields that apply only to
+    some children are shown, sent and checked only for them (the server checks the same).
 --}}
 @php
     use App\Support\Admissions\ApplicationForm;
 
-    $input = 'w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-base min-h-[44px] focus:border-brand focus:ring-brand';
+    $locale = app()->getLocale();
+    $other = $locale === 'en' ? 'my' : 'en';
+    $input = 'w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-base min-h-[44px] focus:border-brand focus:ring-brand aria-[invalid=true]:border-danger';
     $label = 'block text-sm font-semibold text-neutral-800';
-    $my = 'block text-xs font-normal text-neutral-500';
+    $second = 'block text-xs font-normal text-neutral-500';
     $err = fn (string $key) => $errors->first($key);
+    $star = '<span class="text-danger" aria-hidden="true">*</span><span class="sr-only"> ('.e(__('apply.required')).')</span>';
+    // A paper-form label in the page's language, with the other language below it, as on paper.
+    $bi = fn (string $key, bool $required = false) => new \Illuminate\Support\HtmlString(e(__($key)).($required ? ' '.$star : '').' <span class="'.$second.'" lang="'.$other.'">'.e(__($key, [], $other)).'</span>');
 
     $stepOf = function (string $key): int {
         return match (true) {
-            str_starts_with($key, 'checklist'), str_starts_with($key, 'documents') => 2,
-            str_starts_with($key, 'father'), str_starts_with($key, 'mother'), str_starts_with($key, 'other'), $key === 'main_contact' => 3,
+            str_starts_with($key, 'father'), str_starts_with($key, 'mother'), str_starts_with($key, 'other'), $key === 'main_contact' => 2,
+            str_starts_with($key, 'checklist'), str_starts_with($key, 'documents') => 3,
             str_starts_with($key, 'agree'), str_contains($key, 'signature'), $key === 'nrc_number', $key === 'wording_hash' => 4,
             default => 1,
         };
@@ -22,375 +30,405 @@
     $firstStep = $errors->any() ? collect($errors->keys())->map($stepOf)->min() : 1;
     $checked = old('checklist', []);
     $agreed = old('agree_student', []);
+    $hasOld = $errors->any() || session()->hasOldInput();
+    $steps = ['student', 'parents', 'documents', 'agreements', 'review'];
+    $serverError = fn (string $key) => $err($key) ? '<p class="text-xs text-danger mt-1" data-server-error>'.e($err($key)).'</p>' : '';
+    $sameAddressDefault = $hasOld ? (bool) old('mother.same_address_as_father') : true;
+    $religionChoice = old('religion_choice');
+    $denominationChoice = old('denomination_choice');
 @endphp
-<x-layouts.public title="Application Form — Yangon Adventist Seminary">
+<x-layouts.public>
     <section class="bg-white rounded-2xl border border-neutral-200 px-5 py-5 sm:px-8 sm:py-6">
-        <h1 class="text-2xl font-bold text-ink">Application Form <span class="block text-base font-semibold text-neutral-500">ကျောင်းလျှောက်လွှာပုံစံ</span></h1>
+        <h1 class="text-2xl font-bold text-ink">{{ __('apply.form_title') }} <span class="block text-base font-semibold text-neutral-500" lang="{{ $other }}">{{ __('apply.form_title', [], $other) }}</span></h1>
         @if ($period)
-            <p class="mt-2 text-sm text-neutral-700"><span class="font-semibold">Academic year {{ $period->academicYear->year_label }}</span> · {{ now()->format('j F Y') }} · Open until {{ $period->effectiveClose()->format('j F Y, g:i A') }}</p>
-            <p class="mt-3 text-sm text-neutral-700">Please read the form carefully and ensure to fill all the blanks and get ready for the required documents for admission.</p>
+            <p class="mt-2 text-sm text-neutral-700"><span class="font-semibold">{{ __('apply.academic_year', ['year' => $period->academicYear->year_label]) }}</span> · {{ \App\Support\Admissions\PublicDate::date(now()) }} · {{ __('apply.open_until', ['date' => \App\Support\Admissions\PublicDate::dateTime($period->effectiveClose())]) }}</p>
+            <p class="mt-3 text-sm text-neutral-700">{{ __('apply.intro') }}</p>
             @if ($period->note)
                 <div class="mt-3 rounded-xl bg-info-soft border border-info-line text-sm px-4 py-3 whitespace-pre-line" data-period-note>{{ $period->note }}</div>
             @endif
         @else
             <p class="mt-4 text-base font-semibold text-neutral-800" data-closed>{{ $message }}</p>
-            <p class="mt-2 text-sm text-neutral-600">Already applied? <a href="{{ route('apply.status') }}" class="text-brand font-semibold underline">Check your application</a>.</p>
+            <p class="mt-2 text-sm text-neutral-600">{{ __('apply.closed.already_applied') }} <a href="{{ route('apply.status') }}" class="text-brand font-semibold underline">{{ __('apply.closed.check_link') }}</a>.</p>
         @endif
     </section>
 
     @if ($period)
     <form method="POST" action="{{ route('apply.store') }}" enctype="multipart/form-data" novalidate
-          x-data="applyForm({{ $firstStep }})" @submit="submit($event)" class="space-y-4" data-apply-form>
+          x-data="applyForm(@js(['firstStep' => $firstStep, 'type' => old('applicant_type'), 'grade' => old('grade_level_id'), 'sameAddress' => $sameAddressDefault, 'religion' => $religionChoice, 'denomination' => $denominationChoice, 'hasOld' => $hasOld, 'period' => $period->id, 'locale' => $locale]))"
+          @submit="submit($event)" @input.debounce.400ms="saveDraft()" @change="saveDraft()" class="space-y-4" data-apply-form>
         @csrf
         <input type="hidden" name="wording_hash" value="{{ $wordingHash }}">
         {{-- Honeypot: people never see or fill this. --}}
         <div class="hidden" aria-hidden="true"><label>Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
 
-        {{-- Step indicator --}}
-        <ol class="grid grid-cols-4 gap-1 text-xs font-semibold no-print" aria-label="Steps">
-            @foreach (['Student', 'Documents', 'Parents', 'Agreement'] as $i => $name)
-                <li>
-                    <button type="button" @click="go({{ $i + 1 }})" class="w-full rounded-lg px-2 py-2 text-left border min-h-[44px]"
-                            :class="step === {{ $i + 1 }} ? 'bg-brand text-white border-brand' : 'bg-white text-neutral-600 border-neutral-200'">
-                        <span class="block opacity-80">Step {{ $i + 1 }}</span>{{ $name }}
-                    </button>
-                </li>
-            @endforeach
-        </ol>
+        {{-- The draft kept in this browser, and "Start again". --}}
+        <div class="rounded-xl bg-white border border-neutral-200 px-4 py-3 text-sm text-neutral-700 no-print space-y-2" data-draft-box>
+            <p x-show="restoredAt" x-cloak class="font-semibold text-brand" data-draft-restored x-text="restoredMessage"></p>
+            <p x-show="cleared" x-cloak class="font-semibold text-brand" data-draft-cleared>{{ __('apply.draft.cleared') }}</p>
+            <p class="text-xs text-neutral-500">{{ __('apply.draft.note') }}</p>
+            <div class="flex flex-wrap items-center gap-2">
+                <button type="button" x-show="! confirmReset" @click="confirmReset = true" class="rounded-lg border border-neutral-300 bg-white px-4 py-2 text-sm font-semibold min-h-[44px]" data-start-again>{{ __('apply.buttons.start_again') }}</button>
+                <template x-if="confirmReset">
+                    <div class="flex flex-wrap items-center gap-2" data-start-again-confirm>
+                        <span class="font-semibold">{{ __('apply.draft.start_again_confirm') }}</span>
+                        <button type="button" @click="startAgain()" class="bg-danger text-white rounded-lg px-4 py-2 text-sm font-semibold min-h-[44px]" data-start-again-yes>{{ __('apply.buttons.start_again') }}</button>
+                        <button type="button" @click="confirmReset = false" class="rounded-lg border border-neutral-300 bg-white px-4 py-2 text-sm font-semibold min-h-[44px]">{{ __('apply.lang.stay') }}</button>
+                    </div>
+                </template>
+            </div>
+        </div>
+
+        {{-- Changing the language reloads the page: say first what would be lost. --}}
+        <div x-show="langTarget" x-cloak role="alert" class="rounded-xl bg-warning-soft border border-warning-line text-sm px-4 py-3 space-y-2 no-print" data-lang-warning>
+            <p>{{ __('apply.lang.switch_warning') }}</p>
+            <div class="flex flex-wrap gap-2">
+                <a :href="langTarget" class="bg-brand text-white rounded-lg px-4 py-2 font-semibold min-h-[44px] inline-flex items-center" data-lang-switch-anyway>{{ __('apply.lang.switch_anyway') }}</a>
+                <button type="button" @click="langTarget = null" class="rounded-lg border border-neutral-300 bg-white px-4 py-2 font-semibold min-h-[44px]">{{ __('apply.lang.stay') }}</button>
+            </div>
+        </div>
+
+        {{-- Progress --}}
+        <div class="no-print space-y-2">
+            <div class="flex items-center justify-between text-sm">
+                <p class="font-semibold text-ink" data-step-of x-text="stepOf"></p>
+                <p class="text-xs text-neutral-500"><span class="text-danger">*</span> {{ __('apply.required') }}</p>
+            </div>
+            <div class="h-2 rounded-full bg-neutral-200 overflow-hidden" role="progressbar" aria-label="{{ __('apply.steps.progress') }}" aria-valuemin="1" aria-valuemax="5" :aria-valuenow="step">
+                <div class="h-full bg-brand transition-all" :style="'width: ' + (step * 20) + '%'" data-progress-bar></div>
+            </div>
+            <ol class="grid grid-cols-5 gap-1 text-[11px] sm:text-xs font-semibold" aria-label="{{ __('apply.steps.progress') }}">
+                @foreach ($steps as $i => $name)
+                    <li>
+                        <button type="button" @click="jump({{ $i + 1 }})" class="w-full rounded-lg px-1.5 py-2 text-left border min-h-[44px] leading-tight"
+                                :class="step === {{ $i + 1 }} ? 'bg-brand text-white border-brand' : (step > {{ $i + 1 }} ? 'bg-brand-soft text-brand border-brand-soft' : 'bg-white text-neutral-600 border-neutral-200')"
+                                :aria-current="step === {{ $i + 1 }} ? 'step' : null" data-step-button="{{ $i + 1 }}">
+                            <span class="block opacity-80">{{ $i + 1 }}</span>{{ __('apply.steps.'.$name) }}
+                        </button>
+                    </li>
+                @endforeach
+            </ol>
+        </div>
 
         {{-- Step 1: Part I --}}
         <section x-show="step === 1" data-step="1" class="bg-white rounded-2xl border border-neutral-200 px-5 py-5 sm:px-8 sm:py-6 space-y-4">
-            <h2 class="text-lg font-bold text-ink">Part I. Student information <span class="{{ $my }} text-sm">ကျောင်းသူ၊ ကျောင်းသား၏ သတင်းအချက်အလက်များ</span></h2>
+            <h2 class="text-lg font-bold text-ink">{{ $bi('apply.part1.title') }}</h2>
+            <div data-step-errors class="hidden"></div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                    <label for="student_name" class="{{ $label }}">1.1 Name of Student (English)</label>
-                    <input id="student_name" name="student_name" value="{{ old('student_name') }}" required maxlength="255" autocomplete="off" class="{{ $input }} mt-1">
-                    @if ($err('student_name'))<p class="text-xs text-danger mt-1">{{ $err('student_name') }}</p>@endif
+                <div data-field>
+                    <label for="student_name" class="{{ $label }}">{{ $bi('apply.f.student_name', true) }}</label>
+                    <input id="student_name" name="student_name" value="{{ old('student_name') }}" required maxlength="255" autocomplete="off" class="{{ $input }} mt-1" data-label="{{ __('apply.f.student_name') }}" data-review="text">
+                    {!! $serverError('student_name') !!}
                 </div>
-                <div>
-                    <label for="student_name_my" class="{{ $label }}">1.2 Name of Student (Myanmar) <span class="{{ $my }}">ကျောင်းသူ၊ ကျောင်းသားအမည် (မြန်မာဘာသာဖြင့်)</span></label>
-                    <input id="student_name_my" name="student_name_my" value="{{ old('student_name_my') }}" required maxlength="255" autocomplete="off" class="{{ $input }} mt-1">
-                    @if ($err('student_name_my'))<p class="text-xs text-danger mt-1">{{ $err('student_name_my') }}</p>@endif
+                <div data-field>
+                    <label for="student_name_my" class="{{ $label }}">{{ $bi('apply.f.student_name_my', true) }}</label>
+                    <input id="student_name_my" name="student_name_my" value="{{ old('student_name_my') }}" required maxlength="255" autocomplete="off" lang="my" class="{{ $input }} mt-1" data-label="{{ __('apply.f.student_name_my') }}" data-review="text">
+                    {!! $serverError('student_name_my') !!}
                 </div>
-                <div>
-                    <label for="date_of_birth" class="{{ $label }}">1.3 Date of Birth <span class="{{ $my }}">မွေးသက္ကရာဇ်</span></label>
-                    <input id="date_of_birth" name="date_of_birth" type="date" value="{{ old('date_of_birth') }}" required max="{{ now()->subDay()->toDateString() }}" class="{{ $input }} mt-1">
-                    @if ($err('date_of_birth'))<p class="text-xs text-danger mt-1">{{ $err('date_of_birth') }}</p>@endif
+                <div data-field data-review="date" data-label="{{ __('apply.f.date_of_birth') }}">
+                    <label for="date_of_birth" class="{{ $label }}">{{ $bi('apply.f.date_of_birth', true) }}</label>
+                    <x-date-parts name="date_of_birth" :value="old('date_of_birth')" :from-year="now()->year - 25" :to-year="now()->year" required :label="__('apply.f.date_of_birth')" />
+                    {!! $serverError('date_of_birth') !!}
                 </div>
-                <div>
-                    <label for="gender" class="{{ $label }}">1.5 Gender <span class="{{ $my }}">လိင်</span></label>
-                    <select id="gender" name="gender" required class="{{ $input }} mt-1">
-                        <option value="">Choose</option>
-                        @foreach (ApplicationForm::GENDERS as $g)<option @selected(old('gender') === $g)>{{ $g }}</option>@endforeach
+                <div data-field>
+                    <label for="gender" class="{{ $label }}">{{ $bi('apply.f.gender', true) }}</label>
+                    <select id="gender" name="gender" required class="{{ $input }} mt-1" data-label="{{ __('apply.f.gender') }}" data-review="text">
+                        <option value="">{{ __('apply.choose') }}</option>
+                        @foreach (ApplicationForm::GENDERS as $g)<option value="{{ $g }}" @selected(old('gender') === $g)>{{ __('apply.choices.gender.'.$g) }}</option>@endforeach
                     </select>
+                    {!! $serverError('gender') !!}
                 </div>
-                <div>
-                    <label for="nationality" class="{{ $label }}">1.4 Nationality <span class="{{ $my }}">နိုင်ငံသား</span></label>
-                    <input id="nationality" name="nationality" value="{{ old('nationality', 'Myanmar') }}" required maxlength="60" class="{{ $input }} mt-1">
+                <div data-field>
+                    <label for="nationality" class="{{ $label }}">{{ $bi('apply.f.nationality', true) }}</label>
+                    <input id="nationality" name="nationality" value="{{ old('nationality', 'Myanmar') }}" required maxlength="60" class="{{ $input }} mt-1" data-label="{{ __('apply.f.nationality') }}" data-review="text">
+                    {!! $serverError('nationality') !!}
                 </div>
-                <div>
-                    <label for="ethnicity" class="{{ $label }}">1.4 Ethnicity (optional) <span class="{{ $my }}">လူမျိုး</span></label>
-                    <input id="ethnicity" name="ethnicity" value="{{ old('ethnicity') }}" maxlength="60" class="{{ $input }} mt-1">
-                </div>
-                <div class="sm:col-span-2">
-                    <label for="grade_level_id" class="{{ $label }}">1.8 Grade to attend <span class="{{ $my }}">တက်ရောက်လိုသည့် အတန်း</span></label>
-                    <select id="grade_level_id" name="grade_level_id" required class="{{ $input }} mt-1">
-                        <option value="">Choose a grade</option>
-                        @foreach ($period->gradeLevels as $level)<option value="{{ $level->id }}" @selected((int) old('grade_level_id') === $level->id)>{{ $level->name }}</option>@endforeach
+                <div data-field>
+                    <label for="grade_level_id" class="{{ $label }}">{{ $bi('apply.f.grade', true) }}</label>
+                    <select id="grade_level_id" name="grade_level_id" required x-model="grade" class="{{ $input }} mt-1" data-label="{{ __('apply.f.grade') }}" data-review="text">
+                        <option value="">{{ __('apply.choose') }}</option>
+                        @foreach ($period->gradeLevels as $level)<option value="{{ $level->id }}" data-kg="{{ in_array($level->code, ApplicationForm::KG_CODES, true) ? 1 : 0 }}" @selected((int) old('grade_level_id') === $level->id)>{{ $level->name }}</option>@endforeach
                     </select>
-                    @if ($err('grade_level_id'))<p class="text-xs text-danger mt-1">{{ $err('grade_level_id') }}</p>@endif
+                    {!! $serverError('grade_level_id') !!}
                 </div>
             </div>
 
-            <fieldset>
-                <legend class="{{ $label }}">1.6 Has the child studied at YAS before?</legend>
+            <fieldset data-field data-review="radio" data-label="{{ __('apply.f.applicant_type') }}">
+                <legend class="{{ $label }}">{{ __('apply.f.applicant_type') }} {!! $star !!}</legend>
                 <div class="mt-2 flex flex-col sm:flex-row gap-2">
-                    @foreach (ApplicationForm::APPLICANT_TYPES as $value => $text)
+                    @foreach (array_keys(ApplicationForm::APPLICANT_TYPES) as $value)
                         <label class="flex items-center gap-2 rounded-lg border border-neutral-300 px-3 py-2 min-h-[44px]">
-                            <input type="radio" name="applicant_type" value="{{ $value }}" x-model="type" required> {{ $text }}
+                            <input type="radio" name="applicant_type" value="{{ $value }}" x-model="type" required class="w-5 h-5" data-label="{{ __('apply.f.applicant_type') }}"> <span>{{ __('apply.choices.applicant_type.'.$value) }}</span>
                         </label>
                     @endforeach
                 </div>
+                {!! $serverError('applicant_type') !!}
             </fieldset>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                    <label for="last_school" class="{{ $label }}">1.6 Last school attended <span class="{{ $my }}">နောက်ဆုံးတက်ရောက်ခဲ့သည့် ကျောင်း</span></label>
-                    <input id="last_school" name="last_school" value="{{ old('last_school') }}" maxlength="255" :required="type === 'new'" class="{{ $input }} mt-1">
-                    <p class="text-xs text-neutral-500 mt-1" x-show="type === 'new'">Required for a new student.</p>
-                    @if ($err('last_school'))<p class="text-xs text-danger mt-1">{{ $err('last_school') }}</p>@endif
-                </div>
-                <div x-show="type === 'returning'">
-                    <label for="last_attended_yas" class="{{ $label }}">Last attended YAS (when)</label>
-                    <input id="last_attended_yas" name="last_attended_yas" value="{{ old('last_attended_yas') }}" maxlength="40" placeholder="For example: March 2024, or Grade 5 in 2023-2024" :required="type === 'returning'" class="{{ $input }} mt-1">
-                    @if ($err('last_attended_yas'))<p class="text-xs text-danger mt-1">{{ $err('last_attended_yas') }}</p>@endif
-                </div>
-            </div>
+            <fieldset x-show="type === 'new'" :disabled="type !== 'new'" data-field data-conditional="new">
+                <label for="last_school" class="{{ $label }}">{{ $bi('apply.f.last_school', true) }}</label>
+                <input id="last_school" name="last_school" value="{{ old('last_school') }}" maxlength="255" required class="{{ $input }} mt-1" data-label="{{ __('apply.f.last_school') }}" data-review="text">
+                {!! $serverError('last_school') !!}
+            </fieldset>
+            <fieldset x-show="type === 'returning'" :disabled="type !== 'returning'" data-field data-conditional="returning">
+                <label for="last_attended_yas" class="{{ $label }}">{{ $bi('apply.f.last_attended_yas', true) }}</label>
+                <input id="last_attended_yas" name="last_attended_yas" value="{{ old('last_attended_yas') }}" maxlength="40" placeholder="{{ __('apply.f.last_attended_yas_placeholder') }}" required class="{{ $input }} mt-1" data-label="{{ __('apply.f.last_attended_yas') }}" data-review="text">
+                {!! $serverError('last_attended_yas') !!}
+            </fieldset>
 
-            <div class="rounded-xl bg-neutral-50 border border-neutral-200 p-4 space-y-4">
-                <p class="text-xs text-neutral-600">The next items are optional. Only the Registrar and the Principal see them.</p>
+            <div class="rounded-xl bg-neutral-50 border border-neutral-200 p-4 space-y-4" data-private>
+                <p class="text-xs text-neutral-600">{{ __('apply.part1.private_note') }}</p>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                        <label for="blood_type" class="{{ $label }}">1.7 Blood Type <span class="{{ $my }}">သွေးအမျိုးအစား</span></label>
-                        <select id="blood_type" name="blood_type" class="{{ $input }} mt-1">
-                            <option value="">Not given</option>
-                            @foreach (ApplicationForm::BLOOD_TYPES as $b)<option @selected(old('blood_type') === $b)>{{ $b }}</option>@endforeach
+                    <div data-field>
+                        <label for="ethnicity" class="{{ $label }}">{{ $bi('apply.f.ethnicity') }}</label>
+                        <input id="ethnicity" name="ethnicity" value="{{ old('ethnicity') }}" maxlength="60" class="{{ $input }} mt-1" data-label="{{ __('apply.f.ethnicity') }}" data-review="text">
+                    </div>
+                    <div data-field>
+                        <label for="blood_type" class="{{ $label }}">{{ $bi('apply.f.blood_type') }}</label>
+                        <select id="blood_type" name="blood_type" class="{{ $input }} mt-1" data-label="{{ __('apply.f.blood_type') }}" data-review="text">
+                            <option value="">{{ __('apply.choices.blood_type_none') }}</option>
+                            @foreach (ApplicationForm::BLOOD_TYPES as $b)<option value="{{ $b }}" @selected(old('blood_type') === $b)>{{ __('apply.choices.blood_type.'.$b) }}</option>@endforeach
                         </select>
                     </div>
-                    <div>
-                        <label for="religion" class="{{ $label }}">1.9 Religion/Church <span class="{{ $my }}">ကိုးကွယ်ယုံကြည့်သည့်ဘာသာ</span></label>
-                        <input id="religion" name="religion" value="{{ old('religion') }}" maxlength="60" class="{{ $input }} mt-1">
+                    <div data-field>
+                        <label for="religion" class="{{ $label }}">{{ $bi('apply.f.religion') }}</label>
+                        <select id="religion" name="religion_choice" x-model="religion" class="{{ $input }} mt-1" data-label="{{ __('apply.f.religion') }}" data-review="text">
+                            <option value="">{{ __('apply.choices.religion_none') }}</option>
+                            @foreach (ApplicationForm::RELIGIONS as $r)<option value="{{ $r }}">{{ __('apply.choices.religion.'.$r) }}</option>@endforeach
+                        </select>
                     </div>
-                    <div>
-                        <label for="denomination" class="{{ $label }}">Denomination (if Christian)</label>
-                        <input id="denomination" name="denomination" value="{{ old('denomination') }}" maxlength="60" class="{{ $input }} mt-1">
-                    </div>
-                    <div>
-                        <label for="baptism_date" class="{{ $label }}">1.10 Date of Baptism (if SDA)</label>
-                        <input id="baptism_date" name="baptism_date" type="date" value="{{ old('baptism_date') }}" max="{{ now()->toDateString() }}" class="{{ $input }} mt-1">
-                    </div>
+                    <fieldset x-show="religion === 'Other'" :disabled="religion !== 'Other'" data-field>
+                        <label for="religion_other" class="{{ $label }}">{{ __('apply.f.religion_other') }}</label>
+                        <input id="religion_other" name="religion_other" value="{{ old('religion_other') }}" maxlength="60" class="{{ $input }} mt-1" data-label="{{ __('apply.f.religion_other') }}" data-review="text">
+                    </fieldset>
+                    <fieldset x-show="religion === 'Christian'" :disabled="religion !== 'Christian'" data-field data-conditional="christian">
+                        <label for="denomination" class="{{ $label }}">{{ $bi('apply.f.denomination') }}</label>
+                        <select id="denomination" name="denomination_choice" x-model="denomination" class="{{ $input }} mt-1" data-label="{{ __('apply.f.denomination') }}" data-review="text">
+                            <option value="">{{ __('apply.choices.religion_none') }}</option>
+                            @foreach (ApplicationForm::DENOMINATIONS as $d)<option value="{{ $d }}">{{ __('apply.choices.denomination.'.$d) }}</option>@endforeach
+                        </select>
+                    </fieldset>
+                    <fieldset x-show="religion === 'Christian' && denomination === 'Other'" :disabled="religion !== 'Christian' || denomination !== 'Other'" data-field>
+                        <label for="denomination_other" class="{{ $label }}">{{ __('apply.f.denomination_other') }}</label>
+                        <input id="denomination_other" name="denomination_other" value="{{ old('denomination_other') }}" maxlength="60" class="{{ $input }} mt-1" data-label="{{ __('apply.f.denomination_other') }}" data-review="text">
+                    </fieldset>
+                    <fieldset x-show="religion === 'Christian' && denomination === @js(ApplicationForm::SDA)" :disabled="religion !== 'Christian' || denomination !== @js(ApplicationForm::SDA)" data-field data-review="date" data-label="{{ __('apply.f.baptism_date') }}" data-conditional="sda">
+                        <label for="baptism_date" class="{{ $label }}">{{ $bi('apply.f.baptism_date') }}</label>
+                        <x-date-parts name="baptism_date" :value="old('baptism_date')" :from-year="now()->year - 25" :to-year="now()->year" :label="__('apply.f.baptism_date')" />
+                        {!! $serverError('baptism_date') !!}
+                    </fieldset>
                 </div>
             </div>
         </section>
 
-        {{-- Step 2: Part II --}}
-        <section x-show="step === 2" data-step="2" class="bg-white rounded-2xl border border-neutral-200 px-5 py-5 sm:px-8 sm:py-6 space-y-4">
-            <h2 class="text-lg font-bold text-ink">Part II. Checklist for admission <span class="{{ $my }} text-sm">ကျောင်းဝင်ခွင့်ရရေး စိစစ်ရန်</span></h2>
-            <p class="text-sm text-neutral-700">Tick what you will bring on registration day. The originals still come to the school then. You may also attach a copy now (optional): JPG, PNG or PDF, at most 5 MB each and 10 files in all. Large phone photos are made smaller before sending; a PDF over 5 MB must be scanned again at a lower resolution.</p>
-            @if ($err('checklist') || $err('documents'))
-                <div class="text-sm text-danger">@foreach (array_merge($errors->get('checklist'), $errors->get('documents')) as $m)<p>{{ $m }}</p>@endforeach</div>
-            @endif
-            <ul class="divide-y divide-neutral-200">
-                @foreach (ApplicationForm::CHECKLIST as $code => $item)
-                    <li class="py-3" data-item="{{ $code }}">
-                        <label class="flex items-start gap-3">
-                            <input type="checkbox" name="checklist[]" value="{{ $code }}" class="mt-1 w-5 h-5 shrink-0" @checked(in_array($code, $checked, true)) @required(in_array($code, ApplicationForm::REQUIRED_TICKS, true))>
-                            <span class="text-sm"><span class="font-semibold">{{ $code }}</span> {{ $item['label'] }}
-                                <span class="block text-xs text-neutral-500">{{ $item['applies'] }}{{ in_array($code, ApplicationForm::REQUIRED_TICKS, true) ? ' · Required' : ' · I will bring this on registration day' }}</span></span>
-                        </label>
-                        @if ($item['upload'])
-                            <div class="mt-2 ml-8">
-                                <label class="text-xs font-semibold text-neutral-600" for="doc-{{ $item['upload'] }}">Attach a copy (optional)</label>
-                                <input id="doc-{{ $item['upload'] }}" type="file" name="documents[{{ $item['upload'] }}][]" multiple accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf"
-                                       @change="files($event)" class="block w-full text-sm mt-1 file:mr-3 file:rounded-lg file:border-0 file:bg-brand-soft file:px-3 file:py-2 file:font-semibold">
-                                <p class="text-xs mt-1" data-file-note></p>
-                            </div>
-                        @endif
-                    </li>
-                @endforeach
-            </ul>
-            <p class="text-sm" :class="fileCount > {{ ApplicationForm::MAX_FILES }} ? 'text-danger font-semibold' : 'text-neutral-500'" x-text="fileCount + ' of {{ ApplicationForm::MAX_FILES }} files attached'"></p>
-        </section>
+        {{-- Step 2: parents (Part III, 3.11 to 3.20) --}}
+        <section x-show="step === 2" x-cloak data-step="2" class="bg-white rounded-2xl border border-neutral-200 px-5 py-5 sm:px-8 sm:py-6 space-y-5">
+            <h2 class="text-lg font-bold text-ink">{{ __('apply.parents.title') }}</h2>
+            <div data-step-errors class="hidden"></div>
+            <p class="text-sm text-neutral-700">{{ __('apply.parents.intro') }}</p>
+            @if ($err('father.phone') && ! old('father.phone'))<p class="text-sm text-danger" data-server-error>{{ $err('father.phone') }}</p>@endif
 
-        {{-- Step 3: parents (Part III, 3.11 to 3.20) --}}
-        <section x-show="step === 3" data-step="3" class="bg-white rounded-2xl border border-neutral-200 px-5 py-5 sm:px-8 sm:py-6 space-y-5">
-            <h2 class="text-lg font-bold text-ink">Parents and guardian</h2>
-            <p class="text-sm text-neutral-700">Give at least one parent's name and phone number. Phone numbers are expected to be active and working for emergency communication. E-mail is optional.</p>
-            @if ($err('father.phone') && ! old('father.phone'))<p class="text-sm text-danger">{{ $err('father.phone') }}</p>@endif
-
-            @foreach (['father' => ['Father', 'ဖခင်အမည်', '3.11', '3.12', '3.15', '3.16', '3.17'], 'mother' => ['Mother', 'မိခင်အမည်', '3.13', '3.14', '3.18', '3.19', '3.20'], 'other' => ['Other guardian (if the child\'s guardian is not a parent)', null, null, null, null, null, null]] as $role => [$title, $myName, $nName, $nJob, $nAddress, $nPhone, $nEmail])
+            @foreach (['father', 'mother', 'other'] as $role)
                 <fieldset class="rounded-xl border border-neutral-200 p-4 space-y-3" data-contact="{{ $role }}">
-                    <legend class="px-1 text-base font-bold text-ink">{{ $title }}</legend>
+                    <legend class="px-1 text-base font-bold text-ink">{{ __('apply.parents.'.$role) }}</legend>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div>
-                            <label for="{{ $role }}-name" class="{{ $label }}">{{ $nName }} Name @if ($myName)<span class="{{ $my }}">{{ $myName }}</span>@endif</label>
-                            <input id="{{ $role }}-name" name="{{ $role }}[name]" value="{{ old($role.'.name') }}" maxlength="255" class="{{ $input }} mt-1" data-contact-name>
-                            @if ($err($role.'.name'))<p class="text-xs text-danger mt-1">{{ $err($role.'.name') }}</p>@endif
+                        <div data-field>
+                            <label for="{{ $role }}-name" class="{{ $label }}">{!! $role === 'other' ? e(__('apply.f.name')) : $bi("apply.f.{$role}_name") !!}</label>
+                            <input id="{{ $role }}-name" name="{{ $role }}[name]" value="{{ old($role.'.name') }}" maxlength="255" class="{{ $input }} mt-1" data-contact-name data-label="{{ __('apply.choices.contact.'.$role) }}: {{ __('apply.f.name') }}" data-review="text">
+                            {!! $serverError($role.'.name') !!}
                         </div>
                         @if ($role === 'other')
-                            <div>
-                                <label for="other-relationship" class="{{ $label }}">Relationship to the child</label>
-                                <input id="other-relationship" name="other[relationship]" value="{{ old('other.relationship') }}" maxlength="50" placeholder="For example: grandmother, uncle" class="{{ $input }} mt-1">
-                                @if ($err('other.relationship'))<p class="text-xs text-danger mt-1">{{ $err('other.relationship') }}</p>@endif
+                            <div data-field>
+                                <label for="other-relationship" class="{{ $label }}">{{ __('apply.f.relationship') }}</label>
+                                <input id="other-relationship" name="other[relationship]" value="{{ old('other.relationship') }}" maxlength="50" placeholder="{{ __('apply.parents.relationship_placeholder') }}" class="{{ $input }} mt-1" data-label="{{ __('apply.f.relationship') }}" data-review="text">
+                                {!! $serverError('other.relationship') !!}
                             </div>
                         @endif
-                        <div>
-                            <label for="{{ $role }}-occupation" class="{{ $label }}">{{ $nJob }} Occupation</label>
-                            <input id="{{ $role }}-occupation" name="{{ $role }}[occupation]" value="{{ old($role.'.occupation') }}" maxlength="100" class="{{ $input }} mt-1">
+                        <div data-field>
+                            <label for="{{ $role }}-occupation" class="{{ $label }}">{!! $role === 'other' ? e(__('apply.f.occupation')) : $bi("apply.f.{$role}_occupation") !!}</label>
+                            <input id="{{ $role }}-occupation" name="{{ $role }}[occupation]" value="{{ old($role.'.occupation') }}" maxlength="100" class="{{ $input }} mt-1" data-label="{{ __('apply.choices.contact.'.$role) }}: {{ __('apply.f.occupation') }}" data-review="text">
                         </div>
-                        <div>
-                            <label for="{{ $role }}-phone" class="{{ $label }}">{{ $nPhone }} Phone</label>
-                            <input id="{{ $role }}-phone" name="{{ $role }}[phone]" type="tel" inputmode="tel" value="{{ old($role.'.phone') }}" maxlength="30" pattern="\+?[0-9][0-9 \-]{5,24}" class="{{ $input }} mt-1" data-contact-phone>
-                            @if ($err($role.'.phone'))<p class="text-xs text-danger mt-1">{{ $err($role.'.phone') }}</p>@endif
+                        <div data-field>
+                            <label for="{{ $role }}-phone" class="{{ $label }}">{!! $role === 'other' ? e(__('apply.f.phone')) : $bi("apply.f.{$role}_phone") !!}</label>
+                            <input id="{{ $role }}-phone" name="{{ $role }}[phone]" type="tel" inputmode="tel" value="{{ old($role.'.phone') }}" maxlength="30" placeholder="09 …" aria-describedby="{{ $role }}-phone-hint" class="{{ $input }} mt-1" data-contact-phone data-phone data-label="{{ __('apply.choices.contact.'.$role) }}: {{ __('apply.f.phone') }}" data-review="text">
+                            <p id="{{ $role }}-phone-hint" class="text-xs text-neutral-500 mt-1">{{ __('apply.parents.phone_hint') }}</p>
+                            {!! $serverError($role.'.phone') !!}
                         </div>
-                        <div>
-                            <label for="{{ $role }}-viber" class="{{ $label }}">Viber (if different)</label>
-                            <input id="{{ $role }}-viber" name="{{ $role }}[viber]" type="tel" inputmode="tel" value="{{ old($role.'.viber') }}" maxlength="30" pattern="\+?[0-9][0-9 \-]{5,24}" class="{{ $input }} mt-1">
+                        <div data-field>
+                            <label for="{{ $role }}-viber" class="{{ $label }}">{{ __('apply.f.viber') }}</label>
+                            <input id="{{ $role }}-viber" name="{{ $role }}[viber]" type="tel" inputmode="tel" value="{{ old($role.'.viber') }}" maxlength="30" placeholder="09 …" class="{{ $input }} mt-1" data-phone data-label="{{ __('apply.choices.contact.'.$role) }}: {{ __('apply.f.viber') }}" data-review="text">
+                            {!! $serverError($role.'.viber') !!}
                         </div>
-                        <div>
-                            <label for="{{ $role }}-email" class="{{ $label }}">{{ $nEmail }} E-mail (optional)</label>
-                            <input id="{{ $role }}-email" name="{{ $role }}[email]" type="email" value="{{ old($role.'.email') }}" maxlength="255" class="{{ $input }} mt-1">
-                            @if ($err($role.'.email'))<p class="text-xs text-danger mt-1">{{ $err($role.'.email') }}</p>@endif
+                        <div data-field>
+                            <label for="{{ $role }}-email" class="{{ $label }}">{!! $role === 'other' ? e(__('apply.f.email')) : $bi("apply.f.{$role}_email") !!} <span class="text-xs font-normal text-neutral-500">({{ __('apply.optional') }})</span></label>
+                            <input id="{{ $role }}-email" name="{{ $role }}[email]" type="email" value="{{ old($role.'.email') }}" maxlength="255" class="{{ $input }} mt-1" data-label="{{ __('apply.choices.contact.'.$role) }}: {{ __('apply.f.email') }}" data-review="text">
+                            {!! $serverError($role.'.email') !!}
                         </div>
-                        <div class="sm:col-span-2">
-                            <label for="{{ $role }}-address" class="{{ $label }}">{{ $nAddress }} Address</label>
+                        <div class="sm:col-span-2" data-field>
+                            <label for="{{ $role }}-address" class="{{ $label }}">{!! $role === 'other' ? e(__('apply.f.address')) : $bi("apply.f.{$role}_address") !!}</label>
                             @if ($role === 'mother')
-                                <label class="flex items-center gap-2 text-sm mt-1"><input type="checkbox" name="mother[same_address_as_father]" value="1" x-model="sameAddress" class="w-5 h-5"> Same as the father's address</label>
+                                <label class="flex items-center gap-2 text-sm mt-1 min-h-[44px]"><input type="checkbox" name="mother[same_address_as_father]" value="1" x-model="sameAddress" class="w-5 h-5" data-same-address data-same-address-default="{{ $sameAddressDefault ? 1 : 0 }}"> {{ __('apply.parents.same_address') }}</label>
                             @endif
-                            <textarea id="{{ $role }}-address" name="{{ $role }}[address]" rows="2" maxlength="500" class="{{ $input }} mt-1" @if ($role === 'mother') x-show="! sameAddress" @endif>{{ old($role.'.address') }}</textarea>
+                            <textarea id="{{ $role }}-address" name="{{ $role }}[address]" rows="2" maxlength="500" class="{{ $input }} mt-1" data-label="{{ __('apply.choices.contact.'.$role) }}: {{ __('apply.f.address') }}" data-review="text" @if ($role === 'mother') x-show="! sameAddress" :disabled="sameAddress" @endif>{{ old($role.'.address') }}</textarea>
                         </div>
                     </div>
                 </fieldset>
             @endforeach
 
-            <fieldset>
-                <legend class="{{ $label }}">Who should the school contact first?</legend>
+            <fieldset data-field data-review="radio" data-label="{{ __('apply.parents.main_contact') }}">
+                <legend class="{{ $label }}">{{ __('apply.parents.main_contact') }} {!! $star !!}</legend>
                 <div class="mt-2 flex flex-col sm:flex-row gap-2">
-                    @foreach (ApplicationForm::CONTACT_ROLES as $value => $text)
+                    @foreach (array_keys(ApplicationForm::CONTACT_ROLES) as $value)
                         <label class="flex items-center gap-2 rounded-lg border border-neutral-300 px-3 py-2 min-h-[44px]">
-                            <input type="radio" name="main_contact" value="{{ $value }}" required @checked(old('main_contact', 'father') === $value)> {{ $text }}
+                            <input type="radio" name="main_contact" value="{{ $value }}" required class="w-5 h-5" @checked(old('main_contact', 'father') === $value) data-label="{{ __('apply.parents.main_contact') }}"> <span>{{ __('apply.choices.contact.'.$value) }}</span>
                         </label>
                     @endforeach
                 </div>
-                @if ($err('main_contact'))<p class="text-xs text-danger mt-1">{{ $err('main_contact') }}</p>@endif
+                {!! $serverError('main_contact') !!}
             </fieldset>
         </section>
 
-        {{-- Step 4: Parts III and IV --}}
-        <section x-show="step === 4" data-step="4" class="bg-white rounded-2xl border border-neutral-200 px-5 py-5 sm:px-8 sm:py-6 space-y-4">
-            <h2 class="text-lg font-bold text-ink">Part III. Agreement by the student <span class="{{ $my }} text-sm">ကျောင်းသား၊ ကျောင်းသူ၏ သဘောတူညီချက်</span></h2>
-            @if ($err('agree_student'))<p class="text-sm text-danger">{{ $err('agree_student') }}</p>@endif
-            @if ($err('wording_hash'))<p class="text-sm text-danger">{{ $err('wording_hash') }}</p>@endif
-            <ul class="space-y-2">
+        {{-- Step 3: Part II --}}
+        <section x-show="step === 3" x-cloak data-step="3" class="bg-white rounded-2xl border border-neutral-200 px-5 py-5 sm:px-8 sm:py-6 space-y-4">
+            <h2 class="text-lg font-bold text-ink">{{ $bi('apply.part2.title') }}</h2>
+            <div data-step-errors class="hidden"></div>
+            <p class="text-sm text-neutral-700">{{ __('apply.part2.intro') }}</p>
+            @if ($err('checklist') || $err('documents'))
+                <div class="text-sm text-danger" data-server-error>@foreach (array_merge($errors->get('checklist'), $errors->get('documents')) as $m)<p>{{ $m }}</p>@endforeach</div>
+            @endif
+            <ul class="divide-y divide-neutral-200">
+                @foreach (ApplicationForm::CHECKLIST as $code => $item)
+                    @php
+                        $show = match (true) {
+                            $code === '2.3' => 'isKg',
+                            in_array($code, ApplicationForm::NEW_ONLY, true) => "type !== 'returning'",
+                            default => null,
+                        };
+                        $required = in_array($code, ApplicationForm::REQUIRED_TICKS, true);
+                    @endphp
+                    <li class="py-3" data-item="{{ $code }}" data-review="check" data-label="{{ $code }} {{ ApplicationForm::itemText($code) }}"
+                        @if ($show) x-show="{{ $show }}" @endif>
+                        <fieldset @if ($show) :disabled="!({{ $show }})" @endif data-field>
+                            <label class="flex items-start gap-3 min-h-[44px]">
+                                <input type="checkbox" name="checklist[]" value="{{ $code }}" class="mt-1 w-5 h-5 shrink-0" @checked(in_array($code, $checked, true)) @required($required) data-label="{{ $code }} {{ ApplicationForm::itemText($code) }}">
+                                <span class="text-sm"><span class="font-semibold">{{ $code }}</span> {{ ApplicationForm::itemText($code) }} @if ($required){!! $star !!}@endif
+                                    <span class="block text-xs text-neutral-500">{{ ApplicationForm::itemText($code, 'applies') }} · {{ $required ? __('apply.required') : __('apply.part2.will_bring') }}</span></span>
+                            </label>
+                            @if ($item['upload'])
+                                <div class="mt-2 ml-8">
+                                    <label class="text-xs font-semibold text-neutral-600" for="doc-{{ $item['upload'] }}">{{ __('apply.part2.attach') }}</label>
+                                    <input id="doc-{{ $item['upload'] }}" type="file" name="documents[{{ $item['upload'] }}][]" multiple accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf"
+                                           @change="files($event)" class="block w-full text-sm mt-1 file:mr-3 file:rounded-lg file:border-0 file:bg-brand-soft file:px-3 file:py-2 file:font-semibold file:min-h-[40px]" data-label="{{ $code }} {{ __('apply.part2.attach') }}">
+                                    <p class="text-xs mt-1" data-file-note></p>
+                                </div>
+                            @endif
+                        </fieldset>
+                    </li>
+                @endforeach
+            </ul>
+            <p class="text-sm" :class="fileCount > {{ ApplicationForm::MAX_FILES }} ? 'text-danger font-semibold' : 'text-neutral-500'" x-text="msg('files_count', { n: fileCount, max: {{ ApplicationForm::MAX_FILES }} })" data-file-count></p>
+        </section>
+
+        {{-- Step 4: Parts III and IV. In Myanmar the Myanmar wording comes first. --}}
+        <section x-show="step === 4" x-cloak data-step="4" class="bg-white rounded-2xl border border-neutral-200 px-5 py-5 sm:px-8 sm:py-6 space-y-4">
+            <h2 class="text-lg font-bold text-ink">{{ $bi('apply.part3.title') }}</h2>
+            <div data-step-errors class="hidden"></div>
+            @if ($err('agree_student'))<p class="text-sm text-danger" data-server-error>{{ $err('agree_student') }}</p>@endif
+            @if ($err('wording_hash'))<p class="text-sm text-danger" data-server-error>{{ $err('wording_hash') }}</p>@endif
+            <ul class="space-y-2" data-review="statements" data-label="{{ __('apply.part3.title') }}">
                 @foreach ($period->agreement_texts['student'] as $statement)
-                    <li>
-                        <label class="flex items-start gap-3 rounded-lg border border-neutral-200 px-3 py-2.5">
-                            <input type="checkbox" name="agree_student[]" value="{{ $statement['code'] }}" required class="mt-1 w-5 h-5 shrink-0" @checked(in_array($statement['code'], $agreed, true))>
-                            <span class="text-sm"><span class="font-semibold">{{ $statement['code'] }}</span> {{ \App\Support\Admissions\ApplicationForm::emphasis($statement['en']) }}
-                                @if ($statement['my'])<span class="block text-neutral-600 mt-0.5">{{ \App\Support\Admissions\ApplicationForm::emphasis($statement['my']) }}</span>@endif</span>
+                    @php [$first, $then] = $locale === 'my' && filled($statement['my']) ? [$statement['my'], $statement['en']] : [$statement['en'], $statement['my']]; @endphp
+                    <li data-field>
+                        <label class="flex items-start gap-3 rounded-lg border border-neutral-200 px-3 py-2.5 min-h-[44px]">
+                            <input type="checkbox" name="agree_student[]" value="{{ $statement['code'] }}" required class="mt-1 w-5 h-5 shrink-0" @checked(in_array($statement['code'], $agreed, true)) data-label="{{ __('apply.part3.title') }} {{ $statement['code'] }}">
+                            <span class="text-sm"><span class="font-semibold">{{ $statement['code'] }}</span> <span data-agreement-first>{{ ApplicationForm::emphasis($first) }}</span>
+                                @if ($then)<span class="block text-neutral-600 mt-0.5">{{ ApplicationForm::emphasis($then) }}</span>@endif</span>
                         </label>
                     </li>
                 @endforeach
             </ul>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                    <label for="student_signature_name" class="{{ $label }}">Student's signature: type the student's full name</label>
-                    <input id="student_signature_name" name="student_signature_name" value="{{ old('student_signature_name') }}" required maxlength="255" autocomplete="off" class="{{ $input }} mt-1">
+                <div data-field>
+                    <label for="student_signature_name" class="{{ $label }}">{{ __('apply.f.student_signature') }} {!! $star !!}</label>
+                    <input id="student_signature_name" name="student_signature_name" value="{{ old('student_signature_name') }}" required maxlength="255" autocomplete="off" class="{{ $input }} mt-1" data-label="{{ __('apply.f.student_signature') }}" data-review="text">
+                    {!! $serverError('student_signature_name') !!}
                 </div>
-                <div>
-                    <label for="nrc_number" class="{{ $label }}">NRC number (if any, optional)</label>
-                    <input id="nrc_number" name="nrc_number" maxlength="40" autocomplete="off" class="{{ $input }} mt-1">
-                    <p class="text-xs text-neutral-500 mt-1">Kept encrypted. Only the Registrar and the Principal see it.</p>
+                <div data-field>
+                    <label for="nrc_number" class="{{ $label }}">{{ __('apply.f.nrc_number') }} <span class="text-xs font-normal text-neutral-500">({{ __('apply.optional') }})</span></label>
+                    <input id="nrc_number" name="nrc_number" maxlength="40" autocomplete="off" class="{{ $input }} mt-1" data-label="{{ __('apply.f.nrc_number') }}" data-review="text">
+                    <p class="text-xs text-neutral-500 mt-1">{{ __('apply.f.nrc_note') }}</p>
                 </div>
             </div>
 
-            <h2 class="text-lg font-bold text-ink pt-2">Part IV. Agreement by parent/guardian <span class="{{ $my }} text-sm">မိဘ/အုပ်ထိန်းသူ၏ သဘောတူညီချက်</span></h2>
-            <label class="flex items-start gap-3 rounded-lg border border-neutral-200 px-3 py-2.5">
-                <input type="checkbox" name="agree_parent" value="1" required class="mt-1 w-5 h-5 shrink-0" @checked(old('agree_parent'))>
-                <span class="text-sm">{{ \App\Support\Admissions\ApplicationForm::emphasis($period->agreement_texts['parent']['en']) }}
-                    @if ($period->agreement_texts['parent']['my'])<span class="block text-neutral-600 mt-1">{{ \App\Support\Admissions\ApplicationForm::emphasis($period->agreement_texts['parent']['my']) }}</span>@endif</span>
-            </label>
-            @if ($err('agree_parent'))<p class="text-xs text-danger">{{ $err('agree_parent') }}</p>@endif
-            <div class="sm:w-1/2">
-                <label for="parent_signature_name" class="{{ $label }}">Parent's or guardian's signature: type your full name</label>
-                <input id="parent_signature_name" name="parent_signature_name" value="{{ old('parent_signature_name') }}" required maxlength="255" autocomplete="off" class="{{ $input }} mt-1">
+            <h2 class="text-lg font-bold text-ink pt-2">{{ $bi('apply.part4.title') }}</h2>
+            @php
+                $parent = $period->agreement_texts['parent'];
+                [$first, $then] = $locale === 'my' && filled($parent['my']) ? [$parent['my'], $parent['en']] : [$parent['en'], $parent['my']];
+            @endphp
+            <div data-field data-review="tick" data-label="{{ __('apply.review.parent_agreement') }}">
+                <label class="flex items-start gap-3 rounded-lg border border-neutral-200 px-3 py-2.5">
+                    <input type="checkbox" name="agree_parent" value="1" required class="mt-1 w-5 h-5 shrink-0" @checked(old('agree_parent')) data-label="{{ __('apply.part4.title') }}">
+                    <span class="text-sm"><span data-agreement-first>{{ ApplicationForm::emphasis($first) }}</span>
+                        @if ($then)<span class="block text-neutral-600 mt-1">{{ ApplicationForm::emphasis($then) }}</span>@endif</span>
+                </label>
+                {!! $serverError('agree_parent') !!}
             </div>
-            <p class="text-xs text-neutral-500">The date and time are recorded when you send the application.</p>
+            <div class="sm:w-1/2" data-field>
+                <label for="parent_signature_name" class="{{ $label }}">{{ __('apply.f.parent_signature') }} {!! $star !!}</label>
+                <input id="parent_signature_name" name="parent_signature_name" value="{{ old('parent_signature_name') }}" required maxlength="255" autocomplete="off" class="{{ $input }} mt-1" data-label="{{ __('apply.f.parent_signature') }}" data-review="text">
+                {!! $serverError('parent_signature_name') !!}
+            </div>
+            <p class="text-xs text-neutral-500">{{ __('apply.f.signed_time_note') }}</p>
         </section>
 
-        <p class="text-sm text-danger font-semibold" x-show="problem" x-text="problem" role="alert" data-client-error></p>
+        {{-- Step 5: review everything, then send. --}}
+        <section x-show="step === 5" x-cloak data-step="5" class="bg-white rounded-2xl border border-neutral-200 px-5 py-5 sm:px-8 sm:py-6 space-y-4" data-review-step>
+            <h2 class="text-lg font-bold text-ink">{{ __('apply.review.title') }}</h2>
+            <p class="text-sm text-neutral-700">{{ __('apply.review.intro') }}</p>
+            <template x-for="part in review" :key="part.step">
+                <div class="rounded-xl border border-neutral-200 p-4" :data-review-part="part.step">
+                    <div class="flex items-center justify-between gap-2">
+                        <h3 class="font-bold text-ink" x-text="part.title"></h3>
+                        <button type="button" @click="go(part.step)" class="rounded-lg border border-neutral-300 bg-white px-4 py-2 text-sm font-semibold min-h-[44px]" :data-review-edit="part.step">{{ __('apply.buttons.edit') }}</button>
+                    </div>
+                    <dl class="mt-2 grid grid-cols-1 sm:grid-cols-[14rem_1fr] gap-x-4 gap-y-1 text-sm">
+                        <template x-for="row in part.rows">
+                            <div class="contents">
+                                <dt class="text-neutral-500" x-text="row.label"></dt>
+                                <dd class="break-words" :class="row.empty ? 'text-neutral-400' : 'text-neutral-900'" x-text="row.value"></dd>
+                            </div>
+                        </template>
+                    </dl>
+                </div>
+            </template>
+        </section>
+
+        <div role="alert" x-show="problem" x-cloak class="text-sm text-danger font-semibold" x-text="problem" data-client-error></div>
 
         <div class="flex flex-wrap items-center gap-3 no-print">
-            <button type="button" x-show="step > 1" @click="go(step - 1)" class="rounded-lg border border-neutral-300 bg-white px-5 py-3 text-sm font-semibold min-h-[44px]">Back</button>
-            <button type="button" x-show="step < 4" @click="next()" class="bg-brand text-white font-semibold rounded-lg px-6 py-3 text-sm min-h-[44px]">Next</button>
-            <button type="submit" x-show="step === 4" :disabled="sending" class="bg-brand text-white font-semibold rounded-lg px-6 py-3 text-sm min-h-[44px] disabled:opacity-60" data-submit>
-                <span x-text="sending ? 'Sending…' : 'Send application'">Send application</span>
+            <button type="button" x-show="step > 1" x-cloak @click="go(step - 1)" class="rounded-lg border border-neutral-300 bg-white px-5 py-3 text-sm font-semibold min-h-[44px]" data-back>{{ __('apply.buttons.back') }}</button>
+            <button type="button" x-show="step < 4" @click="next()" class="bg-brand text-white font-semibold rounded-lg px-6 py-3 text-sm min-h-[44px]" data-next>{{ __('apply.buttons.next') }}</button>
+            <button type="button" x-show="step === 4" x-cloak @click="next()" class="bg-brand text-white font-semibold rounded-lg px-6 py-3 text-sm min-h-[44px]" data-next data-to-review>{{ __('apply.buttons.review') }}</button>
+            <button type="submit" x-show="step === 5" x-cloak :disabled="sending" class="bg-brand text-white font-semibold rounded-lg px-6 py-3 text-sm min-h-[44px] disabled:opacity-60" data-submit>
+                <span x-text="sending ? msg('sending') : msg('send')">{{ __('apply.buttons.send') }}</span>
             </button>
         </div>
     </form>
 
     <script>
-        function applyForm(firstStep) {
-            const MAX = {{ ApplicationForm::MAX_FILE_BYTES }};
-            const MAX_FILES = {{ ApplicationForm::MAX_FILES }};
-            return {
-                step: firstStep,
-                type: @json(old('applicant_type')),
-                sameAddress: @json((bool) old('mother.same_address_as_father')),
-                fileCount: 0,
-                problem: '',
-                sending: false,
-                section(n) { return this.$root.querySelector('[data-step="' + n + '"]'); },
-                go(n) { this.problem = ''; this.step = n; window.scrollTo({ top: 0, behavior: 'smooth' }); },
-                // The first field in a step that the browser says is not valid.
-                invalidIn(n) {
-                    this.customChecks();
-                    return [...this.section(n).querySelectorAll('input, select, textarea')].find((el) => !el.disabled && !el.checkValidity());
-                },
-                customChecks() {
-                    const phone = this.$root.querySelector('#father-phone');
-                    const any = ['father', 'mother', 'other'].some((r) => this.$root.querySelector('#' + r + '-name').value.trim() && this.$root.querySelector('#' + r + '-phone').value.trim());
-                    phone.setCustomValidity(any ? '' : "Give at least one parent's name and phone number.");
-                    const main = this.$root.querySelector('input[name="main_contact"]:checked');
-                    const radios = this.$root.querySelectorAll('input[name="main_contact"]');
-                    let msg = '';
-                    if (main && !(this.$root.querySelector('#' + main.value + '-name').value.trim() && this.$root.querySelector('#' + main.value + '-phone').value.trim())) {
-                        msg = 'The main contact needs a name and a phone number.';
-                    }
-                    radios.forEach((r) => r.setCustomValidity(msg));
-                    const other = this.$root.querySelector('#other-name').value.trim();
-                    this.$root.querySelector('#other-relationship').setCustomValidity(other && !this.$root.querySelector('#other-relationship').value.trim() ? 'Say how the other guardian is related to the child.' : '');
-                    this.$root.querySelector('#doc-cpr').setCustomValidity(this.fileCount > MAX_FILES ? 'Attach at most ' + MAX_FILES + ' files in all.' : '');
-                },
-                show(n, el) {
-                    this.step = n;
-                    this.problem = el.validationMessage || 'Please complete this step.';
-                    this.$nextTick(() => { el.focus(); el.reportValidity(); });
-                },
-                next() {
-                    const bad = this.invalidIn(this.step);
-                    if (bad) { this.show(this.step, bad); return; }
-                    this.go(this.step + 1);
-                },
-                submit(event) {
-                    for (let n = 1; n <= 4; n++) {
-                        const bad = this.invalidIn(n);
-                        if (bad) { event.preventDefault(); this.show(n, bad); return; }
-                    }
-                    this.sending = true;
-                },
-                countFiles() {
-                    this.fileCount = [...this.$root.querySelectorAll('input[type=file]')].reduce((n, el) => n + el.files.length, 0);
-                },
-                // Photos over 5 MB are made smaller here; a PDF over 5 MB, or any other file type, is refused.
-                async files(event) {
-                    const input = event.target;
-                    const note = input.parentElement.querySelector('[data-file-note]');
-                    const kept = new DataTransfer();
-                    const messages = [];
-                    for (const file of input.files) {
-                        const isImage = ['image/jpeg', 'image/png'].includes(file.type);
-                        if (!isImage && file.type !== 'application/pdf') { messages.push(file.name + ' is not a JPG, PNG or PDF file.'); continue; }
-                        if (file.size <= MAX) { kept.items.add(file); continue; }
-                        if (!isImage) { messages.push(file.name + ' is larger than 5 MB. Scan it again at a lower resolution.'); continue; }
-                        const smaller = await this.shrink(file);
-                        if (smaller && smaller.size <= MAX) { kept.items.add(smaller); messages.push(file.name + ' was made smaller to send.'); }
-                        else { messages.push(file.name + ' is too large even when made smaller. Take the photo again at a lower size.'); }
-                    }
-                    input.files = kept.files;
-                    note.textContent = messages.join(' ');
-                    note.className = 'text-xs mt-1 ' + (messages.some((m) => !m.endsWith('to send.')) ? 'text-danger' : 'text-neutral-500');
-                    this.countFiles();
-                },
-                async shrink(file) {
-                    try {
-                        const bitmap = await createImageBitmap(file);
-                        for (const [side, quality] of [[2400, 0.85], [1800, 0.75], [1400, 0.7]]) {
-                            const scale = Math.min(1, side / Math.max(bitmap.width, bitmap.height));
-                            const canvas = document.createElement('canvas');
-                            canvas.width = Math.round(bitmap.width * scale);
-                            canvas.height = Math.round(bitmap.height * scale);
-                            canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-                            const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
-                            if (blob && blob.size <= MAX) {
-                                return new File([blob], file.name.replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' });
-                            }
-                        }
-                    } catch (e) { /* the browser can't read it: refused below */ }
-                    return null;
-                },
-            };
-        }
+        window.applyMessages = @js(array_merge(__('apply.js'), [
+            'files_count' => __('apply.part2.files_count'),
+            'sending' => __('apply.buttons.sending'),
+            'send' => __('apply.buttons.send'),
+            'step_of' => __('apply.steps.step_of'),
+            'restored' => __('apply.draft.restored'),
+            'not_given' => __('apply.review.not_given'),
+            'ticked' => __('apply.review.ticked'),
+            'not_ticked' => __('apply.review.not_ticked'),
+            'no_files' => __('apply.review.no_files'),
+            'statements' => __('apply.review.statements'),
+            'same_address' => __('apply.parents.same_address'),
+            'titles' => [1 => __('apply.part1.title'), 2 => __('apply.parents.title'), 3 => __('apply.part2.title'), 4 => __('apply.part3.title').' / '.__('apply.part4.title')],
+        ]));
     </script>
     @endif
 </x-layouts.public>

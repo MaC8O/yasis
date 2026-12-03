@@ -9,6 +9,7 @@ use App\Models\GradeLevel;
 use App\Models\User;
 use App\Services\AuditService;
 use App\Support\Admissions\ApplicationForm;
+use App\Support\Admissions\PublicDate;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -46,15 +47,15 @@ class AdmissionPeriodService
 
         $next = AdmissionPeriod::notArchived()->with('academicYear')->where('opens_at', '>', now())->orderBy('opens_at')->first();
         if ($next) {
-            return ['period' => null, 'message' => "Registration for {$next->academicYear->year_label} opens on ".$next->opens_at->format('j F Y \a\t g:i A').'.'];
+            return ['period' => null, 'message' => __('apply.closed.opens_on', ['year' => $next->academicYear->year_label, 'date' => PublicDate::dateTime($next->opens_at)])];
         }
 
         $last = AdmissionPeriod::notArchived()->with('academicYear')->where('opens_at', '<=', now())->orderByDesc('opens_at')->first();
         if ($last) {
-            return ['period' => null, 'message' => "Registration for {$last->academicYear->year_label} is closed."];
+            return ['period' => null, 'message' => __('apply.closed.closed_year', ['year' => $last->academicYear->year_label])];
         }
 
-        return ['period' => null, 'message' => 'Registration is closed. Please contact the school.'];
+        return ['period' => null, 'message' => __('apply.closed.closed_none')];
     }
 
     /** The wording a new period starts from: the latest period's, or the form's. */

@@ -74,9 +74,8 @@ class OnlineRegistrationTest extends TestCase
             'applicant_type' => 'new',
             'last_school' => 'Sample Primary School',
             'blood_type' => 'O',
-            'religion' => 'Samplefaith',
-            'denomination' => 'Sampledenomination',
-            'baptism_date' => '2024-01-06',
+            'religion_choice' => 'Other',
+            'religion_other' => 'Samplefaith',
             'nrc_number' => '12/SAMPLE(N)123456',
             'checklist' => ['2.1', '2.7', '2.8'],
             'father' => ['name' => 'Invented Father', 'occupation' => 'Farmer', 'address' => 'No. 9, Sample Lane', 'phone' => '09 400 111 222', 'viber' => '', 'email' => 'invented.father@example.com'],
@@ -118,7 +117,10 @@ class OnlineRegistrationTest extends TestCase
 
     public function test_a_full_submission_stores_every_part_and_gives_a_reference(): void
     {
-        $response = $this->submit($this->payload() + ['documents' => [
+        $response = $this->submit($this->payload([
+            'religion_choice' => 'Christian', 'denomination_choice' => 'Seventh-day Adventist',
+            'baptism_date_day' => '6', 'baptism_date_month' => '1', 'baptism_date_year' => '2024',
+        ]) + ['documents' => [
             'cpr' => [$this->pdf('cpr.pdf')],
             'photos' => [UploadedFile::fake()->image('photo.jpg', 600, 800), UploadedFile::fake()->image('photo2.png', 300, 400)],
             'church' => [$this->pdf('pastor letter.pdf')],
@@ -128,7 +130,7 @@ class OnlineRegistrationTest extends TestCase
         $a = AdmissionApplication::with(['contacts', 'checklist', 'documents', 'events'])->sole();
         $this->assertSame('APP-2027-00001', $a->reference);
         $this->assertSame([AdmissionApplication::SUBMITTED, 'Invented Applicant', 'စမ်းသပ်ကလေး', '2016-05-01', 'new'], [$a->status, $a->student_name, $a->student_name_my, $a->date_of_birth->toDateString(), $a->applicant_type]);
-        $this->assertSame(['Sampletribe', 'O', 'Samplefaith', 'Sampledenomination', '2024-01-06', '12/SAMPLE(N)123456'], [$a->ethnicity, $a->blood_type, $a->religion, $a->denomination, $a->baptism_date->toDateString(), $a->nrc_number]);
+        $this->assertSame(['Sampletribe', 'O', 'Christian', 'Seventh-day Adventist', '2024-01-06', '12/SAMPLE(N)123456'], [$a->ethnicity, $a->blood_type, $a->religion, $a->denomination, $a->baptism_date->toDateString(), $a->nrc_number]);
         $this->assertNotSame('12/SAMPLE(N)123456', DB::table('admission_applications')->value('nrc_number')); // encrypted at rest
         $this->assertSame(['father', 'mother'], $a->contacts->pluck('role')->all());
         $this->assertSame([true, false], $a->contacts->pluck('is_main')->all());

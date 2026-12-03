@@ -36,6 +36,7 @@ class ResetCodeService
 
     public const WINDOW_SECONDS = 900;
 
+    /** The English wording of the one answer for any wrong detail (lang/<locale>/reset_code.php "wrong"). */
     public const WRONG = 'This code does not work for that e-mail or phone number. Check both and try again, or ask the school office for a new code.';
 
     public function __construct(private AuditService $audit, private UserAccountService $accounts) {}
@@ -83,7 +84,7 @@ class ResetCodeService
         $ipKey = 'reset-code-ip:'.$ip;
         foreach ([[$idKey, self::PER_IDENTIFIER], [$ipKey, self::PER_IP]] as [$key, $max]) {
             if (RateLimiter::tooManyAttempts($key, $max)) {
-                throw ValidationException::withMessages(['code' => 'Too many tries. Please wait '.ceil(RateLimiter::availableIn($key) / 60).' minutes and try again.']);
+                throw ValidationException::withMessages(['code' => __('reset_code.too_many', ['minutes' => ceil(RateLimiter::availableIn($key) / 60)])]);
             }
         }
 
@@ -91,7 +92,7 @@ class ResetCodeService
             RateLimiter::hit($idKey, self::WINDOW_SECONDS);
             RateLimiter::hit($ipKey, self::WINDOW_SECONDS);
 
-            return ValidationException::withMessages(['code' => self::WRONG]);
+            return ValidationException::withMessages(['code' => __('reset_code.wrong')]);
         };
 
         $user = LoginLookup::find($identifier);
