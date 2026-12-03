@@ -13,8 +13,12 @@ use Illuminate\Support\Facades\Mail;
  */
 class NotificationService
 {
-    public function sendEmail(string $to, Mailable $mailable): void
+    /** An account without an e-mail (a phone login, R3) is skipped. */
+    public function sendEmail(?string $to, Mailable $mailable): void
     {
+        if (blank($to)) {
+            return;
+        }
         Mail::to($to)->send($mailable);
     }
 

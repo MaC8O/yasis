@@ -125,6 +125,7 @@ class AdminUserProfilePanelTest extends TestCase
 
     public function test_resending_the_invite_reports_a_setup_link(): void
     {
+        $this->useRealMail();
         Notification::fake();
         $this->seedRoles();
         $admin = $this->makeStaff('admin', 'Admin', 'admin@test.local');

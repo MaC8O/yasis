@@ -24,6 +24,7 @@ return [
             ['label' => 'Lesson Plans', 'route' => 'lesson-plans.index', 'icon' => 'document'],
             ['label' => 'Data & Backup', 'route' => 'admin.backup.index', 'icon' => 'database'],
             ['label' => 'System Settings', 'route' => 'admin.settings.index', 'icon' => 'sliders'],
+            ['label' => 'Mail Test', 'route' => 'admin.mail-test', 'icon' => 'mail'],
         ],
     ],
     'principal' => [

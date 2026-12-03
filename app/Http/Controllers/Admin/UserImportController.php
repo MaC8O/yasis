@@ -133,7 +133,11 @@ class UserImportController extends Controller
             // A failed login-setup email must not abort the rest of the import —
             // the Admin can re-send from the user list at any time.
             try {
-                Password::sendResetLink(['email' => $user->email]);
+                if (\App\Support\MailSetup::configured()) {
+                    Password::sendResetLink(['email' => $user->email]);
+                } else {
+                    $errors[] = "Row {$rowNum}: account created; email isn't set up yet, so no setup link was sent — use Activate (or a reset code for a guardian or student).";
+                }
             } catch (\Throwable $e) {
                 $errors[] = "Row {$rowNum}: account created but the login-setup email failed to send — use Reset / Re-send from the user list.";
             }

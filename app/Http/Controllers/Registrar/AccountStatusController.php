@@ -29,9 +29,11 @@ class AccountStatusController extends Controller
     {
         $user = $this->accounts->reactivate($request->user(), $user);
 
-        return back()->with('status', $user->status === 'Pending'
-            ? "{$user->name}'s portal account reactivated. They had never set a password, so it is Pending again and the setup link was e-mailed to {$user->email}."
-            : "{$user->name}'s portal account reactivated.");
+        return back()->with('status', match (true) {
+            $user->status !== 'Pending' => "{$user->name}'s portal account reactivated.",
+            $this->accounts->canEmailLink($user) => "{$user->name}'s portal account reactivated. They had never set a password, so it is Pending again and the setup link was e-mailed to {$user->email}.",
+            default => "{$user->name}'s portal account reactivated. They had never set a password, so it is Pending again. ".\App\Support\MailSetup::notSetUpMessage(),
+        });
     }
 
     public function resendInvite(Request $request, User $user)

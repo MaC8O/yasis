@@ -180,7 +180,11 @@ class StudentController extends Controller
             return $student;
         });
 
-        return redirect()->route('registrar.students.index')->with('status', "{$student->name} registered.");
+        $note = ($data['guardian_mode'] ?? null) === 'new'
+            ? (\App\Support\MailSetup::configured() ? " The guardian's portal invite was e-mailed." : ' '.\App\Support\MailSetup::notSetUpMessage()." Use “Issue reset code” on the guardian's page.")
+            : '';
+
+        return redirect()->route('registrar.students.index')->with('status', "{$student->name} registered.".$note);
     }
 
     public function show(Request $request, Student $student, AuditService $audit)
@@ -199,7 +203,9 @@ class StudentController extends Controller
     {
         $user = $this->provisioning->provisionStudentLogin($student, $request->validated('email'), $request->user());
 
-        return back()->with('status', "Portal login created for {$student->name}. A setup link was e-mailed to {$user->email}.");
+        return back()->with('status', \App\Support\MailSetup::configured()
+            ? "Portal login created for {$student->name}. A setup link was e-mailed to {$user->email}."
+            : "Portal login created for {$student->name}. ".\App\Support\MailSetup::notSetUpMessage());
     }
 
     public function edit(Student $student)

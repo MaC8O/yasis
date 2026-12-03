@@ -8,7 +8,7 @@
     </div>
 
     <h1 class="text-2xl font-bold text-neutral-900">Sign in to your account</h1>
-    <p class="text-sm text-neutral-500 mt-1 mb-6">Use the email and password issued by the Admin office.</p>
+    <p class="text-sm text-neutral-500 mt-1 mb-6">Staff sign in with their e-mail. Parents can use their e-mail or the phone number the school office set up.</p>
 
     @if (session('status'))
         <div class="mb-4 text-sm text-success bg-success-soft border border-success-line rounded-lg px-3 py-2">
@@ -25,8 +25,8 @@
     <form method="POST" action="{{ route('login') }}" class="space-y-4" x-data="{ showPassword: false }">
         @csrf
         <div>
-            <label for="email" class="block text-sm font-semibold text-neutral-900 mb-1">Email</label>
-            <input id="email" type="email" name="email" value="{{ old('email') }}" required autofocus autocomplete="username"
+            <label for="email" class="block text-sm font-semibold text-neutral-900 mb-1">Email or phone number</label>
+            <input id="email" type="text" name="email" value="{{ old('email') }}" required autofocus autocomplete="username"
                 placeholder="you@yasis.edu"
                 class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-gold">
         </div>
@@ -46,7 +46,10 @@
                 <input type="checkbox" name="remember" value="1" class="rounded border-neutral-300">
                 Remember me
             </label>
-            <a href="{{ route('password.request') }}" class="text-sm text-neutral-500 hover:text-neutral-800 underline">Forgot your password?</a>
+            <span class="flex flex-col items-end gap-1 text-right">
+                <a href="{{ route('password.request') }}" class="text-sm text-neutral-500 hover:text-neutral-800 underline">Forgot your password?</a>
+                <a href="{{ route('password.code') }}" class="text-sm text-neutral-500 hover:text-neutral-800 underline" data-reset-code-link>I have a reset code</a>
+            </span>
         </div>
         <button type="submit"
             class="w-full bg-gold hover:bg-gold-dark text-neutral-900 font-bold rounded-lg py-3 text-sm transition">

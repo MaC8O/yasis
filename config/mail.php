@@ -37,9 +37,12 @@ return [
 
     'mailers' => [
 
+        // All values come from .env only (online registration R3); none belong in the repository.
+        // MAIL_ENCRYPTION=ssl means SMTPS (e.g. Hostinger, port 465); tls or empty means STARTTLS
+        // when the server offers it (port 587). MAIL_SCHEME, when set, wins.
         'smtp' => [
             'transport' => 'smtp',
-            'scheme' => env('MAIL_SCHEME'),
+            'scheme' => env('MAIL_SCHEME') ?: (strtolower((string) env('MAIL_ENCRYPTION')) === 'ssl' ? 'smtps' : null),
             'url' => env('MAIL_URL'),
             'host' => env('MAIL_HOST', '127.0.0.1'),
             'port' => env('MAIL_PORT', 2525),

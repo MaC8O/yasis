@@ -179,7 +179,7 @@ class LeaveEntitlementsTest extends TestCase
         $this->actingAs($this->hr->user)->post('/hr_office/leave/balances/adjust', ['staff_id' => $this->teacher->id, 'leave_type_id' => $this->annual->id, 'year' => $year, 'allocated' => 10, 'reason' => 'Extra days'])
             ->assertSessionHas('status');
         $this->assertNull($this->balance($this->teacher, $year)->low_balance_notified_at);
-        config(['mail.default' => 'smtp']);
+        $this->useRealMail();
         $this->approve($this->request($this->teacher, $day(40), $day(43)));
         Notification::assertSentToTimes($this->teacher->user, LeaveBalanceNotice::class, 2);
         Notification::assertSentTo($this->teacher->user, LeaveBalanceNotice::class, fn ($n, $channels) => $n->remaining === 1 && $channels === ['database', 'mail']);
@@ -206,7 +206,7 @@ class LeaveEntitlementsTest extends TestCase
 
     public function test_hr_reminds_by_hand_in_app_only_and_it_is_audited(): void
     {
-        config(['mail.default' => 'smtp']);
+        $this->useRealMail();
         $year = LeaveYear::current();
         $this->actingAs($this->hr->user)->post('/hr_office/leave/balances/remind', ['staff_id' => $this->teacher->id, 'leave_type_id' => $this->annual->id, 'year' => $year])
             ->assertSessionHas('status');

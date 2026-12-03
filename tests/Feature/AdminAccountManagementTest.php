@@ -25,6 +25,7 @@ class AdminAccountManagementTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->useRealMail();
         $this->seedRoles();
         $this->admin = $this->makeStaff('admin', 'Admin', 'admin@test.local')->user;
     }

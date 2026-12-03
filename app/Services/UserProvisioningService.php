@@ -6,6 +6,7 @@ use App\Exceptions\AccountChangeRefused;
 use App\Models\StaffProfile;
 use App\Models\Student;
 use App\Models\User;
+use App\Support\MailSetup;
 use App\Support\SecurityPolicy;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
@@ -150,7 +151,9 @@ class UserProvisioningService
 
             // Only e-mail a setup link once the account really exists: a rolled-back create
             // must not leave someone holding a link for an account that was never saved.
-            if (! $hasPassword && $invite) {
+            // ...and only when real mail is set up (R3): a link written to laravel.log by the log
+            // mailer would be a working key to the account. Without mail the page offers a reset code.
+            if (! $hasPassword && $invite && $user->email && MailSetup::configured()) {
                 DB::afterCommit(fn () => Password::sendResetLink(['email' => $user->email]));
             }
 

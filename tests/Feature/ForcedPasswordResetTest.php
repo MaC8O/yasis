@@ -98,6 +98,7 @@ class ForcedPasswordResetTest extends TestCase
 
     public function test_admin_reset_flags_the_account_and_queues_an_email_without_exposing_a_password(): void
     {
+        $this->useRealMail();
         Notification::fake();
 
         $this->seedRoles();

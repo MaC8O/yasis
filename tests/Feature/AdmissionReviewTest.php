@@ -202,6 +202,7 @@ class AdmissionReviewTest extends TestCase
 
     public function test_a_granted_application_becomes_a_student_with_new_guardians(): void
     {
+        $this->useRealMail();
         // The father's e-mail already belongs to another account (a shared family address): no login for him.
         $this->makeAccount('guardian', 'shared.family@example.com');
         $a = $this->granted($this->apply(['contacts' => [

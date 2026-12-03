@@ -145,6 +145,8 @@ class AdminUserFeaturesTest extends TestCase
 
     public function test_bulk_user_import_creates_accounts_and_reports_bad_rows(): void
     {
+        $this->useRealMail();
+        \Illuminate\Support\Facades\Notification::fake();
         $this->seedRoles();
         $this->seedDepartment('High School');
         $admin = $this->makeStaff('admin', 'Admin', 'admin@test.local');

@@ -171,7 +171,9 @@ class ApplicationConversionService
             } else {
                 [$guardian, $how] = $this->createGuardian($contact, $actor);
                 $notes[] = "{$contact->roleLabel()}: ".match ($how) {
-                    'created_with_login' => "{$guardian->displayName()} added with a login (setup invite e-mailed).",
+                    'created_with_login' => \App\Support\MailSetup::configured()
+                        ? "{$guardian->displayName()} added with a login (setup invite e-mailed)."
+                        : "{$guardian->displayName()} added with a login; email isn't set up yet, so no invite was sent: issue a reset code on their page.",
                     'created_email_taken' => "{$guardian->displayName()} added without a login: the e-mail is already used by another account.",
                     default => "{$guardian->displayName()} added without a login (no e-mail; sign-in by phone comes later).",
                 };

@@ -216,6 +216,19 @@ Every feature that emails must skip accounts without an email and keep the in-ap
 - Production: the school's own address (M11). Someone at the school provides the mail settings.
 - No personal Gmail account as the sender: Gmail limits daily sending and isn't meant for this.
 
+### As built (R3)
+
+Where the build differs from or adds to the text above:
+
+- **Who signs in by phone:** guardians only, for now. Staff sign in by e-mail only; a phone on a staff account is never looked up. Students sign in by e-mail, and reset codes work for them. Student sign-in by student ID is a likely follow-up, waiting for the school's student list template (the ID format decides whether it could be confused with a phone number).
+- **The login field** is labelled "Email or phone number" and keeps the name `email` in the form. Anything with `@` is looked up as an e-mail (case ignored); anything else as a phone login, normalised (digits only, +95 or 95 read as a leading 0).
+- **Throttling:** besides the account lockout and the per-IP limit, failed sign-ins are counted per identifier (the e-mail or the normalised number), whether or not an account has it, so the +95 and 0 forms count together.
+- **Phone logins are set by the Registrar** on the guardian's page ("Sign-in"): give a guardian without a login one (a phone number and/or an e-mail; the account starts Pending and a reset code is shown at once, no e-mail is sent), or add, change or remove a guardian's phone login (removing is refused when there's no e-mail). A number that is already someone's login is refused, naming the holder with a link to their page; the Registrar changes theirs first.
+- **Reset codes** are 8 characters without look-alikes, shown once as `XXXX-XXXX` (no-store, not in the audit entry), and accepted without the dash and in lower case. "I have a reset code" accepts an e-mail as well as a phone number. Every wrong detail (number, code, account) gives the same answer. A code activates a Pending account. Inactive and erased accounts get no code; staff accounts never (refused outright).
+- **Mail "set up"** means the mailer is SMTP (or another real transport) with a host, port, user name, password and a from address that isn't the placeholder. Until then nothing with a link is sent anywhere: Register Student, Add guardian, a student's login, conversion, the Admin's reset, Resend invite, the user import and "Forgot password" say "Email isn't set up yet" and point to "Activate" or a reset code. With real mail everything is e-mailed as before.
+- **Settings** come from `.env` only: `MAIL_MAILER`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_ENCRYPTION` (`ssl` for 465, `tls` for 587), `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`. The Admin's **Mail test** page shows them (never the user name or password) and sends one test e-mail to an address the Admin types, only when mail is set up (5 a minute, audited with the address masked).
+- **Erasure:** the Admin's retention action finds a guardian by login e-mail, by phone (the phone login or the guardian's own phone) or by the record number `G-123` now shown on the Registrar's guardian page. When several guardians match, it lists them and asks for the number. Erasing clears the phone login and cancels open reset codes.
+
 ---
 
 ## 6. Data model sketch

@@ -77,7 +77,7 @@
                                                 :aria-pressed="selected === {{ $user->id }}">{{ $user->name }}</button>
                                     </div>
                                 </td>
-                                <td class="py-2 px-2 text-neutral-500">{{ $user->staffProfile?->staff_id_number ?? $user->email }}</td>
+                                <td class="py-2 px-2 text-neutral-500">{{ $user->staffProfile?->staff_id_number ?? $user->email ?? ($user->login_phone ? 'phone '.$user->login_phone : '—') }}</td>
                                 <td class="py-2 px-2">{{ ucwords(str_replace('_', ' ', $user->roles->first()?->name ?? '—')) }}</td>
                                 <td class="py-2 px-2 whitespace-nowrap">
                                     <span class="inline-flex items-center gap-1.5 text-xs font-medium {{ $user->status === 'Active' ? 'text-success' : ($user->status === 'Pending' ? 'text-warning' : 'text-danger') }}">
@@ -150,9 +150,9 @@
                 </select>
             </div>
             <div>
-                <label class="block text-sm font-semibold mb-1" x-text="type === 'student' ? 'Student ID' : 'Guardian email'"></label>
+                <label class="block text-sm font-semibold mb-1" x-text="type === 'student' ? 'Student ID' : 'Guardian e-mail, phone or record number'"></label>
                 <input type="text" name="identifier" value="{{ old('identifier') }}" required
-                       x-bind:placeholder="type === 'student' ? 'YAS-2026-0001' : 'guardian@example.com'"
+                       x-bind:placeholder="type === 'student' ? 'YAS-2026-0001' : 'guardian@example.com, 09 400 111 222 or G-123'"
                        class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
             </div>
             <div>

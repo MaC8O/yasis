@@ -56,7 +56,7 @@
             </div>
             <div>
                 <label class="block text-sm font-semibold mb-1">Identifier</label>
-                <input type="text" name="identifier" placeholder="Student ID / guardian email" required
+                <input type="text" name="identifier" placeholder="Student ID / guardian e-mail, phone or G-123" required
                        class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
             </div>
             <div>

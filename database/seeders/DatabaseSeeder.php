@@ -277,6 +277,16 @@ class DatabaseSeeder extends Seeder
             ['status' => 'Active']
         );
 
+        // Online registration R3 demo: the demo guardian can also sign in with her phone number
+        // (her guardian phone, normalised), and an invented second guardian of the same child has
+        // no login yet, for the Registrar's "Give a login" (a reset code, no e-mail).
+        $guardianUser->forceFill(['login_phone' => \App\Support\PhoneNumber::normalize($guardian->phone)])->save();
+        $noLogin = Guardian::firstOrCreate(
+            ['name' => 'U Demo Win', 'user_id' => null],
+            ['relationship' => 'Father', 'phone' => '09 400 000 601', 'occupation' => 'Farmer', 'address' => 'No. 4, Demo Road, Bahan']
+        );
+        $noLogin->students()->syncWithoutDetaching([$childA->id => ['is_primary' => false]]);
+
         // Subjects for the Teaching Assignment demo: the school's curriculum subjects, created by
         // the 2026_11_26_090300_seed_school_curriculum migration.
         $math9 = Subject::where('code', 'MATH')->firstOrFail();
