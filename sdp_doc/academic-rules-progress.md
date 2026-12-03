@@ -27,7 +27,7 @@ Source of truth: [YASIS_Academic_and_Fee_Rules.md](YASIS_Academic_and_Fee_Rules.
 | A. School answers, round 2 (settings and data): flags cleared (L1, L10, L11, L13, L14, L19), Registrar review required (L9), no Grade 10 Computer (L4), PE checked on the 5-9 statement (L8), the school's instalments (L12), Personal 5 / Sick 5 (L18), name changes warn and the grade tag is ignored (L15), no default control account, the Statement of Account layout (L16) | Merged | `school-answers-2`, PR #63 |
 | B. School answers, round 2 (results): SUPW Incomplete holds promotion (L3), students who fail read "Fail" and aren't ranked (L7), Grade 10 term results are the average only, DHSC eligibility (L6 default) and MYUM's DHSC result entered by the Registrar (L5) | Merged | `results-answers-2`, PR #64 |
 | R1. Online registration: registration periods, the public application form (`/apply`) with optional documents, the status page and the Registrar's applications list ([YASIS_Online_Registration.md](YASIS_Online_Registration.md)) | Merged | `online-registration-r1`, PR #65 |
-| R2. Online registration: office review (Start review, the six Part V boxes, the Principal's decision) and turning a granted application into a student (new or re-enrolled record, guardians linked or added, guardians without a login), the new student and guardian fields | PR open, awaiting review | `online-registration-r2` |
+| R2. Online registration: office review (Start review, the six Part V boxes, the Principal's decision) and turning a granted application into a student (new or re-enrolled record, guardians linked or added, guardians without a login), the new student and guardian fields | PR open, awaiting review | `online-registration-r2`, PR #66 |
 
 ## Phase 1: grade levels (merged)
 
@@ -1338,6 +1338,8 @@ Section 4 of [YASIS_Online_Registration.md](YASIS_Online_Registration.md). Built
 **Browser check (2026-12-03):** headless Playwright on a fresh `yasis_check` seed: the Myanmar wording with bold on `/apply`, the whole review at 1280px and at 390px (Registrar's Start review and on-behalf boxes, Treasurer, VP, the Principal waiting for the Registrar, signing and deciding, the Withheld reason required in the browser), the missing-box warning and a Denied decision, conversions with new guardians at both widths, with an existing guardian (by phone) and a returning student, Withheld back to review, a converted application read-only, and the status page: 62 of 62 passed. Screenshots in `D:\SDP\isms-local\checks\R2\`.
 
 **Before deploying:** run both migrations; nothing else new on disk.
+
+**Open point for the owner (in the PR):** guardian setup invites from a conversion are written to `laravel.log` where the mailer is `log` (as every guardian invite today): the parent's e-mail and a reset link, no application content. Option: skip the invite while `mailConfigured()` is false.
 
 ## Defaults applied so far
 
