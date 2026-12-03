@@ -26,3 +26,8 @@ Thumbs.db
 # School-internal documents: kept out of the public repository.
 /sdp_doc/YASIS_Sun_Finance_Import.md
 /sdp_doc/*.docx
+
+# barryvdh/laravel-ide-helper output (generated per machine)
+/_ide_helper.php
+/_ide_helper_models.php
+/.phpstorm.meta.php
