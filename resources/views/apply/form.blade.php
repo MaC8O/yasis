@@ -256,8 +256,8 @@
                     <li>
                         <label class="flex items-start gap-3 rounded-lg border border-neutral-200 px-3 py-2.5">
                             <input type="checkbox" name="agree_student[]" value="{{ $statement['code'] }}" required class="mt-1 w-5 h-5 shrink-0" @checked(in_array($statement['code'], $agreed, true))>
-                            <span class="text-sm"><span class="font-semibold">{{ $statement['code'] }}</span> {{ $statement['en'] }}
-                                @if ($statement['my'])<span class="block text-neutral-600 mt-0.5">{{ $statement['my'] }}</span>@endif</span>
+                            <span class="text-sm"><span class="font-semibold">{{ $statement['code'] }}</span> {{ \App\Support\Admissions\ApplicationForm::emphasis($statement['en']) }}
+                                @if ($statement['my'])<span class="block text-neutral-600 mt-0.5">{{ \App\Support\Admissions\ApplicationForm::emphasis($statement['my']) }}</span>@endif</span>
                         </label>
                     </li>
                 @endforeach
@@ -277,8 +277,8 @@
             <h2 class="text-lg font-bold text-ink pt-2">Part IV. Agreement by parent/guardian <span class="{{ $my }} text-sm">မိဘ/အုပ်ထိန်းသူ၏ သဘောတူညီချက်</span></h2>
             <label class="flex items-start gap-3 rounded-lg border border-neutral-200 px-3 py-2.5">
                 <input type="checkbox" name="agree_parent" value="1" required class="mt-1 w-5 h-5 shrink-0" @checked(old('agree_parent'))>
-                <span class="text-sm">{{ $period->agreement_texts['parent']['en'] }}
-                    @if ($period->agreement_texts['parent']['my'])<span class="block text-neutral-600 mt-1">{{ $period->agreement_texts['parent']['my'] }}</span>@endif</span>
+                <span class="text-sm">{{ \App\Support\Admissions\ApplicationForm::emphasis($period->agreement_texts['parent']['en']) }}
+                    @if ($period->agreement_texts['parent']['my'])<span class="block text-neutral-600 mt-1">{{ \App\Support\Admissions\ApplicationForm::emphasis($period->agreement_texts['parent']['my']) }}</span>@endif</span>
             </label>
             @if ($err('agree_parent'))<p class="text-xs text-danger">{{ $err('agree_parent') }}</p>@endif
             <div class="sm:w-1/2">

@@ -60,7 +60,7 @@
                     <select name="guardian_id" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                         <option value="">Select guardian</option>
                         @foreach ($guardians as $guardian)
-                            <option value="{{ $guardian->id }}">{{ $guardian->user?->name }} ({{ $guardian->user?->email }})</option>
+                            <option value="{{ $guardian->id }}">{{ $guardian->displayName() }} ({{ $guardian->user?->email ?? $guardian->phone ?? 'no login' }})</option>
                         @endforeach
                     </select>
                 </div>

@@ -7,13 +7,31 @@ use Illuminate\Database\Eloquent\Model;
 class Student extends Model
 {
     protected $fillable = [
-        'user_id', 'student_id_number', 'name', 'photo_path',
-        'date_of_birth', 'gender', 'religious_background', 'admission_date', 'department_id', 'enrollment_status',
+        'user_id', 'student_id_number', 'name', 'name_my', 'photo_path',
+        'date_of_birth', 'gender', 'nationality', 'ethnicity', 'last_school', 'blood_type',
+        'religious_background', 'denomination', 'baptism_date', 'nrc_number',
+        'admission_date', 'department_id', 'enrollment_status',
     ];
+
+    /** Never in arrays, JSON or logs. */
+    protected $hidden = ['nrc_number'];
+
+    /**
+     * Seen only by the Registrar and the Principal (online registration, section 7). Religion is
+     * religious_background, shown as before.
+     */
+    public const SENSITIVE_FIELDS = ['ethnicity', 'blood_type', 'denomination', 'baptism_date', 'nrc_number'];
 
     protected function casts(): array
     {
-        return ['date_of_birth' => 'date', 'admission_date' => 'date'];
+        return ['date_of_birth' => 'date', 'admission_date' => 'date', 'baptism_date' => 'date', 'nrc_number' => 'encrypted'];
+    }
+
+    public function maskedNrc(): ?string
+    {
+        $nrc = $this->nrc_number;
+
+        return $nrc ? str_repeat('•', max(0, mb_strlen($nrc) - 3)).mb_substr($nrc, -3) : null;
     }
 
     public function user()

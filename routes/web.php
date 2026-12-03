@@ -13,6 +13,7 @@ use App\Http\Controllers\Admin\UserImportController;
 use App\Http\Controllers\Admin\UserManagementController;
 use App\Http\Controllers\Admissions\AdmissionPeriodController;
 use App\Http\Controllers\Admissions\ApplicationController;
+use App\Http\Controllers\Admissions\ApplicationReviewController;
 use App\Http\Controllers\Admissions\PublicApplicationController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Auth\ForgotPasswordController;
@@ -131,11 +132,19 @@ Route::middleware(['auth', 'role:registrar|admin'])->prefix('admissions/periods'
     Route::post('/{period}/close', [AdmissionPeriodController::class, 'close'])->name('close');
     Route::post('/{period}/archive', [AdmissionPeriodController::class, 'archive'])->name('archive');
 });
-Route::middleware(['auth', 'role:registrar|principal|vp_academic'])->prefix('admissions/applications')->name('admissions.applications.')->group(function () {
+// The Treasurer reads applications to sign their Part V box (no sensitive fields, no 2.6 documents).
+// Each box's signer is checked in AdmissionReviewService; the decision is the Principal's.
+Route::middleware(['auth', 'role:registrar|principal|vp_academic|treasurer'])->prefix('admissions/applications')->name('admissions.applications.')->group(function () {
     Route::get('/', [ApplicationController::class, 'index'])->name('index');
-    Route::get('/export/{period}', [ApplicationController::class, 'export'])->name('export');
+    Route::get('/export/{period}', [ApplicationController::class, 'export'])->middleware('role:registrar|principal|vp_academic')->name('export');
     Route::get('/{application}', [ApplicationController::class, 'show'])->name('show');
     Route::get('/{application}/documents/{document}', [ApplicationController::class, 'document'])->name('document');
+    Route::post('/{application}/signoffs', [ApplicationReviewController::class, 'signOff'])->name('signoff');
+    Route::post('/{application}/review', [ApplicationReviewController::class, 'start'])->middleware('role:registrar')->name('review');
+    Route::post('/{application}/decision', [ApplicationReviewController::class, 'decide'])->middleware('role:principal')->name('decide');
+    Route::post('/{application}/return', [ApplicationReviewController::class, 'returnToReview'])->middleware('role:registrar|principal')->name('return');
+    Route::get('/{application}/convert', [ApplicationReviewController::class, 'convertForm'])->middleware('role:registrar')->name('convert');
+    Route::post('/{application}/convert', [ApplicationReviewController::class, 'convert'])->middleware('role:registrar')->name('convert.store');
 });
 
 // Forced set-password (§3.1) — reachable only while authenticated and flagged for reset.

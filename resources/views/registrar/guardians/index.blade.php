@@ -32,7 +32,7 @@
         <form method="GET" class="flex gap-4 items-end mb-4">
             <div class="flex-1">
                 <label class="block text-sm font-semibold mb-1">Search guardian</label>
-                <input type="text" name="search" value="{{ $filters['search'] ?? '' }}" placeholder="Name or email"
+                <input type="text" name="search" value="{{ $filters['search'] ?? '' }}" placeholder="Name, e-mail or phone"
                     class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
             </div>
             <button type="submit" class="bg-brand text-white font-semibold rounded-lg px-5 py-2.5 text-sm hover:bg-brand-dark transition-colors">Filter</button>
@@ -51,11 +51,15 @@
             <tbody>
                 @forelse ($guardians as $guardian)
                     <tr class="border-b border-neutral-100 last:border-0">
-                        <td class="py-2.5">{{ $guardian->user?->name }}</td>
-                        <td class="py-2.5 text-neutral-500">{{ $guardian->user?->email }}</td>
+                        <td class="py-2.5">{{ $guardian->displayName() }}</td>
+                        <td class="py-2.5 text-neutral-500">{{ $guardian->user?->email ?? ($guardian->phone ?: '—') }}</td>
                         <td class="py-2.5">{{ $guardian->students->count() }}</td>
                         <td class="py-2.5">
-                            <x-badge :color="$guardian->user?->status === 'Active' ? 'green' : 'yellow'">{{ $guardian->user?->status }}</x-badge>
+                            @if ($guardian->hasLogin())
+                                <x-badge :color="$guardian->user?->status === 'Active' ? 'green' : 'yellow'">{{ $guardian->user?->status }}</x-badge>
+                            @else
+                                <x-badge color="neutral" data-no-login>No login yet</x-badge>
+                            @endif
                         </td>
                         <td class="py-2.5 text-right">
                             <a href="{{ route('registrar.guardians.show', $guardian) }}" class="text-xs font-semibold text-brand hover:underline">Manage</a>

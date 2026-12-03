@@ -59,7 +59,7 @@
             @endif
 
             @if ($guardianPhone)
-                <a href="tel:{{ $guardianPhone }}" class="{{ $tile }}" title="Call {{ $primary->user?->name }}">
+                <a href="tel:{{ $guardianPhone }}" class="{{ $tile }}" title="Call {{ $primary->displayName() }}">
                     <span class="{{ $circle }}"><x-icon name="phone" class="w-4 h-4" /></span> Call
                 </a>
             @else
@@ -130,6 +130,8 @@
             @foreach ([
                 'Date of birth' => $student->date_of_birth ? $student->date_of_birth->format('j M Y').' · '.$student->date_of_birth->age.' yrs' : '—',
                 'Gender' => $student->gender ?? '—',
+                'Name (Myanmar)' => $student->name_my ?? '—',
+                'Nationality' => $student->nationality ?? '—',
                 'Religious background' => $student->religious_background ?? '—',
                 'Admitted' => $student->admission_date?->format('j M Y') ?? '—',
             ] as $label => $value)
@@ -142,7 +144,7 @@
             @forelse ($student->guardians as $guardian)
                 <li class="flex justify-between items-start gap-4 px-4 py-2">
                     <div class="min-w-0">
-                        <p class="text-ink font-medium truncate">{{ $guardian->user?->name ?? '—' }}</p>
+                        <p class="text-ink font-medium truncate">{{ $guardian->displayName() }}</p>
                         <p class="text-xs text-neutral-500 truncate">{{ collect([$guardian->relationship, $guardian->user?->email, $guardian->phone])->filter()->implode(' · ') }}</p>
                     </div>
                     @if ($guardian->pivot->is_primary)

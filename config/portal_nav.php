@@ -130,6 +130,7 @@ return [
             ['label' => 'Ledger Accounts', 'route' => 'treasurer.ledger.accounts', 'icon' => 'users'],
             ['label' => 'Fee Categories', 'route' => 'treasurer.ledger.categories', 'icon' => 'list'],
             ['label' => 'Fee Reports', 'route' => 'treasurer.reports.index', 'icon' => 'chart'],
+            ['label' => 'Admissions', 'route' => 'admissions.applications.index', 'icon' => 'user-plus'],
             ['label' => 'Academic Calendar', 'route' => 'calendar.index', 'icon' => 'calendar'],
             ['label' => 'Visibility Rules', 'route' => 'treasurer.info.visibility-rules', 'icon' => 'eye'],
         ],

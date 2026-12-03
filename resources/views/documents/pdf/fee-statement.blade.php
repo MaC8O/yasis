@@ -70,7 +70,7 @@
             <td style="width:36%; padding-right:8px; vertical-align:top">
                 <div class="box">
                     <h4>Bill to</h4>
-                    <strong>{{ $guardian?->user?->name ?? '—' }}</strong><br>
+                    <strong>{{ $guardian?->displayName() ?? '—' }}</strong><br>
                     {{ $guardian?->relationship ? $guardian->relationship.' · ' : '' }}{{ $guardian?->phone ?? '' }}
                 </div>
             </td>

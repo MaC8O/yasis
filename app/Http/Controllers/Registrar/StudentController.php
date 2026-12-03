@@ -5,8 +5,6 @@ namespace App\Http\Controllers\Registrar;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Registrar\StoreStudentLoginRequest;
 use App\Http\Requests\Registrar\TransferStudentRequest;
-use App\Models\StudentExitRequest;
-use App\Services\Behavior\StudentExitRequestService;
 use App\Models\AttendanceRecord;
 use App\Models\Department;
 use App\Models\DocumentRequest;
@@ -14,7 +12,9 @@ use App\Models\Enrollment;
 use App\Models\Guardian;
 use App\Models\Section;
 use App\Models\Student;
+use App\Models\StudentExitRequest;
 use App\Services\AuditService;
+use App\Services\Behavior\StudentExitRequestService;
 use App\Services\UserProvisioningService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -218,7 +218,25 @@ class StudentController extends Controller
             'date_of_birth' => ['nullable', 'date'],
             'gender' => ['nullable', 'string', 'max:20'],
             'department_id' => ['required', 'exists:departments,id'],
+            'name_my' => ['nullable', 'string', 'max:255'],
+            'nationality' => ['nullable', 'string', 'max:60'],
+            'last_school' => ['nullable', 'string', 'max:255'],
+            'ethnicity' => ['nullable', 'string', 'max:60'],
+            'blood_type' => ['nullable', \Illuminate\Validation\Rule::in(\App\Support\Admissions\ApplicationForm::BLOOD_TYPES)],
+            'religious_background' => ['nullable', 'string', 'max:60'],
+            'denomination' => ['nullable', 'string', 'max:60'],
+            'baptism_date' => ['nullable', 'date', 'before_or_equal:today'],
+            'nrc_number' => ['nullable', 'string', 'max:40'],
+            'clear_nrc' => ['nullable', 'boolean'],
         ]);
+
+        // The NRC is never shown in full: an empty box keeps it, the tick removes it.
+        if ($request->boolean('clear_nrc')) {
+            $data['nrc_number'] = null;
+        } elseif (blank($data['nrc_number'] ?? null)) {
+            unset($data['nrc_number']);
+        }
+        unset($data['clear_nrc']);
 
         if ($request->hasFile('photo')) {
             $old = $student->photo_path;

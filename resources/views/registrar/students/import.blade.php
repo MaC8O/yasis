@@ -18,7 +18,10 @@
             <p class="text-xs text-neutral-500">
                 Required columns: <code>student_id_number</code>, <code>name</code>, <code>department</code>.
                 Optional: <code>section</code>, <code>date_of_birth</code>, <code>gender</code>, <code>religious_background</code>, <code>admission_date</code>,
-                <code>guardian_name</code>, <code>guardian_email</code>, <code>guardian_relationship</code>, <code>guardian_phone</code>.
+                <code>guardian_name</code>, <code>guardian_email</code>, <code>guardian_relationship</code>, <code>guardian_phone</code>,
+                <code>name_my</code>, <code>nationality</code>, <code>ethnicity</code>, <code>last_school</code>, <code>blood_type</code>, <code>denomination</code>,
+                <code>baptism_date</code>, <code>nrc_number</code>, <code>guardian_occupation</code>, <code>guardian_viber</code>, <code>guardian_address</code>.
+                A guardian with a name but no e-mail is added without a login.
             </p>
             <div class="flex gap-3">
                 <button type="submit" class="bg-brand text-white font-semibold rounded-lg px-6 py-3 text-sm hover:bg-brand-dark transition-colors">Upload &amp; Import</button>

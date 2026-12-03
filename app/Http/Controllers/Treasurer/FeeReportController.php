@@ -70,7 +70,7 @@ class FeeReportController extends Controller
 
                 return [
                     $row->student->student_id_number, $row->student->name, $row->student->department->name ?? '', $row->section?->name ?? '',
-                    $guardian?->user?->name ?? '', $guardian?->phone ?? '', $row->balance->account->code ?? '',
+                    $guardian?->displayName() ?? '', $guardian?->phone ?? '', $row->balance->account->code ?? '',
                     (string) $row->balance->opening_balance, (string) $row->balance->closing_balance,
                 ];
             }));

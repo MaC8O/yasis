@@ -44,7 +44,7 @@
             </div>
         </x-card>
 
-        <x-card title="Agreement wording" subtitle="Parts III and IV. Each application keeps the wording its applicant ticked, so a change here doesn't change earlier applications. The Myanmar text is shown under the English when it is filled in.">
+        <x-card title="Agreement wording" subtitle="Parts III and IV. Each application keeps the wording its applicant ticked, so a change here doesn't change earlier applications. The Myanmar text is shown under the English when it is filled in. Put two stars around words to show them in bold, **like this**; nothing else is formatted.">
             <div class="space-y-4">
                 @foreach ($texts['student'] as $i => $statement)
                     <div class="grid grid-cols-1 lg:grid-cols-2 gap-2">

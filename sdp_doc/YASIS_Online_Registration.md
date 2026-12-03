@@ -97,7 +97,7 @@ Parents, in the same part:
 | 3.19 | Mother's phone/Viber no. | |
 | 3.20 | Mother's email address | Optional |
 
-At least one parent's name and phone number is required (M10). Add an optional "Other guardian" block (name, relationship, phone, email) for a child whose guardian isn't a parent. Mark one contact as the main contact for the school.
+The name and phone number of at least one parent or guardian are required (M10). Add an optional "Other guardian" block (name, relationship, phone, email) for a child whose guardian isn't a parent. Mark one contact as the main contact for the school.
 
 ### Part IV. Agreement by parent/guardian (မိဘ/အုပ်ထိန်းသူ၏ သဘောတူညီချက်)
 
@@ -155,7 +155,7 @@ Granted / Withheld / Denied, and sign-offs by: Treasurer, Chaplain & Disciplinar
 
 ### Review
 
-- Status flow: Submitted, then Under review (the Registrar opens it), then the Principal's decision: Granted, Withheld or Denied. A Withheld application can go back to Under review.
+- Status flow: Submitted, then Under review (the Registrar presses "Start review" on the application; opening or viewing it changes nothing, since browsers can prefetch links), then the Principal's decision: Granted, Withheld or Denied. A Withheld application can go back to Under review.
 - Sign-offs, one per office box, each with who, when and an optional note:
   - Treasurer, VP Academic, Principal and Registrar sign in the system with their own accounts.
   - Chaplain & Disciplinary and Transportation have no ISMS role. Default: the Registrar ticks these on their behalf and types the name of the person who signed on paper (M7).
@@ -264,7 +264,7 @@ This form collects the most sensitive data in ISMS, about children.
 | M7 | Who signs Chaplain & Disciplinary and Transportation? | The Registrar ticks them on their behalf and types the signer's name |
 | M8 | Upload documents online or bring them? | Uploads optional; originals on registration day |
 | M9 | Places per grade and waiting list? | No limit. The list shows the count per grade |
-| M10 | Parents without email sign in by phone? | Yes. Email optional, at least one phone required |
+| M10 | Parents without email sign in by phone? | Yes. Email optional; the name and phone of at least one parent or guardian required |
 | M11 | Sender address and mail settings? | Staging uses a Hostinger mailbox. Production waits for the school |
 | M12 | Religion, ethnicity, NRC required? | Optional |
 

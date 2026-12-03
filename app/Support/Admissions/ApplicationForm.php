@@ -2,6 +2,8 @@
 
 namespace App\Support\Admissions;
 
+use Illuminate\Support\HtmlString;
+
 /**
  * The school's 2026-2027 Application Form as data (sdp_doc/YASIS_Online_Registration.md, section
  * 2): the checklist items, which of them take an upload, the choices, and the agreement wording a
@@ -77,12 +79,34 @@ final class ApplicationForm
             '3.10' => 'I will study the student handbook (issued by the school) and comply accordingly.',
         ];
 
+        $myanmar = [
+            '3.1' => 'ကျွန်ုပ်သည် ဆေးလိပ်သောက်သုံးခြင်း၊ e-cigarette, ကွမ်းယာ (သို့) ဆေးရွက်ကြီးစားခြင်း/ငုံခြင်း၊ သို့မဟုတ် မူးယစ်ဆေးဝါးများနှင့် အရက်/ ယမကာများ သောက်သုံးခြင်း စသည်တို့၌ မွေ့လျော်ခြင်းမပြုပါ။',
+            '3.2' => 'ကျွန်ုပ်သည်သမ္မာကျမ်းစာပါ ဘဝ၏အခြေခံကိုယ်ကျင့်တရားနှင့် အမူအကျင့်တို့ကို ထိန်းသိမ်းပါမည်။',
+            '3.3' => 'ကျွန်ုပ်သည် ခရစ်ယာန်ဘာသာ၏ သွန်သင်ချက်များကို နာယူခြင်းနှင့် ဘာသာရေးအစည်းအဝေးများကို တက်ရောက်ပါမည်။',
+            '3.4' => 'ကျွန်ုပ်သည် သင်ရိုးညွှန်းတမ်းပါ Moral (Value Education) ဘာသာရပ်ကို သင်ယူရန် သဘောတူပါသည်။',
+            '3.5' => 'ကျွန်ုပ်သည် ကျောင်းမှ သတ်မှတ်ထားသော ဝတ်စုံစံနှုန်းများကို ထိန်းသိမ်းပါမည်၊ အောက်ပါ အရာများကို ရှောင်ရှားပါမည် ဥပမာ- လက်ဝတ် လက်စားများ၊ လက်စွပ်၊ မိတ်ကပ်၊ ဆံပင်အရောင်ဆိုးခြင်းနှင့် အခြား မျက်စိကို ဖမ်းစားသော ဖက်ရှင်များ။',
+            '3.6' => 'ကျွန်ုပ်သည် ကျောင်းတော်ြကီးမှ တားမြစ်ထားသော (smart phone, mobile phone, ear phone, laptop, ipad, tablet, etc...) များကို ကျောင်းသို့ မယူဆောင်လာရန် လိုက်နာပါမည်။',
+            '3.7' => 'ဤ ကျောင်းတက်ရောက်နေစဉ် ကာလ အတွင်း ကျွန်ုပ်သည် ကျောင်းတော်က ချမှတ်ထားသော စည်းမျဉ်းစည်းကမ်းများကို လိုက်နာပါမည်၊ အကယ်၍ စည်းကမ်း တစ်စုံတစ်ရာ ဖောက်ဖျက်မှုရှိပါက ကျောင်းဆရာ၊ ဆရာမများ၏ ဆုံးဖြတ်ချက်များကို ကြည်ဖြူစွာ နာခံပါမည်။',
+            '3.8' => 'ဤကျောင်းတက်ခွင့်ရခြင်းသည် အခွင့်အရေးအတွက်မဟုတ်ဘဲ အခွင့်အလမ်းတစ်ခုဖြစ်သည့်အတွက် အကျွန်ုပ်သည် အကောင်းဆုံးသော ကျောင်းသူ/သား တစ်ဦးအဖြစ် ပံ့ပိုးပါမည်။',
+            '3.9' => 'တစ်ဦးချင်း သို့မဟုတ် အဖွဲ့လိုက်နှင့် အနိုင်ကျင့်ခြင်း (ကိုယ်ထိလက်ရောက်၊ ဆိုရှယ်မီဒီယာ၊ နှုတ်ဖြင့်) ကို တားမြစ်ထားပြီး၊ ၎င်းလုပ်ရပ်သည် ကျောင်းကျင့်ဝတ်စည်းကမ်းကို ပြင်းထန်စွာ ချိုးဖောက်ကြောင်း ကျွန်ုပ်နားလည်ပါသည်။',
+            '3.10' => 'ကျောင်းတော်က ထုတ်ဝေသည့် ကျောင်းသား လက်စွဲစာအုပ်ကို ကျွန်ုပ်လေ့လာပြီး ဖော်ပြထားသည့်အတိုင်း လိုက်နာပါမည်။',
+        ];
+
         return [
-            'student' => collect($student)->map(fn ($en, $code) => ['code' => (string) $code, 'en' => $en, 'my' => ''])->values()->all(),
+            'student' => collect($student)->map(fn ($en, $code) => ['code' => (string) $code, 'en' => $en, 'my' => $myanmar[$code] ?? ''])->values()->all(),
             'parent' => [
-                'en' => 'I desire that my child study in this school. Therefore, I understand that my child\'s admission and continuance in the school depend on his/her adherence to the rules and regulations of the school, and I will cooperate and conform to the decisions taken by the school for any upcoming issue. I agree to pay all the educational and other expenses incurred by my child for the academic year in due dates.',
-                'my' => '',
+                'en' => 'I desire that my child study in this school. **Therefore, I understand that my child\'s admission and continuance in the school depend on his/her adherence to the rules and regulations of the school, and I will cooperate and conform to the decisions taken by the school for any upcoming issue.** I agree to pay all the educational and other expenses incurred by my child for the academic year in due dates.',
+                'my' => 'ကျွန်ုပ်၏ ကလေးကို ဤကျောင်းတော်၌ ပညာသင်ယူစေရန် ဆန္ဒရှိပါသည်။ **ထို့ကြောင့်၊ ကျွန်ုပ်ကလေး၏ ကျောင်းဝင်ခွင့်ရရှိရေးနှင့် ဆက်လက်ပညာတော် သင်ကြားခွင့် ရရှိရေး သည် ကျောင်းတော်က သတ်မှတ်သည့် စည်းမျဉ်းစည်းကမ်းများကို လိုက်နာမှုအပေါ်မူတည်သည်ကို အပြည့်အဝ နားလည်ပါသည်။ ဖြစ်လာနိုင်ခြေရှိသော ပြဿနာနှင့် ပတ်သက်၍ ကျွန်ုပ်သည် ကျောင်းတော်နှင့် ပူးပေါင်း၍ ကျောင်းတော်က ချမှတ်သည့် ဆုံးဖြတ်ချက်များကို လိုက်နာပါမည်။** သတ်မှတ်ထားသည့် ကာလအတွင်း ကျောင်း၏ ဝန်ဆောင်ခနှင့် လစဉ်ကြေးများအားလုံးကို ပေးဆောင်ရန် သဘောတူပါသည်။',
             ],
         ];
+    }
+
+    /**
+     * Agreement wording as HTML: everything escaped, then **text** shown in bold. Nothing else
+     * is let through, so HTML or script typed into a period's wording shows as plain text.
+     */
+    public static function emphasis(?string $text): HtmlString
+    {
+        return new HtmlString(preg_replace('/\*\*(.+?)\*\*/su', '<strong>$1</strong>', e((string) $text)));
     }
 }
