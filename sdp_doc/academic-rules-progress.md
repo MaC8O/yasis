@@ -1369,7 +1369,7 @@ Section 5 of [YASIS_Online_Registration.md](YASIS_Online_Registration.md), with 
 
 **Before deploying:** run both migrations. To turn mail on, set the `MAIL_` keys in the server's `.env`, then use Admin → Mail Test.
 
-## Online registration R4a: the form and language (done, in review)
+## Online registration R4a: the form and language (merged, PR #71)
 
 Section 11.1, 11.2 and the status-page fix of 11.6 of [YASIS_Online_Registration.md](YASIS_Online_Registration.md); R4's text is now section 11 there (the separate R4 file is removed), with an "As built (R4a)" list. R4 is three PRs: R4a (this), R4b (period controls, planned school year, the Documents form fix), R4c (agreement editor). Owner's decisions on the plan (3 December): Myanmar wording drafted in `lang/my` for the school to proofread; the browser draft keeps typed text only (no NRC, uploads, signatures or section 7 fields), is cleared after a successful submit and expires after 7 days; checklist 2.6 always shown with its condition in the label; the language switch only on public pages.
 
@@ -1395,6 +1395,15 @@ Section 11.1, 11.2 and the status-page fix of 11.6 of [YASIS_Online_Registration
 **Browser check (2026-12-03):** headless Playwright on a fresh `yasis_check` seed: the whole form in Myanmar at 390px and 1280px and in English at 1280px and 390px (an empty step's problems, every step, no sideways scroll, a reload on step 2 restoring the draft without the private details, 2.3 for KG only, Myanmar agreements first, Review with Edit and the step buttons, the receipt clearing the draft, the status page found and not found), a returning student and a Buddhist family's hidden fields, the language-change warning, Start again, an 8-day-old draft dropped, blocked storage, "I have a reset code" in Myanmar, the sign-in page staying English, and the font served by the app: 120 of 120 passed. Screenshots in `D:\SDP\isms-local\checks\R4\`. (A first full run hit the form's own limit of 5 submissions an hour per IP on a second pass; the run was repeated on a new seed.)
 
 **Before deploying:** `npm ci` and `npm run build` (new package and two new Vite entries), then upload `public/build`. No migration.
+
+## Online registration R4b: period controls and a planned year (done, in review)
+
+- **Built as approved** (plan with the migration approved 3 Dec 2026; planned years also on Classes and Sections, with two guards). Details in the spec, section 11, "As built (R4b)".
+- **Migration:** `2027_03_01_090000_add_dates_to_academic_years` (`starts_on`, `ends_on`, nullable). Rollback refused while a year has dates but no terms.
+- **Tests:** `OnlineRegistrationR4bTest`, 10 tests: open now and extend with audit; close, reopen and the one-open rule (including Open now straight after Close now); the dashboard card; creating a planned year; each list that shows it (fee schedule, both calendars, periods, sections, copy classes); each place that leaves it out (Documents year list, a posted id refused, results review); the Documents field names; TeacherScope with a planned-year assignment; a student converted into a planned-year class kept out of current-year lists, and what the guardian sees; the rollback refusal. `StatementOfMarksTest` posts the new document field names.
+- **Full suite:** 732 passed.
+- **Browser check** (fresh yasis_check seed, 390px and 1280px): 40/40. Screenshots in `D:\SDP\isms-local\checks\R4\`, files `r4b-*.png`. It found one bug, fixed: Open now right after Close now was refused, because the opening was rounded down to the minute and fell before the other period's early close. It now opens to the second.
+- **Deploy:** run the migration; no new assets beyond `npm run build`; no `.env` change.
 
 ## Defaults applied so far
 

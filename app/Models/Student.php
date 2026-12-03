@@ -51,6 +51,27 @@ class Student extends Model
             ->withTimestamps();
     }
 
+    /**
+     * Enrolled students who start in a planned school year (R4b): converted from an application for
+     * next year and placed in one of its classes, with no class in the active year. They are left out
+     * of current-year counts and lists until the Admin activates their year.
+     */
+    public function scopeStartingInPlannedYear($query)
+    {
+        $plannedYearIds = AcademicYear::query()->planned()->select('id');
+
+        return $query->where('enrollment_status', 'Enrolled')
+            ->whereHas('enrollments', fn ($e) => $e->where('status', 'Active')->whereHas('section', fn ($s) => $s->whereIn('academic_year_id', $plannedYearIds)))
+            ->whereDoesntHave('enrollments', fn ($e) => $e->where('status', 'Active')->whereHas('section.academicYear', fn ($y) => $y->where('is_active', true)));
+    }
+
+    /** Enrolled now: Enrolled, and not waiting for a planned year to begin (R4b). */
+    public function scopeCurrentlyEnrolled($query)
+    {
+        return $query->where('enrollment_status', 'Enrolled')
+            ->whereNotIn('students.id', static::query()->startingInPlannedYear()->select('students.id'));
+    }
+
     public function enrollments()
     {
         return $this->hasMany(Enrollment::class);

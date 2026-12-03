@@ -272,7 +272,7 @@
                             <label class="block text-sm font-semibold mb-1">Academic year</label>
                             <select name="academic_year_id" x-model="form.academic_year_id" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm focus:border-brand focus:ring-1 focus:ring-brand outline-none">
                                 <option value="">— None —</option>
-                                @foreach ($academicYears as $ay)<option value="{{ $ay->id }}">{{ $ay->year_label }}</option>@endforeach
+                                @foreach ($academicYears as $ay)<option value="{{ $ay->id }}">{{ $ay->listLabel() }}</option>@endforeach
                             </select>
                         </div>
                     </div>

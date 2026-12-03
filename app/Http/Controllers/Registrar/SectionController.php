@@ -61,7 +61,7 @@ class SectionController extends Controller
         $activeSections = Section::active()->where('academic_year_id', $activeYear?->id)->orderByGradeLevel()->with('enrollments')->get();
 
         // Active students not yet placed in any section of the active year (§7.5 "place students").
-        $unplacedStudents = Student::where('enrollment_status', 'Enrolled')
+        $unplacedStudents = Student::currentlyEnrolled()
             ->whereDoesntHave('enrollments', function ($q) use ($activeYear) {
                 $q->where('status', 'Active')
                     ->whereHas('section', fn ($s) => $s->where('academic_year_id', $activeYear?->id));

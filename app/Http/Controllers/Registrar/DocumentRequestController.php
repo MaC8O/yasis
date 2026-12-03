@@ -41,7 +41,8 @@ class DocumentRequestController extends Controller
             'types' => $this->types,
             'filters' => $request->only(['search', 'type']),
             // §7.2: the Statement of Marks form and the print gate.
-            'years' => AcademicYear::orderByDesc('year_label')->get(),
+            // Planned years have no results, so they are left out (R4b).
+            'years' => AcademicYear::notPlanned()->orderByDesc('year_label')->get(),
             'defaultYearId' => $this->latestFrozenYearId(),
             'issuanceEnabled' => StatementOfMarksService::issuanceEnabled(),
             'issuanceOff' => StatementOfMarksService::ISSUANCE_OFF,
@@ -63,12 +64,14 @@ class DocumentRequestController extends Controller
 
     public function store(Request $request, AuditService $audit)
     {
+        // Its own field names (R4b, 11.6): the Statement of Marks form on the same page uses student_id_number.
         $data = $request->validate([
-            'student_id_number' => ['required', 'exists:students,student_id_number'],
-            'type' => ['required', 'in:'.implode(',', $this->types)],
-        ]);
+            'document_student_id' => ['required', 'exists:students,student_id_number'],
+            'document_type' => ['required', 'in:'.implode(',', $this->types)],
+        ], ['document_student_id.exists' => 'No student has that ID.'], ['document_student_id' => 'student ID', 'document_type' => 'document type']);
+        $data['type'] = $data['document_type'];
 
-        $student = Student::where('student_id_number', $data['student_id_number'])->firstOrFail();
+        $student = Student::where('student_id_number', $data['document_student_id'])->firstOrFail();
 
         $doc = DocumentRequest::create([
             'student_id' => $student->id,

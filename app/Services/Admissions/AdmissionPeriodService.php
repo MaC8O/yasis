@@ -132,6 +132,78 @@ class AdmissionPeriodService
         $this->audit->log($actor, 'Closed registration period early', 'AdmissionPeriod', $period->id, ['closes_at' => $period->closes_at->toDateTimeString()]);
     }
 
+    /** A planned period opens now (R4b): its opening becomes this minute. */
+    public function openNow(AdmissionPeriod $period, User $actor): void
+    {
+        if ($period->status() !== AdmissionPeriod::PLANNED) {
+            throw new ActionRefused('Only a planned period can be opened now. This one is '.strtolower($period->status()).'.');
+        }
+        DB::transaction(function () use ($period, $actor) {
+            // To the second, not the minute: a period closed early a moment ago ends just before this one opens.
+            $now = now()->startOfSecond();
+            $this->assertNoOverlap($now, $period->closes_at, $period);
+            $before = $period->opens_at->toDateTimeString();
+            $period->update(['opens_at' => $now, 'updated_by' => $actor->id]);
+            $this->audit->log($actor, 'Opened registration period now', 'AdmissionPeriod', $period->id, ['opens_at' => ['from' => $before, 'to' => $now->toDateTimeString()]]);
+        });
+    }
+
+    /** An open period gets a later closing date (R4b). */
+    public function extend(AdmissionPeriod $period, string $closesAt, User $actor): void
+    {
+        if (! $period->isOpen()) {
+            throw new ActionRefused('Only an open period can be extended. This one is '.strtolower($period->status()).'.');
+        }
+        $this->moveClose($period, $closesAt, $actor, 'Extended registration period', fn (Carbon $c) => $c->lte($period->effectiveClose())
+            ? 'The new closing time must be later than the current one ('.$period->effectiveClose()->format('j M Y, g:i A').').' : null);
+    }
+
+    /** A closed period opens again until a new closing date in the future (R4b). */
+    public function reopen(AdmissionPeriod $period, string $closesAt, User $actor): void
+    {
+        if ($period->status() !== AdmissionPeriod::CLOSED) {
+            throw new ActionRefused('Only a closed period can be reopened. This one is '.strtolower($period->status()).'.');
+        }
+        $this->moveClose($period, $closesAt, $actor, 'Reopened registration period', fn () => null);
+    }
+
+    private function moveClose(AdmissionPeriod $period, string $closesAt, User $actor, string $action, \Closure $extraCheck): void
+    {
+        $closes = Carbon::parse($closesAt, config('app.timezone'))->seconds(0);
+        if (! $closes->isFuture()) {
+            throw new ActionRefused('The new closing time must be in the future.');
+        }
+        if ($problem = $extraCheck($closes)) {
+            throw new ActionRefused($problem);
+        }
+        DB::transaction(function () use ($period, $closes, $actor, $action) {
+            // Reopening checks from now: the period's past days don't clash with anything.
+            $this->assertNoOverlap($period->isOpen() ? $period->opens_at : now(), $closes, $period);
+            $before = ['closes_at' => $period->closes_at->toDateTimeString(), 'closed_early_at' => $period->closed_early_at?->toDateTimeString()];
+            $period->update(['closes_at' => $closes, 'closed_early_at' => null, 'updated_by' => $actor->id]);
+            $this->audit->log($actor, $action, 'AdmissionPeriod', $period->id, ['from' => $before, 'to' => ['closes_at' => $closes->toDateTimeString()]]);
+        });
+    }
+
+    /**
+     * The state in words for staff, in Yangon time: "Opens in 2 hours (3 Dec, 6:00 PM)",
+     * "Open, closes in 5 days (12 Dec, 6:00 PM)", "Closed early on 3 Dec, 6:00 PM".
+     */
+    public static function stateLabel(AdmissionPeriod $period): string
+    {
+        $at = fn (CarbonInterface $d) => $d->copy()->setTimezone(config('app.timezone'))->format('j M, g:i A');
+        $in = fn (CarbonInterface $d) => $d->diffForHumans(now(), ['syntax' => CarbonInterface::DIFF_ABSOLUTE, 'parts' => 1, 'options' => CarbonInterface::ROUND]);
+
+        return match ($period->status()) {
+            AdmissionPeriod::PLANNED => 'Opens in '.$in($period->opens_at).' ('.$at($period->opens_at).')',
+            AdmissionPeriod::OPEN => 'Open, closes in '.$in($period->effectiveClose()).' ('.$at($period->effectiveClose()).')',
+            AdmissionPeriod::CLOSED => $period->closed_early_at && $period->closed_early_at->lt($period->closes_at)
+                ? 'Closed early on '.$at($period->closed_early_at)
+                : 'Closed on '.$at($period->closes_at),
+            default => 'Archived on '.$at($period->archived_at),
+        };
+    }
+
     public function archive(AdmissionPeriod $period, User $actor): void
     {
         if ($period->archived_at) {

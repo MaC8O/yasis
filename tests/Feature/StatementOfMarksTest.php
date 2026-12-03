@@ -338,7 +338,7 @@ class StatementOfMarksTest extends TestCase
         $this->actingAs($teacher->user)->post("/registrar/statements-of-marks/{$statement->id}/print")->assertForbidden();
         $this->actingAs($this->principal->user)->get("/registrar/statements-of-marks/{$statement->id}/preview")->assertForbidden();
         $this->actingAs($this->registrar->user)->get("/registrar/documents/{$statement->document_request_id}/download")->assertNotFound();
-        $this->actingAs($this->registrar->user)->post('/registrar/documents', ['student_id_number' => $student->student_id_number, 'type' => 'Statement of Marks'])
-            ->assertSessionHasErrors('type');
+        $this->actingAs($this->registrar->user)->post('/registrar/documents', ['document_student_id' => $student->student_id_number, 'document_type' => 'Statement of Marks'])
+            ->assertSessionHasErrors('document_type');
     }
 }

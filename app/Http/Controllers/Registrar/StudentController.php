@@ -60,7 +60,7 @@ class StudentController extends Controller
             'sections' => Section::whereHas('academicYear', fn ($q) => $q->where('is_active', true))->orderByRaw('LENGTH(name), name')->get(),
             'filters' => $request->only(['search', 'department', 'section']),
             'stats' => [
-                'active' => Student::where('enrollment_status', 'Enrolled')->count(),
+                'active' => Student::currentlyEnrolled()->count(),
                 'newThisYear' => Student::where('enrollment_status', 'Enrolled')->whereYear('admission_date', now()->year)->count(),
                 'missingGuardian' => Student::doesntHave('guardians')->count(),
                 'transferred' => Student::where('enrollment_status', 'Transferred')->count(),

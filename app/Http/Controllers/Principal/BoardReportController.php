@@ -18,8 +18,8 @@ class BoardReportController extends Controller
     protected function enrollmentByDepartment()
     {
         return $this->academicDepartments()->map(function ($department) {
-            $total = Student::where('department_id', $department->id)->where('enrollment_status', 'Enrolled')->count();
-            $newThisYear = Student::where('department_id', $department->id)->where('enrollment_status', 'Enrolled')
+            $total = Student::where('department_id', $department->id)->currentlyEnrolled()->count();
+            $newThisYear = Student::where('department_id', $department->id)->currentlyEnrolled()
                 ->whereYear('admission_date', now()->year)->count();
 
             return (object) ['department' => $department->name, 'total' => $total, 'newThisYear' => $newThisYear];
@@ -28,9 +28,9 @@ class BoardReportController extends Controller
 
     protected function religiousBackground()
     {
-        $total = Student::where('enrollment_status', 'Enrolled')->count();
+        $total = Student::currentlyEnrolled()->count();
 
-        return Student::where('enrollment_status', 'Enrolled')
+        return Student::currentlyEnrolled()
             ->selectRaw("COALESCE(religious_background, 'Not stated') as background, COUNT(*) as total")
             ->groupBy('background')->orderByDesc('total')->get()
             ->map(fn ($row) => (object) [

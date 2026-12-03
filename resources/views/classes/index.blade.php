@@ -10,7 +10,7 @@
                     <label for="cl-year" class="block text-sm font-semibold mb-1">School year</label>
                     <select id="cl-year" name="academic_year" onchange="this.form.submit()" class="rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm min-h-[44px]">
                         @foreach ($years as $y)
-                            <option value="{{ $y->id }}" @selected($year?->id === $y->id)>{{ $y->year_label }}{{ $y->is_active ? ' (current)' : '' }}</option>
+                            <option value="{{ $y->id }}" @selected($year?->id === $y->id)>{{ $y->is_active ? $y->year_label.' (current)' : $y->listLabel() }}</option>
                         @endforeach
                     </select>
                 </div>
