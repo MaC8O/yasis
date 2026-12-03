@@ -26,7 +26,7 @@ Source of truth: [YASIS_Academic_and_Fee_Rules.md](YASIS_Academic_and_Fee_Rules.
 | 10c. Leave entitlements and reminders: default yearly entitlement per type and the leave year (L18), HR adjusts one allocation with a reason, an all-staff Leave Balances page with CSV, a low-balance notice on approval (once, in-app; none for staff without a login, L19) and reminders by hand | Merged | `leave-balances`, PR #62 |
 | A. School answers, round 2 (settings and data): flags cleared (L1, L10, L11, L13, L14, L19), Registrar review required (L9), no Grade 10 Computer (L4), PE checked on the 5-9 statement (L8), the school's instalments (L12), Personal 5 / Sick 5 (L18), name changes warn and the grade tag is ignored (L15), no default control account, the Statement of Account layout (L16) | Merged | `school-answers-2`, PR #63 |
 | B. School answers, round 2 (results): SUPW Incomplete holds promotion (L3), students who fail read "Fail" and aren't ranked (L7), Grade 10 term results are the average only, DHSC eligibility (L6 default) and MYUM's DHSC result entered by the Registrar (L5) | Merged | `results-answers-2`, PR #64 |
-| R1. Online registration: registration periods, the public application form (`/apply`) with optional documents, the status page and the Registrar's applications list ([YASIS_Online_Registration.md](YASIS_Online_Registration.md)) | PR open, awaiting review | `online-registration-r1` |
+| R1. Online registration: registration periods, the public application form (`/apply`) with optional documents, the status page and the Registrar's applications list ([YASIS_Online_Registration.md](YASIS_Online_Registration.md)) | PR open, awaiting review | `online-registration-r1`, PR #65 |
 
 ## Phase 1: grade levels (merged)
 
