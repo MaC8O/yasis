@@ -1342,7 +1342,7 @@ Section 4 of [YASIS_Online_Registration.md](YASIS_Online_Registration.md). Built
 
 **Open point for the owner (answered 3 December):** guardian setup invites were written to `laravel.log` under the `log` mailer. Answer: skip the invite when mail isn't really set up, since a reset link in the log is a working key to that account. Done in R3, for every invite and reset link.
 
-## Online registration R3: signing in without e-mail, and real mail (done, in review)
+## Online registration R3: signing in without e-mail, and real mail (merged)
 
 Section 5 of [YASIS_Online_Registration.md](YASIS_Online_Registration.md), with an "As built" list where the build differs. Owner's answers on the plan (3 December): a number already used as a login is refused with a link to the current holder; students sign in by e-mail only for now, with reset codes allowed; "I have a reset code" accepts an e-mail as well as a phone number.
 
@@ -1368,6 +1368,33 @@ Section 5 of [YASIS_Online_Registration.md](YASIS_Online_Registration.md), with 
 **Browser check (2026-12-03):** headless Playwright on a fresh `yasis_check` seed (mailer `log`), at 1280px and 390px: sign-in by e-mail and by phone (+95 and 0 forms), staff refused by phone, a lockout on a number, a code issued on Daw Hla Myint's page and used with her phone, the Admin's code for a student used with the e-mail, staff refused a code (no button, 403 for both Registrar and Admin), five wrong codes at both widths (cancelled, the right code then refused), U Demo Win given a phone login and signing in after his code, the shared-number refusal linking to the holder, "Forgot password" and the mail test without mail, no reset token created and nothing written to the log: 56 of 56 passed. Screenshots in `D:\SDP\isms-local\checks\R3\`.
 
 **Before deploying:** run both migrations. To turn mail on, set the `MAIL_` keys in the server's `.env`, then use Admin → Mail Test.
+
+## Online registration R4a: the form and language (done, in review)
+
+Section 11.1, 11.2 and the status-page fix of 11.6 of [YASIS_Online_Registration.md](YASIS_Online_Registration.md); R4's text is now section 11 there (the separate R4 file is removed), with an "As built (R4a)" list. R4 is three PRs: R4a (this), R4b (period controls, planned school year, the Documents form fix), R4c (agreement editor). Owner's decisions on the plan (3 December): Myanmar wording drafted in `lang/my` for the school to proofread; the browser draft keeps typed text only (no NRC, uploads, signatures or section 7 fields), is cleared after a successful submit and expires after 7 days; checklist 2.6 always shown with its condition in the label; the language switch only on public pages.
+
+**Migrations:** none.
+
+**What's in it:**
+- **Language:** `SetPublicLocale` on /apply, the receipt, /apply/status and /reset-code; `?lang=my|en`, kept in the session and a 90-day cookie. `lang/en/apply.php`, `lang/en/reset_code.php`, their `lang/my` copies and `lang/my/validation.php`. Staff pages and the sign-in page stay English. Paper-form labels show the other language underneath. Dates through `PublicDate` (day first, the month as a word).
+- **Font:** Noto Sans Myanmar from `@fontsource/noto-sans-myanmar` (OFL), built into `public/build`, Myanmar range only.
+- **The form:** five steps with a progress bar and a Review step (Edit per part); conditional fields hidden, disabled and ignored by the server when they don't apply; religion and denomination as choices with "Other"; day/month/year drop-downs (`DateParts`, the `x-date-parts` component) on the form and the status page; phone numbers accepted as 09… or +95 9… and stored as `09…`; problems listed at the top of the step and beside each field; the browser draft (`resources/js/apply-form.js`); a warning before a language change would lose files or private details.
+- **Status page:** "We couldn't find that application." as its error heading.
+
+**For the school to proofread (Myanmar drafts in `lang/my/apply.php`, `lang/my/reset_code.php`, `lang/my/validation.php`):**
+- Everything that isn't on the paper form: hints, buttons, step names, error messages, the receipt, the status page and its five status words, the closed and not-yet-open messages, "I have a reset code".
+- The checklist items 2.1 to 2.8 and the labels 1.1 (English name), 1.6b, 1.9b, 1.10, 3.12, 3.14 to 3.20, which aren't in the repository in Myanmar.
+- The religion choices and "Seventh-day Adventist" in Myanmar.
+- Questions: Western or Myanmar digits in dates and numbers (now Western: "1 မေ 2016"), and "နံနက်/ညနေ" for AM/PM.
+- Note for the school: phones still set to the old Zawgyi font may show the Unicode Myanmar text wrongly.
+
+**Tests:** `OnlineRegistrationR4Test` (13): the switch kept for the visit, the cookie, staff and sign-in pages staying English; the English and Myanmar files having the same keys and every key a public page uses (and Laravel's messages for every rule used); server messages, the receipt and the reset-code answer in Myanmar; Myanmar wording first; fields for the other kind of applicant neither required nor kept; denomination only for Christians and the baptism date only for SDA; 2.3 and its upload only for KG; the form's conditional markers and the default same-address tick; the day-month-year date (31 February refused) on the form and the status page; phone numbers in either form; the status page heading. `OnlineRegistrationTest` now sends the religion as a choice.
+
+**Full suite:** 722 passed, one run at the end.
+
+**Browser check (2026-12-03):** headless Playwright on a fresh `yasis_check` seed: the whole form in Myanmar at 390px and 1280px and in English at 1280px and 390px (an empty step's problems, every step, no sideways scroll, a reload on step 2 restoring the draft without the private details, 2.3 for KG only, Myanmar agreements first, Review with Edit and the step buttons, the receipt clearing the draft, the status page found and not found), a returning student and a Buddhist family's hidden fields, the language-change warning, Start again, an 8-day-old draft dropped, blocked storage, "I have a reset code" in Myanmar, the sign-in page staying English, and the font served by the app: 120 of 120 passed. Screenshots in `D:\SDP\isms-local\checks\R4\`. (A first full run hit the form's own limit of 5 submissions an hour per IP on a second pass; the run was repeated on a new seed.)
+
+**Before deploying:** `npm ci` and `npm run build` (new package and two new Vite entries), then upload `public/build`. No migration.
 
 ## Defaults applied so far
 

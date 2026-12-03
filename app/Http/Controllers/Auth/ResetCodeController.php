@@ -44,7 +44,7 @@ class ResetCodeController extends Controller
             'login' => ['required', 'string', 'max:255'],
             'code' => ['required', 'string', 'max:20'],
             'password' => ['required', 'confirmed', SecurityPolicy::passwordRule()],
-        ], [], ['login' => 'e-mail or phone number', 'code' => 'reset code']);
+        ], [], __('reset_code.attributes'));
 
         $this->codes->redeem($data['login'], $data['code'], $data['password'], $request->ip());
 

@@ -13,7 +13,7 @@ class LimitApplicationSize
     public function handle(Request $request, Closure $next): Response
     {
         if ((int) $request->server('CONTENT_LENGTH', 0) > ApplicationForm::MAX_REQUEST_BYTES) {
-            abort(413, 'The files are too large together. Attach at most 10 files of 5 MB each.');
+            abort(413, __('apply.errors.too_large'));
         }
 
         return $next($request);

@@ -2,7 +2,7 @@
 
 As of 2026-12-03. Source: the school's `2026-2027 Application Form.docx` (blank form, no personal data) and the read-only check of main at 1abb688.
 
-This file specifies online registration for ISMS: registration periods, a public application form that follows the school's paper form, the office review, turning a granted application into a student, and signing in without an email address. It is built as three PRs (R1, R2, R3). Send a plan before each PR, and every migration needs approval.
+This file specifies online registration for ISMS: registration periods, a public application form that follows the school's paper form, the office review, turning a granted application into a student, and signing in without an email address. It was built as three PRs (R1, R2, R3) and is polished in R4 (section 11, three PRs: R4a, R4b, R4c). Send a plan before each PR, and every migration needs approval.
 
 Open questions were sent to the school on 3 December, numbered M1 to M13 in that letter. Each default below is flagged with its M number in `sdp_doc/academic-rules-progress.md`.
 
@@ -299,3 +299,83 @@ All with invented data.
 - SMS or automated Viber messages (both need a paid provider).
 - Interviews or entrance tests.
 - Re-registration of current students (unless M6 says otherwise).
+
+---
+
+## 11. R4: polishing online registration
+
+Added 2026-12-03 after testing R1 to R3 on staging. R4 changes no rules of the admission process. It makes the form easier for parents and the period easier for the Registrar to control. Send a plan first; any migration needs approval.
+
+### 11.1 Burmese throughout
+
+- A language switch, English / မြန်မာ, at the top of /apply, the receipt, /apply/status and "I have a reset code". The choice is remembered for that visit (session, and a cookie as a convenience).
+- Every label, hint, button, validation message, the receipt, the status words and the closed or not-yet-open messages come from Laravel language files (`lang/en/...` and `lang/my/...`), not from the views. The form's own field labels already exist in both languages in section 2; use them.
+- Myanmar wording that isn't on the paper form (hints, error messages, buttons) is drafted for the school to proofread. Keep it all in the `my` language files so a correction is one place. Flag it in the progress file as a question for the school.
+- Unicode only. Load a Myanmar font that covers the script (for example Noto Sans Myanmar), served from the app itself, not a third-party CDN. Note for the school: phones still set to the old Zawgyi font may show Unicode text wrongly.
+- The agreements already have both languages per period. In Myanmar mode, the Myanmar text is shown first.
+
+### 11.2 Easier to fill in
+
+- Steps with a progress bar: Student, Parents and guardian, Documents, Agreements, Review. Next and Back keep everything typed. Still one submit at the end (no server drafts, section 3).
+- A Review step that shows everything entered, with an Edit link per section, before Submit.
+- Conditional fields:
+  - 1.6b "Last attended date in YAS" only for a returning student; 1.6a "Last school" only for a new one.
+  - 1.9b Denomination only when the religion is Christian; 1.10 Baptism date only when the religion is SDA (Seventh-day Adventist).
+  - Checklist 2.3 birth certificate only for KG1 and KG2; 2.4 deposit and 2.5 photos only for new students; 2.6 pastor's letter only when a parent is SDA.
+  - Mother's address "same as father's" ticked by default.
+- Date of birth as three drop-downs (day, month name, year), day first, in both languages. Not the browser's date box, which shows mm/dd/yyyy. The same on the status page.
+- Phone fields with a hint ("09 …") and the same normalising as sign-in, so "+95 9…" and "09…" are both accepted.
+- A draft kept in the parent's own browser (localStorage), restored if the page is reloaded or the connection drops, with a "Start again" button that clears it. The NRC number and uploaded files are never stored there. Reads and writes wrapped so the form still works when storage is blocked.
+- Required fields clearly marked, errors shown next to the field and summarised at the top of the step, large touch targets, and a check at 390px for every step.
+
+### 11.3 Agreement wording as full CRUD
+
+- An "Agreement wording" page per period for the Registrar (and Admin): add, edit, reorder and remove the student statements (Part III) and edit the parent paragraph (Part IV), each in English and Myanmar, with a preview in both languages.
+- `**bold**` stays the only formatting allowed (section 4 rule, R2 test).
+- A new period copies the wording of the previous one, as now.
+- Applications keep their own copy of the wording they agreed to (R1), so editing never changes a submitted application. The page says so.
+- Every change is audited.
+
+### 11.4 A flexible school year
+
+- The period form's school year list shows existing years plus "Create the next school year". That opens a small form for the year's name (for example 2027-2028) and start and end dates, and creates it as a planned year: not active, no terms required. Activating it stays the Admin's job on the Academic Year page, as now.
+- Check first how academic years are stored (status, active flag) and say in the plan how a planned year is kept out of every "current year" lookup.
+- Audited.
+
+### 11.5 Opening and closing at a glance
+
+- On the periods page and the period's page, buttons for the current state:
+  - Planned: "Open now" (opens_at becomes now) and "Edit dates".
+  - Open: "Close now" (records the early close) and "Extend to …" (a new closing date).
+  - Closed: "Reopen until …" (needs a closing date in the future).
+- A clear state label with times in Yangon time: "Opens in 2 hours (3 Dec, 6:00 PM)", "Open, closes in 5 days (12 Dec, 6:00 PM)", "Closed early on …".
+- The Registrar's dashboard shows the open period, its closing time and the number of applications waiting for review.
+- All times are entered and shown in Yangon time (Asia/Yangon), with the zone written beside every time field, since staff may be in other time zones.
+- Each action is audited. The rule "only one open period at a time" still holds.
+
+### 11.6 Small fixes
+
+- /apply/status: the error box heading says "The application was not sent. Please fix the following item:", which belongs to the application form. On the status page it should say "We couldn't find that application." with the existing message below.
+- The Registrar's Documents page has two forms with identical field names. Give each its own names or ids.
+
+### 11.7 Tests and checks
+
+- Tests: language switching and the `my` files covering every key used by the public pages (a test that no key is missing); conditional fields validated only when shown; the day-month-year date; phone normalising; the agreement editor (add, reorder, remove, bold only, an application's own copy unchanged); creating a planned year that no "current year" lookup picks up; each open and close action with its audit entry and the one-open-period rule; the two small fixes.
+- Browser check on a fresh yasis_check seed, at 390px and 1280px: the whole form in Myanmar and in English, a reload in the middle restoring the draft, the review step, each open and close button, creating the next school year, and the agreement editor.
+
+### As built (R4a: the form and language)
+
+Where the build differs from or adds to the text above:
+
+- **Language:** `?lang=my` or `?lang=en` on /apply, the receipt, /apply/status or /reset-code switches the language (the `SetPublicLocale` middleware, on those routes only). It is kept in the session and in a 90-day cookie. Staff pages and the sign-in page stay in English. The words are in `lang/en/apply.php`, `lang/en/reset_code.php` and their `lang/my` copies, plus `lang/my/validation.php` for Laravel's own rule messages (any rule not listed falls back to English). Paper-form labels (numbered 1.x to 3.x, part titles) show the other language underneath, as on paper.
+- **Myanmar drafts:** every Myanmar text that isn't on the paper form, and the checklist items, are drafts listed for the school to proofread. Dates in Myanmar use Myanmar month names with Western digits ("1 မေ 2016", "ညနေ 5:49"); the digits are a question for the school.
+- **Font:** Noto Sans Myanmar (SIL OFL 1.1, the `@fontsource/noto-sans-myanmar` package), built into `public/build`. Only the Myanmar range is declared, so a browser downloads it only for a page with Myanmar text.
+- **Changing the language mid-form** reloads the page. The browser draft brings the typed text back; when files, private details, ticks or signatures would be lost, the page says so first and asks.
+- **Steps:** Student, Parents and guardian, Documents, Agreements, Review, with a progress bar. The step buttons go back freely and forward only through complete steps. Enter in a text box moves on instead of sending.
+- **Conditional fields** are hidden and disabled (not sent) in the browser, and the server ignores them when they don't apply: the last school only for a new student, the date in YAS only for a former student, the denomination only when the religion is Christian, the baptism date only for the Seventh-day Adventist denomination, checklist 2.3 (and its upload) only for KG1 and KG2, 2.4 and 2.5 (and the photo upload) only for a new student. 2.6 is always shown with its condition in the label. "Same as the father's address" is ticked by default.
+- **Religion and denomination** are now choices: Christian, Buddhist, Muslim, Hindu or Other (with a text box), and for a Christian family Seventh-day Adventist or another church (with a text box). The stored value is the English choice or the typed text, as before.
+- **Dates** (date of birth on the form and the status page, and the baptism date) are three drop-downs, day first, the month as a word; a date that doesn't exist (31 February) is refused with its own message.
+- **Phone numbers** are accepted as `09…` or `+95 9…`, with spaces, dashes or brackets, and kept in one form (`09400111222`). A number from another country keeps its `+` (`+66812345678`). Anything else is refused.
+- **The browser draft** (localStorage, key `yasis-apply-draft:<period id>`) is saved as the parent types and restored on reload unless the server has just sent the form back with its own values. It never holds the NRC number, ethnicity, blood type, religion, denomination, baptism date, the agreement ticks, the signatures or files. It expires after 7 days, "Start again" clears it, and the receipt page clears it after a successful submit.
+- **Errors** are listed at the top of the step and beside each field, in the page's language; server errors are shown the same way.
+- **Status page:** its error box now says "We couldn't find that application." The status words are translated; `data-status-value` keeps the English value.

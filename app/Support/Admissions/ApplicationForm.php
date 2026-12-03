@@ -37,6 +37,52 @@ final class ApplicationForm
         '2.8' => ['label' => 'Must be able to use online platforms (Viber, Telegram, Zoom) and attend on-campus teaching', 'applies' => 'All students', 'upload' => null],
     ];
 
+    /** The grade codes whose children bring a birth certificate (item 2.3). */
+    public const KG_CODES = ['KG1', 'KG2'];
+
+    /** Items for new students only (2.4 deposit, 2.5 photos; section 11.2). */
+    public const NEW_ONLY = ['2.4', '2.5'];
+
+    /** The denomination that shows the baptism date (1.10). */
+    public const SDA = 'Seventh-day Adventist';
+
+    /** The religion choices on the form; "Other" lets the family write their own. */
+    public const RELIGIONS = ['Christian', 'Buddhist', 'Muslim', 'Hindu', 'Other'];
+
+    public const DENOMINATIONS = [self::SDA, 'Other'];
+
+    /**
+     * The checklist items shown to this child (section 11.2): 2.3 only for KG1 and KG2, 2.4 and 2.5
+     * only for a new student. Every other item, 2.6 included (its label carries its condition), is
+     * always shown.
+     *
+     * @return list<string>
+     */
+    public static function checklistFor(?string $applicantType, ?string $gradeCode): array
+    {
+        return array_values(array_filter(array_keys(self::CHECKLIST), function (string $code) use ($applicantType, $gradeCode) {
+            if ($code === '2.3') {
+                return in_array($gradeCode, self::KG_CODES, true);
+            }
+            if (in_array($code, self::NEW_ONLY, true)) {
+                return $applicantType !== 'returning';
+            }
+
+            return true;
+        }));
+    }
+
+    /**
+     * A checklist item's wording in the page's language (lang/<locale>/apply.php "checklist"). The
+     * item codes contain a dot, so they are read from the array, not with a dotted key.
+     */
+    public static function itemText(string $code, string $part = 'label'): string
+    {
+        $items = __('apply.checklist');
+
+        return is_array($items) ? ($items[$code][$part] ?? self::CHECKLIST[$code][$part === 'label' ? 'label' : 'applies']) : self::CHECKLIST[$code]['label'];
+    }
+
     /** Item 2.8 must be ticked: it is a condition, not a document. */
     public const REQUIRED_TICKS = ['2.8'];
 
