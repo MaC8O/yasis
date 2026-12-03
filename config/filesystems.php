@@ -50,6 +50,19 @@ return [
             'report' => false,
         ],
 
+        // Online registration documents (report cards, birth certificates, photos, medical
+        // certificates of children). Private like lesson plans: no URL, not served; staff read one
+        // only through Admissions\ApplicationController::document, which checks permission on every
+        // request. Random file names under the application's id. Back this folder up with the database.
+        'applications' => [
+            'driver' => 'local',
+            'root' => storage_path('app/private/applications'),
+            'serve' => false,
+            'visibility' => 'private',
+            'throw' => true,
+            'report' => false,
+        ],
+
         // Sun Accounts ledger files (Account Listings, real names and balances). Private like lesson
         // plans: no URL, not served; only the Treasurer and the Admin can download one, through
         // SunLedgerController::download. pending/ holds an upload between its summary and Import

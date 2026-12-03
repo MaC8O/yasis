@@ -11,6 +11,9 @@ use App\Http\Controllers\Admin\RetentionActionController;
 use App\Http\Controllers\Admin\SystemSettingsController;
 use App\Http\Controllers\Admin\UserImportController;
 use App\Http\Controllers\Admin\UserManagementController;
+use App\Http\Controllers\Admissions\AdmissionPeriodController;
+use App\Http\Controllers\Admissions\ApplicationController;
+use App\Http\Controllers\Admissions\PublicApplicationController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Auth\ForgotPasswordController;
 use App\Http\Controllers\Auth\SetPasswordController;
@@ -84,6 +87,7 @@ use App\Http\Controllers\Treasurer\TreasurerDashboardController;
 use App\Http\Controllers\VpAcademic\SubjectCatalogController;
 use App\Http\Controllers\VpAcademic\VpApprovalController;
 use App\Http\Controllers\VpAcademic\VpDashboardController;
+use App\Http\Middleware\LimitApplicationSize;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', fn () => redirect()->route('login'));
@@ -107,6 +111,32 @@ Route::middleware('guest')->group(function () {
     Route::post('/reset-password', [ForgotPasswordController::class, 'reset'])->name('password.update');
 });
 Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->name('logout');
+
+// --- ONLINE REGISTRATION (public, no account) --- the application form, its receipt and the
+// status page. Rate-limited per IP; the submit also has a request size limit and a honeypot.
+Route::get('/apply', [PublicApplicationController::class, 'create'])->name('apply.create');
+Route::post('/apply', [PublicApplicationController::class, 'store'])->middleware(['throttle:apply-submit', LimitApplicationSize::class])->name('apply.store');
+Route::get('/apply/submitted', [PublicApplicationController::class, 'submitted'])->name('apply.submitted');
+Route::get('/apply/status', [PublicApplicationController::class, 'status'])->name('apply.status');
+Route::post('/apply/status', [PublicApplicationController::class, 'lookup'])->middleware('throttle:apply-status')->name('apply.status.lookup');
+
+// --- ADMISSIONS (staff) --- registration periods: Registrar and Admin. Applications: the
+// Registrar's list, read-only for the Principal and the VP.
+Route::middleware(['auth', 'role:registrar|admin'])->prefix('admissions/periods')->name('admissions.periods.')->group(function () {
+    Route::get('/', [AdmissionPeriodController::class, 'index'])->name('index');
+    Route::get('/create', [AdmissionPeriodController::class, 'create'])->name('create');
+    Route::post('/', [AdmissionPeriodController::class, 'store'])->name('store');
+    Route::get('/{period}/edit', [AdmissionPeriodController::class, 'edit'])->name('edit');
+    Route::put('/{period}', [AdmissionPeriodController::class, 'update'])->name('update');
+    Route::post('/{period}/close', [AdmissionPeriodController::class, 'close'])->name('close');
+    Route::post('/{period}/archive', [AdmissionPeriodController::class, 'archive'])->name('archive');
+});
+Route::middleware(['auth', 'role:registrar|principal|vp_academic'])->prefix('admissions/applications')->name('admissions.applications.')->group(function () {
+    Route::get('/', [ApplicationController::class, 'index'])->name('index');
+    Route::get('/export/{period}', [ApplicationController::class, 'export'])->name('export');
+    Route::get('/{application}', [ApplicationController::class, 'show'])->name('show');
+    Route::get('/{application}/documents/{document}', [ApplicationController::class, 'document'])->name('document');
+});
 
 // Forced set-password (§3.1) — reachable only while authenticated and flagged for reset.
 Route::middleware('auth')->group(function () {
