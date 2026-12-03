@@ -6,12 +6,15 @@ use App\Http\Controllers\Controller;
 use App\Models\AcademicYear;
 use App\Models\AdmissionPeriod;
 use App\Models\GradeLevel;
+use App\Models\AdmissionApplication;
 use App\Services\Admissions\AdmissionPeriodService;
+use App\Services\SchoolYearPlanningService;
 use Illuminate\Http\Request;
 
 /**
  * Registration periods: the Registrar and the Admin create, edit, close early and archive them
- * (R1). Every change is audited by AdmissionPeriodService.
+ * (R1), and since R4b open a planned period now, extend an open one, reopen a closed one and
+ * create the next school year ahead. Times are Yangon time. Every change is audited.
  */
 class AdmissionPeriodController extends Controller
 {
@@ -22,6 +25,7 @@ class AdmissionPeriodController extends Controller
         return view('admissions.periods.index', [
             'role' => $request->user()->getRoleNames()->first(),
             'periods' => AdmissionPeriod::with(['academicYear', 'gradeLevels'])->withCount('applications')->orderByDesc('opens_at')->get(),
+            'plannedYearIds' => AcademicYear::planned()->pluck('id')->all(),
         ]);
     }
 
@@ -58,6 +62,46 @@ class AdmissionPeriodController extends Controller
         return back()->with('status', 'The period is closed. The form now says registration is closed.');
     }
 
+    public function openNow(Request $request, AdmissionPeriod $period)
+    {
+        $this->periods->openNow($period, $request->user());
+
+        return back()->with('status', 'The period is open now. The public form takes applications.');
+    }
+
+    public function extend(Request $request, AdmissionPeriod $period)
+    {
+        $data = $request->validate(['closes_at' => ['required', 'date']], [], ['closes_at' => 'new closing date and time']);
+        $this->periods->extend($period, $data['closes_at'], $request->user());
+
+        return back()->with('status', 'The period now closes on '.$period->fresh()->closes_at->format('j M Y, g:i A').' (Yangon time).');
+    }
+
+    public function reopen(Request $request, AdmissionPeriod $period)
+    {
+        $data = $request->validate(['closes_at' => ['required', 'date']], [], ['closes_at' => 'new closing date and time']);
+        $this->periods->reopen($period, $data['closes_at'], $request->user());
+
+        return back()->with('status', 'The period is open again until '.$period->fresh()->closes_at->format('j M Y, g:i A').' (Yangon time).');
+    }
+
+    /** "Create the next school year" on the period form: a planned year, then back to the form with it chosen. */
+    public function storeSchoolYear(Request $request, SchoolYearPlanningService $years)
+    {
+        $data = $request->validate([
+            'year_label' => ['required', 'string', 'max:20'],
+            'starts_on' => ['required', 'date'],
+            'ends_on' => ['required', 'date'],
+            'back_to' => ['nullable', 'integer'],
+        ], [], ['year_label' => 'school year', 'starts_on' => 'start date', 'ends_on' => 'end date']);
+        $year = $years->createPlanned($data['year_label'], $data['starts_on'], $data['ends_on'], $request->user());
+
+        $back = ! empty($data['back_to']) && AdmissionPeriod::whereKey($data['back_to'])->exists()
+            ? route('admissions.periods.edit', $data['back_to']) : route('admissions.periods.create');
+
+        return redirect($back.'?year='.$year->id)->with('status', "{$year->year_label} is created as a planned school year. The Admin adds its terms and activates it on Academic Year.");
+    }
+
     public function archive(Request $request, AdmissionPeriod $period)
     {
         $this->periods->archive($period, $request->user());
@@ -71,6 +115,10 @@ class AdmissionPeriodController extends Controller
             'role' => $request->user()->getRoleNames()->first(),
             'period' => $period,
             'years' => AcademicYear::orderByDesc('year_label')->get(),
+            'plannedYearIds' => AcademicYear::planned()->pluck('id')->all(),
+            'suggestedYear' => app(SchoolYearPlanningService::class)->suggestedLabel(),
+            'chosenYear' => $request->integer('year') ?: null,
+            'waiting' => $period->exists ? $period->applications()->whereIn('status', [AdmissionApplication::SUBMITTED, AdmissionApplication::UNDER_REVIEW])->count() : 0,
             'gradeLevels' => GradeLevel::active()->ordered()->get(),
             'selected' => old('grade_level_ids', $period->exists ? $period->gradeLevels->pluck('id')->all() : GradeLevel::active()->pluck('id')->all()),
         ]);

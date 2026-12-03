@@ -23,7 +23,7 @@ class PrincipalDashboardController extends Controller
         $activeYear = AcademicYear::where('is_active', true)->first();
 
         $enrollmentByDepartment = Department::whereIn('level', ['Secondary', 'Primary', 'Early Years'])
-            ->withCount(['students' => fn ($q) => $q->where('enrollment_status', 'Enrolled')])
+            ->withCount(['students' => fn ($q) => $q->currentlyEnrolled()])
             ->orderByDesc('students_count')->get();
         $totalEnrollment = $enrollmentByDepartment->sum('students_count');
 

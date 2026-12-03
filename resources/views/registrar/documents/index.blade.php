@@ -4,11 +4,11 @@
             @csrf
             <div>
                 <label for="doc-student" class="block text-sm font-semibold mb-1">Student ID</label>
-                <input id="doc-student" type="text" name="student_id_number" required placeholder="YAS-2026-0001" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                <input id="doc-student" type="text" name="document_student_id" value="{{ old('document_student_id') }}" required placeholder="YAS-2026-0001" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
             </div>
             <div>
                 <label for="doc-type" class="block text-sm font-semibold mb-1">Document type</label>
-                <select id="doc-type" name="type" required class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                <select id="doc-type" name="document_type" required class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                     @foreach ($types as $type)
                         <option value="{{ $type }}">{{ $type }}</option>
                     @endforeach

@@ -16,7 +16,12 @@ class PrepareStatementOfMarksRequest extends FormRequest
     {
         return [
             'student_id_number' => ['required', 'string', 'exists:students,student_id_number'],
-            'academic_year_id' => ['required', 'integer', 'exists:academic_years,id'],
+            'academic_year_id' => ['required', 'integer', 'exists:academic_years,id', function ($attribute, $value, $fail) {
+                // A planned year (R4b) has no results yet.
+                if (\App\Models\AcademicYear::planned()->whereKey($value)->exists()) {
+                    $fail('That school year is planned and has no results yet.');
+                }
+            }],
             'examination_date' => ['required', 'string', 'max:60'],
             'issue_date' => ['required', 'date'],
         ];

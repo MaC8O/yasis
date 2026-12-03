@@ -6,6 +6,25 @@
         <x-stat-tile label="Documents queue" :href="route('registrar.documents.index')" color="pink">{{ number_format($documentsQueue) }}</x-stat-tile>
     </div>
 
+    {{-- R4b: online registration at a glance. --}}
+    <x-card title="Online registration" data-registration-card>
+        <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+            <div class="flex-1 min-w-0">
+                @if ($registrationPeriod)
+                    <p class="font-semibold">{{ $registrationPeriod->academicYear->year_label }}</p>
+                    <p class="text-sm {{ $registrationPeriod->isOpen() ? 'text-success' : 'text-neutral-700' }}" data-registration-state>{{ \App\Services\Admissions\AdmissionPeriodService::stateLabel($registrationPeriod) }} <span class="text-neutral-500">· Yangon time</span></p>
+                @else
+                    <p class="text-sm text-neutral-700" data-registration-state>No period open or planned. The public form says registration is closed.</p>
+                @endif
+                <p class="text-sm text-neutral-600 mt-1"><span class="font-semibold" data-applications-waiting>{{ $applicationsWaiting }}</span> {{ Str::plural('application', $applicationsWaiting) }} waiting for review</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+                <a href="{{ route('admissions.applications.index') }}" class="bg-brand text-white rounded-lg px-4 py-2 text-sm font-semibold min-h-[44px] inline-flex items-center">Applications</a>
+                <a href="{{ route('admissions.periods.index') }}" class="rounded-lg border border-neutral-300 bg-white px-4 py-2 text-sm font-semibold min-h-[44px] inline-flex items-center">Registration periods</a>
+            </div>
+        </div>
+    </x-card>
+
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <x-card title="Registrar work queue" subtitle="Daily record and enrollment tasks.">
             <table class="w-full text-sm">

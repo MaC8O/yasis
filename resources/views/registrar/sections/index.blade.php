@@ -35,7 +35,7 @@
                     <label for="f-year" class="block text-sm font-semibold mb-1">Academic year</label>
                     <select id="f-year" name="academic_year" onchange="this.form.submit()" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                         @foreach ($academicYears as $year)
-                            <option value="{{ $year->id }}" @selected($year->id == $yearId)>{{ $year->year_label }}{{ $year->is_active ? ' (active)' : '' }}</option>
+                            <option value="{{ $year->id }}" @selected($year->id == $yearId)>{{ $year->is_active ? $year->year_label.' (active)' : $year->listLabel() }}</option>
                         @endforeach
                     </select>
                 </div>
@@ -270,7 +270,7 @@
                         <label for="d-year" class="block text-sm font-semibold mb-1">Academic year</label>
                         <select id="d-year" name="academic_year_id" x-model="form.academic_year_id" :disabled="mode !== 'create'" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                             @foreach ($academicYears as $year)
-                                <option value="{{ $year->id }}">{{ $year->year_label }}{{ $year->is_active ? ' (active)' : '' }}</option>
+                                <option value="{{ $year->id }}">{{ $year->is_active ? $year->year_label.' (active)' : $year->listLabel() }}</option>
                             @endforeach
                         </select>
                     </div>

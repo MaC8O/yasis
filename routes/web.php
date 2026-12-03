@@ -140,6 +140,11 @@ Route::middleware(['auth', 'role:registrar|admin'])->prefix('admissions/periods'
     Route::put('/{period}', [AdmissionPeriodController::class, 'update'])->name('update');
     Route::post('/{period}/close', [AdmissionPeriodController::class, 'close'])->name('close');
     Route::post('/{period}/archive', [AdmissionPeriodController::class, 'archive'])->name('archive');
+    // R4b: open, extend and reopen at a glance, and the next school year created ahead.
+    Route::post('/{period}/open-now', [AdmissionPeriodController::class, 'openNow'])->name('open-now');
+    Route::post('/{period}/extend', [AdmissionPeriodController::class, 'extend'])->name('extend');
+    Route::post('/{period}/reopen', [AdmissionPeriodController::class, 'reopen'])->name('reopen');
+    Route::post('/school-years', [AdmissionPeriodController::class, 'storeSchoolYear'])->name('school-years.store');
 });
 // The Treasurer reads applications to sign their Part V box (no sensitive fields, no 2.6 documents).
 // Each box's signer is checked in AdmissionReviewService; the decision is the Principal's.
