@@ -52,7 +52,7 @@
                 </div>
                 <div>
                     <label class="block text-sm font-semibold mb-1">Email</label>
-                    <input type="email" name="email" value="{{ old('email', $editUser->email) }}" required
+                    <input type="email" name="email" value="{{ old('email', $editUser->email) }}" @required(! $editUser->login_phone)
                         class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                 </div>
             </div>

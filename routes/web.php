@@ -17,6 +17,7 @@ use App\Http\Controllers\Admissions\ApplicationReviewController;
 use App\Http\Controllers\Admissions\PublicApplicationController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Auth\ForgotPasswordController;
+use App\Http\Controllers\Auth\ResetCodeController;
 use App\Http\Controllers\Auth\SetPasswordController;
 use App\Http\Controllers\Behavior\BehaviorAdminController;
 use App\Http\Controllers\Behavior\BehaviorReportController;
@@ -110,6 +111,9 @@ Route::middleware('guest')->group(function () {
     Route::post('/forgot-password', [ForgotPasswordController::class, 'send'])->name('password.email');
     Route::get('/reset-password/{token}', [ForgotPasswordController::class, 'showReset'])->name('password.reset');
     Route::post('/reset-password', [ForgotPasswordController::class, 'reset'])->name('password.update');
+    // R3: one-time codes from the school office (limits per identifier and IP in ResetCodeService).
+    Route::get('/reset-code', [ResetCodeController::class, 'show'])->name('password.code');
+    Route::post('/reset-code', [ResetCodeController::class, 'redeem'])->middleware('throttle:30,1')->name('password.code.redeem');
 });
 Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->name('logout');
 
@@ -266,6 +270,9 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::post('/users/{user}/activate', [UserManagementController::class, 'activate'])->name('users.activate');
     Route::post('/users/{user}/reset-password', [UserManagementController::class, 'resetPassword'])->name('users.reset-password');
     Route::post('/users/{user}/set-password', [UserManagementController::class, 'setPassword'])->name('users.set-password');
+    Route::post('/users/{user}/reset-code', [ResetCodeController::class, 'issue'])->name('users.reset-code');
+    Route::get('/mail-test', [\App\Http\Controllers\Admin\MailTestController::class, 'show'])->name('mail-test');
+    Route::post('/mail-test', [\App\Http\Controllers\Admin\MailTestController::class, 'send'])->name('mail-test.send');
     Route::post('/users/{user}/unlock', [UserManagementController::class, 'unlock'])->name('users.unlock');
     Route::post('/users/{user}/photo', [UserManagementController::class, 'uploadPhoto'])->name('users.photo.upload');
     Route::delete('/users/{user}/photo', [UserManagementController::class, 'deletePhoto'])->name('users.photo.delete');
@@ -357,6 +364,7 @@ Route::middleware(['auth', 'role:registrar'])->prefix('registrar')->name('regist
     Route::post('/accounts/{user}/reactivate', [RegistrarAccountStatusController::class, 'reactivate'])->name('accounts.reactivate');
     Route::post('/accounts/{user}/activate', [RegistrarAccountStatusController::class, 'activate'])->name('accounts.activate');
     Route::post('/accounts/{user}/resend-invite', [RegistrarAccountStatusController::class, 'resendInvite'])->name('accounts.resend-invite');
+    Route::post('/accounts/{user}/reset-code', [ResetCodeController::class, 'issue'])->name('accounts.reset-code');
 
     Route::get('/guardians', [GuardianController::class, 'index'])->name('guardians.index');
     Route::post('/guardians', [GuardianController::class, 'store'])->name('guardians.store');
@@ -366,6 +374,8 @@ Route::middleware(['auth', 'role:registrar'])->prefix('registrar')->name('regist
     Route::delete('/guardians/{guardian}/links/{student}', [GuardianController::class, 'unlink'])->name('guardians.unlink');
     Route::post('/guardians/{guardian}/links/{student}/primary', [GuardianController::class, 'setPrimary'])->name('guardians.set-primary');
     Route::post('/guardians/{guardian}/resend-invite', [GuardianController::class, 'resendInvite'])->name('guardians.resend-invite');
+    Route::post('/guardians/{guardian}/login', [GuardianController::class, 'enableLogin'])->name('guardians.login.enable');
+    Route::put('/guardians/{guardian}/login-phone', [GuardianController::class, 'updatePhoneLogin'])->name('guardians.login.phone');
 
     Route::get('/tracks', [TrackController::class, 'index'])->name('tracks.index');
     Route::get('/tracks/{section}', [TrackController::class, 'show'])->name('tracks.show');

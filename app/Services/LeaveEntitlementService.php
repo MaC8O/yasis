@@ -36,10 +36,10 @@ class LeaveEntitlementService
         return max(0, (int) SystemSetting::get(self::LOW_BALANCE_SETTING, '2'));
     }
 
-    /** Mail goes out only when a real mailer is set (not the log or array mailers used on staging and in tests). */
+    /** Mail goes out only when real mail is set up ({@see \App\Support\MailSetup::configured()}). */
     public static function mailConfigured(): bool
     {
-        return ! in_array(config('mail.default'), ['log', 'array'], true);
+        return \App\Support\MailSetup::configured();
     }
 
     /** The balance row for a staff member, type and leave year, created from the type's default the first time. */

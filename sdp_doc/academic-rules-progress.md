@@ -27,7 +27,8 @@ Source of truth: [YASIS_Academic_and_Fee_Rules.md](YASIS_Academic_and_Fee_Rules.
 | A. School answers, round 2 (settings and data): flags cleared (L1, L10, L11, L13, L14, L19), Registrar review required (L9), no Grade 10 Computer (L4), PE checked on the 5-9 statement (L8), the school's instalments (L12), Personal 5 / Sick 5 (L18), name changes warn and the grade tag is ignored (L15), no default control account, the Statement of Account layout (L16) | Merged | `school-answers-2`, PR #63 |
 | B. School answers, round 2 (results): SUPW Incomplete holds promotion (L3), students who fail read "Fail" and aren't ranked (L7), Grade 10 term results are the average only, DHSC eligibility (L6 default) and MYUM's DHSC result entered by the Registrar (L5) | Merged | `results-answers-2`, PR #64 |
 | R1. Online registration: registration periods, the public application form (`/apply`) with optional documents, the status page and the Registrar's applications list ([YASIS_Online_Registration.md](YASIS_Online_Registration.md)) | Merged | `online-registration-r1`, PR #65 |
-| R2. Online registration: office review (Start review, the six Part V boxes, the Principal's decision) and turning a granted application into a student (new or re-enrolled record, guardians linked or added, guardians without a login), the new student and guardian fields | PR open, awaiting review | `online-registration-r2`, PR #66 |
+| R2. Online registration: office review (Start review, the six Part V boxes, the Principal's decision) and turning a granted application into a student (new or re-enrolled record, guardians linked or added, guardians without a login), the new student and guardian fields | Merged | `online-registration-r2`, PR #66 |
+| R3. Online registration: sign-in by e-mail or phone (guardians), one-time reset codes, giving a guardian without a login one, no invite or reset link until mail is really set up, erasing a guardian without a login, mail settings from `.env` and the Admin's mail test | PR open, awaiting review | `online-registration-r3`, PR #67 |
 
 ## Phase 1: grade levels (merged)
 
@@ -1306,7 +1307,7 @@ Specified in [YASIS_Online_Registration.md](YASIS_Online_Registration.md) (commi
 
 **Browser check (2026-12-03):** headless Playwright on a fresh `yasis_check` seed: the public form at 1280px and 390px, a submission with a PDF, a 25 MB photo and a PNG, a refused file with the re-attach message, the status page at both widths, the Registrar's list, application page, download, CSV and periods (1280 and 390), the VP and the Principal: 38 of 38 passed, and nothing from the submissions in `laravel.log`. Screenshots in `D:\SDP\isms-local\checks\R1\`.
 
-## Online registration R2: office review and conversion (done, in review)
+## Online registration R2: office review and conversion (merged)
 
 Section 4 of [YASIS_Online_Registration.md](YASIS_Online_Registration.md). Built to the approved plan and both migrations.
 
@@ -1331,7 +1332,7 @@ Section 4 of [YASIS_Online_Registration.md](YASIS_Online_Registration.md). Built
 - **CSV import:** new optional columns `name_my`, `nationality`, `ethnicity`, `last_school`, `blood_type`, `denomination`, `baptism_date`, `nrc_number`, `guardian_occupation`, `guardian_viber`, `guardian_address` (template updated). A guardian with a name but no e-mail is added without a login.
 - **Seed:** applications Under review (two boxes signed), Withheld (with a reason), Granted with the mother's phone matching the demo guardian, and Granted returning student matching an invented Transferred record (YAS-2019-0042).
 
-**Known gap for R3:** the retention tool finds a guardian by login e-mail, so a guardian without a login can't be erased there yet. R3 (sign-in by phone) should let it find them by phone or from the guardian's page.
+**Known gap for R3 (closed in R3):** the retention tool found a guardian only by login e-mail; it now also finds them by phone or record number.
 
 **Tests:** `AdmissionReviewTest` (11): Start review only by the button (a view changes nothing), each box by its office once and the on-behalf name, the Principal's decision rules and the reasons, Withheld back to review and Granted final, the Treasurer's read-only view, conversion with new guardians (login, no e-mail, e-mail already used, other guardian, primary, NRC encrypted, read-only after), linking an existing guardian by phone with a shared number, re-enrolling a returning student, bold-only agreement wording, the student edit page and the import, and the migration's refused rollback.
 
@@ -1339,7 +1340,34 @@ Section 4 of [YASIS_Online_Registration.md](YASIS_Online_Registration.md). Built
 
 **Before deploying:** run both migrations; nothing else new on disk.
 
-**Open point for the owner (in the PR):** guardian setup invites from a conversion are written to `laravel.log` where the mailer is `log` (as every guardian invite today): the parent's e-mail and a reset link, no application content. Option: skip the invite while `mailConfigured()` is false.
+**Open point for the owner (answered 3 December):** guardian setup invites were written to `laravel.log` under the `log` mailer. Answer: skip the invite when mail isn't really set up, since a reset link in the log is a working key to that account. Done in R3, for every invite and reset link.
+
+## Online registration R3: signing in without e-mail, and real mail (done, in review)
+
+Section 5 of [YASIS_Online_Registration.md](YASIS_Online_Registration.md), with an "As built" list where the build differs. Owner's answers on the plan (3 December): a number already used as a login is refused with a link to the current holder; students sign in by e-mail only for now, with reset codes allowed; "I have a reset code" accepts an e-mail as well as a phone number.
+
+**Migrations (2):**
+- `2027_02_20_090000_add_login_phone_to_users`: `users.email` nullable (still unique), `users.login_phone` (unique, normalised). Rolling back is refused while any account has no e-mail.
+- `2027_02_20_090100_create_password_reset_codes`: user, hashed code, issued by, expires, wrong tries, used, cancelled.
+
+**What's in it:**
+- **Sign-in:** one field, "Email or phone number". `@` means e-mail (case ignored); otherwise a normalised phone matched on `login_phone`, only for guardian and student accounts. Staff by e-mail only. Failed sign-ins limited per identifier (the lockout threshold and minutes) as well as per IP and per account.
+- **Reset codes** (`ResetCodeService`): the Registrar ("Issue reset code" in a guardian's or student's account actions) or the Admin ("Reset code" on the user panel), for guardian and student accounts only; staff refused (403). 8 characters, 24 hours, hashed, shown once with no-store, a new one cancels the old; inactive and erased accounts refused. "I have a reset code" (`/reset-code`, linked from sign-in and "Forgot password") takes an e-mail or phone, the code and a new password; limited per identifier (5) and per IP (20) in 15 minutes; the same answer for any wrong detail; cancelled at the 5th wrong try; a Pending account becomes Active. All audited without the code.
+- **Guardians page, "Sign-in"** (`GuardianLoginService`): give a guardian without a login one (phone and/or e-mail; Pending; the code is shown at once), add, change or remove a phone login (not when it's the only way in). A number already used is refused naming the holder, with a link to their page. The page shows the record number `G-123`. A guardian with a phone login can be saved without an e-mail (also on the Admin's edit page).
+- **No links without real mail** (`MailSetup::configured()`, which `mailConfigured()` now uses): SMTP with host, port, user name, password and a real from address. Otherwise no invite or reset link is created, so none reaches `laravel.log`: Register Student, Add guardian, a student's login, conversion, the user import, Resend invite (hidden), Reactivate, the Admin's reset and "Forgot password" (the same answer for any address) say "Email isn't set up yet" and point to Activate or a reset code. E-mail notices skip accounts without an e-mail and keep the in-app copy.
+- **Mail settings:** `.env` only (`.env.example` lists the keys empty; `MAIL_ENCRYPTION=ssl` means SMTPS). The Admin's **Mail Test** page (nav) shows the settings without the user name or password and sends one test e-mail to a typed address, only when mail is set up; 5 a minute; audited with the address masked.
+- **Retention:** the guardian erase finds a guardian by login e-mail, phone (login or guardian phone, any form) or `G-123`; several matches are listed instead of erased. Erasing clears the phone login and the account's phone and cancels open codes.
+- **Seed:** Daw Hla Myint signs in with `0900111222` too; U Demo Win (invented, Saw Htoo Aung's father) has no login, for "Give a login".
+
+**Follow-up (likely):** student sign-in by student ID, waiting for the school's student list template: the ID format decides whether it could be confused with a phone number.
+
+**Tests:** `LoginAndResetCodeTest` (29): phone normalising, sign-in by phone in either form, staff refused by phone, the per-identifier limit and a lockout shared by phone and e-mail, issuing and using a code (hash only, 24 hours, audit without the code, once only), a code by e-mail activating a Pending account, five wrong codes, a wrong number answered like a wrong code, a new code cancelling the old, expiry, staff refused, a student's code, an inactive account refused, giving a login by phone, the shared-number refusal with the holder's link, changing and removing a phone login, editing without e-mail, nothing link-like in the log without mail, "Forgot password" without mail and with it, what counts as mail set up, notices skipping a missing e-mail, erasure by `G-` number, by phone and with two matches, the refused rollback, and the mail test page both ways. Older tests that expect invites now set a complete (invented) SMTP configuration with `useRealMail()`.
+
+**Full suite:** 709 tests; one run at the end (706 passed; 3 older tests needed `useRealMail()`, then passed).
+
+**Browser check (2026-12-03):** headless Playwright on a fresh `yasis_check` seed (mailer `log`), at 1280px and 390px: sign-in by e-mail and by phone (+95 and 0 forms), staff refused by phone, a lockout on a number, a code issued on Daw Hla Myint's page and used with her phone, the Admin's code for a student used with the e-mail, staff refused a code (no button, 403 for both Registrar and Admin), five wrong codes at both widths (cancelled, the right code then refused), U Demo Win given a phone login and signing in after his code, the shared-number refusal linking to the holder, "Forgot password" and the mail test without mail, no reset token created and nothing written to the log: 56 of 56 passed. Screenshots in `D:\SDP\isms-local\checks\R3\`.
+
+**Before deploying:** run both migrations. To turn mail on, set the `MAIL_` keys in the server's `.env`, then use Admin → Mail Test.
 
 ## Defaults applied so far
 
@@ -1398,8 +1426,8 @@ Section 4 of [YASIS_Online_Registration.md](YASIS_Online_Registration.md). Built
 | Chaplain & Disciplinary, Transportation sign-offs | The Registrar ticks them on their behalf and types the signer's name. | M7 | `AdmissionApplicationSignoff::BOXES` (R2) |
 | Documents | Uploads optional (JPG, PNG, PDF, 5 MB each, 10 in all); originals on registration day. | M8 | `ApplicationForm::CHECKLIST`, `applications` disk |
 | Places per grade | No limit and no waiting list; the list shows the count per grade. | M9 | Admissions list |
-| Contact without e-mail | E-mail optional; the name and phone of at least one parent or guardian required (confirmed 3 December). Sign-in by phone comes in R3. | M10 | the public form; R3 |
-| Mail | Staging: a Hostinger mailbox (R3). Production waits for the school. Until then no confirmation is sent. | M11 | `mailConfigured()`; R3 |
+| Contact without e-mail | E-mail optional; the name and phone of at least one parent or guardian required (confirmed 3 December). Guardians sign in by phone since R3. | M10 | the public form; R3 |
+| Mail | Staging: a Hostinger mailbox, settings in `.env` only. Production waits for the school. Until then no confirmation, invite or reset link is sent; reset codes instead. | M11 | `MailSetup::configured()`; R3 |
 | Religion, ethnicity, NRC on the form | Optional. Seen only by the Registrar and the Principal; the NRC is encrypted. | M12 | `ApplicationForm::SENSITIVE_FIELDS` |
 
 ## Open questions waiting on the school

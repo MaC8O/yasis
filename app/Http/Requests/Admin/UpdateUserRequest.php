@@ -18,7 +18,8 @@ class UpdateUserRequest extends FormRequest
     {
         return [
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'email', Rule::unique('users', 'email')->ignore($this->route('user'))],
+            // R3: an account with a phone login may have no e-mail.
+            'email' => [$this->route('user')?->login_phone ? 'nullable' : 'required', 'email', Rule::unique('users', 'email')->ignore($this->route('user'))],
             'role' => ['required', 'string', Rule::in(app(UserAccountService::class)->manageableRoles($this->user()))],
             'date_of_birth' => ['nullable', 'date', 'before:today'],
             'gender' => ['nullable', 'in:Male,Female'],

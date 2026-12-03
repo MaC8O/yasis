@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\AuditService;
+use App\Support\LoginLookup;
 use App\Support\SecurityPolicy;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -26,16 +27,19 @@ class AuthController extends Controller
 
     public function login(Request $request, AuditService $audit)
     {
+        // One field, "Email or phone number" (online registration R3). It keeps the name "email".
         $credentials = $request->validate([
-            'email' => ['required', 'email'],
+            'email' => ['required', 'string', 'max:255'],
             'password' => ['required'],
-        ]);
+        ], ['email.required' => 'Enter your e-mail address or phone number.']);
+        $identifier = trim($credentials['email']);
 
         // Per-IP defence-in-depth against password-spraying: reject before touching the
         // database once this network has produced too many failures in the window.
         $this->ensureIpNotThrottled($request);
 
-        $user = User::where('email', $credentials['email'])->first();
+        // An e-mail first, otherwise a phone login (guardian and student accounts only).
+        $user = LoginLookup::find($identifier);
 
         if ($user && $user->isLocked()) {
             throw ValidationException::withMessages([
@@ -44,10 +48,15 @@ class AuthController extends Controller
             ]);
         }
 
-        if (! Auth::attempt($credentials, $request->boolean('remember'))) {
+        // Per identifier too, whether or not an account has it, so guessing at one phone
+        // number or address is stopped the same way (after the account's own lockout message).
+        $this->ensureIdentifierNotThrottled($identifier);
+
+        if (! $user || ! Auth::attempt(['id' => $user->id, 'password' => $credentials['password']], $request->boolean('remember'))) {
             // Count the failure against this IP (60s window). Only failures are counted,
             // so legitimate sign-ins from a shared campus IP are never throttled.
             RateLimiter::hit($this->ipThrottleKey($request), 60);
+            RateLimiter::hit(LoginLookup::throttleKey('login-id', $identifier), SecurityPolicy::lockoutMinutes() * 60);
             $this->registerFailedAttempt($user, $audit);
 
             throw ValidationException::withMessages(['email' => self::GENERIC_ERROR]);
@@ -62,6 +71,8 @@ class AuthController extends Controller
                 'email' => 'This account is not active. Please contact the Admin office.',
             ]);
         }
+
+        RateLimiter::clear(LoginLookup::throttleKey('login-id', $identifier));
 
         $user->forceFill([
             'failed_login_attempts' => 0,
@@ -102,6 +113,20 @@ class AuthController extends Controller
 
         throw ValidationException::withMessages([
             'email' => "Too many failed sign-in attempts from this network. Try again in {$wait}.",
+        ]);
+    }
+
+    /** The same limit as the account lockout, kept per e-mail or phone number typed. */
+    protected function ensureIdentifierNotThrottled(string $identifier): void
+    {
+        $key = LoginLookup::throttleKey('login-id', $identifier);
+        if (! RateLimiter::tooManyAttempts($key, SecurityPolicy::lockoutThreshold())) {
+            return;
+        }
+
+        throw ValidationException::withMessages([
+            'email' => 'Too many failed sign-in attempts for this e-mail or phone number. Try again in '
+                .max(1, (int) ceil(RateLimiter::availableIn($key) / 60)).' minute(s), or contact the Admin office.',
         ]);
     }
 

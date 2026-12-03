@@ -42,14 +42,6 @@ class Guardian extends Model
     /** Digits only, with +95 / 95 read as a leading 0: for matching phone numbers. */
     public static function normalizePhone(?string $phone): ?string
     {
-        $digits = preg_replace('/\D+/', '', (string) $phone);
-        if ($digits === '') {
-            return null;
-        }
-        if (str_starts_with($digits, '95') && strlen($digits) >= 9) {
-            $digits = '0'.substr($digits, 2);
-        }
-
-        return $digits;
+        return \App\Support\PhoneNumber::normalize($phone);
     }
 }

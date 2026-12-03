@@ -23,6 +23,7 @@ class User extends Authenticatable
     protected $fillable = [
         'name',
         'email',
+        'login_phone',
         'password',
         'status',
         'must_reset_password',
@@ -103,6 +104,28 @@ class User extends Authenticatable
     public function isLocked(): bool
     {
         return $this->locked_until !== null && $this->locked_until->isFuture();
+    }
+
+    /** Roles whose accounts may sign in by phone and receive reset codes (never staff). */
+    public const FAMILY_ROLES = ['guardian', 'student'];
+
+    /** A guardian or student account only: no staff role at all. */
+    public function isFamilyAccount(): bool
+    {
+        $roles = $this->getRoleNames();
+
+        return $roles->isNotEmpty() && $roles->diff(self::FAMILY_ROLES)->isEmpty();
+    }
+
+    /** How this account signs in, for the pages: e-mail, phone, both or none. */
+    public function loginLabel(): string
+    {
+        return collect([$this->email, $this->login_phone ? 'phone '.$this->login_phone : null])->filter()->implode(' · ') ?: 'No sign-in yet';
+    }
+
+    public function resetCodes()
+    {
+        return $this->hasMany(PasswordResetCode::class);
     }
 
     public function staffProfile()

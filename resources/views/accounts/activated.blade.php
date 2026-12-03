@@ -11,7 +11,7 @@
             </span>
             <div class="min-w-0">
                 <h2 class="text-lg font-bold text-ink">{{ $account->name }}'s account is active</h2>
-                <p class="text-sm text-neutral-500 break-all">{{ $account->email }}</p>
+                <p class="text-sm text-neutral-500 break-all">{{ $account->loginLabel() }}</p>
             </div>
         </div>
 

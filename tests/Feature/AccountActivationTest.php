@@ -40,6 +40,7 @@ class AccountActivationTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->useRealMail();
         $this->seedRoles();
         $this->admin = $this->makeStaff('admin', 'Admin', 'admin@test.local')->user;
         $this->registrar = $this->makeStaff('registrar', 'Registrar', 'registrar@test.local')->user;

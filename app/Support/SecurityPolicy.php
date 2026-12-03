@@ -59,6 +59,12 @@ class SecurityPolicy
         return SystemSetting::get('force_reset_new_accounts', '1') === '1';
     }
 
+    /** The rule in words, for the pages where a password is chosen. */
+    public static function passwordHint(): string
+    {
+        return 'At least '.self::passwordMinLength().' characters'.(self::passwordRequiresMixed() ? ', with upper and lower case letters and a number.' : '.');
+    }
+
     /** The validation rule for any new password, built from the configured policy. */
     public static function passwordRule(): Password
     {

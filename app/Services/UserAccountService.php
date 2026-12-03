@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Exceptions\AccountChangeRefused;
 use App\Models\User;
+use App\Support\MailSetup;
 use App\Support\SecurityPolicy;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
@@ -98,7 +99,7 @@ class UserAccountService
 
             $user->fill([
                 'name' => $data['name'],
-                'email' => $data['email'],
+                'email' => ($data['email'] ?? null) ?: null,
                 'date_of_birth' => $data['date_of_birth'] ?? null,
                 'gender' => $data['gender'] ?? null,
                 'phone' => $data['phone'] ?? null,
@@ -188,8 +189,7 @@ class UserAccountService
 
             $details = ['status' => ['from' => 'Inactive', 'to' => $to]];
             if ($to === 'Pending') {
-                $details['setup_link_sent'] = true;
-                $this->sendSetupLinkAfterCommit($user);
+                $details['setup_link_sent'] = $this->sendSetupLinkAfterCommit($user);
             }
 
             $this->audit->log($actor, 'Reactivated user', 'User', $user->id, $details);
@@ -254,6 +254,11 @@ class UserAccountService
             if ($user->status !== 'Pending') {
                 throw new AccountChangeRefused("{$user->name}'s account is {$user->status}, not waiting for setup, so there is no setup link to resend.");
             }
+            if (! $this->canEmailLink($user)) {
+                throw new AccountChangeRefused($user->email
+                    ? "Email isn't set up yet, so no setup link can be sent. Issue a reset code instead, or use “Activate”."
+                    : "{$user->name} has no e-mail address. Issue a reset code instead.");
+            }
 
             $this->sendSetupLinkAfterCommit($user);
             $this->audit->log($actor, 'Resent account-setup link', 'User', $user->id, ['status' => 'Pending']);
@@ -295,11 +300,25 @@ class UserAccountService
         }
     }
 
-    /** Only once the change has committed, so a rolled-back change never leaves a live link. */
-    private function sendSetupLinkAfterCommit(User $user): void
+    /** A link can go out: the account has an e-mail and real mail is set up (R3). */
+    public function canEmailLink(User $user): bool
     {
+        return filled($user->email) && MailSetup::configured();
+    }
+
+    /**
+     * Only once the change has committed, so a rolled-back change never leaves a live link; and
+     * only with real mail, so no link reaches laravel.log. Returns whether a link was sent.
+     */
+    private function sendSetupLinkAfterCommit(User $user): bool
+    {
+        if (! $this->canEmailLink($user)) {
+            return false;
+        }
         $email = $user->email;
         DB::afterCommit(fn () => Password::sendResetLink(['email' => $email]));
+
+        return true;
     }
 
     /**

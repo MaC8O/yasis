@@ -8,7 +8,17 @@
     </div>
 
     <h1 class="text-2xl font-bold text-neutral-900">Reset your password</h1>
-    <p class="text-sm text-neutral-500 mt-1 mb-6">Enter your email and we'll send you a reset link. If you can't access your email, ask the Admin office to re-send your login.</p>
+    @if (\App\Support\MailSetup::configured())
+        <p class="text-sm text-neutral-500 mt-1 mb-6">Enter your email and we'll send you a reset link. No e-mail, or can't reach it? Ask the school office for a reset code.</p>
+    @else
+        <div class="mt-3 mb-6 text-sm text-warning bg-warning-soft border border-warning-line rounded-lg px-3 py-2" data-mail-not-set-up>
+            Email isn't set up yet, so no reset link can be sent. Ask the school office for a reset code, then use <a href="{{ route('password.code') }}" class="font-semibold underline">I have a reset code</a>.
+        </div>
+    @endif
+
+    @if (session('warning'))
+        <div class="mb-4 text-sm text-warning bg-warning-soft border border-warning-line rounded-lg px-3 py-2" data-forgot-warning>{{ session('warning') }}</div>
+    @endif
 
     @if (session('status'))
         <div class="mb-4 text-sm text-success bg-success-soft border border-success-line rounded-lg px-3 py-2">
@@ -35,7 +45,8 @@
         </button>
     </form>
 
-    <p class="text-center mt-4">
+    <p class="text-center mt-4 space-x-4">
+        <a href="{{ route('password.code') }}" class="text-sm text-neutral-500 hover:text-neutral-800 underline">I have a reset code</a>
         <a href="{{ route('login') }}" class="text-sm text-neutral-500 hover:text-neutral-800 underline">Back to sign in</a>
     </p>
 </x-layouts.guest>

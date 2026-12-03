@@ -330,7 +330,7 @@ class OnlineRegistrationTest extends TestCase
     public function test_the_confirmation_is_emailed_only_when_mail_is_really_set_up(): void
     {
         Notification::fake();
-        config(['mail.default' => 'smtp']);
+        $this->useRealMail();
         $this->submit($this->payload())->assertRedirect('/apply/submitted');
 
         Notification::assertSentOnDemand(ApplicationReceivedNotice::class, function ($notice, $channels, AnonymousNotifiable $notifiable) {

@@ -183,8 +183,12 @@ class RetentionService
         $user->update([
             'name' => 'Erased '.ucfirst($kind).' '.$subjectId,
             'email' => "erased-{$kind}-{$subjectId}@retention.invalid",
+            'login_phone' => null,
+            'phone' => null,
             'password' => Hash::make(Str::password(32)),
             'status' => 'Inactive',
         ]);
+        // No reset code may outlive the erasure (R3).
+        \App\Models\PasswordResetCode::where('user_id', $user->id)->whereNull('used_at')->whereNull('cancelled_at')->update(['cancelled_at' => now()]);
     }
 }

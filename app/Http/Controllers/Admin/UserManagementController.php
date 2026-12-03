@@ -130,7 +130,9 @@ class UserManagementController extends Controller
 
         // The setup e-mail was sent by the provisioning service once the account was saved.
         return redirect()->route('admin.users.index')
-            ->with('status', "User created (pending) and a login-setup email was sent to {$user->email}. The account activates when they set their password.");
+            ->with('status', \App\Support\MailSetup::configured()
+                ? "User created (pending) and a login-setup email was sent to {$user->email}. The account activates when they set their password."
+                : "User created (pending). Email isn't set up yet, so no setup link was sent: use “Activate” for a temporary password, or a reset code for a guardian or student.");
     }
 
     public function edit(User $user)
@@ -159,9 +161,11 @@ class UserManagementController extends Controller
     {
         $user = $accounts->reactivate($request->user(), $user);
 
-        return back()->with('status', $user->status === 'Pending'
-            ? "{$user->name} reactivated. They had never set a password, so the account is Pending again and the setup link was e-mailed to {$user->email}."
-            : "{$user->name} reactivated.");
+        return back()->with('status', match (true) {
+            $user->status !== 'Pending' => "{$user->name} reactivated.",
+            $accounts->canEmailLink($user) => "{$user->name} reactivated. They had never set a password, so the account is Pending again and the setup link was e-mailed to {$user->email}.",
+            default => "{$user->name} reactivated. They had never set a password, so the account is Pending again. Email isn't set up yet, so no link was sent.",
+        });
     }
 
     /**
@@ -192,6 +196,13 @@ class UserManagementController extends Controller
             $accounts->resendInvite($request->user(), $user);
 
             return back()->with('status', "Account-setup link re-sent to {$user->email}.");
+        }
+
+        // R3: no link without real mail (or without an e-mail): it would land in laravel.log.
+        if (! $accounts->canEmailLink($user)) {
+            return back()->with('warning', $user->isFamilyAccount()
+                ? "Email isn't set up yet (or {$user->name} has no e-mail), so no reset link was sent. Issue a reset code instead."
+                : "Email isn't set up yet, so no reset link was sent. Use “Set password” to give {$user->name} a temporary password.");
         }
 
         // §3.1/§6.2: force the user through the set-password screen on next login and

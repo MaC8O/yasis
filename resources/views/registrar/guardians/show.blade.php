@@ -7,7 +7,7 @@
                 </span>
                 <div>
                     <p class="font-bold">{{ $guardian->displayName() }}</p>
-                    <p class="text-sm text-neutral-500">{{ $guardian->user?->email ?? 'No e-mail' }} · {{ $guardian->phone ?? 'No phone' }}{{ $guardian->viber ? ' · Viber '.$guardian->viber : '' }}</p>
+                    <p class="text-sm text-neutral-500">G-{{ $guardian->id }} · {{ $guardian->user?->email ?? 'No e-mail' }} · {{ $guardian->phone ?? 'No phone' }}{{ $guardian->viber ? ' · Viber '.$guardian->viber : '' }}</p>
                 </div>
             </div>
             @if ($guardian->hasLogin())
@@ -16,8 +16,46 @@
                 @include('registrar.partials.account-status-actions', ['account' => $guardian->user])
             @else
                 <x-badge color="neutral" data-no-login>No login yet</x-badge>
-                <p class="text-sm text-neutral-500 mt-2">Added from an online application without a usable e-mail. Sign-in by phone comes in a later update.</p>
             @endif
+
+            {{-- R3: sign-in by phone or e-mail. A number is the login of one account only. --}}
+            <div class="mt-5 pt-5 border-t border-neutral-100" data-guardian-signin>
+                <h3 class="font-bold text-sm">Sign-in</h3>
+                @if (session('phone_holder'))
+                    <p class="text-sm text-warning mt-1" data-phone-holder>That number belongs to {{ session('phone_holder.name') }}@if (session('phone_holder.url')): <a href="{{ session('phone_holder.url') }}" class="font-semibold underline">open their page</a>@endif.</p>
+                @endif
+                @if ($guardian->hasLogin())
+                    <p class="text-sm text-neutral-600 mt-1">Signs in with {{ $guardian->user->loginLabel() }}.</p>
+                    <form method="POST" action="{{ route('registrar.guardians.login.phone', $guardian) }}" class="mt-2 flex flex-wrap gap-2 items-end" data-phone-login-form>
+                        @csrf @method('PUT')
+                        <div class="flex-1 min-w-[12rem]">
+                            <label for="login_phone" class="block text-xs font-semibold mb-1 text-neutral-500 uppercase">Phone login</label>
+                            <input id="login_phone" name="login_phone" value="{{ old('login_phone', $guardian->user->login_phone) }}" inputmode="tel" placeholder="09 400 111 222" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm">
+                        </div>
+                        <button type="submit" class="rounded-lg border border-neutral-300 bg-white px-4 py-2 text-sm font-semibold min-h-[40px]">Save phone login</button>
+                    </form>
+                    <p class="text-xs text-neutral-500 mt-1">Leave it empty to remove the phone login (only when they have an e-mail).</p>
+                    @error('login_phone')<p class="text-sm text-danger mt-1">{{ $message }}</p>@enderror
+                @else
+                    <p class="text-sm text-neutral-600 mt-1">Added without a login. Give one with a phone number (or an e-mail); a reset code is shown on the next page to read out to them.</p>
+                    <form method="POST" action="{{ route('registrar.guardians.login.enable', $guardian) }}" class="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-2" data-enable-login-form>
+                        @csrf
+                        <div>
+                            <label for="login_phone" class="block text-xs font-semibold mb-1 text-neutral-500 uppercase">Phone number</label>
+                            <input id="login_phone" name="login_phone" value="{{ old('login_phone', $guardian->phone) }}" inputmode="tel" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm">
+                        </div>
+                        <div>
+                            <label for="login_email" class="block text-xs font-semibold mb-1 text-neutral-500 uppercase">E-mail (optional)</label>
+                            <input id="login_email" type="email" name="login_email" value="{{ old('login_email') }}" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm">
+                        </div>
+                        <div class="sm:col-span-2">
+                            <button type="submit" class="bg-brand text-white font-semibold rounded-lg px-4 py-2 text-sm min-h-[40px]">Give a login and issue a reset code</button>
+                        </div>
+                    </form>
+                    @error('login_phone')<p class="text-sm text-danger mt-1">{{ $message }}</p>@enderror
+                    @error('login_email')<p class="text-sm text-danger mt-1">{{ $message }}</p>@enderror
+                @endif
+            </div>
 
             <form method="POST" action="{{ route('registrar.guardians.update', $guardian) }}" class="mt-5 pt-5 border-t border-neutral-100 grid grid-cols-1 sm:grid-cols-2 gap-3">
                 @csrf @method('PUT')
@@ -28,7 +66,7 @@
                 @if ($guardian->hasLogin())
                 <div>
                     <label class="block text-xs font-semibold mb-1 text-neutral-500 uppercase">Email</label>
-                    <input type="email" name="email" value="{{ old('email', $guardian->user->email) }}" required class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm">
+                    <input type="email" name="email" value="{{ old('email', $guardian->user->email) }}" @required(! $guardian->user->login_phone) class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm">
                 </div>
                 @endif
                 <div>

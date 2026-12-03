@@ -38,6 +38,7 @@ class RegistrarAccountManagementTest extends TestCase
 
     public function test_registrar_creates_a_guardian_account_and_any_role_sent_with_the_request_is_ignored(): void
     {
+        $this->useRealMail();
         Notification::fake();
 
         $this->actingAs($this->registrar)->post(route('registrar.guardians.store'), [
@@ -59,6 +60,7 @@ class RegistrarAccountManagementTest extends TestCase
 
     public function test_registrar_creates_a_student_portal_login(): void
     {
+        $this->useRealMail();
         Notification::fake();
         $student = $this->makeStudent();
 

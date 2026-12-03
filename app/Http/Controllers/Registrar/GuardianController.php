@@ -73,7 +73,9 @@ class GuardianController extends Controller
             $audit->log($request->user(), 'Added guardian', 'Guardian', $guardian->id, ['user_id' => $user->id, 'role' => 'guardian']);
         });
 
-        return redirect()->route('registrar.guardians.index')->with('status', 'Guardian added and portal invite sent.');
+        return redirect()->route('registrar.guardians.index')->with('status', \App\Support\MailSetup::configured()
+            ? 'Guardian added and portal invite sent.'
+            : 'Guardian added. '.\App\Support\MailSetup::notSetUpMessage());
     }
 
     public function show(Request $request, Guardian $guardian, AuditService $audit)
@@ -92,7 +94,10 @@ class GuardianController extends Controller
         // A guardian without a login has no e-mail to edit; their login comes with sign-in by phone (R3).
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'email' => $guardian->hasLogin() ? ['required', 'email', Rule::unique('users', 'email')->ignore($guardian->user_id)] : ['prohibited'],
+            // With a phone login the e-mail is optional (R3); without one it is how they sign in.
+            'email' => $guardian->hasLogin()
+                ? [$guardian->user?->login_phone ? 'nullable' : 'required', 'email', Rule::unique('users', 'email')->ignore($guardian->user_id)]
+                : ['prohibited'],
             'relationship' => ['nullable', 'string', 'max:50'],
             'phone' => ['nullable', 'string', 'max:30'],
             'occupation' => ['nullable', 'string', 'max:100'],
@@ -101,7 +106,7 @@ class GuardianController extends Controller
         ]);
 
         DB::transaction(function () use ($guardian, $data, $request, $audit) {
-            $guardian->user?->update(['name' => $data['name'], 'email' => $data['email']]);
+            $guardian->user?->update(['name' => $data['name'], 'email' => ($data['email'] ?? null) ?: null]);
             $guardian->update(['name' => $data['name'], 'relationship' => $data['relationship'] ?? null, 'phone' => $data['phone'] ?? null,
                 'occupation' => $data['occupation'] ?? null, 'viber' => $data['viber'] ?? null, 'address' => $data['address'] ?? null]);
             $audit->log($request->user(), 'Updated guardian contact', 'Guardian', $guardian->id);
@@ -178,6 +183,38 @@ class GuardianController extends Controller
         });
 
         return back()->with('status', 'Primary guardian updated.');
+    }
+
+    /**
+     * R3: give a guardian without a login one (a phone number and/or an e-mail). The account is
+     * activated with a reset code shown once on this response, never an e-mailed link.
+     */
+    public function enableLogin(Request $request, Guardian $guardian, \App\Services\GuardianLoginService $logins)
+    {
+        $data = $request->validate([
+            'login_phone' => ['nullable', 'string', 'max:30'],
+            'login_email' => ['nullable', 'email', 'max:255'],
+        ]);
+        $code = $logins->enable($request->user(), $guardian, $data['login_phone'] ?? null, $data['login_email'] ?? null);
+
+        return response()
+            ->view('accounts.reset-code', [
+                'account' => $guardian->fresh('user')->user,
+                'code' => $code,
+                'layoutRole' => 'registrar',
+                'backUrl' => route('registrar.guardians.show', $guardian),
+            ])
+            ->header('Cache-Control', 'no-store, private, max-age=0')
+            ->header('Pragma', 'no-cache');
+    }
+
+    /** R3: add, change or remove the phone login of a guardian who has a login. */
+    public function updatePhoneLogin(Request $request, Guardian $guardian, \App\Services\GuardianLoginService $logins)
+    {
+        $data = $request->validate(['login_phone' => ['nullable', 'string', 'max:30']]);
+        $logins->setPhone($request->user(), $guardian, $data['login_phone'] ?? null);
+
+        return back()->with('status', filled($data['login_phone'] ?? null) ? 'Phone login saved.' : 'Phone login removed.');
     }
 
     /**

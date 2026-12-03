@@ -47,9 +47,15 @@
                 <span class="{{ $circle }}"><x-icon name="pencil" class="w-4 h-4" /></span> Edit
             </a>
 
-            <a href="mailto:{{ $u->email }}" class="{{ $tile }}">
-                <span class="{{ $circle }}"><x-icon name="mail" class="w-4 h-4" /></span> Email
-            </a>
+            @if ($u->email)
+                <a href="mailto:{{ $u->email }}" class="{{ $tile }}">
+                    <span class="{{ $circle }}"><x-icon name="mail" class="w-4 h-4" /></span> Email
+                </a>
+            @else
+                <span class="{{ $off }}" title="This account signs in by phone and has no e-mail">
+                    <span class="w-9 h-9 rounded-full border border-white/20 flex items-center justify-center"><x-icon name="mail" class="w-4 h-4" /></span> Email
+                </span>
+            @endif
 
             @if ($u->phone || $staff?->phone)
                 <a href="tel:{{ $u->phone ?? $staff->phone }}" class="{{ $tile }}">
@@ -74,6 +80,18 @@
                     </button>
                 @endif
             </form>
+
+            {{-- R3: a one-time code for guardian and student accounts (never staff), shown once. --}}
+            @if ($u->isFamilyAccount() && in_array($u->status, ['Active', 'Pending'], true) && ! $u->isErased())
+                <form method="POST" action="{{ route('admin.users.reset-code', $u) }}"
+                      data-confirm="Issue a reset code for {{ $u->name }}? It is shown once on the next page and cancels any earlier code."
+                      onsubmit="return confirm(this.dataset.confirm);">
+                    @csrf
+                    <button type="submit" class="{{ $tile }}" title="A one-time code to set a new password, read out by phone" data-issue-code>
+                        <span class="{{ $circle }}"><x-icon name="key" class="w-4 h-4" /></span> Reset code
+                    </button>
+                </form>
+            @endif
 
             @if ($u->isLocked())
                 <form method="POST" action="{{ route('admin.users.unlock', $u) }}">
@@ -152,7 +170,7 @@
         </a>
         <div class="min-w-0 flex-1">
             <p class="text-lg font-bold text-ink leading-tight truncate">{{ $u->name }}</p>
-            <p class="text-sm text-neutral-500 truncate">{{ $u->email }}</p>
+            <p class="text-sm text-neutral-500 truncate">{{ $u->loginLabel() }}</p>
             @if ($identifier)
                 <p class="mt-1 text-base font-bold text-ink tabular-nums">{{ $identifier }}</p>
             @endif
