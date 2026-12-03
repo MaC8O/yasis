@@ -390,3 +390,22 @@ Where the build differs from or adds to the text above:
 - **Opening and closing at a glance:** on the periods list and the period's page. Planned: Open now (opening becomes this second) and Edit dates. Open: Close now and Extend to …. Closed: Reopen until … (a future time). State labels in Yangon time: "Opens in 4 weeks (2 Jan, 9:13 PM)", "Open, closes in 2 months (1 Feb, 9:21 PM)", "Closed early on 3 Dec, 8:51 PM". "(Asia/Yangon)" beside every time field. Each action is audited ("Opened registration period now", "Extended registration period", "Reopened registration period"), and the one-open-period rule is checked for each.
 - **Registrar dashboard:** an "Online registration" card with the open period (or the next planned one), its closing time and the number of applications waiting (Submitted or Under review).
 - **Documents page (11.6):** the document form's fields are `document_student_id` and `document_type`; the Statement of Marks form keeps `student_id_number`.
+
+### As built (R4c: the agreement wording editor)
+
+- **No migration.** The wording stays in `admission_periods.agreement_texts` (JSON), as in R1.
+- **The page:** "Agreement wording" on each period's row and on the period's edit page (`/admissions/periods/{id}/wording`), for the Registrar and the Admin. Archived periods have none.
+  - Part III statements can be added (up to 30), edited, moved up or down, and removed (at least one stays). Each has English (required) and Myanmar (optional).
+  - Part IV is the parent's paragraph, in English (required) and Myanmar (optional).
+  - A preview with English and မြန်မာ tabs shows the wording as the public form does. In Myanmar the Myanmar text comes first. It updates as you type.
+  - Nothing is saved until "Save wording". "Undo unsaved changes" reloads the saved wording.
+- **The period form** no longer edits the wording; it links to the page. A new period still starts with the latest period's wording.
+- **`AgreementWordingService`** checks the JSON:
+  - It trims, keeps line breaks, and numbers the statements 3.1, 3.2 … in the order sent.
+  - It checks the limits: 1 to 30 statements; English 1000 characters and Myanmar 2000 for a statement; 3000 and 5000 for Part IV.
+  - Each problem is named by statement and language, for example "Statement 3.10 (Myanmar): a ** has no partner."
+  - After a refused save, the page shows what was typed.
+- **Formatting:** `**bold**` is the only formatting. A `**` without its partner and any tag such as `<b>` or `<script>` are refused. A comparison such as "age < 5" is plain text. Display still escapes everything (`ApplicationForm::emphasis()`), and the preview does the same.
+- **Applications keep their own copy** of the wording they agreed to, so a change never alters an application already sent. The page says so and gives the count.
+- **Saving while a parent has the form open:** that parent is asked to read the new wording and tick again, through the wording check from R1.
+- **Audit:** each save is logged as "Changed agreement wording", with the statement count before and after, the statements changed and removed, whether Part IV changed, and both versions in full. Saving without changes is refused with "Nothing was changed."

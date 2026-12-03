@@ -28,6 +28,7 @@
                         <div class="flex flex-wrap gap-2">
                             @if ($status !== 'Archived')
                                 <a href="{{ route('admissions.periods.edit', $p) }}" class="rounded-lg border border-neutral-300 bg-white px-4 py-2 text-sm font-semibold min-h-[44px] inline-flex items-center" data-edit>Edit</a>
+                                <a href="{{ route('admissions.periods.wording.edit', $p) }}" class="rounded-lg border border-neutral-300 bg-white px-4 py-2 text-sm font-semibold min-h-[44px] inline-flex items-center" data-wording>Agreement wording</a>
                             @endif
                             @if (! in_array($status, ['Open', 'Archived'], true))
                                 <form method="POST" action="{{ route('admissions.periods.archive', $p) }}">@csrf

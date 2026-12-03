@@ -21,7 +21,7 @@ use Illuminate\Support\Facades\DB;
  */
 class AdmissionPeriodService
 {
-    public function __construct(private AuditService $audit) {}
+    public function __construct(private AuditService $audit, private AgreementWordingService $wording) {}
 
     /** The period taking applications now, if any. */
     public function open(): ?AdmissionPeriod
@@ -65,7 +65,7 @@ class AdmissionPeriodService
     }
 
     /**
-     * @param  array{academic_year_id: int, opens_at: string, closes_at: string, note: ?string, grade_level_ids: list<int>, agreement_texts: array}  $data
+     * @param  array{academic_year_id: int, opens_at: string, closes_at: string, note: ?string, grade_level_ids: list<int>, agreement_texts?: ?array}  $data
      */
     public function create(array $data, User $actor): AdmissionPeriod
     {
@@ -78,7 +78,9 @@ class AdmissionPeriodService
                 'opens_at' => $opens,
                 'closes_at' => $closes,
                 'note' => $data['note'] ?? null,
-                'agreement_texts' => $this->agreementTexts($data['agreement_texts'] ?? null),
+                // The previous period's wording (or the form's), unless wording is given; edited later
+                // on the period's Agreement wording page (R4c).
+                'agreement_texts' => isset($data['agreement_texts']) ? $this->wording->normalise($data['agreement_texts']) : $this->startingAgreementTexts(),
                 'created_by' => $actor->id,
             ]);
             $period->gradeLevels()->sync($this->gradeLevelIds($data['grade_level_ids'] ?? []));
@@ -106,7 +108,6 @@ class AdmissionPeriodService
                 'opens_at' => $opens,
                 'closes_at' => $closes,
                 'note' => $data['note'] ?? null,
-                'agreement_texts' => $this->agreementTexts($data['agreement_texts'] ?? null),
                 // Moving the closing date reopens a period that was closed by hand.
                 'closed_early_at' => ! $period->closes_at->eq($closes) && $closes->isFuture() ? null : $period->closed_early_at,
                 'updated_by' => $actor->id,
@@ -249,30 +250,6 @@ class AdmissionPeriodService
         }
 
         return $valid;
-    }
-
-    /** The submitted wording, trimmed; every English statement is required. */
-    private function agreementTexts(?array $texts): array
-    {
-        $base = $this->startingAgreementTexts();
-        $texts ??= $base;
-
-        $student = collect($base['student'])->map(function ($item, $i) use ($texts) {
-            $sent = $texts['student'][$i] ?? [];
-            $en = trim((string) ($sent['en'] ?? ''));
-            if ($en === '') {
-                throw new ActionRefused("Statement {$item['code']} needs its English wording.");
-            }
-
-            return ['code' => $item['code'], 'en' => $en, 'my' => trim((string) ($sent['my'] ?? ''))];
-        })->values()->all();
-
-        $parentEn = trim((string) ($texts['parent']['en'] ?? ''));
-        if ($parentEn === '') {
-            throw new ActionRefused("The parent's agreement needs its English wording.");
-        }
-
-        return ['student' => $student, 'parent' => ['en' => $parentEn, 'my' => trim((string) ($texts['parent']['my'] ?? ''))]];
     }
 
     private function describe(AdmissionPeriod $period): array

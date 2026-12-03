@@ -12,6 +12,7 @@ use App\Http\Controllers\Admin\SystemSettingsController;
 use App\Http\Controllers\Admin\UserImportController;
 use App\Http\Controllers\Admin\UserManagementController;
 use App\Http\Controllers\Admissions\AdmissionPeriodController;
+use App\Http\Controllers\Admissions\AgreementWordingController;
 use App\Http\Controllers\Admissions\ApplicationController;
 use App\Http\Controllers\Admissions\ApplicationReviewController;
 use App\Http\Controllers\Admissions\PublicApplicationController;
@@ -145,6 +146,9 @@ Route::middleware(['auth', 'role:registrar|admin'])->prefix('admissions/periods'
     Route::post('/{period}/extend', [AdmissionPeriodController::class, 'extend'])->name('extend');
     Route::post('/{period}/reopen', [AdmissionPeriodController::class, 'reopen'])->name('reopen');
     Route::post('/school-years', [AdmissionPeriodController::class, 'storeSchoolYear'])->name('school-years.store');
+    // R4c: the agreement wording of a period (Parts III and IV).
+    Route::get('/{period}/wording', [AgreementWordingController::class, 'edit'])->name('wording.edit');
+    Route::put('/{period}/wording', [AgreementWordingController::class, 'update'])->name('wording.update');
 });
 // The Treasurer reads applications to sign their Part V box (no sensitive fields, no 2.6 documents).
 // Each box's signer is checked in AdmissionReviewService; the decision is the Principal's.

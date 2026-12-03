@@ -1396,7 +1396,7 @@ Section 11.1, 11.2 and the status-page fix of 11.6 of [YASIS_Online_Registration
 
 **Before deploying:** `npm ci` and `npm run build` (new package and two new Vite entries), then upload `public/build`. No migration.
 
-## Online registration R4b: period controls and a planned year (done, in review)
+## Online registration R4b: period controls and a planned year (merged, PR #72)
 
 - **Built as approved** (plan with the migration approved 3 Dec 2026; planned years also on Classes and Sections, with two guards). Details in the spec, section 11, "As built (R4b)".
 - **Migration:** `2027_03_01_090000_add_dates_to_academic_years` (`starts_on`, `ends_on`, nullable). Rollback refused while a year has dates but no terms.
@@ -1404,6 +1404,17 @@ Section 11.1, 11.2 and the status-page fix of 11.6 of [YASIS_Online_Registration
 - **Full suite:** 732 passed.
 - **Browser check** (fresh yasis_check seed, 390px and 1280px): 40/40. Screenshots in `D:\SDP\isms-local\checks\R4\`, files `r4b-*.png`. It found one bug, fixed: Open now right after Close now was refused, because the opening was rounded down to the minute and fell before the other period's early close. It now opens to the second.
 - **Deploy:** run the migration; no new assets beyond `npm run build`; no `.env` change.
+
+## Online registration R4c: the agreement wording editor (done, in review)
+
+- **Built as planned** (section 11.3). Details in the spec, section 11, "As built (R4c)". No migration.
+- **The editor:** the "Agreement wording" page per period (Registrar and Admin). Statements can be added, edited, reordered and removed in English and Myanmar, and the Part IV paragraph edited. A preview in both languages updates as you type.
+- **`AgreementWordingService`:** validates the JSON, numbers the statements by position, and audits each save with what changed. `**bold**` is the only formatting; unpaired `**` and tags are refused. The period form links to the page instead of editing the wording.
+- **Applications keep their own copy** of the wording; the page says so.
+- **Tests:** `OnlineRegistrationR4cTest`, 8 tests: the page and access; add, edit, reorder, remove and renumbering; Part IV in both languages; bold only, with messages naming the statement and language; the service's tidying; an application's own copy; the audit details, "Nothing was changed" and archived periods; the wording check for a parent with the form open. `AdmissionPeriodTest` now edits the wording on the new page.
+- **Full suite:** 740 passed.
+- **Browser check** (fresh yasis_check seed, 390px and 1280px): 28/28. Screenshots in `D:\SDP\isms-local\checks\R4\`, files `r4c-*.png`. One fix from looking at them: a refused save listed the errors twice (the layout's box and the page's own), so the page's box was removed.
+- **Deploy:** `npm run build` as usual; no migration, no `.env` change.
 
 ## Defaults applied so far
 
