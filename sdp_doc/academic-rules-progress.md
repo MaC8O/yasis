@@ -28,7 +28,7 @@ Source of truth: [YASIS_Academic_and_Fee_Rules.md](YASIS_Academic_and_Fee_Rules.
 | B. School answers, round 2 (results): SUPW Incomplete holds promotion (L3), students who fail read "Fail" and aren't ranked (L7), Grade 10 term results are the average only, DHSC eligibility (L6 default) and MYUM's DHSC result entered by the Registrar (L5) | Merged | `results-answers-2`, PR #64 |
 | R1. Online registration: registration periods, the public application form (`/apply`) with optional documents, the status page and the Registrar's applications list ([YASIS_Online_Registration.md](YASIS_Online_Registration.md)) | Merged | `online-registration-r1`, PR #65 |
 | R2. Online registration: office review (Start review, the six Part V boxes, the Principal's decision) and turning a granted application into a student (new or re-enrolled record, guardians linked or added, guardians without a login), the new student and guardian fields | Merged | `online-registration-r2`, PR #66 |
-| R3. Online registration: sign-in by e-mail or phone (guardians), one-time reset codes, giving a guardian without a login one, no invite or reset link until mail is really set up, erasing a guardian without a login, mail settings from `.env` and the Admin's mail test | PR open, awaiting review | `online-registration-r3`, PR #R3PR |
+| R3. Online registration: sign-in by e-mail or phone (guardians), one-time reset codes, giving a guardian without a login one, no invite or reset link until mail is really set up, erasing a guardian without a login, mail settings from `.env` and the Admin's mail test | PR open, awaiting review | `online-registration-r3`, PR #67 |
 
 ## Phase 1: grade levels (merged)
 
