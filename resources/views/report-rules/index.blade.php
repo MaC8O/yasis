@@ -52,9 +52,9 @@
 
     <x-card title="Fixed by the school's card">
         <ul class="list-disc pl-5 text-sm text-neutral-600 space-y-1">
-            <li>The "Final" column is the fourth term's own result. The year result is on the Statement of Marks (Q3).</li>
-            <li>The "G.P.A" row holds the average (KG1 to Grade 9), the point total (Grade 10) or the GPA (Grades 11-12), labelled on the card (Q12).</li>
-            <li>Tied students share a position and the next is skipped (Q13); where failed students are placed is set per grading scheme (Q20).</li>
+            <li>The "Final" column is the whole year: each subject's year mark, the year's result and position (Q3). For Grade 10 it is the four-term average, not MYUM's result (L6, waiting on the school).</li>
+            <li>The "G.P.A" row holds the average (KG1 to Grade 10) or the GPA (Grades 11-12), labelled on the card (Q12). Grade 10's class comes from MYUM's DHSC result, entered on DHSC Results (L5).</li>
+            <li>Tied students share a position and the next follows on (1, 2, 2, 3; Q13). A student who fails isn't ranked and the position reads "Fail" (L7); this is set per grading scheme.</li>
         </ul>
     </x-card>
 </x-app-layout>

@@ -6,6 +6,13 @@
         </div>
     @endif
 
+    @if ($heldOnly)
+        <div id="held-only" role="note" class="rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-3 text-sm text-neutral-700" data-held-only>
+            A batch for {{ $section->name }} was already applied. This batch is for the students it held because SUPW was Incomplete.
+            @if ($section->enrollments->isEmpty()) No student is held now. @endif
+        </div>
+    @endif
+
     <form method="POST" action="{{ route('registrar.promotions.store', $section) }}">
         @csrf
         <x-card title="Roster actions" subtitle="Choose Promote / Retain / Graduate for each student. Each decision starts at the calculated recommendation; a different decision needs a reason, which the VP and Principal see.">
@@ -24,6 +31,9 @@
                             @php
                                 $rec = $recommendations[$enrollment->student_id] ?? ['action' => null, 'basis' => 'No recommendation.'];
                                 $chosen = old("actions.{$i}.action", $rec['action'] ?? 'Promote');
+                                // L3: SUPW Incomplete holds promotion: Hold, or Retain with a reason.
+                                $options = $rec['action'] === \App\Services\ResultService::HOLD ? ['Hold', 'Retain'] : ['Promote', 'Retain', 'Graduate'];
+                                $recLabel = \App\Services\ResultService::actionLabel($rec['action']);
                             @endphp
                             <tr class="border-b border-neutral-100 last:border-0 align-top" x-data="{ action: @js($chosen), rec: @js($rec['action']) }">
                                 <td class="py-2.5 pr-3">
@@ -32,7 +42,7 @@
                                 </td>
                                 <td class="py-2.5 pr-3">
                                     @if ($rec['action'])
-                                        <span class="font-semibold">{{ $rec['action'] }}</span>
+                                        <span class="font-semibold" data-recommendation>{{ $recLabel }}</span>
                                         <span class="block text-xs text-neutral-500">{{ $rec['basis'] }}</span>
                                     @else
                                         <span class="text-xs text-neutral-500">{{ $rec['basis'] }}</span>
@@ -41,12 +51,12 @@
                                 <td class="py-2.5 pr-3">
                                     <label for="action-{{ $i }}" class="sr-only">Action for {{ $enrollment->student->name }}</label>
                                     <select id="action-{{ $i }}" name="actions[{{ $i }}][action]" x-model="action" class="rounded-lg border border-neutral-200 bg-neutral-50 px-2 py-1.5 text-xs min-h-[36px]">
-                                        @foreach (['Promote', 'Retain', 'Graduate'] as $option)
-                                            <option value="{{ $option }}" @selected($chosen === $option)>{{ $option }}</option>
+                                        @foreach ($options as $option)
+                                            <option value="{{ $option }}" @selected($chosen === $option)>{{ $option === 'Hold' ? 'Hold (SUPW incomplete)' : $option }}</option>
                                         @endforeach
                                     </select>
                                     <div x-show="rec && action !== rec" x-cloak class="mt-2">
-                                        <label for="reason-{{ $i }}" class="block text-xs font-semibold mb-1">Why not {{ $rec['action'] }}? (required)</label>
+                                        <label for="reason-{{ $i }}" class="block text-xs font-semibold mb-1">Why not {{ $recLabel }}? (required)</label>
                                         <textarea id="reason-{{ $i }}" name="actions[{{ $i }}][override_reason]" rows="2" maxlength="1000"
                                                   class="w-full min-w-[14rem] rounded-lg border border-neutral-200 bg-white px-2 py-1.5 text-xs">{{ old("actions.{$i}.override_reason") }}</textarea>
                                     </div>
@@ -67,7 +77,7 @@
                     </tbody>
                 </table>
             </div>
-            <p class="mt-3 text-xs text-neutral-400">Recommendations come from the year's results (section 9 of the school's rules). “Provisional” means the year is not frozen yet: some terms are still unlocked, and the batch can't be submitted until they are.</p>
+            <p class="mt-3 text-xs text-neutral-400">Recommendations come from the year's results (section 9 of the school's rules). “Provisional” means the year is not frozen yet: some terms are still unlocked, and the batch can't be submitted until they are. “Incomplete (SUPW)”: the student passed but SUPW is still Incomplete, so promotion is held until it is Complete (Hold leaves the student in this class). Grade 10 follows MYUM's DHSC result, entered on DHSC Results.</p>
         </x-card>
 
         <div class="flex gap-3 mt-6">

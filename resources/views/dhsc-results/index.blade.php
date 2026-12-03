@@ -1,0 +1,93 @@
+{{-- L5, L6: Grade 10's DHSC result. The Registrar enters MYUM's result; the VP and the Principal read the same page. --}}
+@php
+    $badge = ['vp_academic' => 'VP Academic'][$role] ?? ucfirst(str_replace('_', ' ', $role));
+    $markCell = fn ($s) => $s === null || ! $s->taken ? '' : ($s->roundedMark ?? '—');
+@endphp
+<x-app-layout title="DHSC Results" subtitle="Grade 10 sits MYUM's DHSC examination. The school's year marks decide who is eligible to sit it; MYUM's result decides promotion." :badge="$badge" :role="$role">
+    @if ($sections->isEmpty())
+        <x-card><p class="text-sm text-neutral-500">There is no Grade 10 class in {{ $year->year_label }}.</p></x-card>
+    @else
+        <x-card>
+            <form method="GET" class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
+                <div>
+                    <label for="dhsc-section" class="block text-sm font-semibold mb-1">Class</label>
+                    <select id="dhsc-section" name="section" onchange="this.form.submit()" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm min-h-[44px]">
+                        @foreach ($sections as $s)<option value="{{ $s->id }}" @selected($s->id === $section->id)>{{ $s->name }}</option>@endforeach
+                    </select>
+                </div>
+                <noscript><button type="submit" class="bg-brand text-white font-semibold rounded-lg px-4 py-2 text-sm min-h-[44px]">Show</button></noscript>
+            </form>
+        </x-card>
+
+        <div class="rounded-xl border border-warning-line bg-warning-soft px-4 py-3 text-sm text-warning" role="note" data-l6>
+            <p><span class="font-semibold">Waiting on the school (L6).</span> Eligible to sit the DHSC: every counted subject's year mark is at least {{ $minMark }}. This is a default the school hasn't confirmed; nothing is blocked by it.</p>
+            <p class="mt-1">The Grade 10 report card's Final column shows the school's four-term average, not MYUM's result (also L6).</p>
+        </div>
+
+        <x-card :title="$section->name.' · '.$year->year_label" subtitle="Year marks are the average of the four term marks. Not eligible students are recommended Retain once the year is frozen, unless a DHSC result is entered.">
+            @if ($rows->isEmpty())
+                <p class="text-sm text-neutral-400">No students in this class.</p>
+            @else
+                @php $codes = $rows->flatMap(fn ($row) => collect($row['year']?->subjects ?? [])->filter(fn ($s) => $s->counted))->unique('code')->sortBy('sortOrder')->values(); @endphp
+                <div class="hidden md:block overflow-x-auto" data-dhsc-table>
+                    <table class="w-full text-sm">
+                        <thead>
+                            <tr class="text-left text-xs text-neutral-500 border-b border-neutral-200">
+                                <th class="py-2 pr-3 font-semibold sticky left-0 bg-white">Student</th>
+                                <th class="py-2 px-2 font-semibold">Eligibility</th>
+                                <th class="py-2 px-2 font-semibold">DHSC result</th>
+                                <th class="py-2 px-2 font-semibold text-right">Average</th>
+                                @foreach ($codes as $subject)<th class="py-2 px-2 font-semibold text-right whitespace-nowrap" title="{{ $subject->name }}">{{ $subject->code }}</th>@endforeach
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($rows as $row)
+                                @php $r = $row['year']; $d = $row['dhsc']; @endphp
+                                <tr class="border-b border-neutral-100 align-top" data-student="{{ $row['student']->id }}">
+                                    <td class="py-1.5 pr-3 whitespace-nowrap sticky left-0 bg-white">
+                                        {{ $row['student']->name }}
+                                        @if ($canEdit)
+                                            <a href="{{ route('dhsc-results.edit', [$section, $row['student']]) }}" class="block text-xs font-semibold text-brand hover:underline">{{ $d ? 'Change DHSC result' : 'Enter DHSC result' }}</a>
+                                        @endif
+                                    </td>
+                                    <td class="py-1.5 px-2 text-xs min-w-[10rem] {{ $row['eligible'] === false ? 'text-danger' : '' }}" data-eligibility>{{ $row['eligibility'] }}</td>
+                                    <td class="py-1.5 px-2 text-xs min-w-[10rem]" data-dhsc>
+                                        @if ($d)
+                                            <span class="font-semibold">{{ $d->summary() }}</span> · {{ $d->passed ? 'Pass' : 'Fail' }}
+                                            @if ($d->class_reason)<span class="block text-neutral-500">Calculated {{ $d->calculated_class ?? '—' }}; {{ $d->class_reason }}</span>@endif
+                                        @else
+                                            <span class="text-neutral-500">Not entered</span>
+                                        @endif
+                                    </td>
+                                    <td class="py-1.5 px-2 text-right tabular-nums">{{ $r?->isComplete() ? $r->average : '—' }}</td>
+                                    @foreach ($codes as $subject)
+                                        @php $s = $r?->subject($subject->code); @endphp
+                                        <td class="py-1.5 px-2 text-right tabular-nums {{ $s?->roundedMark !== null && (float) $s->roundedMark < $minMark ? 'text-danger font-semibold' : '' }}">{{ $markCell($s) }}</td>
+                                    @endforeach
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="md:hidden space-y-2" data-dhsc-cards>
+                    @foreach ($rows as $row)
+                        @php $r = $row['year']; $d = $row['dhsc']; @endphp
+                        <div class="rounded-lg border border-neutral-100 px-3 py-2" data-student="{{ $row['student']->id }}">
+                            <div class="flex justify-between gap-3">
+                                <p class="font-semibold">{{ $row['student']->name }}</p>
+                                <p class="tabular-nums text-sm whitespace-nowrap">Avg {{ $r?->isComplete() ? $r->average : '—' }}</p>
+                            </div>
+                            <p class="text-xs {{ $row['eligible'] === false ? 'text-danger' : 'text-neutral-600' }}">{{ $row['eligibility'] }}</p>
+                            <p class="text-xs mt-1">DHSC: @if ($d)<span class="font-semibold">{{ $d->summary() }}</span> · {{ $d->passed ? 'Pass' : 'Fail' }}@else<span class="text-neutral-500">Not entered</span>@endif</p>
+                            @if ($canEdit)
+                                <a href="{{ route('dhsc-results.edit', [$section, $row['student']]) }}" class="mt-1 inline-flex items-center min-h-[44px] text-sm font-semibold text-brand">{{ $d ? 'Change DHSC result' : 'Enter DHSC result' }}</a>
+                            @endif
+                        </div>
+                    @endforeach
+                </div>
+                <p class="mt-3 text-xs text-neutral-500">Year marks in red are below {{ $minMark }}. The DHSC letters, points, total and class come from the Grade 10 grading scheme; a class set by hand shows the reason.</p>
+            @endif
+        </x-card>
+    @endif
+</x-app-layout>

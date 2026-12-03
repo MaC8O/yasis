@@ -73,8 +73,9 @@ class GradingSchemeTest extends TestCase
         $this->assertSame(['KG_9', 'G10', 'G11_12'], GradingScheme::orderBy('id')->pluck('code')->all());
 
         $kg = $this->scheme('KG_9');
-        // Q20 (how failed students are ranked) was added to every scheme by a later migration.
-        $this->assertSame(['average', '100.00', 0, 0, 'half_up', 'any_counted', 'together', 'Q10,Q20'],
+        // Q20 (how failed students are ranked) was added to every scheme by a later migration and
+        // answered (L7): failed students aren't ranked.
+        $this->assertSame(['average', '100.00', 0, 0, 'half_up', 'any_counted', 'not_ranked', 'Q10'],
             [$kg->result_basis, (string) $kg->result_max, $kg->mark_decimals, $kg->result_decimals, $kg->rounding_mode, $kg->subject_fail_rule, $kg->failed_ranking, $kg->pending_question]);
         $this->assertSame([['PASS', '40.00', '100.00', null, false], ['FAIL', '0.00', '39.00', null, true]], $this->bands('KG_9', 'mark'));
         $this->assertSame([
@@ -84,7 +85,8 @@ class GradingSchemeTest extends TestCase
 
         $g10 = $this->scheme('G10');
         // Q9 (does the fixed gradebook template apply to Grade 10 and 11-12?) was added in phase 5 and answered (every grade) in 9b.
-        $this->assertSame(['point_total', '70.00', 0, 'any_counted', 'Q10,Q19,Q20'],
+        // Q19 was replaced by MYUM's own result (L5): the bands are MYUM's scheme.
+        $this->assertSame(['point_total', '70.00', 0, 'any_counted', 'Q10'],
             [$g10->result_basis, (string) $g10->result_max, $g10->result_decimals, $g10->subject_fail_rule, $g10->pending_question]);
         $this->assertSame([
             ['A', '85.00', '100.00', '10.00', false], ['B', '76.00', '84.00', '9.00', false], ['C+', '67.00', '75.00', '8.00', false],
@@ -95,12 +97,10 @@ class GradingSchemeTest extends TestCase
             ['Distinction', '66.00', '70.00', null, false], ['First', '56.00', '65.00', null, false], ['Second', '46.00', '55.00', null, false],
             ['Third', '40.00', '45.00', null, false], ['Fail', '0.00', '39.00', null, true],
         ], $this->bands('G10', 'result'));
-        // The Grade 10 defaults below 40 marks and below 40 points wait on Q19.
-        $this->assertSame(['Fail'], $this->scheme('G10')->activeBands('mark')->whereNotNull('pending_question')->pluck('label')->all());
-        $this->assertSame(['Q19', 'Q19'], GradingSchemeBand::active()->whereNotNull('pending_question')->pluck('pending_question')->all());
+        $this->assertSame([], GradingSchemeBand::active()->whereNotNull('pending_question')->pluck('pending_question')->all());
 
         $gpa = $this->scheme('G11_12');
-        $this->assertSame(['gpa', '4.00', 0, 2, 'any_compulsory', 'Q10,Q20'],
+        $this->assertSame(['gpa', '4.00', 0, 2, 'any_compulsory', 'Q10'],
             [$gpa->result_basis, (string) $gpa->result_max, $gpa->mark_decimals, $gpa->result_decimals, $gpa->subject_fail_rule, $gpa->pending_question]);
         $this->assertSame([
             ['A', '90.00', '100.00', '4.00', false], ['A-', '85.00', '89.00', '3.67', false], ['B+', '80.00', '84.00', '3.33', false],
@@ -273,6 +273,7 @@ class GradingSchemeTest extends TestCase
     public function test_a_flag_stays_on_a_resaved_band_until_the_school_confirms(): void
     {
         $scheme = $this->scheme('G10');
+        $scheme->activeBands('mark')->where('label', 'Fail')->update(['pending_question' => 'Q19']);
         $rows = [['A', '85', '100', '10'], ['B', '76', '84', '9'], ['C+', '67', '75', '8'], ['C', '58', '66', '7'], ['C-', '49', '57', '6'], ['D', '40', '48', '5'], ['Fail', '0', '39', '0', true]];
         $rows[0][0] = 'A*';
 
@@ -296,8 +297,8 @@ class GradingSchemeTest extends TestCase
         $log = AuditLog::where('action', 'Updated grading scheme')->sole();
         $this->assertSame('admin', $log->role);
         $this->assertSame(['from' => 'half_up', 'to' => 'down'], $log->details['changes']['rounding_mode']);
-        $this->assertSame(['from' => 'Q10,Q20', 'to' => null], $log->details['changes']['pending_question']);
-        $this->assertSame(['from' => 'together', 'to' => 'failed_last'], $log->details['changes']['failed_ranking']);
+        $this->assertSame(['from' => 'Q10', 'to' => null], $log->details['changes']['pending_question']);
+        $this->assertSame(['from' => 'not_ranked', 'to' => 'failed_last'], $log->details['changes']['failed_ranking']);
         $this->assertSame('failed_last', $scheme->failed_ranking);
 
         $this->asAdmin()->put("/admin/grading-schemes/{$scheme->id}", ['name' => 'KG1 to Grade 9', 'rounding_mode' => 'down', 'subject_fail_rule' => 'any_counted', 'failed_ranking' => 'failed_last'])
@@ -330,10 +331,9 @@ class GradingSchemeTest extends TestCase
         $this->asAdmin()->get('/admin/grading-schemes?scheme=G10')->assertOk()
             ->assertSee('Grade 10')
             ->assertSee('Point total of the counted subjects')
-            ->assertSee('Needs confirmation from the school (Q19)')
-            ->assertSee('Q10, Q19, Q20 in the rules file')
+            ->assertSee('Q10 in the rules file')
             ->assertSee('Position in class')
-            ->assertSee('Everyone is ranked together by their result')
+            ->assertSee('Students who failed are not ranked')
             ->assertSee('Edit subject marks bands')
             ->assertSee('Save settings')
             ->assertSeeInOrder(['Kindergarten 1', 'Grade 12']);

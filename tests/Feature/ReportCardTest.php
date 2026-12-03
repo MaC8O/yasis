@@ -416,12 +416,12 @@ class ReportCardTest extends TestCase
     {
         $admin = $this->makeStaff('admin', 'Admin', 'admin@test.local');
         $values = ['min_attendance_pct' => '85', 'excused_absences' => 'leave_out', 'personality_shown' => 'latest_term', 'lates_per_absence' => '3', 'attendance_check_period' => 'year', 'max_subject_absence_pct' => '10', 'subject_attendance_source' => 'daily', 'flag_basis' => 'whole_period', 'school_week' => 'mon_fri', 'outstanding_fees_check' => 'warn',
-            'examination_centre' => 'YANGON ADVENTIST SEMINARY INTERNATIONAL SCHOOL', 'supw_incomplete_blocks_promotion' => 'no', 'registrar_review' => 'warn'];
+            'examination_centre' => 'YANGON ADVENTIST SEMINARY INTERNATIONAL SCHOOL', 'supw_incomplete_blocks_promotion' => 'no', 'registrar_review' => 'warn', 'dhsc_eligibility_min_mark' => '40'];
 
         $this->actingAs($admin->user)->put('/admin/report-rules', ['values' => $values, 'confirmed' => ['min_attendance_pct']])->assertSessionHas('status');
         $this->assertSame(85, ReportRule::minAttendancePct());
         $this->assertNull(ReportRule::where('key', 'min_attendance_pct')->value('pending_question'));
-        $this->assertSame('FQ3', ReportRule::where('key', 'supw_incomplete_blocks_promotion')->value('pending_question')); // not confirmed: kept
+        $this->assertSame('L6', ReportRule::where('key', 'dhsc_eligibility_min_mark')->value('pending_question')); // not confirmed: kept
         $log = AuditLog::where('action', 'Updated report card rules')->sole();
         $this->assertSame(['from' => '80', 'to' => '85'], $log->details['changes']['min_attendance_pct']['value']);
 

@@ -189,7 +189,7 @@ class FamilyResultsTest extends TestCase
         $this->assertContains(['MYANMAR', '66'], $this->pdfSubjects($pdf));
     }
 
-    public function test_grade_10_shows_the_point_total_with_the_class_pending_when_a_subject_is_below_40(): void
+    public function test_grade_10_shows_the_average_with_no_points_or_class(): void
     {
         $ten = $this->levelSection('Grade 10-A', '10');
         $pupil = $this->pupil('Grade Ten Pupil', $ten);
@@ -199,15 +199,15 @@ class FamilyResultsTest extends TestCase
         $this->setWord($pupil, $ten, $this->terms[0], 'Pass');
         [$user] = $this->familyAccounts($pupil);
 
-        // 10 + 9 + 6 + 0 + 7 + 8 + 9 = 49 points; Mathematics below 40 is a Q19 case, so the class waits.
+        // L5: the school's result is the average of the seven counted subjects, (90 + 77 + 50 + 30 + 60 + 70 + 80) / 7 = 65;
+        // the points and class are MYUM's.
         $page = $this->actingAs($user)->get("/student/grades?term={$this->terms[0]->id}")->assertOk()
-            ->assertSee('Term point total')
-            ->assertSee('Pending (Q19)');
-        $this->assertMatchesRegularExpression('/Term point total.*?49/s', $page->getContent());
+            ->assertSeeInOrder(['Term average', '65%'])
+            ->assertDontSee('Term point total')->assertDontSee('Q19');
         $subjects = $this->pageSubjects($page->getContent());
         $this->assertCount(10, $subjects); // the arts track's three aren't listed
-        $this->assertContains(['MATHEMATICS', '30', 'Fail · 0 points'], $subjects);
-        $this->assertContains(['MYANMAR', '77', 'B · 9 points'], $subjects);
+        $this->assertContains(['MATHEMATICS', '30', '—'], $subjects);
+        $this->assertContains(['MYANMAR', '77', '—'], $subjects);
         $this->assertNotContains('WORLD HISTORY', array_column($subjects, 0));
     }
 

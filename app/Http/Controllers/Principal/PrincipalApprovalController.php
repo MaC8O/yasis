@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Principal;
 
+use App\Exceptions\ActionRefused;
 use App\Http\Controllers\Controller;
 use App\Models\DocumentRequest;
 use App\Models\Enrollment;
@@ -10,6 +11,7 @@ use App\Models\GradeChangeRequest;
 use App\Models\PromotionBatch;
 use App\Services\AuditService;
 use App\Services\ResultFreezeService;
+use App\Services\ResultService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -69,9 +71,18 @@ class PrincipalApprovalController extends Controller
         return back()->with('status', 'Grade-change request rejected.');
     }
 
-    public function approvePromotion(Request $request, PromotionBatch $promotionBatch, AuditService $audit)
+    public function approvePromotion(Request $request, PromotionBatch $promotionBatch, AuditService $audit, ResultService $results)
     {
         abort_unless($promotionBatch->status === 'VP_Approved', 403);
+
+        // L3: a student whose SUPW is still Incomplete is not promoted, whatever the batch says.
+        $recommendations = $results->promotionRecommendations($promotionBatch->fromSection);
+        $held = $promotionBatch->items->filter(fn ($item) => in_array($item->action, ['Promote', 'Graduate'], true)
+            && ($recommendations[$item->student_id]['action'] ?? null) === ResultService::HOLD);
+        if ($held->isNotEmpty()) {
+            throw new ActionRefused('Not applied: SUPW is still Incomplete for '.$held->map(fn ($item) => $item->student->name)->implode(', ')
+                .', so promotion is held until it is Complete. Reject the batch so the Registrar can prepare it again.');
+        }
 
         $principal = $request->user()->staffProfile;
 

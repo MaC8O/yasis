@@ -118,9 +118,10 @@ class SchoolAnswersResultsTest extends TestCase
 
         // The year's word is the last term's.
         $this->assertSame(['INCOMPLETE', 'INCOMPLETE', 'PASS'], [$this->frozenWord($student, 4), $this->frozenWord($student, null), $this->frozenWord($student, 1)]);
+        // L3: promotion is held and the result reads Incomplete.
         $year = app(ResultService::class)->sectionYear($section)->for($student);
-        $this->assertSame(['Promote', 'INCOMPLETE'], [$year->recommendation, $year->completionWord()]);
-        $this->assertStringContainsString('SUPW Incomplete', app(ResultService::class)->promotionRecommendations($section)[$student->id]['basis']);
+        $this->assertSame(['Hold', 'INCOMPLETE', 'incomplete', true], [$year->recommendation, $year->completionWord(), $year->outcome(), $year->passed]);
+        $this->assertStringStartsWith('Incomplete (SUPW)', app(ResultService::class)->promotionRecommendations($section)[$student->id]['basis']);
 
         // An issued Statement of Marks shows SUPW's word after the counted subjects.
         SystemSetting::set('transcript_issuance_enabled', '1');
@@ -129,6 +130,7 @@ class SchoolAnswersResultsTest extends TestCase
         $content = $statements->issue($statement, $this->principal->user);
         $this->assertSame(['label' => 'SUPW', 'score' => 'INCOMPLETE', 'completion' => true], last($content['right']));
         $this->assertSame('75', $content['accumulative']); // nine subjects; SUPW counts in nothing
+        $this->assertSame(['INCOMPLETE', 'SECOND'], [$content['result'], $content['class_of_pass']]); // the class earned stays
 
         // Locked: Pass can't change, and Incomplete can only become Complete.
         $this->words($section, 1, [$student->id => 'Incomplete'])->assertSessionHas('warning', 'First is locked: only Incomplete can still change, to Complete.');
@@ -136,25 +138,26 @@ class SchoolAnswersResultsTest extends TestCase
         $this->words($section, 4, [$student->id => 'Complete'])->assertSessionHas('status', 'Saved 1 word.');
 
         $this->assertSame(['COMPLETE', 'COMPLETE', 'PASS'], [$this->frozenWord($student, 4), $this->frozenWord($student, null), $this->frozenWord($student, 1)]);
-        $this->assertSame('COMPLETE', last($statement->fresh()->content['right'])['score']);
+        $this->assertSame(['COMPLETE', 'PASS'], [last($statement->fresh()->content['right'])['score'], $statement->fresh()->content['result']]);
         $this->assertFalse($statements->isOutdated($statement->fresh())); // nothing else was recalculated
+        $year = app(ResultService::class)->sectionYear($section)->for($student);
+        $this->assertSame(['Promote', 'pass'], [$year->recommendation, $year->outcome()]);
         $log = AuditLog::where('action', 'Completed SUPW after the term was locked')->sole();
-        $this->assertSame(['term' => 1, 'year' => 1, 'statements' => 1], $log->details['frozen_rows_updated'][$student->id]);
+        $this->assertEquals(['term' => 1, 'year' => 1, 'statements' => 1, 'outcome' => ['from' => 'incomplete', 'to' => 'pass']], $log->details['frozen_rows_updated'][$student->id]);
         $card = app(ReportCardService::class)->build($student, $this->terms[3]);
         $this->assertSame('COMPLETE', collect($card['subjects'])->firstWhere('label', 'SUPW')['cells'][4]);
     }
 
-    public function test_with_the_fq3_rule_on_supw_incomplete_makes_the_recommendation_retain_until_completed(): void
+    public function test_with_the_rule_set_to_no_supw_incomplete_is_only_shown_beside_the_recommendation(): void
     {
-        ReportRule::where('key', 'supw_incomplete_blocks_promotion')->update(['value' => 'yes']);
+        ReportRule::where('key', 'supw_incomplete_blocks_promotion')->update(['value' => 'no']);
         [$section, $student] = $this->gradeFive();
         $this->words($section, 4, [$student->id => 'Incomplete']);
         $this->lockAll();
 
-        $this->assertSame('Retain', app(ResultService::class)->sectionYear($section)->for($student)->recommendation);
-
-        $this->words($section, 4, [$student->id => 'Complete']);
-        $this->assertSame('Promote', app(ResultService::class)->sectionYear($section)->for($student)->recommendation);
+        $year = app(ResultService::class)->sectionYear($section)->for($student);
+        $this->assertSame(['Promote', 'pass'], [$year->recommendation, $year->outcome()]);
+        $this->assertStringContainsString('SUPW Incomplete', app(ResultService::class)->promotionRecommendations($section)[$student->id]['basis']);
     }
 
     public function test_a_refreeze_uses_the_curriculum_the_term_was_frozen_with_until_the_principal_recalculates(): void
@@ -231,7 +234,8 @@ class SchoolAnswersResultsTest extends TestCase
         $this->assertSame(['G.P.A', '77', '1'], [$card['gpaLabel'], $card['gpaRow'][1], $card['positionRow'][1]]);
         $rows = collect($card['subjects'])->keyBy('label');
         $this->assertSame(['-', '90', ''], [$rows['BIOLOGY']['cells'][1], $rows['WORLD HISTORY']['cells'][1], $rows['SUPW']['cells'][1]]);
+        // L5: no point total or class from the school's marks.
         $r = app(ResultService::class)->sectionTerm($section, $this->terms[0])->for($student);
-        $this->assertSame(['61', 'First', '77'], [$r->value, $r->classLabel, $r->average]);
+        $this->assertSame(['77', null, '77'], [$r->value, $r->classLabel, $r->average]);
     }
 }

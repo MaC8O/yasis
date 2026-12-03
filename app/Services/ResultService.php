@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\DhscResult;
 use App\Models\Enrollment;
 use App\Models\GradeLevel;
 use App\Models\GradingScheme;
@@ -27,7 +28,7 @@ use Illuminate\Support\Collection;
 
 /**
  * Results (sdp_doc/YASIS_Academic_and_Fee_Rules.md §4-6 and §9): each subject's mark, letter and
- * value; the average (KG1-9), point total (Grade 10) or GPA (11-12); class of pass; pass or fail
+ * value; the average (KG1-10) or GPA (11-12); class of pass; pass, fail or incomplete
  * with the scheme's subject-fail rule; position in the section; and the promotion recommendation.
  * Every rule comes from the grading scheme of the section's grade level and from the curriculum.
  *
@@ -39,11 +40,16 @@ use Illuminate\Support\Collection;
  * total and GPA are built from the rounded subject marks (Q10, still open). Tied students share a
  * position by the printed figure, densely by default (1, 2, 2, 3; Q13). Grade 10 and Grades 11-12
  * students take the compulsory subjects plus their track's (Q6, Q7). SUPW has a word, not a mark,
- * and counts in nothing (Q5). A blocking question on the curriculum stops the level's result; a
- * band flagged with a class question (Q19) shows the result with its class pending.
+ * and counts in nothing (Q5); at the end of the year an Incomplete word holds promotion (L3). A
+ * blocking question on the curriculum stops the level's result. With the `not_ranked` ranking (L7)
+ * students who fail aren't ranked; their position reads "Fail".
+ *
+ * Grade 10 (a `point_total` scheme): the DHSC result is MYUM's examination (L5), entered on DHSC
+ * Results. The school's own term and year results are marks, the average and positions only, and
+ * the year decides whether the student is eligible to sit the DHSC (L6, flagged).
  *
  * Frozen results are recalculated (a re-freeze after a grade change, a relock with the previous
- * rules) with the rules and the curriculum stored in their freeze.
+ * rules) with the rules, the curriculum and the result rules stored in their freeze.
  */
 class ResultService
 {
@@ -53,14 +59,6 @@ class ResultService
      * answered; the list stays so frozen results that waited on it still read the same.
      */
     public const BLOCKING_QUESTIONS = ['Q6'];
-
-    /**
-     * Questions that leave only the class of pass undecided: a student whose subject mark or
-     * result falls in a band flagged with one gets their result and position, with the class
-     * "pending school answer". Q19: Grade 10 with a counted subject below 40 marks, or a point
-     * total below 40.
-     */
-    public const CLASS_QUESTIONS = ['Q19'];
 
     /** Decimal places kept in intermediate steps. */
     private const SCALE = 10;
@@ -72,6 +70,27 @@ class ResultService
     public function rules(GradingScheme $scheme): SchemeRules
     {
         return SchemeRules::fromScheme($scheme);
+    }
+
+    /**
+     * The result rules kept in Report Rules, as a freeze stores them: what SUPW Incomplete does at
+     * the end of the year (`hold`, L3; `no`; or `yes`, Retain, in freezes made before L3) and the
+     * year mark every counted Grade 10 subject needs for the DHSC (L6).
+     *
+     * @return array{supw_incomplete: string, dhsc_min_mark: int}
+     */
+    public static function currentResultRules(): array
+    {
+        return [
+            'supw_incomplete' => ReportRule::value('supw_incomplete_blocks_promotion', 'hold'),
+            'dhsc_min_mark' => (int) ReportRule::value('dhsc_eligibility_min_mark', '40'),
+        ];
+    }
+
+    /** A freeze's stored result rules, with today's value for any key it has none for. */
+    public static function resultRulesFrom(?array $stored): array
+    {
+        return array_merge(self::currentResultRules(), array_filter($stored ?? [], fn ($v) => $v !== null));
     }
 
     /** Round a decimal string with the scheme's mode: "60.5" to 0 places is "61" half up, "60" down. */
@@ -96,15 +115,14 @@ class ResultService
     /**
      * Round a result (average, point total or GPA) and find its class of pass.
      *
-     * @return array{value: string, label: ?string, is_fail: bool, question: ?string}
+     * @return array{value: string, label: ?string, is_fail: bool}
      */
     public function classify(SchemeRules $rules, string $unrounded): array
     {
         $value = $this->round($unrounded, $rules->resultDecimals, $rules->roundingMode);
         $band = $this->band($rules->resultBands, $value);
 
-        return ['value' => $value, 'label' => $band['label'] ?? null, 'is_fail' => (bool) ($band['is_fail'] ?? true),
-            'question' => $this->classQuestion($band['pending_question'] ?? null)];
+        return ['value' => $value, 'label' => $band['label'] ?? null, 'is_fail' => (bool) ($band['is_fail'] ?? true)];
     }
 
     // --- Terms -------------------------------------------------------------------------------------
@@ -146,7 +164,7 @@ class ResultService
      * $curriculumFor a grade level id to its curriculum rows (a freeze's copies; null for a level
      * the freeze has none for); by default each scheme's current rules and the current curriculum.
      */
-    public function liveSectionTerm(Section $section, Term $term, ?callable $rulesFor = null, bool $final = false, ?callable $curriculumFor = null, ?array $attendanceRules = null): SectionResults
+    public function liveSectionTerm(Section $section, Term $term, ?callable $rulesFor = null, bool $final = false, ?callable $curriculumFor = null, ?array $attendanceRules = null, ?array $resultRules = null): SectionResults
     {
         $marks = $this->grades->sectionMarks($section, $term, $attendanceRules);
 
@@ -162,7 +180,7 @@ class ResultService
             }
         }
 
-        return $this->calculate($section, $term->academic_year_id, $marks, $rulesFor, false, $noExam, $curriculumFor, $this->words($section, $term));
+        return $this->calculate($section, $term->academic_year_id, $marks, $rulesFor, false, $noExam, $curriculumFor, $this->words($section, $term), $resultRules);
     }
 
     /**
@@ -203,7 +221,7 @@ class ResultService
      * rounded term marks (Q3); it has none until every term of the year has a mark. Each term's
      * marks come from that term's freeze when it has one. SUPW's year word is the last term's.
      */
-    public function liveSectionYear(Section $section, ?callable $rulesFor = null, ?callable $curriculumFor = null): SectionResults
+    public function liveSectionYear(Section $section, ?callable $rulesFor = null, ?callable $curriculumFor = null, ?array $resultRules = null): SectionResults
     {
         $terms = Term::where('academic_year_id', $section->academic_year_id)->orderBy('sequence')->get();
         $termMarks = []; // student id => subject id => list of rounded term marks
@@ -230,7 +248,7 @@ class ResultService
         $last = $terms->last();
 
         return $this->calculate($section, $section->academic_year_id, $marks, $rulesFor, true, [], $curriculumFor,
-            $last ? $this->words($section, $last) : []);
+            $last ? $this->words($section, $last) : [], $resultRules);
     }
 
     /**
@@ -256,30 +274,82 @@ class ResultService
      * Section 9: each student's recommended promotion decision, with what it is based on, from the
      * section's year results. Provisional until the year is frozen.
      *
+     * - SUPW Incomplete (L3): `Hold`, shown as "Incomplete (SUPW)"; promotion waits until it is Complete.
+     * - Grade 10: MYUM's DHSC result decides (L5): Promote on a pass, otherwise Retain. Until it is
+     *   entered, no recommendation ("waiting for the DHSC result"), except a student whose frozen
+     *   year shows them not eligible to sit it (L6): Retain.
+     *
      * @return array<int, array{action: ?string, basis: string}> student id => recommendation
      */
     public function promotionRecommendations(Section $section): array
     {
         $year = $this->sectionYear($section);
         $roster = Enrollment::where('section_id', $section->id)->where('status', '!=', 'Withdrawn')->pluck('student_id');
+        $section->loadMissing('gradeLevel.gradingScheme');
+        $dhscLevel = $section->gradeLevel?->gradingScheme?->result_basis === 'point_total';
+        $dhsc = $dhscLevel
+            ? DhscResult::where('academic_year_id', $section->academic_year_id)->whereIn('student_id', $roster)->get()->keyBy('student_id')
+            : collect();
+        $provisional = $year->frozen ? '' : ' · provisional';
 
-        return $roster->mapWithKeys(function ($studentId) use ($year) {
+        return $roster->mapWithKeys(function ($studentId) use ($year, $dhscLevel, $dhsc, $provisional) {
             $r = $year->for($studentId);
+            if ($dhscLevel) {
+                return [$studentId => $this->dhscRecommendation($r, $dhsc->get($studentId), $year->frozen, $provisional)];
+            }
             if (! $r) {
                 return [$studentId => ['action' => null, 'basis' => 'No recommendation: no result for this year.']];
-            }
-            if ($r->isComplete() && $r->recommendation === null) {
-                return [$studentId => ['action' => null, 'basis' => "No recommendation: {$r->summary()}. The DHSC result decides (Q11)."]];
             }
             if (! $r->isComplete()) {
                 return [$studentId => ['action' => null, 'basis' => 'No recommendation: '.implode(' ', $r->reasons)]];
             }
+            if ($r->recommendation === null) {
+                return [$studentId => ['action' => null, 'basis' => "No recommendation: {$r->summary()}."]];
+            }
+            if ($r->recommendation === self::HOLD) {
+                return [$studentId => ['action' => self::HOLD, 'basis' => 'Incomplete (SUPW): promotion waits until SUPW is Complete. '.$r->summary().$provisional]];
+            }
 
-            // SUPW Incomplete is shown beside the recommendation; it changes it only when the FQ3 rule says so.
+            // With the `no` rule, SUPW Incomplete is only shown beside the recommendation.
             $supw = $r->completionWord() === 'INCOMPLETE' ? ' · SUPW Incomplete' : '';
 
-            return [$studentId => ['action' => $r->recommendation, 'basis' => $r->summary().$supw.($year->frozen ? '' : ' · provisional')]];
+            return [$studentId => ['action' => $r->recommendation, 'basis' => $r->summary().$supw.$provisional]];
         })->all();
+    }
+
+    /** The recommendation's action that holds promotion while SUPW is Incomplete (L3). */
+    public const HOLD = 'Hold';
+
+    /** How a recommendation's action reads on the pages: Hold is "Incomplete (SUPW)". */
+    public static function actionLabel(?string $action): ?string
+    {
+        return $action === self::HOLD ? 'Incomplete (SUPW)' : $action;
+    }
+
+    /** @return array{action: ?string, basis: string} */
+    private function dhscRecommendation(?StudentResultData $r, ?DhscResult $dhsc, bool $frozen, string $provisional): array
+    {
+        if ($dhsc) {
+            return ['action' => $dhsc->passed ? 'Promote' : 'Retain',
+                'basis' => 'DHSC result: '.$dhsc->summary().($dhsc->passed ? ' (pass)' : ' (fail)').'.'];
+        }
+        if ($frozen && $r?->dhscEligible === false) {
+            return ['action' => 'Retain', 'basis' => 'Not eligible for the DHSC: Retain. '.$this->ineligibleText($r).' (L6 default)'];
+        }
+
+        return ['action' => null, 'basis' => 'No recommendation: waiting for the DHSC result.'
+            .($r?->dhscEligible === true ? ' Eligible to sit it.' : '')
+            .($r?->dhscEligible === false ? ' Not eligible so far: '.$this->ineligibleText($r).$provisional : '')];
+    }
+
+    /** "Below 40: Mathematics 38, Physics 35." from a Grade 10 year result. */
+    public function ineligibleText(StudentResultData $r, ?int $minMark = null): string
+    {
+        $min = $minMark ?? self::currentResultRules()['dhsc_min_mark'];
+        $low = collect($r->subjects)->filter(fn (SubjectResult $s) => $s->counted && $s->roundedMark !== null && (float) $s->roundedMark < $min)
+            ->map(fn (SubjectResult $s) => $s->label.' '.$s->roundedMark);
+
+        return $low->isEmpty() ? '' : "Below {$min}: ".$low->implode(', ').'.';
     }
 
     // --- The calculation -----------------------------------------------------------------------------
@@ -291,7 +361,7 @@ class ResultService
      */
     private function calculate(
         Section $section, int $yearId, array $marks, ?callable $rulesFor, bool $isYear, array $noExam = [],
-        ?callable $curriculumFor = null, array $words = [],
+        ?callable $curriculumFor = null, array $words = [], ?array $resultRules = null,
     ): SectionResults {
         $section->loadMissing('gradeLevel');
         $level = $section->gradeLevel;
@@ -309,7 +379,8 @@ class ResultService
         $choices = StudentElective::where('academic_year_id', $yearId)->whereIn('student_id', $roster)->get()
             ->groupBy('student_id')->map(fn ($rows) => $rows->pluck('subject_offering_id', 'elective_slot'));
         $tracks = StudentTrack::where('academic_year_id', $yearId)->whereIn('student_id', $roster)->pluck('track', 'student_id');
-        $supwBlocks = $isYear && ReportRule::value('supw_incomplete_blocks_promotion', 'no') === 'yes';
+        $resultRules = self::resultRulesFrom($resultRules);
+        $supwRule = $isYear ? $resultRules['supw_incomplete'] : 'no';
 
         $blockers = $this->blockers($level, $rules, $offerings);
         $extraSubjects = Subject::whereIn('id', collect($marks)->flatMap(fn ($m) => array_keys($m))->unique()
@@ -319,7 +390,7 @@ class ResultService
         $students = $roster->mapWithKeys(fn ($studentId) => [$studentId => $this->student(
             $studentId, $section, $level, $rules, $offerings, $slots, $choices->get($studentId, collect()),
             $hasTracks, $tracks->get($studentId), $marks[$studentId] ?? [], $words[$studentId] ?? [],
-            $extraSubjects, $blockers, $isYear, $isTopLevel, $noExam, $supwBlocks,
+            $extraSubjects, $blockers, $isYear, $isTopLevel, $noExam, $supwRule, (int) $resultRules['dhsc_min_mark'],
         )]);
 
         $this->rank($students, $rules);
@@ -358,8 +429,11 @@ class ResultService
     private function student(
         int $studentId, Section $section, ?GradeLevel $level, ?SchemeRules $rules, Collection $offerings,
         Collection $slots, Collection $choices, bool $hasTracks, ?string $track, array $marks, array $words,
-        Collection $extraSubjects, array $blockers, bool $isYear, bool $isTopLevel, array $noExam, bool $supwBlocks,
+        Collection $extraSubjects, array $blockers, bool $isYear, bool $isTopLevel, array $noExam, string $supwRule, int $dhscMinMark,
     ): StudentResultData {
+        // Grade 10: the school's results are the average and positions only; MYUM's DHSC decides (L5).
+        $dhsc = $rules?->resultBasis === 'point_total';
+
         $subjects = [];
         foreach ($offerings as $o) {
             $taken = match (true) {
@@ -371,7 +445,7 @@ class ResultService
             $mark = $taken && ! $completion ? ($marks[$o->subject_id] ?? null) : null;
             $word = $taken && $completion ? ($words[$o->subject_id] ?? null) : null;
             $subjects[] = $this->subject($o->subject_id, $o->subject->code, $o->subject->name, $o->report_label, $o->sort_order, $o,
-                $taken, $taken && $o->counts_in_result && ! $completion, $mark, $rules, $word);
+                $taken, $taken && $o->counts_in_result && ! $completion, $mark, $rules, $word, $dhsc);
         }
         foreach ($extraSubjects as $i => $subject) {
             if (isset($marks[$subject->id])) {
@@ -382,7 +456,8 @@ class ResultService
 
         $base = [
             'studentId' => $studentId, 'sectionId' => $section->id, 'gradeLevelId' => $level?->id,
-            'schemeId' => $rules?->schemeId, 'basis' => $rules?->resultBasis, 'resultLabel' => $rules?->resultLabel(),
+            'schemeId' => $rules?->schemeId, 'basis' => $dhsc ? 'average' : $rules?->resultBasis,
+            'resultLabel' => $dhsc ? 'Average' : $rules?->resultLabel(),
         ];
 
         if ($blockers !== []) {
@@ -417,6 +492,17 @@ class ResultService
             return $this->noResult($base, 'blocked', ["No subject in {$level->name}'s curriculum counts in the result."], $subjects);
         }
 
+        if ($dhsc) {
+            // L6: eligible to sit the DHSC when every counted subject's year mark reaches the rule's mark.
+            $average = $this->round((string) $this->mean($counted), $rules->resultDecimals, $rules->roundingMode);
+            $eligible = $isYear ? collect($counted)->every(fn (SubjectResult $s) => (float) $s->roundedMark >= $dhscMinMark) : null;
+
+            return new StudentResultData(...$base, status: 'complete', reasons: [], value: $average,
+                unrounded: (string) $this->mean($counted)->toScale(4, RoundingMode::HALF_UP), classLabel: null, passed: null,
+                position: null, rankedCount: null, recommendation: null, subjects: $subjects, average: $average,
+                dhscEligible: $eligible);
+        }
+
         $unrounded = $this->combine($rules, $counted);
         if ($unrounded === null) {
             $noHours = array_map(fn ($s) => $s->label, array_filter($counted, fn ($s) => $s->creditHours === null || $s->bandValue === null));
@@ -425,20 +511,7 @@ class ResultService
         }
 
         $class = $this->classify($rules, (string) $unrounded);
-        $average = match ($rules->resultBasis) {
-            'average' => $class['value'],
-            'point_total' => $this->round((string) $this->mean($counted), $rules->resultDecimals, $rules->roundingMode),
-            default => null,
-        };
-
-        // Q19: a counted subject or the result in a band whose meaning the school hasn't confirmed.
-        $pending = collect($counted)->pluck('bandQuestion')->push($class['question'])->filter()->unique()->values();
-        if ($pending->isNotEmpty()) {
-            return new StudentResultData(...$base, status: 'complete', reasons: [], value: $class['value'],
-                unrounded: (string) $unrounded->toScale(4, RoundingMode::HALF_UP), classLabel: null, passed: null,
-                position: null, rankedCount: null, recommendation: null, subjects: $subjects,
-                average: $average, classPending: $pending->implode(', '));
-        }
+        $average = $rules->resultBasis === 'average' ? $class['value'] : null;
 
         $subjectFails = match ($rules->subjectFailRule) {
             'any_counted' => collect($counted)->contains(fn ($s) => $s->isFail),
@@ -447,30 +520,39 @@ class ResultService
         };
         $passed = ! $class['is_fail'] && ! $subjectFails;
         $classLabel = $passed || $class['is_fail'] ? $class['label'] : $this->failLabel($rules);
+        $outcome = $passed ? StudentResultData::PASS : StudentResultData::FAIL;
 
         $recommendation = null;
-        if ($isYear && $rules->resultBasis !== 'point_total') { // Grade 10: the DHSC decides (Q11)
+        if ($isYear) {
             $recommendation = $passed ? ($isTopLevel ? 'Graduate' : 'Promote') : 'Retain';
-            // FQ3: SUPW Incomplete stops promotion only when the Admin's rule says so (default no).
+            // L3: SUPW still Incomplete at the end of the year holds promotion and the result reads
+            // Incomplete (`hold`). Freezes made before L3 may hold `yes` (Retain) or `no` (only shown).
             $supw = collect($subjects)->first(fn (SubjectResult $s) => $s->usesCompletion() && $s->taken);
-            if ($supwBlocks && $passed && $supw?->bandLabel === 'INCOMPLETE') {
-                $recommendation = 'Retain';
+            if ($passed && $supw?->bandLabel === 'INCOMPLETE') {
+                if ($supwRule === 'hold') {
+                    $recommendation = self::HOLD;
+                    $outcome = StudentResultData::INCOMPLETE;
+                } elseif ($supwRule === 'yes') {
+                    $recommendation = 'Retain';
+                }
             }
         }
 
         return new StudentResultData(...$base, status: 'complete', reasons: [], value: $class['value'],
             unrounded: (string) $unrounded->toScale(4, RoundingMode::HALF_UP), classLabel: $classLabel, passed: $passed,
-            position: null, rankedCount: null, recommendation: $recommendation, subjects: $subjects, average: $average);
+            position: null, rankedCount: null, recommendation: $recommendation, subjects: $subjects, average: $average,
+            outcome: $outcome);
     }
 
     private function subject(
         int $subjectId, string $code, string $name, string $label, int $sortOrder, ?SubjectOffering $offering,
-        bool $taken, bool $counted, ?string $mark, ?SchemeRules $rules, ?string $word = null,
+        bool $taken, bool $counted, ?string $mark, ?SchemeRules $rules, ?string $word = null, bool $dhsc = false,
     ): SubjectResult {
         $completion = $offering?->grading_mode === 'completion';
-        $rounded = $mark !== null && $rules && ! $completion ? $this->round($mark, $rules->markDecimals, $rules->roundingMode) : null;
-        $band = $rounded !== null && $offering ? $this->band($rules->markBands, $rounded) : null;
         $passFail = $offering?->grading_mode === 'pass_fail';
+        $rounded = $mark !== null && $rules && ! $completion ? $this->round($mark, $rules->markDecimals, $rules->roundingMode) : null;
+        // Grade 10's letters and points are MYUM's (L5): a school mark gets none, unless the subject is Pass/Fail.
+        $band = $rounded !== null && $offering && (! $dhsc || $passFail) ? $this->band($rules->markBands, $rounded) : null;
 
         return new SubjectResult(
             subjectId: $subjectId, code: $code, name: $name, label: $label, sortOrder: $sortOrder,
@@ -484,16 +566,7 @@ class ResultService
             isFail: $completion ? ($word === null ? null : false) : ($band ? (bool) $band['is_fail'] : null),
             pendingQuestion: $offering?->pending_question,
             track: $offering?->track,
-            bandQuestion: $this->classQuestion($band['pending_question'] ?? null),
         );
-    }
-
-    /** The class question (Q19) in a band's flags, if any. */
-    private function classQuestion(?string $flags): ?string
-    {
-        $found = array_values(array_intersect(self::CLASS_QUESTIONS, array_map('trim', explode(',', (string) $flags))));
-
-        return $found[0] ?? null;
     }
 
     /** The plain average of the counted subjects' rounded marks. @param  list<SubjectResult>  $counted */
@@ -509,7 +582,7 @@ class ResultService
 
     /**
      * The unrounded result from the counted subjects' rounded marks (Q10): the average of the
-     * marks, the sum of the points, or the credit-hour GPA. Null when a value or hours are missing.
+     * marks or the credit-hour GPA. Null when a value or hours are missing.
      *
      * @param  list<SubjectResult>  $counted
      */
@@ -520,17 +593,6 @@ class ResultService
         }
 
         $sum = BigDecimal::zero();
-        if ($rules->resultBasis === 'point_total') {
-            foreach ($counted as $s) {
-                if ($s->bandValue === null) {
-                    return null;
-                }
-                $sum = $sum->plus($s->bandValue);
-            }
-
-            return $sum;
-        }
-
         $hours = BigDecimal::zero();
         foreach ($counted as $s) {
             if ($s->bandValue === null || $s->creditHours === null) {
@@ -547,17 +609,19 @@ class ResultService
      * Positions by the printed figure, or by the printed average where the scheme ranks by it
      * (Grade 10). Tied students share a position; with `dense` ties (the school's answer, Q13) the
      * next position follows on (1, 2, 2, 3), with `standard` it is skipped (1, 2, 2, 4; freezes
-     * made before). With the scheme's `failed_last` ranking (Q20), every student who failed comes
-     * after all who passed; by default everyone is ranked together.
+     * made before). Students who failed: not ranked with `not_ranked` (the school's answer, L7;
+     * their position reads "Fail"), after all who passed with `failed_last`, or among everyone with
+     * `together` (freezes made before L7).
      */
     private function rank(Collection $students, ?SchemeRules $rules): void
     {
-        $failedLast = $rules?->failedRanking === 'failed_last';
+        $failed = $rules?->failedRanking ?? 'not_ranked';
+        $failedLast = $failed === 'failed_last';
         $dense = ($rules?->tieRanking ?? 'dense') === 'dense';
         $figure = fn (StudentResultData $r) => $rules?->rankBasis === 'average' ? $r->average : $r->value;
         $ok = fn (StudentResultData $r) => $r->passed !== false;
         $key = fn (StudentResultData $r) => ($failedLast ? ($ok($r) ? '1' : '0').'|' : '').$figure($r);
-        $ranked = $students->filter(fn (StudentResultData $r) => $r->isComplete() && $figure($r) !== null)
+        $ranked = $students->filter(fn (StudentResultData $r) => $r->isComplete() && $figure($r) !== null && ($failed !== 'not_ranked' || $ok($r)))
             ->sort(function ($a, $b) use ($failedLast, $figure, $ok) {
                 if ($failedLast && $ok($a) !== $ok($b)) {
                     return $ok($a) ? -1 : 1;
@@ -614,6 +678,8 @@ class ResultService
             recommendation: $r->recommendation,
             average: $r->average_value === null ? null : $this->trimTo((string) $r->average_value, $this->decimals($freeze, $r->grading_scheme_id, 'result')),
             classPending: $r->class_pending,
+            outcome: $r->outcome,
+            dhscEligible: $r->dhsc_eligible === null ? null : (bool) $r->dhsc_eligible,
             subjects: $r->subjects->map(fn ($s) => new SubjectResult(
                 subjectId: $s->subject_id, code: $s->subject->code, name: $s->subject->name, label: $s->report_label,
                 sortOrder: $s->sort_order, offeringId: $s->subject_offering_id, inCurriculum: $s->in_curriculum,

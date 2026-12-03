@@ -17,7 +17,7 @@ use Illuminate\Database\Seeder;
 /**
  * Complete Term 1 marks and attendance for one section per grading scheme, so results show on a
  * fresh seed (and on staging): Grade 9-A (KG-9 scheme, fixed template; the demo student and
- * guardian's child are here), Grade 10-A (fixed template; its result stays blocked by Q6/Q19) and
+ * guardian's child are here), Grade 10-A (fixed template; the average and positions, L5) and
  * Grade 12-A (Grades 11-12: the teacher's own categories). Term 1 is then frozen by DatabaseSeeder.
  * Marks are deterministic, mostly 55-98% with an occasional fail; attendance covers every weekday
  * of Term 1 with some Absent, Tardy and Excused days. The report cards get personality ratings

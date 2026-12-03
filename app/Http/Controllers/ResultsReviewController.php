@@ -84,8 +84,8 @@ class ResultsReviewController extends Controller
     }
 
     /**
-     * The result as shown beside a place. A point total (Grade 10) also shows its average: the
-     * school ranks Grade 10 by the printed average, so a lower total can sit above a higher one.
+     * The result as shown beside a place. A point total (Grade 10 frozen before L5) also shows its
+     * average: the school ranks Grade 10 by the printed average, so a lower total can sit above a higher one.
      */
     private function rankedBy($r): string
     {

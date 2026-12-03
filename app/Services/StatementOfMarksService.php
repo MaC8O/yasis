@@ -60,7 +60,7 @@ class StatementOfMarksService
         }
         if (! $level->statement_layout) {
             throw new ActionRefused($level->code === '10'
-                ? 'No Statement of Marks for Grade 10 until the school answers Q11 (whether it issues one, and how the DHSC result is recorded).'
+                ? 'No Statement of Marks for Grade 10: MYUM issues it (Q11). The Registrar enters the DHSC result on DHSC Results.'
                 : "{$level->name} has no Statement of Marks.");
         }
 
@@ -99,7 +99,8 @@ class StatementOfMarksService
             'examination_centre' => ReportRule::examinationCentre(),
             'examination_date' => mb_strtoupper(trim($examinationDate)),
             'issue_date' => mb_strtoupper($issueDate->format('F d, Y')),
-            'result' => $r->passed ? 'PASS' : 'FAIL',
+            // L3: a pass with SUPW still Incomplete reads INCOMPLETE; the class of pass stays.
+            'result' => $r->isHeld() ? 'INCOMPLETE' : ($r->passed ? 'PASS' : 'FAIL'),
             'class_of_pass' => $r->passed && $r->classLabel ? mb_strtoupper($r->classLabel) : '—',
         ];
 
@@ -136,7 +137,7 @@ class StatementOfMarksService
 
     /**
      * SUPW completed after the year was frozen: the issued statements of that student and year show
-     * COMPLETE instead of INCOMPLETE, changed in place (nothing else on them depends on SUPW).
+     * COMPLETE instead of INCOMPLETE, and a RESULT held by it (L3) reads PASS, changed in place.
      * Returns how many statements changed.
      */
     public function completeSupw(int $studentId, int $academicYearId): int
@@ -154,6 +155,10 @@ class StatementOfMarksService
                         $touched = true;
                     }
                 }
+            }
+            if (($content['result'] ?? null) === 'INCOMPLETE') {
+                $content['result'] = 'PASS';
+                $touched = true;
             }
             if ($touched) {
                 $statement->update(['content' => $content]);

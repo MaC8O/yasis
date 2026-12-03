@@ -40,4 +40,24 @@ class PromotionBatch extends Model
     {
         return $this->hasMany(PromotionBatchItem::class);
     }
+
+    /**
+     * L3: once a class has an applied batch, a later batch is for its held students only: those
+     * whose latest applied decision is Hold (SUPW Incomplete) and who are still in the class. Null
+     * when the class has no applied batch yet (the batch covers the whole class).
+     *
+     * @return ?\Illuminate\Support\Collection<int, int>
+     */
+    public static function heldStudentIds(int $sectionId): ?\Illuminate\Support\Collection
+    {
+        $items = PromotionBatchItem::whereHas('batch', fn ($q) => $q->where('from_section_id', $sectionId)->where('status', 'Applied'))
+            ->orderBy('id')->get(['student_id', 'action']);
+        if ($items->isEmpty()) {
+            return null;
+        }
+        $active = Enrollment::where('section_id', $sectionId)->where('status', 'Active')->pluck('student_id')->all();
+
+        return $items->groupBy('student_id')->filter(fn ($rows) => $rows->last()->action === PromotionBatchItem::HOLD)
+            ->keys()->map(fn ($id) => (int) $id)->filter(fn ($id) => in_array($id, $active))->values();
+    }
 }

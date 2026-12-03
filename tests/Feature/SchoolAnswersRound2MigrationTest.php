@@ -68,6 +68,8 @@ class SchoolAnswersRound2MigrationTest extends TestCase
         ReportRule::where('key', 'excused_absences')->update(['pending_question' => 'FQ1']);
         ReportRule::where('key', 'outstanding_fees_check')->update(['pending_question' => 'FQ8']);
         ReportRule::where('key', 'registrar_review')->update(['value' => 'warn', 'pending_question' => 'L9']);
+        // Answered later (L3, 2027_01_25_090000); this migration leaves it alone.
+        ReportRule::where('key', 'supw_incomplete_blocks_promotion')->update(['value' => 'no', 'pending_question' => 'FQ3']);
         $this->computer()->update(['archived_at' => null, 'pending_question' => 'FQ4']);
         foreach ($this->schedule->items()->where('fee_type', 'tuition')->with('instalmentRows', 'gradeLevel')->get() as $item) {
             foreach (FeeInstalments::split((string) $item->amount, 4) as $i => $amount) {

@@ -86,7 +86,7 @@
                                     <td class="py-1.5 px-2 text-right tabular-nums {{ $s?->isFail ? 'text-danger font-semibold' : '' }}">{{ $cell($s) }}</td>
                                 @endforeach
                                 <td class="py-1.5 px-2 text-xs min-w-[12rem]">{{ $r?->summary() ?? '—' }}{{ $r?->average !== null && $r?->basis !== 'average' ? ' · average '.$r->average : '' }}</td>
-                                <td class="py-1.5 pl-2 text-right tabular-nums font-semibold" data-position>{{ $r?->position ? $r->position.($r->rankedCount ? ' of '.$r->rankedCount : '') : '—' }}</td>
+                                <td class="py-1.5 pl-2 text-right tabular-nums font-semibold" data-position>{{ $r?->position ? $r->position.($r->rankedCount ? ' of '.$r->rankedCount : '') : ($r?->positionText() ?? '—') }}</td>
                             </tr>
                         @endforeach
                     </tbody>
@@ -100,7 +100,7 @@
                     <div class="rounded-lg border border-neutral-100 px-3 py-2">
                         <div class="flex justify-between gap-3">
                             <p class="font-semibold">{{ $student->name }}</p>
-                            <p class="tabular-nums font-semibold whitespace-nowrap">{{ $r?->position ? 'No. '.$r->position : '—' }}</p>
+                            <p class="tabular-nums font-semibold whitespace-nowrap" data-position>{{ $r?->position ? 'No. '.$r->position : ($r?->positionText() ?? '—') }}</p>
                         </div>
                         <p class="text-xs text-neutral-600">{{ $r?->summary() ?? '—' }}</p>
                         <dl class="mt-1 grid grid-cols-3 gap-x-3 gap-y-0.5 text-xs">
@@ -114,7 +114,7 @@
                     </div>
                 @endforeach
             </div>
-            <p class="mt-3 text-xs text-neutral-500">Marks in red are below the pass mark. Positions are dense: tied students share a place and the next place follows on (1, 2, 2, 3).</p>
+            <p class="mt-3 text-xs text-neutral-500">Marks in red are below the pass mark. Positions are dense: tied students share a place and the next place follows on (1, 2, 2, 3). A student who fails isn't ranked: the position reads "Fail" (L7). Grade 10 has no pass or fail here: MYUM's DHSC result decides.</p>
         @endif
     </x-card>
 </x-app-layout>

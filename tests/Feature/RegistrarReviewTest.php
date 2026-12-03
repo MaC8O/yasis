@@ -219,10 +219,12 @@ class RegistrarReviewTest extends TestCase
             ->assertSee('Tied: 2 students share this place.');
         $page->assertSeeInOrder(['data-place="1"', 'Aye Example', 'Bo Example', 'data-place="2"', 'Chit Example', 'data-place="3"', 'Daw Example'], false);
 
-        // Term 2 is open: live positions, provisional. Its Maths marks are reversed (100 − Term 1), so Daw is first.
+        // Term 2 is open: live positions, provisional. Its Maths marks are reversed (100 − Term 1): Daw (40) passes and is
+        // first; Chit (30), Aye and Bo (18) fail Maths, so they aren't ranked and the top three leaves them out (L7).
         $this->actingAs($registrar)->get("/results/top-three?term={$this->terms[1]->id}")->assertOk()
             ->assertSee('data-provisional', false)->assertDontSee('data-frozen', false)
-            ->assertSeeInOrder(['data-place="1"', 'Daw Example', 'data-place="2"', 'Chit Example', 'data-place="3"', 'Aye Example', 'Bo Example'], false);
+            ->assertSeeInOrder(['data-place="1"', 'Daw Example'], false)
+            ->assertDontSee('Chit Example')->assertDontSee('Aye Example')->assertDontSee('Bo Example');
 
         // The year: not frozen until every term is locked.
         $this->actingAs($registrar)->get('/results/top-three?term=year')->assertOk()->assertSee('data-provisional', false);
