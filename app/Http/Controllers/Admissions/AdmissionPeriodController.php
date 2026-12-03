@@ -133,12 +133,6 @@ class AdmissionPeriodController extends Controller
             'note' => ['nullable', 'string', 'max:2000'],
             'grade_level_ids' => ['required', 'array', 'min:1'],
             'grade_level_ids.*' => ['integer', 'exists:grade_levels,id'],
-            'agreement_texts' => ['required', 'array'],
-            'agreement_texts.student' => ['required', 'array'],
-            'agreement_texts.student.*.en' => ['required', 'string', 'max:1000'],
-            'agreement_texts.student.*.my' => ['nullable', 'string', 'max:2000'],
-            'agreement_texts.parent.en' => ['required', 'string', 'max:3000'],
-            'agreement_texts.parent.my' => ['nullable', 'string', 'max:5000'],
         ], ['grade_level_ids.required' => 'Tick at least one grade open for application.'], [
             'academic_year_id' => 'school year', 'opens_at' => 'opening date and time', 'closes_at' => 'closing date and time',
         ]);

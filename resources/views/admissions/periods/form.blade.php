@@ -1,7 +1,6 @@
 {{-- Create or edit a registration period. --}}
 @php
     $input = 'w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm min-h-[44px]';
-    $texts = old('agreement_texts', $period->agreement_texts);
     $fmt = fn ($d) => $d ? $d->format('Y-m-d\TH:i') : null;
 @endphp
 <x-app-layout :title="$period->exists ? 'Edit registration period' : 'New registration period'" subtitle="Dates and times are Yangon time. The form opens and closes by itself at these times." :badge="ucfirst(str_replace('_', ' ', $role))" :role="$role">
@@ -50,31 +49,14 @@
             </div>
         </x-card>
 
-        <x-card title="Agreement wording" subtitle="Parts III and IV. Each application keeps the wording its applicant ticked, so a change here doesn't change earlier applications. The Myanmar text is shown under the English when it is filled in. Put two stars around words to show them in bold, **like this**; nothing else is formatted.">
-            <div class="space-y-4">
-                @foreach ($texts['student'] as $i => $statement)
-                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-2">
-                        <div>
-                            <label class="block text-xs font-semibold mb-1" for="st-{{ $i }}-en">{{ $period->agreement_texts['student'][$i]['code'] ?? $statement['code'] ?? '' }} English</label>
-                            <textarea id="st-{{ $i }}-en" name="agreement_texts[student][{{ $i }}][en]" rows="2" required class="{{ $input }}">{{ $statement['en'] }}</textarea>
-                        </div>
-                        <div>
-                            <label class="block text-xs font-semibold mb-1" for="st-{{ $i }}-my">Myanmar</label>
-                            <textarea id="st-{{ $i }}-my" name="agreement_texts[student][{{ $i }}][my]" rows="2" class="{{ $input }}">{{ $statement['my'] ?? '' }}</textarea>
-                        </div>
-                    </div>
-                @endforeach
-                <div class="grid grid-cols-1 lg:grid-cols-2 gap-2">
-                    <div>
-                        <label class="block text-xs font-semibold mb-1" for="parent-en">Part IV English</label>
-                        <textarea id="parent-en" name="agreement_texts[parent][en]" rows="5" required class="{{ $input }}">{{ $texts['parent']['en'] }}</textarea>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold mb-1" for="parent-my">Part IV Myanmar</label>
-                        <textarea id="parent-my" name="agreement_texts[parent][my]" rows="5" class="{{ $input }}">{{ $texts['parent']['my'] ?? '' }}</textarea>
-                    </div>
-                </div>
-            </div>
+        {{-- R4c: the wording is edited on its own page, per period. --}}
+        <x-card title="Agreement wording" data-wording-link>
+            @if ($period->exists)
+                <p class="text-sm text-neutral-600">Parts III and IV, in English and Myanmar: {{ count($period->agreement_texts['student'] ?? []) }} student statements and the parent's paragraph.</p>
+                <a href="{{ route('admissions.periods.wording.edit', $period) }}" class="mt-3 rounded-lg border border-neutral-300 bg-white px-4 py-2 text-sm font-semibold min-h-[44px] inline-flex items-center">Edit the agreement wording</a>
+            @else
+                <p class="text-sm text-neutral-600">A new period starts with the wording of the latest period. After saving, change it with "Agreement wording" on the periods list.</p>
+            @endif
         </x-card>
 
         <div class="flex gap-3">

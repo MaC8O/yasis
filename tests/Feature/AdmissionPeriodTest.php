@@ -44,20 +44,23 @@ class AdmissionPeriodTest extends TestCase
     {
         $registrar = $this->makeStaff('registrar', 'Registrar', 'registrar@test.local')->user;
 
-        $this->actingAs($registrar)->get('/admissions/periods/create')->assertOk()->assertSee('I will uphold Biblical principles of life and conduct.');
+        $this->actingAs($registrar)->get('/admissions/periods/create')->assertOk()->assertSee('A new period starts with the wording of the latest period.');
         $this->actingAs($registrar)->post('/admissions/periods', $this->form())->assertRedirect('/admissions/periods');
         $period = AdmissionPeriod::sole();
         $this->assertSame([AdmissionPeriod::OPEN, ['KG1', '1']], [$period->status(), $period->gradeLevels->pluck('code')->all()]);
         $this->assertSame('registrar', AuditLog::where('action', 'Created registration period')->sole()->role);
         $this->actingAs($registrar)->get('/admissions/periods')->assertSee('Open')->assertSee('Kindergarten 1, Grade 1');
 
-        // Myanmar wording added to statement 3.2.
+        // Myanmar wording added to statement 3.2, on the period's Agreement wording page (R4c).
         $texts = $period->agreement_texts;
         $texts['student'][1]['my'] = 'မြန်မာစာသား';
-        $this->actingAs($registrar)->put("/admissions/periods/{$period->id}", $this->form(['agreement_texts' => $texts]))->assertRedirect('/admissions/periods');
+        $this->actingAs($registrar)->put("/admissions/periods/{$period->id}/wording", ['student' => $texts['student'], 'parent' => $texts['parent']])->assertSessionHas('status');
         $this->assertSame('မြန်မာစာသား', $period->fresh()->agreement_texts['student'][1]['my']);
         $this->get('/apply')->assertSee('မြန်မာစာသား');
-        $this->actingAs($registrar)->put("/admissions/periods/{$period->id}", $this->form(['agreement_texts' => $texts]))->assertSessionHas('warning', 'Nothing was changed.');
+        // The period form no longer carries the wording: saving it keeps the wording.
+        $this->actingAs($registrar)->put("/admissions/periods/{$period->id}", $this->form(['note' => 'Bring the originals and a photo.']))->assertRedirect('/admissions/periods');
+        $this->assertSame('မြန်မာစာသား', $period->fresh()->agreement_texts['student'][1]['my']);
+        $this->actingAs($registrar)->put("/admissions/periods/{$period->id}", $this->form(['note' => 'Bring the originals and a photo.']))->assertSessionHas('warning', 'Nothing was changed.');
 
         $this->actingAs($registrar)->post("/admissions/periods/{$period->id}/archive")->assertSessionHas('warning', 'Close the period before archiving it.');
         $this->actingAs($registrar)->post("/admissions/periods/{$period->id}/close")->assertSessionHas('status');
@@ -67,11 +70,12 @@ class AdmissionPeriodTest extends TestCase
         $this->assertSame(AdmissionPeriod::ARCHIVED, $period->fresh()->status());
         $this->actingAs($registrar)->get("/admissions/periods/{$period->id}/edit")->assertNotFound();
 
-        $this->assertSame(['Created registration period', 'Changed registration period', 'Closed registration period early', 'Archived registration period'],
+        $this->assertSame(['Created registration period', 'Changed agreement wording', 'Changed registration period', 'Closed registration period early', 'Archived registration period'],
             AuditLog::where('entity_type', 'AdmissionPeriod')->orderBy('id')->pluck('action')->all());
 
         // The next period starts from the latest wording.
-        $this->actingAs($registrar)->get('/admissions/periods/create')->assertSee('မြန်မာစာသား');
+        $this->actingAs($registrar)->post('/admissions/periods', $this->form(['agreement_texts' => null]))->assertRedirect('/admissions/periods');
+        $this->assertSame('မြန်မာစာသား', AdmissionPeriod::latest('id')->first()->agreement_texts['student'][1]['my']);
     }
 
     public function test_periods_may_not_overlap_and_need_a_grade_and_valid_dates(): void
