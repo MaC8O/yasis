@@ -336,7 +336,7 @@ class OnlineRegistrationR4bTest extends TestCase
         $mother = $student->guardians()->where('name', 'Invented Mother')->sole()->user;
         $mother->forceFill(['status' => 'Active', 'password_set_at' => now()])->save();
         $this->actingAs($mother)->get('/guardian/dashboard')->assertOk()->assertSee('Invented Pupil');
-        $this->actingAs($mother)->get('/guardian/attendance')->assertOk()->assertSee('No attendance recorded yet.');
+        $this->actingAs($mother)->get('/guardian/attendance')->assertOk()->assertSee('No attendance recorded this school year yet.');
         $this->actingAs($mother)->get('/guardian/grades')->assertOk()->assertSee('Invented Pupil');
         $this->actingAs($mother)->get('/guardian/fees')->assertOk()->assertSee('No fee records have been published yet.');
         $this->assertNull($student->user_id);

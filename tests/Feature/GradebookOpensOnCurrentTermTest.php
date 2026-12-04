@@ -32,7 +32,7 @@ class GradebookOpensOnCurrentTermTest extends TestCase
         $this->travelTo($this->terms[2]->start_date->copy()->addWeek());
         app(ResultFreezeService::class)->lock($this->terms[0], $principal->user);
 
-        $selected = fn ($response) => preg_match('/<select name="term".*?<option value="(\d+)" selected>/s', $response->getContent(), $m) ? (int) $m[1] : null;
+        $selected = fn ($response) => preg_match('/<select[^>]*name="term".*?<option value="(\d+)" selected>/s', $response->getContent(), $m) ? (int) $m[1] : null;
 
         $page = $this->actingAs($teacher->user)->get('/teacher/gradebook')->assertOk();
         $this->assertSame($this->terms[2]->id, $selected($page));
