@@ -16,10 +16,15 @@
                 @else
                     <p class="text-sm text-neutral-700" data-registration-state>No period open or planned. The public form says registration is closed.</p>
                 @endif
-                <p class="text-sm text-neutral-600 mt-1"><span class="font-semibold" data-applications-waiting>{{ $applicationsWaiting }}</span> {{ Str::plural('application', $applicationsWaiting) }} waiting for review</p>
+                @if ($registrationPeriod)
+                    <p class="text-sm text-neutral-600 mt-1"><span class="font-semibold" data-applications-waiting>{{ $applicationsWaiting }}</span> {{ Str::plural('application', $applicationsWaiting) }} for {{ $registrationPeriod->academicYear->year_label }} waiting for review</p>
+                @endif
+                @if ($applicationsWaitingElsewhere)
+                    <p class="text-sm text-neutral-600 mt-1" data-applications-waiting-elsewhere><span class="font-semibold">{{ $applicationsWaitingElsewhere }}</span> {{ Str::plural('application', $applicationsWaitingElsewhere) }} {{ $registrationPeriod ? 'in other periods' : '' }} waiting for review: choose the period on <a href="{{ route('admissions.applications.index') }}" class="text-brand underline">Applications</a>.</p>
+                @endif
             </div>
             <div class="flex flex-wrap gap-2">
-                <a href="{{ route('admissions.applications.index') }}" class="bg-brand text-white rounded-lg px-4 py-2 text-sm font-semibold min-h-[44px] inline-flex items-center">Applications</a>
+                <a href="{{ route('admissions.applications.index', $registrationPeriod ? ['period' => $registrationPeriod->id] : []) }}" class="bg-brand text-white rounded-lg px-4 py-2 text-sm font-semibold min-h-[44px] inline-flex items-center">Applications</a>
                 <a href="{{ route('admissions.periods.index') }}" class="rounded-lg border border-neutral-300 bg-white px-4 py-2 text-sm font-semibold min-h-[44px] inline-flex items-center">Registration periods</a>
             </div>
         </div>

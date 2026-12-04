@@ -140,7 +140,17 @@ class OnlineRegistrationR4bTest extends TestCase
 
         $this->actingAs($this->registrar)->get('/registrar/dashboard')->assertOk()
             ->assertSee('data-registration-card', false)->assertSee('Open, closes in 4 days')
-            ->assertSeeInOrder(['data-applications-waiting', '>1<', 'application waiting'], false);
+            ->assertSeeInOrder(['data-applications-waiting', '>1<', 'application for 2026-2027 waiting'], false)
+            ->assertDontSee('data-applications-waiting-elsewhere', false)
+            ->assertSee('/admissions/applications?period='.$p->id, false);
+
+        // QA finding 5: this year's period closes and next year's opens with nothing waiting yet.
+        $p->forceFill(['closes_at' => now()->subMinute()])->save();
+        $next = $this->period(now()->subMinute()->toDateTimeString(), now()->addDays(10)->toDateTimeString(), $this->plannedYear());
+        $this->actingAs($this->registrar)->get('/registrar/dashboard')->assertOk()
+            ->assertSeeInOrder(['data-applications-waiting', '>0<', 'applications for 2027-2028 waiting'], false)
+            ->assertSeeInOrder(['data-applications-waiting-elsewhere', '>1<', 'application in other periods waiting for review'], false)
+            ->assertSee('/admissions/applications?period='.$next->id, false);
     }
 
     public function test_the_next_year_follows_the_latest_matches_its_dates_and_does_not_overlap(): void
