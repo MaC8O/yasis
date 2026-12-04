@@ -182,6 +182,11 @@ window.applyForm = function applyForm(cfg) {
                 else if (chosen === 3) {
                     const date = new Date(+y.value, +m.value - 1, +d.value);
                     if (date.getMonth() !== +m.value - 1) problem = M.date_invalid;
+                    // QA finding 3: a date that must be in the past (the school's today, from the server).
+                    else if (wrap.dataset.before) {
+                        const iso = [y.value, String(m.value).padStart(2, '0'), String(d.value).padStart(2, '0')].join('-');
+                        if (iso >= wrap.dataset.before) problem = wrap.dataset.beforeMessage;
+                    }
                 }
                 d.setCustomValidity(problem);
             });

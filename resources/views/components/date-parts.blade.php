@@ -1,4 +1,4 @@
-@props(['name', 'value' => null, 'fromYear', 'toYear', 'required' => false, 'label' => null])
+@props(['name', 'value' => null, 'fromYear', 'toYear', 'required' => false, 'label' => null, 'before' => null, 'beforeMessage' => null])
 {{--
     A date as three drop-downs, day first, the month as a word in the page's language (R4). Sent as
     <name>_day, <name>_month and <name>_year; App\Support\Admissions\DateParts puts them together.
@@ -10,7 +10,7 @@
     $y = old($name.'_year', $y);
     $select = 'rounded-lg border border-neutral-300 bg-white px-2 py-2 text-base min-h-[44px] focus:border-brand focus:ring-brand';
 @endphp
-<div class="grid grid-cols-[4.5rem_1fr_6rem] gap-2 mt-1" data-date-parts="{{ $name }}" role="group" @if ($label) aria-label="{{ $label }}" @endif>
+<div class="grid grid-cols-[4.5rem_1fr_6rem] gap-2 mt-1" data-date-parts="{{ $name }}" @if ($before) data-before="{{ $before }}" data-before-message="{{ $beforeMessage }}" @endif role="group" @if ($label) aria-label="{{ $label }}" @endif>
     <select id="{{ $name }}" name="{{ $name }}_day" @required($required) aria-label="{{ __('apply.date.day') }}" class="{{ $select }}" data-part="day" data-label="{{ $label }}">
         <option value="">{{ __('apply.date.day') }}</option>
         @for ($i = 1; $i <= 31; $i++)<option value="{{ $i }}" @selected((int) $d === $i)>{{ $i }}</option>@endfor

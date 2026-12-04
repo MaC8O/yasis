@@ -111,6 +111,17 @@ class OnlineRegistrationR4Test extends TestCase
         $this->get('/apply')->assertSee('<html lang="en">', false);
     }
 
+    public function test_step_one_is_told_the_schools_today_so_a_birth_date_not_in_the_past_is_refused_there(): void
+    {
+        // QA finding 3: the browser check compares with the server's today (Yangon), not the device's clock.
+        $today = today()->toDateString();
+        $this->get('/apply')->assertOk()
+            ->assertSee('data-date-parts="date_of_birth"  data-before="'.$today.'" data-before-message="The date of birth must be in the past."', false)
+            ->assertSee('data-date-parts="baptism_date"  role="group"', false); // no such check for baptism
+        $this->withSession(['public_locale' => 'my'])->get('/apply')
+            ->assertSee('data-before-message="'.e(__('apply.errors.dob_past', [], 'my')).'"', false);
+    }
+
     public function test_the_cookie_brings_the_language_back_on_a_new_visit(): void
     {
         $this->withCookie('public_locale', 'my')->get('/apply/status')->assertSee('<html lang="my">', false);
