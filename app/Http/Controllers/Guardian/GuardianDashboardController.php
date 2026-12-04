@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Guardian;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Guardian\Concerns\ResolvesChild;
 use App\Models\AcademicYear;
+use App\Services\FamilyAttendanceService;
 use App\Services\ResultService;
 use App\Services\Sun\SunFamilyStatements;
 use Illuminate\Http\Request;
@@ -13,15 +14,13 @@ class GuardianDashboardController extends Controller
 {
     use ResolvesChild;
 
-    public function index(Request $request, ResultService $results, SunFamilyStatements $statements)
+    public function index(Request $request, ResultService $results, SunFamilyStatements $statements, FamilyAttendanceService $family)
     {
         $children = $this->guardianChildren($request);
         $child = $this->selectedChild($request);
 
-        $attendance = $child->attendanceRecords()->get();
-        $attendanceRate = $attendance->count()
-            ? round($attendance->whereIn('status', ['Present', 'Tardy', 'Excused'])->count() / $attendance->count() * 100)
-            : null;
+        // This school year only, with the school's rules: the same figures as the Attendance page and the report card.
+        $attendance = $family->forStudent($child);
 
         $activeYear = AcademicYear::where('is_active', true)->first();
         $currentTerm = $activeYear?->terms()->where('start_date', '<=', today())->where('end_date', '>=', today())->first();
@@ -36,16 +35,12 @@ class GuardianDashboardController extends Controller
         return view('guardian.dashboard', [
             'children' => $children,
             'child' => $child,
-            'attendanceRate' => $attendanceRate,
+            'attendance' => $attendance,
+            'attendanceRate' => $attendance['rate'],
             'report' => $report,
             'feeStatus' => $latestFees?->status() ?? 'No records',
             'snapshot' => $snapshot->take(6),
-            'attendanceSegments' => [
-                ['label' => 'Present', 'value' => $attendance->where('status', 'Present')->count(), 'color' => '#2E8B57'],
-                ['label' => 'Tardy', 'value' => $attendance->where('status', 'Tardy')->count(), 'color' => '#A8841B'],
-                ['label' => 'Excused', 'value' => $attendance->where('status', 'Excused')->count(), 'color' => '#2E5AAC'],
-                ['label' => 'Absent', 'value' => $attendance->where('status', 'Absent')->count(), 'color' => '#B0392B'],
-            ],
+            'attendanceSegments' => FamilyAttendanceService::segments($attendance),
         ]);
     }
 }

@@ -7,7 +7,7 @@
 @use('App\Support\LedgerFormat')
 @use('App\Support\Sun\FamilyStatementRows')
 @php
-    $section = $student->enrollments->firstWhere('status', 'Active')?->section;
+    $section = \App\Models\Section::find($student->currentSectionIds()->first()); // this school year's class
     $latest = $statements->first();
     $statementNo = 'SOA-'.$student->student_id_number.'-'.now()->format('Ymd');
 @endphp

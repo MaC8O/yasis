@@ -50,8 +50,9 @@
             <x-chart.bar-list :items="$subjectResults" :max="100" />
         </x-card>
 
-        <x-card title="My attendance this year" subtitle="Every recorded school day, by status.">
+        <x-card :title="'My attendance, '.($attendance['year']?->year_label ?? 'this year')" subtitle="Every school day recorded this year, by status.">
             <x-chart.donut :segments="$attendanceSegments" center-label="days recorded" />
+            <p class="mt-3 text-sm text-neutral-600" data-dashboard-days-absent>{{ $attendance['days_absent'] }} {{ Str::plural('day', $attendance['days_absent']) }} absent so far, counted as on the report card (an excused day is an absence; 3 lates are one).</p>
         </x-card>
     </div>
 
@@ -59,10 +60,10 @@
         <div class="flex flex-wrap gap-2">
             @forelse ($recentAttendance as $record)
                 <x-badge :color="$record->status === 'Present' ? 'green' : ($record->status === 'Absent' ? 'pink' : 'yellow')">
-                    {{ $record->attendance_date->format('M j') }} · {{ $record->status }}
+                    {{ $record->attendance_date->format('M j') }} · {{ \App\Support\AttendanceStatus::label($record->status) }}
                 </x-badge>
             @empty
-                <p class="text-sm text-neutral-400">No attendance recorded yet.</p>
+                <p class="text-sm text-neutral-400">No attendance recorded this school year yet.</p>
             @endforelse
         </div>
         <a href="{{ route('student.attendance.index') }}" class="inline-block mt-4 text-sm font-semibold text-brand hover:underline">View attendance</a>
