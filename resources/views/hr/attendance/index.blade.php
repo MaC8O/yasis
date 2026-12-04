@@ -20,7 +20,7 @@
             </div>
 
             {{-- QA finding 9: on a phone the table scrolls inside its card, not the whole page. --}}
-            <div class="overflow-x-auto" data-staff-attendance-table>
+            <div class="relative overflow-x-auto" data-staff-attendance-table>
             <table class="w-full text-sm min-w-[30rem]">
                 <thead>
                     <tr class="text-left text-neutral-500 border-b border-neutral-200">
