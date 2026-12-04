@@ -297,6 +297,10 @@ class OnlineRegistrationR4bTest extends TestCase
         $this->pupil('Invented Current Pupil', $current);
         $next = Section::create(['academic_year_id' => $year->id, 'department_id' => $this->resultsDepartment->id, 'grade_level_id' => GradeLevel::where('code', '5')->value('id'), 'name' => 'Grade 5 Next', 'capacity' => 30]);
 
+        // QA suggestion: the admission date defaults to the planned year's first day, not today.
+        $this->actingAs($this->registrar)->get("{$url}/convert")->assertOk()
+            ->assertSee('name="admission_date" value="'.$year->starts_on->toDateString().'"', false);
+
         // A current-year class is refused for a 2027-2028 application; its own year's class is taken.
         $payload = ['mode' => 'new', 'student_id_number' => 'YAS-2028-0001', 'department_id' => $this->resultsDepartment->id, 'admission_date' => now()->toDateString(),
             'guardians' => ['father' => ['action' => 'new'], 'mother' => ['action' => 'new']]];

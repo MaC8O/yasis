@@ -40,7 +40,7 @@
                 </div>
                 <div x-show="mode === 'new'">
                     <label for="admission_date" class="block text-sm font-semibold mb-1">Admission date</label>
-                    <input id="admission_date" type="date" name="admission_date" value="{{ old('admission_date', now()->toDateString()) }}" required class="{{ $input }}">
+                    <input id="admission_date" type="date" name="admission_date" value="{{ old('admission_date', $defaultAdmissionDate) }}" required class="{{ $input }}">
                 </div>
                 <div>
                     <label for="department_id" class="block text-sm font-semibold mb-1">Department</label>
