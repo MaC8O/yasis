@@ -2,13 +2,13 @@
     <x-card>
         <form method="GET" class="flex flex-wrap gap-4 items-end mb-4">
             <div class="flex-1 min-w-48">
-                <label class="block text-sm font-semibold mb-1">Search</label>
-                <input type="text" name="search" value="{{ $filters['search'] ?? '' }}" placeholder="Search by user, action, or entity"
+                <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Search</label>
+                <input id="{{ $__fid }}" type="text" name="search" value="{{ $filters['search'] ?? '' }}" placeholder="Search by user, action, or entity"
                     class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
             </div>
             <div>
-                <label class="block text-sm font-semibold mb-1">Category</label>
-                <select name="category" class="rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Category</label>
+                <select id="{{ $__fid }}" name="category" class="rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                     <option value="">All categories</option>
                     @foreach ($categories as $category)
                         <option value="{{ $category }}" @selected(($filters['category'] ?? '') === $category)>{{ $category }}</option>
@@ -16,13 +16,13 @@
                 </select>
             </div>
             <div>
-                <label class="block text-sm font-semibold mb-1">From</label>
-                <input type="date" name="from" value="{{ $filters['from'] ?? '' }}"
+                <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">From</label>
+                <input id="{{ $__fid }}" type="date" name="from" value="{{ $filters['from'] ?? '' }}"
                     class="rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
             </div>
             <div>
-                <label class="block text-sm font-semibold mb-1">To</label>
-                <input type="date" name="to" value="{{ $filters['to'] ?? '' }}"
+                <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">To</label>
+                <input id="{{ $__fid }}" type="date" name="to" value="{{ $filters['to'] ?? '' }}"
                     class="rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
             </div>
             <button type="submit" class="bg-brand text-white font-semibold rounded-lg px-5 py-2.5 text-sm hover:bg-brand-dark transition-colors">Filter</button>

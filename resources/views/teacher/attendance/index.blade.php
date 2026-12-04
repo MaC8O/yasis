@@ -32,16 +32,16 @@
     <x-card>
         <form method="GET" class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
             <div>
-                <label class="block text-sm font-semibold mb-1">Class</label>
-                <select name="section" onchange="this.form.submit()" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Class</label>
+                <select id="{{ $__fid }}" name="section" onchange="this.form.submit()" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                     @foreach ($sections as $s)
                         <option value="{{ $s->id }}" @selected($s->id === $section->id)>{{ $s->name }}</option>
                     @endforeach
                 </select>
             </div>
             <div>
-                <label class="block text-sm font-semibold mb-1">Date</label>
-                <input type="date" name="date" value="{{ $date->toDateString() }}" onchange="this.form.submit()" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Date</label>
+                <input id="{{ $__fid }}" type="date" name="date" value="{{ $date->toDateString() }}" onchange="this.form.submit()" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
             </div>
         </form>
     </x-card>
@@ -101,11 +101,12 @@
                             <input type="hidden" name="statuses[{{ $loop->index }}][student_id]" value="{{ $student->id }}">
                             @foreach (['Present', 'Absent', 'Tardy', 'Excused'] as $status)
                                 <td class="py-2.5 text-center">
-                                    <input type="radio" name="statuses[{{ $loop->parent->index }}][status]" value="{{ $status }}" @checked($currentStatus === $status)>
+                                    <input type="radio" name="statuses[{{ $loop->parent->index }}][status]" value="{{ $status }}" @checked($currentStatus === $status)
+                                        aria-label="Attendance for {{ $student->name }}: {{ \App\Support\AttendanceStatus::label($status) }}">
                                 </td>
                             @endforeach
                             <td class="py-2.5">
-                                <input type="text" name="statuses[{{ $loop->index }}][remark]" value="{{ $currentRemark }}" placeholder="—"
+                                <input type="text" name="statuses[{{ $loop->index }}][remark]" value="{{ $currentRemark }}" placeholder="—" aria-label="Remark for {{ $student->name }}"
                                     class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-2 py-1.5 text-xs">
                             </td>
                         </tr>

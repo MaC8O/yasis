@@ -60,34 +60,34 @@
             <form method="POST" action="{{ route('registrar.guardians.update', $guardian) }}" class="mt-5 pt-5 border-t border-neutral-100 grid grid-cols-1 sm:grid-cols-2 gap-3">
                 @csrf @method('PUT')
                 <div>
-                    <label class="block text-xs font-semibold mb-1 text-neutral-500 uppercase">Name</label>
-                    <input type="text" name="name" value="{{ old('name', $guardian->displayName()) }}" required class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm">
+                    <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-xs font-semibold mb-1 text-neutral-500 uppercase">Name</label>
+                    <input id="{{ $__fid }}" type="text" name="name" value="{{ old('name', $guardian->displayName()) }}" required class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm">
                 </div>
                 @if ($guardian->hasLogin())
                 <div>
-                    <label class="block text-xs font-semibold mb-1 text-neutral-500 uppercase">Email</label>
-                    <input type="email" name="email" value="{{ old('email', $guardian->user->email) }}" @required(! $guardian->user->login_phone) class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm">
+                    <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-xs font-semibold mb-1 text-neutral-500 uppercase">Email</label>
+                    <input id="{{ $__fid }}" type="email" name="email" value="{{ old('email', $guardian->user->email) }}" @required(! $guardian->user->login_phone) class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm">
                 </div>
                 @endif
                 <div>
-                    <label class="block text-xs font-semibold mb-1 text-neutral-500 uppercase">Phone</label>
-                    <input type="text" name="phone" value="{{ old('phone', $guardian->phone) }}" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm">
+                    <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-xs font-semibold mb-1 text-neutral-500 uppercase">Phone</label>
+                    <input id="{{ $__fid }}" type="text" name="phone" value="{{ old('phone', $guardian->phone) }}" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm">
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold mb-1 text-neutral-500 uppercase">Relationship</label>
-                    <input type="text" name="relationship" value="{{ old('relationship', $guardian->relationship) }}" placeholder="Mother / Father / …" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm">
+                    <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-xs font-semibold mb-1 text-neutral-500 uppercase">Relationship</label>
+                    <input id="{{ $__fid }}" type="text" name="relationship" value="{{ old('relationship', $guardian->relationship) }}" placeholder="Mother / Father / …" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm">
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold mb-1 text-neutral-500 uppercase">Occupation</label>
-                    <input type="text" name="occupation" value="{{ old('occupation', $guardian->occupation) }}" maxlength="100" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm">
+                    <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-xs font-semibold mb-1 text-neutral-500 uppercase">Occupation</label>
+                    <input id="{{ $__fid }}" type="text" name="occupation" value="{{ old('occupation', $guardian->occupation) }}" maxlength="100" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm">
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold mb-1 text-neutral-500 uppercase">Viber</label>
-                    <input type="text" name="viber" value="{{ old('viber', $guardian->viber) }}" maxlength="30" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm">
+                    <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-xs font-semibold mb-1 text-neutral-500 uppercase">Viber</label>
+                    <input id="{{ $__fid }}" type="text" name="viber" value="{{ old('viber', $guardian->viber) }}" maxlength="30" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm">
                 </div>
                 <div class="sm:col-span-2">
-                    <label class="block text-xs font-semibold mb-1 text-neutral-500 uppercase">Address</label>
-                    <textarea name="address" rows="2" maxlength="500" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm">{{ old('address', $guardian->address) }}</textarea>
+                    <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-xs font-semibold mb-1 text-neutral-500 uppercase">Address</label>
+                    <textarea id="{{ $__fid }}" name="address" rows="2" maxlength="500" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm">{{ old('address', $guardian->address) }}</textarea>
                 </div>
                 <div class="sm:col-span-2">
                     <button type="submit" class="bg-brand text-white font-semibold rounded-lg px-4 py-2 text-sm hover:bg-brand-dark transition-colors">Save contact</button>
@@ -99,8 +99,8 @@
             <form method="POST" action="{{ route('registrar.guardians.link', $guardian) }}" class="flex gap-3 items-end">
                 @csrf
                 <div class="flex-1">
-                    <label class="block text-sm font-semibold mb-1">Student ID</label>
-                    <input type="text" name="student_id_number" required placeholder="YAS-2026-0001"
+                    <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Student ID</label>
+                    <input id="{{ $__fid }}" type="text" name="student_id_number" required placeholder="YAS-2026-0001"
                         class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                 </div>
                 <label class="flex items-center gap-1.5 text-sm font-semibold mb-2.5">

@@ -4,20 +4,20 @@
             @csrf
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                    <label class="block text-sm font-semibold mb-1">Full name</label>
-                    <input type="text" name="name" required class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                    <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Full name</label>
+                    <input id="{{ $__fid }}" type="text" name="name" required class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                 </div>
                 <div>
-                    <label class="block text-sm font-semibold mb-1">Staff ID number</label>
-                    <input type="text" name="staff_id_number" required placeholder="S013" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                    <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Staff ID number</label>
+                    <input id="{{ $__fid }}" type="text" name="staff_id_number" required placeholder="S013" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                 </div>
                 <div>
-                    <label class="block text-sm font-semibold mb-1">Job title</label>
-                    <input type="text" name="job_title" required placeholder="Receptionist, Bus Driver, Canteen Head..." class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                    <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Job title</label>
+                    <input id="{{ $__fid }}" type="text" name="job_title" required placeholder="Receptionist, Bus Driver, Canteen Head..." class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                 </div>
                 <div>
-                    <label class="block text-sm font-semibold mb-1">Department</label>
-                    <select name="department_id" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                    <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Department</label>
+                    <select id="{{ $__fid }}" name="department_id" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                         <option value="">—</option>
                         @foreach ($departments as $department)
                             <option value="{{ $department->id }}">{{ $department->name }}</option>
@@ -25,12 +25,12 @@
                     </select>
                 </div>
                 <div>
-                    <label class="block text-sm font-semibold mb-1">Joined date</label>
-                    <input type="date" name="joined_date" required class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                    <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Joined date</label>
+                    <input id="{{ $__fid }}" type="date" name="joined_date" required class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                 </div>
                 <div>
-                    <label class="block text-sm font-semibold mb-1">Phone</label>
-                    <input type="text" name="phone" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                    <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Phone</label>
+                    <input id="{{ $__fid }}" type="text" name="phone" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                 </div>
             </div>
 
@@ -41,16 +41,16 @@
 
             <div x-show="portal" class="grid grid-cols-1 sm:grid-cols-2 gap-4 border-t border-neutral-100 pt-4">
                 <div>
-                    <label class="block text-sm font-semibold mb-1">Portal role</label>
-                    <select name="portal_role" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                    <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Portal role</label>
+                    <select id="{{ $__fid }}" name="portal_role" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                         @foreach ($portalRoles as $role)
                             <option value="{{ $role }}">{{ ucwords(str_replace('_', ' ', $role)) }}</option>
                         @endforeach
                     </select>
                 </div>
                 <div>
-                    <label class="block text-sm font-semibold mb-1">Email</label>
-                    <input type="email" name="email" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                    <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Email</label>
+                    <input id="{{ $__fid }}" type="email" name="email" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                 </div>
             </div>
             <p class="text-xs text-neutral-500">

@@ -257,20 +257,20 @@
                     @csrf
                     <template x-if="mode === 'edit'"><input type="hidden" name="_method" value="PUT"></template>
                     <div>
-                        <label class="block text-sm font-semibold mb-1">Title</label>
-                        <input type="text" name="title" x-model="form.title" required maxlength="120" placeholder="e.g. Enrollment opens"
+                        <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Title</label>
+                        <input id="{{ $__fid }}" type="text" name="title" x-model="form.title" required maxlength="120" placeholder="e.g. Enrollment opens"
                                class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm focus:border-brand focus:ring-1 focus:ring-brand outline-none">
                     </div>
                     <div class="grid grid-cols-2 gap-4">
                         <div>
-                            <label class="block text-sm font-semibold mb-1">Type</label>
-                            <select name="event_type" x-model="form.event_type" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm focus:border-brand focus:ring-1 focus:ring-brand outline-none">
+                            <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Type</label>
+                            <select id="{{ $__fid }}" name="event_type" x-model="form.event_type" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm focus:border-brand focus:ring-1 focus:ring-brand outline-none">
                                 @foreach ($types as $type)<option value="{{ $type }}">{{ $type }}</option>@endforeach
                             </select>
                         </div>
                         <div>
-                            <label class="block text-sm font-semibold mb-1">Academic year</label>
-                            <select name="academic_year_id" x-model="form.academic_year_id" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm focus:border-brand focus:ring-1 focus:ring-brand outline-none">
+                            <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Academic year</label>
+                            <select id="{{ $__fid }}" name="academic_year_id" x-model="form.academic_year_id" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm focus:border-brand focus:ring-1 focus:ring-brand outline-none">
                                 <option value="">— None —</option>
                                 @foreach ($academicYears as $ay)<option value="{{ $ay->id }}">{{ $ay->listLabel() }}</option>@endforeach
                             </select>
@@ -278,19 +278,19 @@
                     </div>
                     <div class="grid grid-cols-2 gap-4">
                         <div>
-                            <label class="block text-sm font-semibold mb-1">Start date</label>
-                            <input type="date" name="start_date" x-model="form.start_date" required
+                            <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Start date</label>
+                            <input id="{{ $__fid }}" type="date" name="start_date" x-model="form.start_date" required
                                    class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm focus:border-brand focus:ring-1 focus:ring-brand outline-none">
                         </div>
                         <div>
-                            <label class="block text-sm font-semibold mb-1">End date <span class="text-neutral-400 font-normal">(optional)</span></label>
-                            <input type="date" name="end_date" x-model="form.end_date" :min="form.start_date"
+                            <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">End date <span class="text-neutral-400 font-normal">(optional)</span></label>
+                            <input id="{{ $__fid }}" type="date" name="end_date" x-model="form.end_date" :min="form.start_date"
                                    class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm focus:border-brand focus:ring-1 focus:ring-brand outline-none">
                         </div>
                     </div>
                     <div>
-                        <label class="block text-sm font-semibold mb-1">Description <span class="text-neutral-400 font-normal">(optional)</span></label>
-                        <textarea name="description" x-model="form.description" rows="2" maxlength="500"
+                        <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Description <span class="text-neutral-400 font-normal">(optional)</span></label>
+                        <textarea id="{{ $__fid }}" name="description" x-model="form.description" rows="2" maxlength="500"
                                   class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm focus:border-brand focus:ring-1 focus:ring-brand outline-none"></textarea>
                     </div>
                     <div class="flex items-center justify-between gap-3 pt-2">

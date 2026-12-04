@@ -48,20 +48,20 @@
         <form method="POST" action="{{ route('admin.retention-actions.store') }}" class="grid grid-cols-1 sm:grid-cols-4 gap-4 items-end">
             @csrf
             <div>
-                <label class="block text-sm font-semibold mb-1">Subject</label>
-                <select name="subject_type" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Subject</label>
+                <select id="{{ $__fid }}" name="subject_type" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                     <option value="student">Student</option>
                     <option value="guardian">Guardian</option>
                 </select>
             </div>
             <div>
-                <label class="block text-sm font-semibold mb-1">Identifier</label>
-                <input type="text" name="identifier" placeholder="Student ID / guardian e-mail, phone or G-123" required
+                <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Identifier</label>
+                <input id="{{ $__fid }}" type="text" name="identifier" placeholder="Student ID / guardian e-mail, phone or G-123" required
                        class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
             </div>
             <div>
-                <label class="block text-sm font-semibold mb-1">Reason</label>
-                <input type="text" name="reason" maxlength="200" required
+                <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Reason</label>
+                <input id="{{ $__fid }}" type="text" name="reason" maxlength="200" required
                        class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
             </div>
             <button type="submit" onsubmit="return confirm('Erase and anonymize this record? This cannot be undone.');"

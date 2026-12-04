@@ -37,16 +37,16 @@
     <x-card>
         <form method="GET" class="grid grid-cols-1 sm:grid-cols-5 gap-4 items-end">
             <div>
-                <label class="block text-sm font-semibold mb-1">From</label>
-                <input type="date" name="from" value="{{ $filters['from'] }}" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">From</label>
+                <input id="{{ $__fid }}" type="date" name="from" value="{{ $filters['from'] }}" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
             </div>
             <div>
-                <label class="block text-sm font-semibold mb-1">To</label>
-                <input type="date" name="to" value="{{ $filters['to'] }}" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">To</label>
+                <input id="{{ $__fid }}" type="date" name="to" value="{{ $filters['to'] }}" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
             </div>
             <div>
-                <label class="block text-sm font-semibold mb-1">Section</label>
-                <select name="section" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Section</label>
+                <select id="{{ $__fid }}" name="section" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                     <option value="">All sections</option>
                     @foreach ($sections as $section)
                         <option value="{{ $section->id }}" @selected($filters['section'] == $section->id)>{{ $section->name }}</option>
@@ -54,8 +54,8 @@
                 </select>
             </div>
             <div>
-                <label class="block text-sm font-semibold mb-1">Status</label>
-                <select name="status" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Status</label>
+                <select id="{{ $__fid }}" name="status" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                     <option value="">All statuses</option>
                     @foreach (['Present', 'Absent', 'Tardy', 'Excused'] as $status)
                         <option value="{{ $status }}" @selected($filters['status'] === $status)>{{ \App\Support\AttendanceStatus::label($status) }}</option>
@@ -96,7 +96,7 @@
                             <td class="py-2.5">
                                 <form method="POST" action="{{ route('registrar.attendance-corrections.update', $record) }}" class="flex gap-2 items-center">
                                     @csrf @method('PUT')
-                                    <select name="status" class="rounded-lg border border-neutral-200 bg-neutral-50 px-2 py-1.5 text-xs">
+                                    <select name="status" class="rounded-lg border border-neutral-200 bg-neutral-50 px-2 py-1.5 text-xs" aria-label="Correct attendance for {{ $record->student->name }} on {{ $record->attendance_date->format('j M Y') }}">
                                         @foreach (['Present', 'Absent', 'Tardy', 'Excused'] as $status)
                                             <option value="{{ $status }}" @selected($record->status === $status)>{{ \App\Support\AttendanceStatus::label($status) }}</option>
                                         @endforeach

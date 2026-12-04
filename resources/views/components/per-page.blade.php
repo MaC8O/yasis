@@ -16,7 +16,7 @@
         @endif
     @endforeach
     <span class="text-neutral-500">Show</span>
-    <select name="per_page" onchange="this.form.submit()"
+    <select name="per_page" onchange="this.form.submit()" aria-label="Rows per page"
             class="rounded-lg border border-neutral-200 bg-neutral-50 px-2 py-1.5 text-sm">
         @foreach ($options as $opt)
             <option value="{{ $opt }}" @selected((string) $current === (string) $opt)>{{ $opt }}</option>

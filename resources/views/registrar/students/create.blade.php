@@ -19,28 +19,28 @@
                 </div>
                 <div class="grid grid-cols-2 gap-4">
                     <div>
-                        <label class="block text-sm font-semibold mb-1">Student ID</label>
-                        <input type="text" name="student_id_number" value="{{ old('student_id_number') }}" required placeholder="YAS-2026-0001"
+                        <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Student ID</label>
+                        <input id="{{ $__fid }}" type="text" name="student_id_number" value="{{ old('student_id_number') }}" required placeholder="YAS-2026-0001"
                             class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                     </div>
                     <div>
-                        <label class="block text-sm font-semibold mb-1">Admission date</label>
-                        <input type="date" name="admission_date" value="{{ old('admission_date', now()->toDateString()) }}" required
+                        <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Admission date</label>
+                        <input id="{{ $__fid }}" type="date" name="admission_date" value="{{ old('admission_date', now()->toDateString()) }}" required
                             class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                     </div>
                     <div class="col-span-2">
-                        <label class="block text-sm font-semibold mb-1">Full name</label>
-                        <input type="text" name="name" value="{{ old('name') }}" required placeholder="e.g. Saw Htoo Aung"
+                        <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Full name</label>
+                        <input id="{{ $__fid }}" type="text" name="name" value="{{ old('name') }}" required placeholder="e.g. Saw Htoo Aung"
                             class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                     </div>
                     <div>
-                        <label class="block text-sm font-semibold mb-1">Birth date</label>
-                        <input type="date" name="date_of_birth" value="{{ old('date_of_birth') }}"
+                        <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Birth date</label>
+                        <input id="{{ $__fid }}" type="date" name="date_of_birth" value="{{ old('date_of_birth') }}"
                             class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                     </div>
                     <div>
-                        <label class="block text-sm font-semibold mb-1">Gender</label>
-                        <select name="gender" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                        <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Gender</label>
+                        <select id="{{ $__fid }}" name="gender" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                             <option value="Male">Male</option>
                             <option value="Female">Female</option>
                         </select>
@@ -56,8 +56,8 @@
                 </div>
 
                 <div x-show="guardianMode === 'existing'">
-                    <label class="block text-sm font-semibold mb-1">Guardian</label>
-                    <select name="guardian_id" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                    <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Guardian</label>
+                    <select id="{{ $__fid }}" name="guardian_id" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                         <option value="">Select guardian</option>
                         @foreach ($guardians as $guardian)
                             <option value="{{ $guardian->id }}">{{ $guardian->displayName() }} ({{ $guardian->user?->email ?? $guardian->phone ?? 'no login' }})</option>
@@ -67,23 +67,23 @@
 
                 <div x-show="guardianMode === 'new'" class="grid grid-cols-2 gap-4">
                     <div class="col-span-2">
-                        <label class="block text-sm font-semibold mb-1">Guardian name</label>
-                        <input type="text" name="guardian_name" value="{{ old('guardian_name') }}"
+                        <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Guardian name</label>
+                        <input id="{{ $__fid }}" type="text" name="guardian_name" value="{{ old('guardian_name') }}"
                             class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                     </div>
                     <div>
-                        <label class="block text-sm font-semibold mb-1">Relationship</label>
-                        <input type="text" name="guardian_relationship" value="{{ old('guardian_relationship') }}" placeholder="Mother"
+                        <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Relationship</label>
+                        <input id="{{ $__fid }}" type="text" name="guardian_relationship" value="{{ old('guardian_relationship') }}" placeholder="Mother"
                             class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                     </div>
                     <div>
-                        <label class="block text-sm font-semibold mb-1">Phone</label>
-                        <input type="text" name="guardian_phone" value="{{ old('guardian_phone') }}"
+                        <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Phone</label>
+                        <input id="{{ $__fid }}" type="text" name="guardian_phone" value="{{ old('guardian_phone') }}"
                             class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                     </div>
                     <div class="col-span-2">
-                        <label class="block text-sm font-semibold mb-1">Email</label>
-                        <input type="email" name="guardian_email" value="{{ old('guardian_email') }}"
+                        <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Email</label>
+                        <input id="{{ $__fid }}" type="email" name="guardian_email" value="{{ old('guardian_email') }}"
                             class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                     </div>
                 </div>
@@ -92,16 +92,16 @@
             <x-card title="Enrollment Setup" subtitle="Assign academic placement.">
                 <div class="grid grid-cols-2 gap-4">
                     <div>
-                        <label class="block text-sm font-semibold mb-1">Department</label>
-                        <select name="department_id" required class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                        <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Department</label>
+                        <select id="{{ $__fid }}" name="department_id" required class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                             @foreach ($departments as $department)
                                 <option value="{{ $department->id }}">{{ $department->name }}</option>
                             @endforeach
                         </select>
                     </div>
                     <div>
-                        <label class="block text-sm font-semibold mb-1">Section (active year)</label>
-                        <select name="section_id" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                        <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Section (active year)</label>
+                        <select id="{{ $__fid }}" name="section_id" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                             <option value="">Assign later</option>
                             @foreach ($sections as $section)
                                 <option value="{{ $section->id }}">{{ $section->name }} ({{ $section->department->name }})</option>

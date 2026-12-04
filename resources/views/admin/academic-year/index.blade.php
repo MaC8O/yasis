@@ -3,13 +3,13 @@
         <form method="POST" action="{{ route('admin.academic-year.store') }}" class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
             @csrf
             <div>
-                <label class="block text-sm font-semibold mb-1">Year label</label>
-                <input type="text" name="year_label" placeholder="2026-2027" required
+                <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Year label</label>
+                <input id="{{ $__fid }}" type="text" name="year_label" placeholder="2026-2027" required
                     class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
             </div>
             <div>
-                <label class="block text-sm font-semibold mb-1">Term 1 start date</label>
-                <input type="date" name="start_date" required
+                <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Term 1 start date</label>
+                <input id="{{ $__fid }}" type="date" name="start_date" required
                     class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
             </div>
             <button type="submit" class="bg-brand text-white font-semibold rounded-lg px-5 py-2.5 text-sm hover:bg-brand-dark transition-colors">Create year</button>
@@ -50,8 +50,8 @@
                     <form method="POST" action="{{ route('admin.academic-year.update', $year) }}" class="space-y-4 mb-4 border border-neutral-200 rounded-xl p-4 bg-neutral-50">
                         @csrf @method('PUT')
                         <div class="sm:w-1/3">
-                            <label class="block text-sm font-semibold mb-1">Year label</label>
-                            <input type="text" name="year_label" value="{{ $year->year_label }}" required
+                            <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Year label</label>
+                            <input id="{{ $__fid }}" type="text" name="year_label" value="{{ $year->year_label }}" required
                                 class="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2.5 text-sm">
                         </div>
                         <div class="grid grid-cols-1 sm:grid-cols-4 gap-4">
@@ -59,11 +59,11 @@
                                 <div>
                                     <p class="text-sm font-semibold mb-1">{{ $term->name }}</p>
                                     <input type="hidden" name="terms[{{ $i }}][id]" value="{{ $term->id }}">
-                                    <label class="block text-xs text-neutral-500 mb-0.5">Start</label>
-                                    <input type="date" name="terms[{{ $i }}][start_date]" value="{{ $term->start_date->toDateString() }}" required
+                                    <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-xs text-neutral-500 mb-0.5">Start</label>
+                                    <input id="{{ $__fid }}" type="date" name="terms[{{ $i }}][start_date]" value="{{ $term->start_date->toDateString() }}" required
                                         class="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm mb-2">
-                                    <label class="block text-xs text-neutral-500 mb-0.5">End</label>
-                                    <input type="date" name="terms[{{ $i }}][end_date]" value="{{ $term->end_date->toDateString() }}" required
+                                    <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-xs text-neutral-500 mb-0.5">End</label>
+                                    <input id="{{ $__fid }}" type="date" name="terms[{{ $i }}][end_date]" value="{{ $term->end_date->toDateString() }}" required
                                         class="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm">
                                 </div>
                             @endforeach

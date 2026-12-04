@@ -24,25 +24,25 @@
                 </div>
             </div>
             <div class="col-span-2">
-                <label class="block text-sm font-semibold mb-1">Full name</label>
-                <input type="text" name="name" value="{{ old('name', $student->name) }}" required
+                <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Full name</label>
+                <input id="{{ $__fid }}" type="text" name="name" value="{{ old('name', $student->name) }}" required
                     class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
             </div>
             <div>
-                <label class="block text-sm font-semibold mb-1">Birth date</label>
-                <input type="date" name="date_of_birth" value="{{ old('date_of_birth', $student->date_of_birth?->toDateString()) }}"
+                <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Birth date</label>
+                <input id="{{ $__fid }}" type="date" name="date_of_birth" value="{{ old('date_of_birth', $student->date_of_birth?->toDateString()) }}"
                     class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
             </div>
             <div>
-                <label class="block text-sm font-semibold mb-1">Gender</label>
-                <select name="gender" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Gender</label>
+                <select id="{{ $__fid }}" name="gender" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                     <option value="Male" @selected($student->gender === 'Male')>Male</option>
                     <option value="Female" @selected($student->gender === 'Female')>Female</option>
                 </select>
             </div>
             <div class="col-span-2">
-                <label class="block text-sm font-semibold mb-1">Department</label>
-                <select name="department_id" required class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Department</label>
+                <select id="{{ $__fid }}" name="department_id" required class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                     @foreach ($departments as $department)
                         <option value="{{ $department->id }}" @selected($student->department_id === $department->id)>{{ $department->name }}</option>
                     @endforeach

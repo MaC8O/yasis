@@ -9,20 +9,20 @@
         <form method="POST" action="{{ route('registrar.guardians.store') }}" class="grid grid-cols-1 sm:grid-cols-5 gap-4 items-end">
             @csrf
             <div>
-                <label class="block text-sm font-semibold mb-1">Name</label>
-                <input type="text" name="name" required class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Name</label>
+                <input id="{{ $__fid }}" type="text" name="name" required class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
             </div>
             <div>
-                <label class="block text-sm font-semibold mb-1">Email</label>
-                <input type="email" name="email" required class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Email</label>
+                <input id="{{ $__fid }}" type="email" name="email" required class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
             </div>
             <div>
-                <label class="block text-sm font-semibold mb-1">Relationship</label>
-                <input type="text" name="relationship" placeholder="Mother" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Relationship</label>
+                <input id="{{ $__fid }}" type="text" name="relationship" placeholder="Mother" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
             </div>
             <div>
-                <label class="block text-sm font-semibold mb-1">Link student ID (optional)</label>
-                <input type="text" name="student_id_number" value="{{ $linkStudent?->student_id_number }}" placeholder="YAS-2026-0001" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Link student ID (optional)</label>
+                <input id="{{ $__fid }}" type="text" name="student_id_number" value="{{ $linkStudent?->student_id_number }}" placeholder="YAS-2026-0001" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
             </div>
             <button type="submit" class="bg-brand text-white font-semibold rounded-lg px-5 py-2.5 text-sm hover:bg-brand-dark transition-colors">Add Guardian</button>
         </form>
@@ -31,8 +31,8 @@
     <x-card>
         <form method="GET" class="flex gap-4 items-end mb-4">
             <div class="flex-1">
-                <label class="block text-sm font-semibold mb-1">Search guardian</label>
-                <input type="text" name="search" value="{{ $filters['search'] ?? '' }}" placeholder="Name, e-mail or phone"
+                <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Search guardian</label>
+                <input id="{{ $__fid }}" type="text" name="search" value="{{ $filters['search'] ?? '' }}" placeholder="Name, e-mail or phone"
                     class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
             </div>
             <button type="submit" class="bg-brand text-white font-semibold rounded-lg px-5 py-2.5 text-sm hover:bg-brand-dark transition-colors">Filter</button>

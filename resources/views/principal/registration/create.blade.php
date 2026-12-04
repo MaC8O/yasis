@@ -3,20 +3,20 @@
         <form method="POST" action="{{ route('principal.registration.store') }}" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             @csrf
             <div>
-                <label class="block text-sm font-semibold mb-1">Student ID</label>
-                <input type="text" name="student_id_number" required placeholder="YAS-2026-0001" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Student ID</label>
+                <input id="{{ $__fid }}" type="text" name="student_id_number" required placeholder="YAS-2026-0001" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
             </div>
             <div>
-                <label class="block text-sm font-semibold mb-1">Admission date</label>
-                <input type="date" name="admission_date" value="{{ now()->toDateString() }}" required class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Admission date</label>
+                <input id="{{ $__fid }}" type="date" name="admission_date" value="{{ now()->toDateString() }}" required class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
             </div>
             <div class="sm:col-span-2">
-                <label class="block text-sm font-semibold mb-1">Full name</label>
-                <input type="text" name="name" required placeholder="e.g. Saw Htoo Aung" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Full name</label>
+                <input id="{{ $__fid }}" type="text" name="name" required placeholder="e.g. Saw Htoo Aung" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
             </div>
             <div class="sm:col-span-2">
-                <label class="block text-sm font-semibold mb-1">Department</label>
-                <select name="department_id" required class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Department</label>
+                <select id="{{ $__fid }}" name="department_id" required class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                     @foreach ($departments as $department)
                         <option value="{{ $department->id }}">{{ $department->name }}</option>
                     @endforeach

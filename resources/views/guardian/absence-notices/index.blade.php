@@ -14,17 +14,17 @@
                 <input type="hidden" name="student_id" value="{{ $child->id }}">
                 <div class="grid grid-cols-2 gap-4">
                     <div>
-                        <label class="block text-xs font-semibold text-neutral-500 mb-1">FROM</label>
-                        <input type="date" name="from_date" required min="{{ today()->toDateString() }}" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                        <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-xs font-semibold text-neutral-500 mb-1">FROM</label>
+                        <input id="{{ $__fid }}" type="date" name="from_date" required min="{{ today()->toDateString() }}" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold text-neutral-500 mb-1">TO</label>
-                        <input type="date" name="to_date" required min="{{ today()->toDateString() }}" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                        <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-xs font-semibold text-neutral-500 mb-1">TO</label>
+                        <input id="{{ $__fid }}" type="date" name="to_date" required min="{{ today()->toDateString() }}" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                     </div>
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-neutral-500 mb-1">REASON</label>
-                    <textarea name="reason" rows="3" placeholder="e.g. Family travel, medical appointment..." class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm"></textarea>
+                    <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-xs font-semibold text-neutral-500 mb-1">REASON</label>
+                    <textarea id="{{ $__fid }}" name="reason" rows="3" placeholder="e.g. Family travel, medical appointment..." class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm"></textarea>
                 </div>
                 <button type="submit" class="bg-brand text-white font-semibold rounded-lg px-6 py-3 text-sm hover:bg-brand-dark transition-colors">Submit notice</button>
                 <span class="text-xs text-neutral-400 ml-2">Your teacher will be notified right away.</span>

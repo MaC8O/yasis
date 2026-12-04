@@ -3,8 +3,8 @@
     <x-card>
         <form method="GET" class="grid grid-cols-1 sm:grid-cols-4 gap-4 items-end">
             <div>
-                <label class="block text-sm font-semibold mb-1">Class / Subject</label>
-                <select name="assignment" onchange="this.form.submit()" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Class / Subject</label>
+                <select id="{{ $__fid }}" name="assignment" onchange="this.form.submit()" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                     @foreach ($assignments as $a)
                         <option value="{{ $a->id }}" @selected($a->section_id === $section->id && $a->subject_id === $subject->id)>{{ $a->section->name }} — {{ $a->subject->name }}</option>
                     @endforeach
@@ -18,8 +18,8 @@
                 </select>
             </div>
             <div>
-                <label class="block text-sm font-semibold mb-1">Term</label>
-                <select name="term" onchange="this.form.submit()" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Term</label>
+                <select id="{{ $__fid }}" name="term" onchange="this.form.submit()" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                     @foreach ($terms as $t)
                         <option value="{{ $t->id }}" @selected($term && $t->id === $term->id)>{{ $t->name }}</option>
                     @endforeach
@@ -72,29 +72,29 @@
             <form method="POST" action="{{ route('teacher.gradebook.change-requests.store') }}" class="grid grid-cols-1 sm:grid-cols-5 gap-4 items-end">
                 @csrf
                 <div>
-                    <label class="block text-sm font-semibold mb-1">Assessment</label>
-                    <select name="assessment_id" required class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                    <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Assessment</label>
+                    <select id="{{ $__fid }}" name="assessment_id" required class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                         @foreach ($allAssessments as $assessment)
                             <option value="{{ $assessment->id }}">{{ $assessment->name }} (max {{ rtrim(rtrim(number_format($assessment->max_score, 2), '0'), '.') }})</option>
                         @endforeach
                     </select>
                 </div>
                 <div>
-                    <label class="block text-sm font-semibold mb-1">Student</label>
-                    <select name="student_id" required class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                    <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Student</label>
+                    <select id="{{ $__fid }}" name="student_id" required class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                         @foreach ($roster as $student)
                             <option value="{{ $student->id }}">{{ $student->name }}</option>
                         @endforeach
                     </select>
                 </div>
                 <div>
-                    <label class="block text-sm font-semibold mb-1">Corrected score</label>
-                    <input type="number" name="new_score" step="0.01" min="0" required
+                    <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Corrected score</label>
+                    <input id="{{ $__fid }}" type="number" name="new_score" step="0.01" min="0" required
                         class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                 </div>
                 <div>
-                    <label class="block text-sm font-semibold mb-1">Reason</label>
-                    <input type="text" name="reason" required maxlength="255" placeholder="e.g. transcription error"
+                    <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Reason</label>
+                    <input id="{{ $__fid }}" type="text" name="reason" required maxlength="255" placeholder="e.g. transcription error"
                         class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                 </div>
                 <button type="submit" class="bg-brand text-white font-semibold rounded-lg px-4 py-2.5 text-sm hover:bg-brand-dark transition-colors">Submit request</button>
@@ -161,8 +161,8 @@
                     {{-- The submitted name is the preset itself, or the typed value when "Other" is chosen. --}}
                     <input type="hidden" name="name" :value="pick === 'Other' ? custom : pick">
                     <div class="w-48">
-                        <label class="block text-sm font-semibold mb-1">New category</label>
-                        <select x-model="pick" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                        <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">New category</label>
+                        <select id="{{ $__fid }}" x-model="pick" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                             @foreach ($categoryPresets as $preset)
                                 <option value="{{ $preset }}">{{ $preset }}</option>
                             @endforeach
@@ -170,12 +170,12 @@
                         </select>
                     </div>
                     <div class="flex-1 min-w-40" x-show="pick === 'Other'" x-cloak>
-                        <label class="block text-sm font-semibold mb-1">Custom name</label>
-                        <input type="text" x-model="custom" :required="pick === 'Other'" placeholder="e.g. Group work" maxlength="255" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                        <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Custom name</label>
+                        <input id="{{ $__fid }}" type="text" x-model="custom" :required="pick === 'Other'" placeholder="e.g. Group work" maxlength="255" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                     </div>
                     <div class="w-32">
-                        <label class="block text-sm font-semibold mb-1">Weight %</label>
-                        <input type="number" step="0.01" name="weight_pct" required class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                        <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Weight %</label>
+                        <input id="{{ $__fid }}" type="number" step="0.01" name="weight_pct" required class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                     </div>
                     <button type="submit" class="bg-brand text-white font-semibold rounded-lg px-5 py-2.5 text-sm hover:bg-brand-dark transition-colors">Add category</button>
                 </form>
@@ -240,8 +240,8 @@
             <div x-data="{ aid: '{{ $firstAssessment->id }}' }" class="space-y-4">
                 <div class="flex flex-wrap gap-3 items-end">
                     <div class="flex-1 min-w-56">
-                        <label class="block text-sm font-semibold mb-1">Assessment</label>
-                        <select x-model="aid" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                        <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Assessment</label>
+                        <select id="{{ $__fid }}" x-model="aid" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                             @foreach ($allAssessments as $assessment)
                                 <option value="{{ $assessment->id }}">{{ $assessment->name }} (max {{ rtrim(rtrim(number_format($assessment->max_score, 2), '0'), '.') }})</option>
                             @endforeach
@@ -254,8 +254,8 @@
                 <form method="POST" :action="`{{ url('teacher/gradebook/assessments') }}/${aid}/scores-import`" enctype="multipart/form-data" class="flex flex-wrap gap-3 items-end">
                     @csrf
                     <div class="flex-1 min-w-56">
-                        <label class="block text-sm font-semibold mb-1">Filled template (Excel / CSV)</label>
-                        <input type="file" name="file" required accept=".xlsx,.xls,.csv" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                        <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Filled template (Excel / CSV)</label>
+                        <input id="{{ $__fid }}" type="file" name="file" required accept=".xlsx,.xls,.csv" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                     </div>
                     <button type="submit" class="bg-brand text-white font-semibold rounded-lg px-5 py-2.5 text-sm hover:bg-brand-dark transition-colors">Upload &amp; Import</button>
                 </form>
@@ -481,8 +481,8 @@
                     <input type="hidden" name="student_id" value="{{ $student->id }}">
                     <input type="hidden" name="term_id" value="{{ $term?->id }}">
                     <div class="flex-1">
-                        <label class="block text-xs font-semibold text-neutral-500 mb-1">{{ $student->name }}</label>
-                        <input type="text" name="comment" value="{{ $comments[$student->id]->comment ?? '' }}" placeholder="Consistent effort this term..."
+                        <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-xs font-semibold text-neutral-500 mb-1">{{ $student->name }}</label>
+                        <input id="{{ $__fid }}" type="text" name="comment" value="{{ $comments[$student->id]->comment ?? '' }}" placeholder="Consistent effort this term..."
                             class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                     </div>
                     <button type="submit" class="bg-brand text-white font-semibold rounded-lg px-4 py-2.5 text-sm hover:bg-brand-dark transition-colors">Save comment</button>

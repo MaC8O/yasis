@@ -185,8 +185,8 @@
                       class="space-y-4">
                     @csrf
                     <div class="sm:w-72">
-                        <label class="block text-sm font-semibold mb-1">Section</label>
-                        <select x-model="section" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                        <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Section</label>
+                        <select id="{{ $__fid }}" x-model="section" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                             @foreach ($activeSections as $section)
                                 <option value="{{ $section->id }}">
                                     {{ $section->name }} ({{ $section->enrollments->where('status', 'Active')->count() }}/{{ $section->capacity }})

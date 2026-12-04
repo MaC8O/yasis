@@ -2,8 +2,8 @@
     <x-card>
         <form method="GET" class="flex gap-4 items-end">
             <div>
-                <label class="block text-sm font-semibold mb-1">Term</label>
-                <select name="term" onchange="this.form.submit()" class="rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Term</label>
+                <select id="{{ $__fid }}" name="term" onchange="this.form.submit()" class="rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                     @foreach ($terms as $t)
                         <option value="{{ $t->id }}" @selected($term && $t->id === $term->id)>{{ $t->name }}</option>
                     @endforeach
