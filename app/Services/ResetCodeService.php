@@ -133,6 +133,7 @@ class ResetCodeService
             if ($user->email) {
                 DB::table(config('auth.passwords.users.table', 'password_reset_tokens'))->where('email', $user->email)->delete();
             }
+            \App\Support\LoginLookup::clearThrottle($user);
             $this->audit->log($user, 'Reset password with a code', 'User', $user->id);
 
             return true;

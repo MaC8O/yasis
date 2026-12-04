@@ -61,6 +61,7 @@ class ForgotPasswordController extends Controller
                     'locked_until' => null,
                     'email_verified_at' => $user->email_verified_at ?? now(),
                 ])->save();
+                \App\Support\LoginLookup::clearThrottle($user);
             }
         );
 

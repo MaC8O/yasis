@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\User;
+use Illuminate\Support\Facades\RateLimiter;
 
 /**
  * Finds the account for what someone typed in "Email or phone number": an e-mail address first,
@@ -29,6 +30,17 @@ class LoginLookup
         $user = User::where('login_phone', $phone)->first();
 
         return $user && $user->isFamilyAccount() ? $user : null;
+    }
+
+    /**
+     * Lift the per-login sign-in limit for this account's e-mail and phone login (QA finding 1): an
+     * Admin unlock or a new password lets the person sign in at once. The per-IP limit is left alone.
+     */
+    public static function clearThrottle(User $user): void
+    {
+        foreach (array_filter([$user->email, $user->login_phone]) as $identifier) {
+            RateLimiter::clear(self::throttleKey('login-id', $identifier));
+        }
     }
 
     /** A stable key for rate limits on this identifier, whether or not an account has it. */

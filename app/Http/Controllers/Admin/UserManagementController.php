@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Services\AuditService;
 use App\Services\UserAccountService;
 use App\Services\UserProvisioningService;
+use App\Support\LoginLookup;
 use App\Support\SecurityPolicy;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
@@ -218,6 +219,7 @@ class UserManagementController extends Controller
     public function unlock(Request $request, User $user, AuditService $audit)
     {
         $user->forceFill(['failed_login_attempts' => 0, 'locked_until' => null])->save();
+        LoginLookup::clearThrottle($user);
         $audit->log($request->user(), 'Unlocked user account', 'User', $user->id);
 
         return back()->with('status', "{$user->name}'s account unlocked.");
@@ -275,6 +277,7 @@ class UserManagementController extends Controller
             'remember_token' => Str::random(60),
         ])->save();
 
+        LoginLookup::clearThrottle($user);
         $audit->log($request->user(), 'Set a new password for user (admin-initiated)', 'User', $user->id);
 
         return back()->with('status', "New password set for {$user->name}. Share it with them securely — it will not be shown again here.");
