@@ -22,6 +22,7 @@ return [
         'form' => 'Application form',
         'status' => 'Check an application',
         'sign_in' => 'Staff and family sign-in',
+        'help' => 'Help (user manual, in English)',
     ],
 
     'page_title' => 'Application Form — Yangon Adventist Seminary',

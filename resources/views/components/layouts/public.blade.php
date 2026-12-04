@@ -1,4 +1,4 @@
-@props(['title' => null, 'errorHeading' => null])
+@props(['title' => null, 'errorHeading' => null, 'languageSwitch' => true])
 {{--
     Public pages of online registration (no account): a wide, light page that works on a phone, in
     English or Myanmar (R4). The language switch reloads the page with ?lang=; SetPublicLocale keeps
@@ -29,8 +29,16 @@
                 <p class="text-xs text-white/70 leading-tight">{{ __('apply.address') }}</p>
             </div>
         </div>
-        <div class="max-w-3xl mx-auto px-4 sm:px-6 pb-3 -mt-1">
-            <x-public-language-switch />
+        <div class="max-w-3xl mx-auto px-4 sm:px-6 pb-3 -mt-1 flex flex-wrap items-center justify-between gap-2">
+            @if ($languageSwitch)
+                <x-public-language-switch />
+            @else
+                <span></span>
+            @endif
+            {{-- Advisor review, point 6: Help opens the user manual at "Applying online (parents)". --}}
+            <a href="{{ \App\Http\Controllers\HelpController::urlFor('public') }}" class="rounded-lg px-3 py-1.5 min-h-[36px] inline-flex items-center gap-1.5 text-sm font-semibold text-white/90 underline hover:bg-white/10" data-help-link>
+                <x-icon name="help" class="w-4 h-4" /> {{ __('apply.footer.help') }}
+            </a>
         </div>
     </header>
 
@@ -65,7 +73,7 @@
 
         <footer class="pt-2 pb-6 text-xs text-neutral-500 flex flex-wrap justify-between gap-2 no-print">
             <span>© {{ now()->year }} {{ __('apply.school_short') }}</span>
-            <span><a href="{{ route('apply.create') }}" class="underline">{{ __('apply.footer.form') }}</a> · <a href="{{ route('apply.status') }}" class="underline">{{ __('apply.footer.status') }}</a> · <a href="{{ route('login') }}" class="underline">{{ __('apply.footer.sign_in') }}</a></span>
+            <span><a href="{{ route('apply.create') }}" class="underline">{{ __('apply.footer.form') }}</a> · <a href="{{ route('apply.status') }}" class="underline">{{ __('apply.footer.status') }}</a> · <a href="{{ route('login') }}" class="underline">{{ __('apply.footer.sign_in') }}</a> · <a href="{{ \App\Http\Controllers\HelpController::urlFor('public') }}" class="underline">{{ __('apply.footer.help') }}</a></span>
         </footer>
     </main>
 </body>

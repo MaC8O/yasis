@@ -96,6 +96,9 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', fn () => redirect()->route('login'));
 
+// Advisor review, point 6: Help, the user manual rendered from docs/user-manual.md, open to all.
+Route::get('/help', [\App\Http\Controllers\HelpController::class, 'show'])->name('help');
+
 // Short role addresses (§3.3: Admin → /admin, VP → /vp, HR → /hr, …) forward to the role's dashboard,
 // so typing /admin opens the sign-in page (then the dashboard) instead of a 404.
 foreach (['admin', 'principal', 'vp_academic', 'registrar', 'teacher', 'treasurer', 'hr_office', 'guardian', 'student'] as $roleHome) {

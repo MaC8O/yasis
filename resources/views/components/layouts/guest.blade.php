@@ -18,6 +18,8 @@
     <div class="w-full max-w-md bg-white rounded-2xl shadow-2xl shadow-black/40 p-8 border-t-4 border-gold {{ $publicLanguage ? 'font-public' : '' }}">
         {{ $slot }}
     </div>
-    <p class="mt-6 text-xs text-neutral-500">© {{ now()->year }} Yangon Adventist Seminary</p>
+    <p class="mt-6 text-xs text-neutral-500">© {{ now()->year }} Yangon Adventist Seminary ·
+        {{-- Advisor review, point 6: Help opens the manual at "Signing in and your account". --}}
+        <a href="{{ \App\Http\Controllers\HelpController::urlFor('sign-in') }}" class="underline text-neutral-300 hover:text-white" data-help-link>{{ $publicLanguage ? __('apply.footer.help') : 'Help (user manual)' }}</a></p>
 </body>
 </html>

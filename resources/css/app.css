@@ -177,3 +177,20 @@
         text-align: left;
     }
 }
+
+/* Help: the user manual rendered from Markdown (advisor review, point 6). */
+.manual { line-height: 1.65; color: #1f2937; overflow-wrap: anywhere; }
+.manual > :first-child { margin-top: 0; }
+.manual h1 { font-size: 1.5rem; font-weight: 800; color: #141a17; margin: 0 0 .75rem; }
+.manual h2 { font-size: 1.25rem; font-weight: 700; color: #141a17; margin: 2rem 0 .5rem; padding-top: .75rem; border-top: 1px solid #e5e7eb; scroll-margin-top: 4.5rem; }
+.manual h3 { font-size: 1.05rem; font-weight: 700; color: var(--color-brand); margin: 1.25rem 0 .35rem; scroll-margin-top: 4.5rem; }
+.manual h2:target, .manual h3:target { background: var(--color-brand-soft); border-radius: .5rem; padding-left: .5rem; }
+.manual p, .manual ul, .manual ol, .manual table { margin: .5rem 0; }
+.manual ul { list-style: disc; padding-left: 1.4rem; }
+.manual ol { list-style: decimal; padding-left: 1.4rem; }
+.manual li { margin: .2rem 0; }
+.manual a { color: var(--color-brand); font-weight: 600; text-decoration: underline; }
+.manual code { background: #f3f4f6; border-radius: .25rem; padding: .05rem .3rem; font-size: .9em; }
+.manual table { display: block; overflow-x: auto; border-collapse: collapse; font-size: .9rem; max-width: 100%; }
+.manual th, .manual td { border: 1px solid #e5e7eb; padding: .4rem .6rem; text-align: left; vertical-align: top; }
+.manual th { background: #f9fafb; font-weight: 600; }

@@ -62,6 +62,13 @@
             @foreach ($nav['items'] as $item)
                 <x-nav-link :route="$item['route']" :label="$item['label']" :icon="$item['icon'] ?? 'dot'" />
             @endforeach
+            {{-- Advisor review, point 6: Help, in every role's menu, opens the manual at the role's section. --}}
+            @php $helpActive = request()->routeIs('help'); @endphp
+            <a href="{{ \App\Http\Controllers\HelpController::urlFor($role) }}" @if ($helpActive) aria-current="page" @endif data-help-menu
+               class="group flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors {{ $helpActive ? 'bg-brand text-white font-semibold shadow-sm shadow-black/20' : 'text-neutral-300 hover:bg-white/5 hover:text-white' }}">
+                <x-icon name="help" class="w-[18px] h-[18px] shrink-0 {{ $helpActive ? 'text-gold' : 'text-neutral-500 group-hover:text-neutral-300' }}" />
+                <span class="truncate">Help</span>
+            </a>
         </nav>
 
         @auth

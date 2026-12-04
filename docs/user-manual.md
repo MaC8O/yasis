@@ -1,0 +1,336 @@
+# ISMS user manual
+
+As of 4 December 2026.
+
+## About this manual
+
+This manual explains how to use ISMS, the Integrated School Management System of Yangon Adventist Seminary International School (YASIS). Each role has its own section. Read "Signing in and your account" first, then the section for your role.
+
+| You are | Read |
+| --- | --- |
+| A parent applying for a new student | Applying online |
+| A parent or guardian of a current student | Signing in, then Guardians |
+| A student | Signing in, then Students |
+| A teacher or homeroom teacher | Teachers |
+| Registrar, VP Academic, Principal, Treasurer, HR Office or Admin | Your role's section |
+
+A few things are the same everywhere:
+
+- Every change you make is recorded with your name, your role and the time. Nothing with history is deleted. Records are archived, ended or erased of personal details instead. Only something created by mistake and never used can be removed.
+- Help in the menu (and the Help link on the public pages and the sign-in page) opens this manual inside the system, at the section for your role.
+- Times are Yangon time (Asia/Yangon), even if you use the system from another country.
+- The system works on a phone. Wide tables turn into cards on small screens.
+- Some rules still have a default value while the school confirms them. Staff pages show these with a small question number, for example L6 or M10.
+
+The test site is isms.morgan-dev.site. It asks for a site password before the login page, and Hostinger may show "Checking your browser" for a few seconds the first time. That is normal. Screen names in this manual match the system as of 4 December 2026 and may change slightly as the system is finished.
+
+## Signing in and your account
+
+### Signing in
+
+The login page has one box, "Email or phone number", and a password box.
+
+- Staff (teachers, office and leadership) sign in with their school email address.
+- Parents and guardians sign in with their email address, or with their phone number if the school set one up. 09 400 111 222 and +95 9 400 111 222 count as the same number.
+- Students sign in with their email address.
+
+After five wrong tries, the account or number is locked for a short time. Wait, then try again, or ask the school office for a reset code.
+
+### Your first sign-in
+
+A new account starts as "Pending". You make it active in one of two ways:
+
+1. If the school has email set up and you gave an email address, you receive a link. Open it and choose your password.
+2. If you have no email, or email isn't set up yet, the office gives you a reset code (see below). Use it on "I have a reset code" to choose your password.
+
+### Forgot your password
+
+- With an email address: on the login page, choose "Forgot password" and follow the link in the email.
+- Without an email address, or if the page says "Email isn't set up yet": contact the school office. The Registrar gives you a reset code by phone or Viber.
+
+### Using a reset code
+
+1. On the login page, choose "I have a reset code".
+2. Enter your email or phone number, the code (for example ABCD-EFGH, the dash and capitals don't matter) and your new password twice.
+3. Sign in with your new password.
+
+A code works once and for 24 hours. After five wrong tries it stops working, and you need a new one from the office. Never share a code with anyone except the person it was issued for.
+
+### Language
+
+The public pages (the online application, checking an application, and "I have a reset code") have an English / မြန်မာ switch at the top. Staff pages are in English.
+
+## Applying online (parents)
+
+The online application is the school's paper Application Form, filled in on a phone or computer. You don't need an account. It is open only during the registration period. Outside it, the page says when registration opens, or that it is closed.
+
+### Before you start
+
+Have ready: the child's details in English and Myanmar, both parents' (or a guardian's) names, occupations, addresses and phone numbers, and, if you like, photos or scans of the documents in the checklist. Photos taken with a phone are fine. Large photos are made smaller automatically before they are sent. PDFs must be under 5 MB each, and at most 10 files can be attached.
+
+### Filling in the form
+
+Choose English or မြန်မာ at the top. The form has five steps, with a progress bar:
+
+1. Student: name in English and Myanmar, date of birth (day, month, year), nationality, gender, the grade you are applying for, and the other details. Some fields appear only when they apply, for example the baptism date for Seventh-day Adventist families, or "last attended date at YAS" for a returning student.
+2. Parents and guardian: father, mother, and another guardian if the child lives with someone else. At least one name and phone number is needed. Email is optional. Choose who the school should contact first.
+3. Documents: tick each item you will bring on registration day, and attach copies if you have them. The originals and the refundable deposit (20,000 Ks, new students only) are still brought to the school.
+4. Agreements: read and tick each student statement and the parent's agreement, and type the student's and the parent's full names as signatures.
+5. Review: check everything. Use Edit on any part to change it, then Submit.
+
+If the page is reloaded or the connection drops, what you typed comes back. Attached files, the NRC number, private details and the typed signatures are not kept, so add them again. "Start again" clears the saved draft. The draft is removed after you submit, or after 7 days.
+
+### After you submit
+
+The receipt shows a reference number, for example APP-2027-00042. Write it down or print the page. If you gave an email address and the school's email is set up, you also receive it by email.
+
+### Checking your application
+
+On "Check an application", enter the reference number and the child's date of birth. It shows only the status and the date it last changed:
+
+| Status | Meaning |
+| --- | --- |
+| Submitted | Received, not yet looked at |
+| Under review | The school office is reviewing it |
+| Granted | Admission granted. The school will contact you |
+| Withheld | On hold. The school may contact you for more information |
+| Denied | Admission not granted |
+
+If the details don't match, the page says it couldn't find the application. Check both and try again.
+
+## Guardians
+
+After signing in, the dashboard lists your children. If you have more than one child at the school, choose a child to see their pages. You only ever see your own children.
+
+### Results and report cards
+
+- Each term's report card appears once the Principal releases the term's results. It shows each subject's marks for First, Second, Third and Final (the Final column is the whole-year result), the G.P.A or average, position in class, the number in class and days absent.
+- A student who fails shows "Fail" instead of a position. If SUPW is still Incomplete at the end of the year, the card says promotion is held until it is complete.
+- Press "I acknowledge this report" after reading each report card. This replaces the signature on the paper card.
+
+### Attendance
+
+Shows this school year's days present, absent, late and excused, the attendance rate and the days absent. Three late arrivals count as one absence, and an excused absence (one you reported) still counts as an absence, so the days absent are the same as on the report card.
+
+### Reporting an absence
+
+Use the absence notice to tell the homeroom teacher your child will be or was absent, with a reason. The teacher acknowledges it. The school decides whether the day is excused when it takes attendance.
+
+### Fees
+
+- The fee schedule for your child's grade: the yearly fee, tuition and its four payments (June on registration day, August, October and January), the refundable deposit for new students, the payment dates and the discount notes.
+- Your child's fee statement for each school year, in the same layout as the Treasurer's printed statement: date, reference, description, debit, credit and balance, starting with the balance brought forward and ending with "Balance as of" a date. The bottom line says Owing, Settled or In credit.
+- Download the statement as a PDF.
+
+Fee records come from the school's accounting system and are published by the Treasurer, so they may be a few days behind. Pay at the school, by mobile banking or by bank transfer, as the school explains. Questions about a payment go to the Cashier's Office.
+
+### Notices
+
+Behaviour notices, school announcements and other messages appear under notifications. If you have an email address and the school's email is set up, some are also sent by email.
+
+## Students
+
+Students see the same information as their guardians, for themselves only:
+
+- Grades and report cards, once released, with marks per subject, the average or GPA, and position.
+- Attendance, with absent, late and excused days.
+- Fees: the schedule for your grade and your fee statement for each year, with a PDF.
+- Behaviour reports and notices about you. These are shown before any review, so you know what was reported.
+- Notifications from your teachers and the school.
+
+If something looks wrong, speak to your homeroom teacher or the school office.
+
+## Teachers
+
+Your Dashboard and My Classes show only this school year's classes: your homeroom class and the classes and subjects the Registrar assigned to you. You can save marks and attendance only for those. If a class is missing, ask the Registrar to check your assignment.
+
+### Attendance
+
+Homeroom teachers take the class's daily attendance: Present, Absent, Late or Excused. The school's rules are applied automatically:
+
+- Three late arrivals count as one absence.
+- An excused absence still counts as an absence.
+- A student is flagged when absences pass 10% of the term's school days, or 20% of the year's (the 80% attendance rule). The flag appears only once the limit is really passed. The percentage so far is shown beside each student for information.
+
+Attendance for a locked term can't be changed.
+
+### Gradebook
+
+Each class and subject has a gradebook with the school's five categories and weights, which you can't change:
+
+| Category | Weight |
+| --- | --- |
+| Class tests and quizzes | 10% |
+| Attendance | 10% (calculated from attendance records) |
+| Assignments | 10% |
+| Participation and conduct | 10% |
+| Examinations | 60% |
+
+1. Open the gradebook for your class and subject.
+2. Add items inside a category, for example "Quiz 1, out of 20".
+3. Enter each student's marks and save. A category's score is the marks earned divided by the marks possible.
+
+The Attendance column fills itself in and is read-only. Once the Principal locks a term, its marks are frozen. A change after that needs a grade change request, approved by the VP and the Principal.
+
+If a class is moved to another teacher during the year, you can still open what you entered under "Earlier this year (read-only)", but you can't save.
+
+### SUPW (Grades 5 to 12)
+
+SUPW has no marks. Choose Pass or Incomplete for each student. When an Incomplete student finishes the work, change it to Complete, even after the term is locked.
+
+### Homeroom teachers: report cards
+
+- Personality traits (Creative Thinking, Character, Discipline, Social, Responsibility, rated A, B or C) are entered once a year, in the final term, and printed on the final report card.
+- Confirm your class's report cards for each term after checking them. The Principal releases them to families after that.
+
+### Lesson plans and leave
+
+- Upload lesson plans for your classes. The VP Academic reviews them.
+- Request leave from your dashboard, which shows how many days of each type you have left. You get a reminder when you are down to 2 days or fewer of a type.
+
+## Registrar
+
+### Classes and teacher assignments
+
+- Sections: create a class by choosing the school year, grade level (KG1, KG2, Grade 1 to Grade 12) and letter. The name, for example "Grade 10-A", is built for you. Set the homeroom teacher and capacity. A class with students or records can't be deleted, only archived. At the start of a year, "Copy classes from the previous year" creates the new year's classes without students or teachers.
+- Teacher Assignment: assign a teacher to each class and subject. Only subjects in that grade's curriculum can be chosen. Changing the teacher ends the old assignment today and starts the new one. The old teacher keeps read-only access to what they entered.
+- Each assignment has one of two buttons:
+  - "Remove (never used)" appears only for an assignment made today (or not started yet) with nothing entered for it. It deletes the assignment, for a mistake made the same day.
+  - "End assignment" appears for every other assignment. It ends the assignment today and keeps it, so the record of who taught the class stays.
+- Tracks (Grades 10 to 12): set each student's track, Science or Arts, for the year.
+
+### Students and guardians
+
+- Register Student, the student pages and the CSV import hold the student's details, including the name in Myanmar, nationality, last school and the private fields (religion, ethnicity, blood type, baptism date, NRC), which only you and the Principal see.
+- Guardians: add or edit a guardian, link them to students, and set the primary guardian. Each guardian has a record number such as G-123.
+- Sign-in for guardians: in the guardian's "Sign-in" section, give a guardian without a login a phone login, or add, change or remove one. A reset code appears straight away. Pass it on by phone or Viber. A number can be the login of only one person. If it's already used, the page tells you whose it is.
+- Issue reset code: on a guardian's or student's account, when someone forgot their password or has no email. Staff can't get codes this way.
+
+### Online registration
+
+Registration Periods:
+
+1. Create a period: the school year, opening and closing times (Yangon time), the grades open for application, and a note shown on the form. If next year doesn't exist yet, use "Create the next school year". It is created as a planned year, and the Admin activates it later.
+2. Control it with the buttons for its state: Open now, Close now, Extend to, Reopen until. The label shows the state, for example "Open, closes in 5 days". Only one period can be open at a time.
+3. Agreement wording: edit the student statements and the parent paragraph in English and Myanmar, with a preview. To make words bold, put two asterisks on each side, like `**this**`. Applications already submitted keep the wording they agreed to.
+
+Admissions, for each application:
+
+1. Open it from the list, which you can filter by grade and status. Possible duplicates are flagged. Download the documents if needed.
+2. Press Start review. The parent's status changes to Under review.
+3. Sign the Registrar box, and sign Chaplain & Disciplinary and Transportation on their behalf, typing the name of the person who signed on paper. The Treasurer, VP and Principal sign their own boxes.
+4. The Principal grants, withholds or denies. You can send a withheld application back to review.
+5. On a granted application, press Create student. Check the pre-filled details, enter the student ID, choose a class, and for each parent choose "create new" or link an existing guardian (for example a sibling's parent). If the child studied here before, the system offers to re-enrol their old record.
+
+### Results and documents
+
+- Results Review: after the Principal locks a term, check each class's marks and positions, then mark the class as reviewed. Results can't be released until every class is reviewed. A review no longer counts if the term is unlocked and locked again.
+- Top three: the 1st, 2nd and 3rd places in each class for a term or the year. Tied students share a place, and failed students aren't ranked.
+- DHSC Results (Grade 10): enter each student's MYUM marks per subject when the result arrives in May. Letters, points, total and class are worked out from the Grade 10 scale. You can set the class by hand, with a reason, if MYUM's sheet differs. Eligibility to sit the exam is shown for each student.
+- Promotion: prepare the batch for each class. Each student has a recommendation (Promote, Retain, Hold for SUPW Incomplete, or waiting for the DHSC result). A different decision needs a reason. The VP and Principal approve. Held students appear in a follow-up batch.
+- Documents: prepare a Statement of Marks for a locked year. If the student's fees are owing, a warning shows the balance, and you decide whether to continue.
+
+## VP Academic
+
+- Results Review and Top three: read-only views of each class's marks, positions and top places, for each term and the year. Private student details (religion, ethnicity, NRC) are hidden from this role.
+- Grade changes: a teacher's request to change a mark in a locked term needs your approval and the Principal's.
+- Promotion: approve the Registrar's promotion batch before the Principal.
+- Behaviour: review reports, deduct or restore points with a reason, and follow students at each warning stage. Students and guardians see a report before it is reviewed.
+- Attendance Check: students over the 10% term limit or below 80% for the year are flagged. Nothing is blocked automatically. People decide.
+- Lesson plans and announcements: review teachers' lesson plans and post announcements.
+- Admissions: sign the VP Academic box on an application under review. DHSC results are read-only for you.
+
+## Principal
+
+### Results, term by term
+
+On Setup & Controls:
+
+1. Lock the term when marks are complete. Locking freezes the results, so later changes to settings don't alter them. The page warns about classes with an empty Examinations category.
+2. Wait for each homeroom teacher to confirm their class's report cards and for the Registrar to review each class. The page lists the classes still missing either.
+3. Release the term's results. Families can then see the report cards. Release is refused until the Registrar has reviewed every class.
+
+If a term must be changed after locking, you can unlock and relock it, either keeping the rules it was frozen with or recalculating with the current rules, with a reason. Every such step is recorded.
+
+### Approvals
+
+- Grade change requests after a lock, together with the VP.
+- Promotion batches, after the VP. Students with SUPW Incomplete can only be held or retained.
+- Statements of Marks, prepared by the Registrar and issued by you.
+
+### Admissions
+
+On an application under review, sign the Principal box, then decide Granted, Withheld or Denied. You can only decide after the Registrar has signed. Withheld and Denied need a short note. Missing signatures from other boxes show as a warning.
+
+### Oversight
+
+Read-only views of rules (grading schemes, report card rules, fee schedule), Results Review, Top three, DHSC results, fees and staff leave, and the dashboard charts. You can see the private student fields that only you and the Registrar see.
+
+## Treasurer
+
+ISMS doesn't record payments. Sun Accounts stays the source for every amount. ISMS imports Sun's report so families and staff can see it.
+
+### Fee schedule
+
+For each school year: the yearly fee, tuition and its four instalments with due months, and the refundable deposit for each grade, plus the payment note and discount notes shown to families. Instalments must add up to the year's tuition. Publish the schedule when it's ready, since families see only a published schedule. Once published, every change needs a reason. "Start the schedule for <year>" copies the previous year.
+
+### Importing from Sun
+
+1. In Sun, print the "Account Listing" report for the student accounts to a file (.PRN).
+2. In ISMS, upload it. ISMS checks that every running balance and the report total add up, and refuses a file that doesn't. Nothing is saved until you press Import on the summary.
+3. Read the summary: accounts and lines found, matched and unmatched accounts, warnings (dates far from their period, opening balances that changed, renamed accounts) and the Student Control balance.
+4. On Ledger Review, link unmatched account codes to students (suggestions are offered, but nothing is linked automatically), check unclassified lines, and look at warnings.
+5. Publish the import. Families then see the new statement. An unpublished import changes nothing for them, and an import can be reverted.
+
+Two settings on Ledger Review: the Student Control account code (currently not set, waiting for the school's answer) and what to do when an account's printed name changes (warn, by default).
+
+### Student accounts
+
+Each account page shows the ledger lines with Debit, Credit and Balance, and a Changes tab listing everything that happened to it: imports, changed or missing lines, reverts, category or visibility changes and links, with who and when. You can change a line's category, or hide one line from the family. A hidden line shows to them as "Adjustments", so their total still matches.
+
+### Also
+
+- Fee Reports: owing, settled and in-credit totals by grade, and charges and payments by month.
+- Admissions: sign the Treasurer box on applications under review. You don't see the private fields.
+
+## HR Office
+
+- Staff records: teaching and non-teaching staff. Non-teaching staff (driver, receptionist, canteen, maintenance) have no login. HR prints their documents for them.
+- Staff attendance and leave: record and decide leave requests. Teachers request leave themselves; HR enters leave for everyone else.
+- Leave Settings: the default days per year for each leave type (currently Personal 5 and Sick 5), whether the leave year follows the calendar year or the school year, and the low-balance number (2 days). A request counts in the leave year of its first day.
+- Leave Balances: every staff member with allocated, taken, pending and remaining days per type. Filter by department, type and low balance, and export to CSV. Use Adjust to change one person's allocation for a year, with a reason. It can't go below what's already taken or pending.
+- Reminders: when an approval leaves someone with 2 days or fewer, they get a notice in the system automatically. You can also send one by hand with Remind. Staff without a login are marked "No login" so you can tell them in person.
+
+## Admin
+
+- Users: create staff accounts (staff always use an email address), activate, deactivate, reset passwords, set a temporary password, or issue a reset code for a guardian or student account. Staff can't get reset codes.
+- Removing an account: the user's panel shows one of two buttons, and asks you to confirm.
+  - "Delete (never used)" appears only for an account that never signed in, made no change and has nothing linked to it (no student record, no children or absence notices, no staff attendance, leave, teaching or homeroom). It deletes the account, for one created by mistake.
+  - "Erase personal details" appears for every other account. It erases the name, email, phone, address, date of birth and photo on the account, scrambles the password and deactivates it. The account and every record that mentions it are kept, so the history stays. The confirmation says why it can't be deleted.
+  - To only stop someone signing in, use Deactivate instead. You can't delete or erase your own account.
+- School years: create a year, add its four terms, and activate it. Only one year is active. A year the Registrar created as "planned" from registration waits here until you add its terms and activate it.
+- Curriculum, grading schemes and report card rules: the subjects per grade, the grading bands and classes of pass, and the rules the school confirmed (for example: excused absences count, three lates are one absence, the Registrar must review before release). Each rule still waiting for the school's answer is marked with its question number.
+- Registration Periods and Leave Settings: the same pages as the Registrar and HR.
+- Mail Test: shows whether email is set up (never the password) and sends one test email to an address you type. Until email is set up, the system sends no links. People use reset codes from the office instead.
+- Data & Backup: retention and erasure. Find a guardian by email, phone or record number (G-123) before erasing. Erasing clears personal details and keeps amounts and history.
+- Audit log: every change in the system, with who, which role and when.
+
+## Common questions and problems
+
+| Problem | What to do |
+| --- | --- |
+| "Checking your browser" when opening the site | Wait a few seconds. It's the host's protection and only appears on the first visit |
+| Locked out after wrong passwords | Wait a few minutes, or ask the office for a reset code |
+| "Email isn't set up yet" | Ask the school office for a reset code |
+| A reset code doesn't work | It may be used, older than 24 hours, or cancelled after 5 wrong tries. Ask for a new one |
+| A teacher can't see a class | The Registrar checks the teacher's assignment for this school year |
+| Marks can't be saved | The term is locked. Ask for a grade change through the VP and Principal |
+| A report card isn't visible to a family | The Principal hasn't released the term yet |
+| "Release" is refused | Some classes aren't confirmed by their homeroom teacher or reviewed by the Registrar. The page lists them |
+| A promotion can't be applied for a student | SUPW is still Incomplete. Record Complete first, or hold the student |
+| Fees look out of date | The latest Sun import hasn't been published yet. Ask the Treasurer |
+| The online form says registration is closed | The registration period hasn't opened or has ended. The Registrar controls it |
+| An application can't be found on the status page | Check the reference number and the date of birth. Both must match exactly |
+| A parent's files disappeared after a reload | Files aren't kept in the saved draft. Attach them again before submitting |
+
+For anything else, contact the school office. Staff with a technical problem contact the system administrator.
