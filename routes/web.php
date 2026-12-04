@@ -675,4 +675,22 @@ Route::middleware(['auth', 'role:student'])->prefix('student')->name('student.')
 // Advisor review, 4 December 2026, point 5: an unknown address shows the school's 404 page inside
 // the web middleware, so a signed-in user gets their menu and dashboard link, and the public pages'
 // language choice applies (?lang= works there too).
-Route::any('{fallbackPlaceholder}', fn () => abort(404))->where('fallbackPlaceholder', '.*')->fallback()->middleware(SetPublicLocale::class);
+// - An address that exists, asked for with the wrong method, is still 405 (with Allow), as Laravel
+//   answers without a fallback.
+// - Any method reaches it, and it skips the CSRF check: it only ever refuses, and a POST to an
+//   unknown address should say "not found", not "page expired".
+Route::any('{fallbackPlaceholder}', function (Illuminate\Http\Request $request) {
+    $allowed = collect(Route::getRoutes()->getRoutes())
+        ->reject(fn (Illuminate\Routing\Route $route) => $route->isFallback)
+        ->filter(fn (Illuminate\Routing\Route $route) => $route->matches($request, false))
+        ->flatMap(fn (Illuminate\Routing\Route $route) => $route->methods())
+        ->unique()->values()->all();
+
+    if ($allowed !== []) {
+        throw new Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException($allowed);
+    }
+
+    abort(404);
+})->where('fallbackPlaceholder', '.*')->fallback()
+    ->middleware(SetPublicLocale::class)
+    ->withoutMiddleware(Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class);
