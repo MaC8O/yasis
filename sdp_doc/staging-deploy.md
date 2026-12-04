@@ -58,3 +58,5 @@ Take the site down first (`php artisan down`), and do this only when told to.
 |---|---|---|---|
 | 2026-12-02 | 0f64ef4 → 88d82c5 (#60 to #62) | `20261202-175258` | 2 migrations |
 | 2026-12-03 | 88d82c5 → 7f5c0f0 (#63 to #67) | `20261203-083942` | 8 migrations (136 in all); new folder `applications` |
+| 2026-12-03 | 7f5c0f0 → 215a983 (#68 to #70) | `20261203-104435` | no migrations; vendor rebuilt (composer.lock changed) |
+| 2026-12-04 | 215a983 → a5289a6 (#71 to #73) | `20261203-172428` | 1 migration (137 in all); new build (Myanmar font, 4 entries); vendor unchanged |
