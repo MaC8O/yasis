@@ -72,6 +72,11 @@
         @endif
 
         <x-card title="Attendance sheet: {{ $section->name }}" subtitle="Mark present, absent, tardy, add remarks, and save.">
+            {{-- QA suggestion: on a phone, say when more columns are off to the side. --}}
+            <div x-data="{ more: false, check() { const el = this.$refs.scroller; this.more = el.scrollLeft + el.clientWidth < el.scrollWidth - 4; } }"
+                 x-init="$nextTick(() => check())" @resize.window="check()">
+            <p x-show="more" x-cloak class="mb-2 text-xs font-semibold text-neutral-500" data-scroll-hint>Scroll sideways for more columns (Tardy, Excused, Remark) →</p>
+            <div x-ref="scroller" @scroll="check()" class="overflow-x-auto" data-attendance-scroller>
             <table class="w-full text-sm">
                 <thead>
                     <tr class="text-left text-neutral-500 border-b border-neutral-200">
@@ -107,6 +112,8 @@
                     @endforeach
                 </tbody>
             </table>
+            </div>
+            </div>
 
             <button type="submit" class="mt-4 bg-brand text-white font-semibold rounded-lg px-6 py-3 text-sm hover:bg-brand-dark transition-colors">Save Attendance</button>
             <p class="text-xs text-neutral-400 mt-2">Every save is written to the audit log for non-repudiation.</p>

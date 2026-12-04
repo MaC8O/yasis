@@ -152,7 +152,7 @@ class AbsenceExcusedFlowTest extends TestCase
         $this->actingAs($teacher->user)->from("/teacher/attendance?section={$section->id}")->post("/teacher/attendance/notices/{$notice->id}/acknowledge")
             ->assertSessionHas('excuse_offer');
         $this->actingAs($teacher->user)->get("/teacher/attendance?section={$section->id}")->assertOk()
-            ->assertSee('data-excuse-offer', false)
+            ->assertSee('data-excuse-offer', false)->assertSee('data-scroll-hint', false)->assertSee('data-attendance-scroller', false)
             ->assertSee('Attendance for this day is already saved for Invented Late Notice: change it to Excused?')
             ->assertSee(today()->format('j M Y').' (Absent)');
 
