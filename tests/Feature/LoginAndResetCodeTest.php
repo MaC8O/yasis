@@ -250,6 +250,40 @@ class LoginAndResetCodeTest extends TestCase
         $this->redeem('09400111222', $code)->assertRedirect('/login')->assertSessionHas('status');
     }
 
+    public function test_the_code_is_never_in_plain_text_in_the_sessions_table_and_is_gone_once_shown(): void
+    {
+        config(['session.driver' => 'database']);
+        $guardian = $this->phoneGuardian();
+        $key = 'reset_code_issued.'.$guardian->user_id;
+        $payloads = fn () => DB::table('sessions')->pluck('payload')->map(fn ($p) => base64_decode($p))->implode("\n");
+
+        $issued = $this->actingAs($this->registrar)->post("/registrar/accounts/{$guardian->user_id}/reset-code");
+        $this->assertTrue(session()->has($key));
+        $this->assertNotEmpty($payloads());
+        $code = $this->get($issued->headers->get('Location'))->assertOk()->assertSee('data-reset-code', false);
+        preg_match('/data-reset-code[^>]*>([A-Z0-9]{4}-[A-Z0-9]{4})</', $code->getContent(), $m);
+        $this->assertNotEmpty($m[1] ?? null);
+
+        // Shown: out of the session at once, and it was never written in plain text.
+        $this->assertFalse(session()->has($key));
+        $this->assertStringNotContainsString($m[1], $payloads());
+        $this->assertStringNotContainsString(str_replace('-', '', $m[1]), $payloads());
+    }
+
+    public function test_a_code_page_never_opened_leaves_no_code_in_the_session(): void
+    {
+        $guardian = $this->phoneGuardian();
+        $key = 'reset_code_issued.'.$guardian->user_id;
+
+        $this->actingAs($this->registrar)->post("/registrar/accounts/{$guardian->user_id}/reset-code")->assertRedirect();
+        $this->assertTrue(session()->has($key));
+
+        // The redirect is not followed (another page opens instead): the flash value is dropped.
+        $this->get('/registrar/dashboard')->assertOk();
+        $this->assertFalse(session()->has($key));
+        $this->get("/registrar/accounts/{$guardian->user_id}/reset-code")->assertSee('This code was already shown.');
+    }
+
     public function test_the_code_page_refuses_staff_accounts(): void
     {
         $teacher = $this->makeAccount('teacher', 'teacher@test.local');
