@@ -668,3 +668,8 @@ Route::middleware(['auth', 'role:student'])->prefix('student')->name('student.')
     Route::get('/notices', [StudentNoticeController::class, 'index'])->name('notices.index');
     Route::get('/behavior', [StudentBehaviorController::class, 'index'])->name('behavior.index');
 });
+
+// Advisor review, 4 December 2026, point 5: an unknown address shows the school's 404 page inside
+// the web middleware, so a signed-in user gets their menu and dashboard link, and the public pages'
+// language choice applies (?lang= works there too).
+Route::fallback(fn () => abort(404))->middleware(SetPublicLocale::class);
