@@ -13,13 +13,15 @@
         <input type="hidden" name="attendance_date" value="{{ $date->toDateString() }}">
 
         <x-card title="Daily staff attendance" subtitle="{{ $markedCount }}/{{ $staff->count() }} marked.">
-            <div class="flex justify-end gap-3 mb-4">
+            <div class="flex flex-wrap justify-end gap-3 mb-4">
                 <button type="button" onclick="document.querySelectorAll('input[data-present]').forEach(r => r.checked = true)"
                     class="bg-neutral-100 text-neutral-800 font-semibold rounded-lg px-4 py-2 text-sm">Mark all present</button>
                 <button type="submit" class="bg-brand text-white font-semibold rounded-lg px-4 py-2 text-sm hover:bg-brand-dark transition-colors">Submit attendance</button>
             </div>
 
-            <table class="w-full text-sm">
+            {{-- QA finding 9: on a phone the table scrolls inside its card, not the whole page. --}}
+            <div class="overflow-x-auto" data-staff-attendance-table>
+            <table class="w-full text-sm min-w-[30rem]">
                 <thead>
                     <tr class="text-left text-neutral-500 border-b border-neutral-200">
                         <th class="py-2 font-semibold">Staff</th>
@@ -42,7 +44,7 @@
                                 <input type="hidden" name="statuses[{{ $loop->index }}][staff_id]" value="{{ $member->id }}">
                             </td>
                             <td class="py-2.5">
-                                <div class="flex gap-2">
+                                <div class="flex gap-2 whitespace-nowrap">
                                     @foreach (['Present', 'Absent', 'Tardy', 'On-Leave'] as $status)
                                         <label class="cursor-pointer">
                                             <input type="radio" name="statuses[{{ $loop->parent->index }}][status]" value="{{ $status }}"
@@ -58,6 +60,7 @@
                     @endforeach
                 </tbody>
             </table>
+            </div>
         </x-card>
     </form>
 </x-app-layout>
