@@ -1,6 +1,17 @@
 <x-app-layout title="Class Attendance" subtitle="Collect and edit attendance for classes assigned to the teacher." badge="Teacher · Assigned classes only" role="teacher">
+    {{-- QA suggestion: a notice acknowledged after the day's attendance was saved. --}}
+    @if ($offer = session('excuse_offer'))
+        <div class="rounded-xl border border-warning-line bg-warning-soft px-4 py-3 text-sm text-warning" role="alert" data-excuse-offer>
+            <p class="font-semibold">Attendance for {{ count($offer['days']) === 1 ? 'this day' : 'these days' }} is already saved for {{ $offer['student'] }}: change it to Excused?</p>
+            <p class="text-xs mt-1">{{ implode(', ', $offer['days']) }}</p>
+            <form method="POST" action="{{ route('teacher.attendance.excuse', $offer['notice']) }}" class="mt-2">
+                @csrf
+                <button type="submit" class="bg-brand text-white font-semibold rounded-lg px-4 py-2 text-sm min-h-[44px]" data-excuse>Change to Excused</button>
+            </form>
+        </div>
+    @endif
     @if ($pendingAcknowledgement->isNotEmpty())
-        <x-card title="Absence notices" subtitle="Notifications from guardians for your homeroom. Acknowledge below — Excused is applied when you take attendance.">
+        <x-card title="Absence notices" subtitle="Notifications from guardians for your homeroom. Acknowledge below — Excused is applied when you take attendance, and a day already saved can be changed to Excused when you acknowledge.">
             <div class="space-y-3">
                 @foreach ($pendingAcknowledgement as $notice)
                     <div class="flex items-center justify-between bg-neutral-50 border border-neutral-200 rounded-xl px-4 py-3">

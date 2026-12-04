@@ -146,14 +146,35 @@ class TeacherAttendanceController extends Controller
         return back()->with('status', 'Attendance saved for '.\Carbon\Carbon::parse($data['attendance_date'])->format('M j, Y').'.');
     }
 
-    public function acknowledge(Request $request, AbsenceNotice $absenceNotice, AuditService $audit)
+    /** The homeroom classes this notice's student is in, for this teacher; 403 if none. */
+    private function noticeSections(Request $request, AbsenceNotice $absenceNotice)
     {
         $teacher = $request->user()->staffProfile;
         $homeroomSectionIds = app(TeacherScope::class)->homerooms($teacher)->pluck('id');
+        $sectionIds = \App\Models\Enrollment::where('student_id', $absenceNotice->student_id)
+            ->whereIn('section_id', $homeroomSectionIds)->pluck('section_id');
+        abort_if($sectionIds->isEmpty(), 403);
 
-        $isHomeroomStudent = \App\Models\Enrollment::where('student_id', $absenceNotice->student_id)
-            ->whereIn('section_id', $homeroomSectionIds)->exists();
-        abort_unless($isHomeroomStudent, 403);
+        return $sectionIds;
+    }
+
+    /**
+     * Days of the notice whose attendance was already saved as something other than Excused, in this
+     * teacher's homeroom and in a term that isn't locked (QA suggestion, 4 December 2026).
+     */
+    private function daysToExcuse(AbsenceNotice $absenceNotice, $sectionIds)
+    {
+        return AttendanceRecord::with('term')->where('student_id', $absenceNotice->student_id)
+            ->whereIn('section_id', $sectionIds)
+            ->whereBetween('attendance_date', [$absenceNotice->from_date->toDateString(), $absenceNotice->to_date->toDateString()])
+            ->where('status', '!=', 'Excused')->orderBy('attendance_date')->get()
+            ->reject(fn (AttendanceRecord $r) => (bool) $r->term?->is_locked)->values();
+    }
+
+    public function acknowledge(Request $request, AbsenceNotice $absenceNotice, AuditService $audit)
+    {
+        $teacher = $request->user()->staffProfile;
+        $sectionIds = $this->noticeSections($request, $absenceNotice);
 
         $absenceNotice->update([
             'status' => 'Acknowledged',
@@ -163,6 +184,37 @@ class TeacherAttendanceController extends Controller
 
         $audit->log($request->user(), 'Acknowledged absence notice', 'AbsenceNotice', $absenceNotice->id);
 
-        return back()->with('status', 'Absence notice acknowledged.');
+        // The notice came after the day's attendance was saved: offer to change it to Excused.
+        $days = $this->daysToExcuse($absenceNotice, $sectionIds);
+        $offer = $days->isEmpty() ? [] : ['excuse_offer' => [
+            'notice' => $absenceNotice->id, 'student' => $absenceNotice->student?->name,
+            'days' => $days->map(fn ($r) => $r->attendance_date->format('j M Y').' ('.$r->status.')')->all(),
+        ]];
+
+        return back()->with('status', 'Absence notice acknowledged.')->with($offer);
+    }
+
+    /** Change the notice's already-saved days to Excused, linked to the notice, as re-saving the sheet would. */
+    public function excuse(Request $request, AbsenceNotice $absenceNotice, AuditService $audit)
+    {
+        $sectionIds = $this->noticeSections($request, $absenceNotice);
+        abort_unless($absenceNotice->status === 'Acknowledged', 403, 'Acknowledge the notice first.');
+        $days = $this->daysToExcuse($absenceNotice, $sectionIds);
+        if ($days->isEmpty()) {
+            return back()->with('status', 'Nothing to change: those days are already Excused or in a locked term.');
+        }
+
+        \Illuminate\Support\Facades\DB::transaction(function () use ($days, $absenceNotice, $request, $audit) {
+            foreach ($days as $record) {
+                $from = $record->status;
+                $record->update(['status' => 'Excused', 'absence_notice_id' => $absenceNotice->id, 'recorded_by' => $request->user()->staffProfile->id]);
+                $audit->log($request->user(), "Changed attendance to Excused from an absence notice ({$from} → Excused)", 'AttendanceRecord', $record->id,
+                    ['student' => $absenceNotice->student?->name, 'date' => $record->attendance_date->toDateString(), 'from' => $from, 'absence_notice_id' => $absenceNotice->id]);
+            }
+        });
+
+        return back()->with('status', $days->count() === 1
+            ? 'Attendance for '.$days->first()->attendance_date->format('j M Y').' is now Excused.'
+            : 'Attendance for '.$days->count().' days is now Excused.');
     }
 }
