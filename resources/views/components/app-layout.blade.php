@@ -122,7 +122,14 @@
             <div x-data="{ show: true }" x-show="show" x-transition.opacity.duration.200ms role="status"
                  class="flex items-start gap-3 border text-sm rounded-xl pl-4 pr-2 py-2.5 {{ $flash['class'] }}">
                 <x-icon :name="$flash['icon']" class="w-5 h-5 mt-0.5" />
-                <p class="flex-1 py-0.5">{{ session($flash['key']) }}</p>
+                @if (is_array(session($flash['key'])))
+                    {{-- Several separate problems: one line each (QA suggestion, Setup & Controls release). --}}
+                    <ul class="flex-1 py-0.5 space-y-1.5" data-flash-list>
+                        @foreach (session($flash['key']) as $line)<li>{{ $line }}</li>@endforeach
+                    </ul>
+                @else
+                    <p class="flex-1 py-0.5">{{ session($flash['key']) }}</p>
+                @endif
                 <button type="button" @click="show = false" aria-label="Dismiss"
                         class="w-7 h-7 flex items-center justify-center rounded-lg opacity-70 hover:opacity-100 hover:bg-black/5">
                     <x-icon name="x" class="w-4 h-4" />

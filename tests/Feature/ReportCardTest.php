@@ -272,7 +272,7 @@ class ReportCardTest extends TestCase
         // Released anyway, with a warning naming the class.
         $this->actingAs($this->principal->user)->put('/principal/governance', $controls + ['results_released' => '1'])
             ->assertSessionHas('status')->assertSessionHas('warning');
-        $this->assertStringContainsString('Grade 2-A (1 of 1)', session('warning'));
+        $this->assertStringContainsString('Grade 2-A (1 of 1)', implode(' ', session('warning')));
         $this->assertTrue($this->terms[0]->fresh()->results_released);
         $this->assertSame('Principal Test User', $this->card()['acknowledgements'][1]['principal']['name']);
 

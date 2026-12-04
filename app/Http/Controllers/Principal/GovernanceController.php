@@ -108,7 +108,8 @@ class GovernanceController extends Controller
                 .collect($lastYear['rows'])->map(fn ($s) => "{$s['section']}, {$s['term']} ({$s['unconfirmed']} of {$s['total']})")->implode('; ').'.';
         }
         if ($warnings) {
-            $response->with('warning', implode(' ', $warnings));
+            // One line per kind of problem, so the unreviewed classes don't get lost among the others.
+            $response->with('warning', $warnings);
         }
 
         return $response;
