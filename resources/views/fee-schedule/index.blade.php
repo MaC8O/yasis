@@ -22,7 +22,7 @@
             @if ($schedule)
                 <p class="text-sm {{ $schedule->isPublished() ? 'text-success' : 'text-warning' }}" data-publish-state>
                     @if ($schedule->isPublished())
-                        Published {{ $schedule->published_at->format('j M Y') }}{{ $schedule->publishedBy ? ' by '.$schedule->publishedBy->name : '' }}. Families see it.
+                        Published {{ $schedule->published_at->format('j M Y') }}{{ $schedule->publishedBy ? ' by '.$schedule->publishedBy->name : '' }}. {{ $yearPlanned ? 'Families see it once '.$year->year_label.' becomes the current school year.' : 'Families see it.' }}
                     @else
                         Not published. Families don't see it yet.
                     @endif
@@ -194,6 +194,9 @@
                     @else
                         <button type="submit" class="w-full sm:w-auto border border-brand text-brand font-semibold rounded-lg px-5 py-2.5 text-sm min-h-[44px] hover:bg-brand-soft">Publish to families</button>
                         <span class="block sm:inline sm:ml-3 mt-2 sm:mt-0 text-xs text-neutral-500">Save any changes first.</span>
+                        @if ($yearPlanned)
+                            <span class="block mt-2 text-xs text-neutral-600" data-planned-publish-note>{{ $year->year_label }} is a planned year: families see its schedule once it becomes the current school year, not before.</span>
+                        @endif
                     @endif
                 </form>
             @endunless

@@ -211,7 +211,13 @@ class OnlineRegistrationR4bTest extends TestCase
         $treasurer = $this->makeStaff('treasurer', 'Treasurer', 'treasurer@test.local')->user;
         $admin = $this->makeStaff('admin', 'Admin', 'admin@test.local')->user;
 
-        $this->actingAs($treasurer)->get('/treasurer/fee-schedule')->assertOk()->assertSee('2027-2028 (planned)');
+        $this->actingAs($treasurer)->get('/treasurer/fee-schedule')->assertOk()->assertSee('2027-2028 (planned)')
+            ->assertDontSee('data-planned-publish-note', false);
+        // QA suggestion: beside Publish, a planned year says families see it once it becomes current.
+        $this->actingAs($treasurer)->post("/treasurer/fee-schedule/start/{$year->id}")->assertSessionHasNoErrors();
+        $this->actingAs($treasurer)->get("/treasurer/fee-schedule?year={$year->id}")->assertOk()
+            ->assertSee('data-planned-publish-note', false)
+            ->assertSee('2027-2028 is a planned year: families see its schedule once it becomes the current school year, not before.');
         $this->actingAs($admin)->get('/admin/calendar')->assertOk()->assertSee('2027-2028 (planned)');
         $this->actingAs($this->registrar)->get('/registrar/calendar')->assertOk()->assertSee('2027-2028 (planned)');
         $this->actingAs($this->registrar)->get('/admissions/periods/create')->assertOk()->assertSee('2027-2028 (planned)');

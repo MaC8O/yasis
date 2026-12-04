@@ -26,6 +26,8 @@ class FeeScheduleController extends Controller
             'readOnly' => $portal !== 'treasurer',
             'years' => $years,
             'year' => $year,
+            // QA suggestion: families see a planned year's schedule only once that year is current.
+            'yearPlanned' => $year?->isPlanned() ?? false,
             'schedule' => $schedule,
             'levels' => $schedule ? $schedules->levels($schedule) : collect(),
             'items' => $schedule ? $schedule->items->groupBy('grade_level_id')->map->keyBy('fee_type') : collect(),
