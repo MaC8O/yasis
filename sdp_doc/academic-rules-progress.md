@@ -1387,6 +1387,7 @@ Section 11.1, 11.2 and the status-page fix of 11.6 of [YASIS_Online_Registration
 - The religion choices and "Seventh-day Adventist" in Myanmar.
 - Questions: Western or Myanmar digits in dates and numbers (now Western: "1 မေ 2016"), and "နံနက်/ညနေ" for AM/PM.
 - Note for the school: phones still set to the old Zawgyi font may show the Unicode Myanmar text wrongly.
+- Added later: `apply.expired` (QA fixes 1, PR #75), the message when the application form's page had expired. QA fixes 2 added no new Myanmar text (the birth-date check on step 1 reuses `apply.errors.dob_past`).
 
 **Tests:** `OnlineRegistrationR4Test` (13): the switch kept for the visit, the cookie, staff and sign-in pages staying English; the English and Myanmar files having the same keys and every key a public page uses (and Laravel's messages for every rule used); server messages, the receipt and the reset-code answer in Myanmar; Myanmar wording first; fields for the other kind of applicant neither required nor kept; denomination only for Christians and the baptism date only for SDA; 2.3 and its upload only for KG; the form's conditional markers and the default same-address tick; the day-month-year date (31 February refused) on the form and the status page; phone numbers in either form; the status page heading. `OnlineRegistrationTest` now sends the religion as a choice.
 
@@ -1416,7 +1417,7 @@ Section 11.1, 11.2 and the status-page fix of 11.6 of [YASIS_Online_Registration
 - **Browser check** (fresh yasis_check seed, 390px and 1280px): 28/28. Screenshots in `D:\SDP\isms-local\checks\R4\`, files `r4c-*.png`. One fix from looking at them: a refused save listed the errors twice (the layout's box and the page's own), so the page's box was removed.
 - **Deploy:** `npm run build` as usual; no migration, no `.env` change.
 
-## QA fixes 1 (branch qa-fix-1, done, in review)
+## QA fixes 1 (merged, PR #75)
 
 Five findings from the local QA run of 4 December 2026 (report in `D:\SDP\isms-local\qa\2026-12-04\report.md`). No migration.
 
@@ -1429,6 +1430,24 @@ Five findings from the local QA run of 4 December 2026 (report in `D:\SDP\isms-l
 - **Full suite:** 757 passed.
 - **Browser check** (yasis_check, headless, 1280px and 390px): 17/17. Screenshots in `D:\SDP\isms-local\checks\qa-fix-1\` (reset codes masked).
 - **Deploy:** `npm run build` as usual; no migration, no `.env` change.
+
+## QA fixes 2 (branch qa-fix-2, done, in review)
+
+The rest of the QA report of 4 December 2026 (findings 3, 4, 5, 6, 8, 9, 10 and the eleven suggestions), and a follow-up to #75's reset codes. No migration, no new language strings.
+
+- **Reset code (follow-up to #75):** the code was put in the session in plain text and stayed there (in the sessions table) whenever the code page wasn't opened. It is now a flash value, encrypted with the app key, read once by the code page and gone after that request.
+- **Finding 3:** the date of birth must be in the past on step 1, in the browser (same message as the server, `apply.errors.dob_past`).
+- **Finding 4, next school year:** the label must be the year after the latest year (suggested; a skipped year is refused), must match its start date (a year starting in 2027 is 2027-2028), and its dates must not overlap another year. The form pre-fills the latest year's dates plus one year.
+- **Finding 5:** the Registrar dashboard counts applications waiting for review in the period on the card only; waiting ones from other periods are a separate line. The button opens that period's applications.
+- **Finding 6:** the Students list shows this year's class; a class in another year reads "Grade 5-A (2027-2028, planned)".
+- **Finding 8:** the gradebook opens on the current term (between terms, the one that ended last); a chosen term still wins.
+- **Finding 9:** HR staff attendance fits 390px: the table scrolls inside its card (the scroller is the hidden radio inputs' containing block, so they no longer widen the page).
+- **Finding 10:** the ledger check refuses a listing where a journal line key repeats in an account: "Account {code}: journal JV 00100 / 1 appears twice (also on line N)…", before anything is saved.
+- **Suggestions:** promotion rows without a recommendation start at "Choose…" and the batch waits for every decision (also refused on the server); Close now asks first; converting into a planned year defaults the admission date to its first day; the guardian badge reads "Guardian view"; HR Remind only for low balances (refused on the server otherwise), and a second reminder the same day asks first; a DHSC Fail with a passing class names the subject below the pass mark; the Treasurer dashboard says when the Student Control code isn't set; a planned year's fee schedule says families see it once the year is current; acknowledging an absence notice after the day was saved offers "change it to Excused?" (homeroom, unlocked terms, audited per day); teacher attendance shows "Scroll sideways for more columns" only while columns are hidden; after a release, each kind of warning is its own line (the layout's flash box shows a list as one line per item).
+- **Tests:** new `StudentsListPlannedClassTest`, `GradebookOpensOnCurrentTermTest`; added to `LoginAndResetCodeTest`, `OnlineRegistrationR4Test`, `OnlineRegistrationR4bTest`, `SunLedgerImportTest`, `PromotionRecommendationTest`, `FamilyResultsTest`, `LeaveEntitlementsTest`, `DhscResultTest`, `SunFeePagesTest`, `AbsenceExcusedFlowTest`, `RegistrarReviewTest`; `ReportCardTest` and `TeacherScopeTest` read the release warning as a list.
+- **Full suite:** 767 passed.
+- **Browser check** (fresh yasis_check seed, headless, 1280px and 390px): 63/63. Screenshots in `D:\SDP\isms-local\checks\qa-fix-2\` (reset code masked). For the promotion form the check gave yasis_check a year freeze (copied from last year's) and lifted it afterwards; the attendance hint was also checked at 360px and 320px, since Grade 9-A fits at 390px on the seed.
+- **Deploy:** `npm run build` (the form's date check and the attendance hint are in the JS/Blade); no migration, no `.env` change.
 
 ## Defaults applied so far
 

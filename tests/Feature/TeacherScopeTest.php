@@ -359,6 +359,6 @@ class TeacherScopeTest extends TestCase
         $this->actingAs($principal->user)->get('/principal/governance')->assertOk()
             ->assertSee('data-unconfirmed-last-year', false)->assertSee('Grade 8-A, Term 1: 1 of 1 unconfirmed');
         $this->actingAs($principal->user)->put('/principal/governance', ['results_released' => '1'])
-            ->assertSessionHas('warning', fn ($w) => str_contains($w, 'From 2025-2026, these classes still have report cards their class teacher never confirmed, and they can no longer be confirmed: Grade 8-A, Term 1 (1 of 1).'));
+            ->assertSessionHas('warning', fn ($w) => str_contains(implode(' ', (array) $w), 'From 2025-2026, these classes still have report cards their class teacher never confirmed, and they can no longer be confirmed: Grade 8-A, Term 1 (1 of 1).'));
     }
 }

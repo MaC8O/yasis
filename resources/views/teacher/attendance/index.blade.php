@@ -1,6 +1,17 @@
 <x-app-layout title="Class Attendance" subtitle="Collect and edit attendance for classes assigned to the teacher." badge="Teacher · Assigned classes only" role="teacher">
+    {{-- QA suggestion: a notice acknowledged after the day's attendance was saved. --}}
+    @if ($offer = session('excuse_offer'))
+        <div class="rounded-xl border border-warning-line bg-warning-soft px-4 py-3 text-sm text-warning" role="alert" data-excuse-offer>
+            <p class="font-semibold">Attendance for {{ count($offer['days']) === 1 ? 'this day' : 'these days' }} is already saved for {{ $offer['student'] }}: change it to Excused?</p>
+            <p class="text-xs mt-1">{{ implode(', ', $offer['days']) }}</p>
+            <form method="POST" action="{{ route('teacher.attendance.excuse', $offer['notice']) }}" class="mt-2">
+                @csrf
+                <button type="submit" class="bg-brand text-white font-semibold rounded-lg px-4 py-2 text-sm min-h-[44px]" data-excuse>Change to Excused</button>
+            </form>
+        </div>
+    @endif
     @if ($pendingAcknowledgement->isNotEmpty())
-        <x-card title="Absence notices" subtitle="Notifications from guardians for your homeroom. Acknowledge below — Excused is applied when you take attendance.">
+        <x-card title="Absence notices" subtitle="Notifications from guardians for your homeroom. Acknowledge below — Excused is applied when you take attendance, and a day already saved can be changed to Excused when you acknowledge.">
             <div class="space-y-3">
                 @foreach ($pendingAcknowledgement as $notice)
                     <div class="flex items-center justify-between bg-neutral-50 border border-neutral-200 rounded-xl px-4 py-3">
@@ -61,6 +72,11 @@
         @endif
 
         <x-card title="Attendance sheet: {{ $section->name }}" subtitle="Mark present, absent, tardy, add remarks, and save.">
+            {{-- QA suggestion: on a phone, say when more columns are off to the side. --}}
+            <div x-data="{ more: false, check() { const el = this.$refs.scroller; this.more = el.scrollLeft + el.clientWidth < el.scrollWidth - 4; } }"
+                 x-init="$nextTick(() => check())" @resize.window="check()">
+            <p x-show="more" x-cloak class="mb-2 text-xs font-semibold text-neutral-500" data-scroll-hint>Scroll sideways for more columns (Tardy, Excused, Remark) →</p>
+            <div x-ref="scroller" @scroll="check()" class="overflow-x-auto" data-attendance-scroller>
             <table class="w-full text-sm">
                 <thead>
                     <tr class="text-left text-neutral-500 border-b border-neutral-200">
@@ -96,6 +112,8 @@
                     @endforeach
                 </tbody>
             </table>
+            </div>
+            </div>
 
             <button type="submit" class="mt-4 bg-brand text-white font-semibold rounded-lg px-6 py-3 text-sm hover:bg-brand-dark transition-colors">Save Attendance</button>
             <p class="text-xs text-neutral-400 mt-2">Every save is written to the audit log for non-repudiation.</p>

@@ -125,6 +125,9 @@ class LeaveEntitlementService
             throw new ActionRefused("No balance is kept for {$type->name} leave.");
         }
         $balance = $this->balance($staff->id, $type, $year)->load(['staff.user', 'leaveType']);
+        if ($balance->remaining > self::lowBalanceDays()) {
+            throw new ActionRefused("{$user->name} has {$balance->remaining} days of {$type->name} leave left, more than the low-balance number (".self::lowBalanceDays().'), so no reminder is needed.');
+        }
         $user->notify($this->notice($balance, byHand: true, email: false));
         $this->audit->log($actor, 'Sent leave balance reminder', 'StaffProfile', $staff->id,
             ['leave_type' => $type->name, 'year' => LeaveYear::label($year), 'remaining' => $balance->remaining]);

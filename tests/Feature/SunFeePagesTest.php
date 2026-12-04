@@ -45,7 +45,13 @@ class SunFeePagesTest extends TestCase
         $this->linkCode('1000286000', $this->saw);
 
         $this->actingAs($this->treasurer->user)->get('/treasurer/dashboard')->assertOk()
-            ->assertSee('2020-2021')->assertSee('22,000')->assertSee('Accounts to match')->assertSee('Imports not yet published');
+            ->assertSee('2020-2021')->assertSee('22,000')->assertSee('Accounts to match')->assertSee('Imports not yet published')
+            ->assertDontSee('data-control-not-set', false);
+        // QA suggestion: with the code cleared, the Student Control figure says so.
+        \App\Models\SystemSetting::set('fees.sun_control_account', '');
+        $this->actingAs($this->treasurer->user)->get('/treasurer/dashboard')->assertOk()
+            ->assertSee('data-control-not-set', false)->assertSee("The Student Control code isn't set, so this is from the last import.", false);
+        \App\Models\SystemSetting::set('fees.sun_control_account', \App\Support\Sun\ListingWriter::CONTROL);
         $this->actingAs($this->treasurer->user)->get('/treasurer/reports?year=2021')->assertOk()
             ->assertSee('By grade (class this year)')->assertSee('Grade 5')
             ->assertSee('data-by-month', false)->assertSee('Dec 2020')->assertSee('52,500')

@@ -454,6 +454,7 @@ Route::middleware(['auth', 'role:teacher'])->prefix('teacher')->name('teacher.')
     Route::get('/attendance', [TeacherAttendanceController::class, 'index'])->name('attendance.index');
     Route::post('/attendance', [TeacherAttendanceController::class, 'store'])->name('attendance.store');
     Route::post('/attendance/notices/{absenceNotice}/acknowledge', [TeacherAttendanceController::class, 'acknowledge'])->name('attendance.acknowledge');
+    Route::post('/attendance/notices/{absenceNotice}/excuse', [TeacherAttendanceController::class, 'excuse'])->name('attendance.excuse');
 
     Route::get('/gradebook', [TeacherGradebookController::class, 'index'])->name('gradebook.index');
     Route::post('/gradebook/categories', [TeacherGradebookController::class, 'storeCategory'])->name('gradebook.categories.store');

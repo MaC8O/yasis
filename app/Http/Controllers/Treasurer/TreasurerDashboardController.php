@@ -24,6 +24,8 @@ class TreasurerDashboardController extends Controller
             'distribution' => $fees->distribution($rows),
             'totals' => $fees->totals($rows),
             'control' => $fy ? SunAccountBalance::current()->where('fiscal_year', $fy)->where('is_control', true)->value('closing_balance') : null,
+            // QA suggestion: say when the Student Control code isn't set (the figure is from the last import).
+            'controlCodeSet' => \App\Services\Sun\SunLedgerImporter::controlCode() !== '',
             'unmatched' => $fy ? $accounts->unmatchedQuery($fy)->count() : 0,
             'pendingReviews' => SunAccountReview::open()->count(),
             'unpublished' => SunImportBatch::current()->whereNull('published_at')->count(),

@@ -15,13 +15,15 @@
             <button type="submit" class="bg-brand text-white font-semibold rounded-lg px-3 py-1.5 text-xs min-h-[34px]">Save</button>
         </form>
     </details>
-    @if ($r['hasLogin'])
-        <form method="POST" action="{{ route('hr_office.leave.balances.remind') }}">
+    {{-- QA suggestion: Remind only for a low balance; a second reminder the same day asks first. --}}
+    @if ($r['hasLogin'] && $c['low'])
+        <form method="POST" action="{{ route('hr_office.leave.balances.remind') }}"
+              @if ($c['remindedToday']) data-confirm="{{ $r['staff']->user?->name }} was already reminded about {{ $c['type']->name }} leave today. Send another reminder?" onsubmit="return confirm(this.dataset.confirm);" @endif>
             @csrf
             <input type="hidden" name="staff_id" value="{{ $r['staff']->id }}">
             <input type="hidden" name="leave_type_id" value="{{ $c['type']->id }}">
             <input type="hidden" name="year" value="{{ $year }}">
-            <button type="submit" class="text-xs font-semibold text-brand hover:underline min-h-[32px]" data-remind>Remind</button>
+            <button type="submit" class="text-xs font-semibold text-brand hover:underline min-h-[32px]" data-remind>Remind{{ $c['remindedToday'] ? ' again' : '' }}</button>
         </form>
     @endif
 </div>

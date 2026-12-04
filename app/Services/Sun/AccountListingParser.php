@@ -67,6 +67,7 @@ class AccountListingParser
         $lineCount = 0;
         $unallocated = 0;
         $sawTitle = false;
+        $lineKeys = [];           // account => journal type|number|line => the file line it was first on
 
         foreach ($rows as $i => $raw) {
             $n = $i + 1;
@@ -153,6 +154,14 @@ class AccountListingParser
                 $accounts[$current]['running'] = $balance;
                 $allocated = $m[3] === '*';
                 $unallocated += $allocated ? 0 : 1;
+                // QA finding 10: a line key appears once per account; the import would merge a repeat into
+                // one line and the account would no longer add up to its closing balance.
+                $lineKey = strtoupper($m[9]).' '.$m[10].' / '.(int) $m[11];
+                if (isset($lineKeys[$current][$lineKey])) {
+                    $fail($n, "Account {$current}: journal {$lineKey} appears twice (also on line {$lineKeys[$current][$lineKey]}). Each line key (journal type, number and line) must appear once in an account.");
+                } else {
+                    $lineKeys[$current][$lineKey] = $n;
+                }
                 $accounts[$current]['lines'][] = [
                     'period' => (int) $m[1], 'period_year' => (int) $m[2], 'allocated' => $allocated,
                     'txn_date' => checkdate((int) $m[5], (int) $m[4], (int) $m[6]) ? "{$m[6]}-{$m[5]}-{$m[4]}" : null,

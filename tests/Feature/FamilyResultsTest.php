@@ -182,7 +182,7 @@ class FamilyResultsTest extends TestCase
             ->where('student_id', $this->student->id)->update(['score' => 95]);
 
         $page = $this->actingAs($this->guardianUser)->get("/guardian/grades?term={$term->id}&child={$this->student->id}")->assertOk()
-            ->assertSee('Final')->assertSee('is locked')->assertDontSee('is not locked yet');
+            ->assertSee('Guardian view')->assertDontSee('Student view')->assertSee('Final')->assertSee('is locked')->assertDontSee('is not locked yet');
         $this->assertContains(['MYANMAR', '66', 'C+ · 2.33'], $this->pageSubjects($page->getContent()));
         $pdf = $this->reportCardHtml($this->guardianUser, "/guardian/grades/report-card?term={$term->id}&child={$this->student->id}");
         $this->assertStringNotContainsString('PROVISIONAL', $pdf);

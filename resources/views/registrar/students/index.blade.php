@@ -66,7 +66,16 @@
                     </thead>
                     <tbody>
                         @forelse ($students as $student)
-                            @php $section = $student->enrollments->firstWhere('status', 'Active')?->section ?? $student->enrollments->first()?->section; @endphp
+                            @php
+                                // This year's class first; otherwise a class in another year, named with its year.
+                                $active = $student->enrollments->where('status', 'Active');
+                                $section = $active->first(fn ($e) => $e->section?->academic_year_id === $activeYearId)?->section
+                                    ?? $active->first()?->section ?? $student->enrollments->first()?->section;
+                                $classLabel = $section?->name;
+                                if ($section && $section->academic_year_id !== $activeYearId && $section->academicYear) {
+                                    $classLabel .= ' ('.$section->academicYear->year_label.(in_array($section->academic_year_id, $plannedYearIds, true) ? ', planned' : '').')';
+                                }
+                            @endphp
                             <tr @click="select({{ $student->id }}, '{{ route('registrar.students.panel', $student) }}')"
                                 @dblclick="open('{{ route('registrar.students.show', $student) }}')"
                                 :class="selected === {{ $student->id }} ? 'bg-brand-soft shadow-[inset_3px_0_0_var(--color-brand)]' : 'hover:bg-neutral-50'"
@@ -88,7 +97,7 @@
                                         @endif
                                     </div>
                                 </td>
-                                <td class="py-2 px-2 text-neutral-500">{{ $student->department?->name }}{{ $section ? ' · '.$section->name : '' }}</td>
+                                <td class="py-2 px-2 text-neutral-500">{{ $student->department?->name }}{{ $classLabel ? ' · '.$classLabel : '' }}</td>
                                 <td class="py-2 pl-2 pr-4 whitespace-nowrap">
                                     <span class="inline-flex items-center gap-1.5 text-xs font-medium {{ $student->enrollment_status === 'Enrolled' ? 'text-success' : ($student->enrollment_status === 'Graduated' ? 'text-info' : 'text-danger') }}">
                                         <span class="w-2 h-2 rounded-full bg-current" aria-hidden="true"></span>{{ $student->enrollment_status }}

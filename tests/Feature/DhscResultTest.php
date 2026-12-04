@@ -82,6 +82,12 @@ class DhscResultTest extends TestCase
         $this->assertSame(['60', 'First', false], [$result->total(), $result->class_label, $result->passed]);
         $log = AuditLog::where('action', 'Changed DHSC result')->sole();
         $this->assertSame(['55', '60'], [$log->details['from']['total'], $log->details['to']['total']]);
+        // QA suggestion: "First · Fail" says which subject is below the pass mark.
+        $failing = $result->subjects->where('is_fail', true)->pluck('report_label')->all();
+        $this->assertCount(1, $failing);
+        $this->assertSame("Fail because {$failing[0]} is below the pass mark.", $result->load('subjects')->failNote());
+        $this->actingAs($this->registrar->user)->get("/dhsc-results?section={$this->section->id}")->assertOk()
+            ->assertSee('data-fail-note', false)->assertSee("Fail because {$failing[0]} is below the pass mark.");
 
         $this->save($this->payload([90, 90, 90, 30, 90, 90, 90]))->assertSessionHas('warning', 'Nothing was changed.');
         $this->save($this->payload([90, 90, 90, 101, 90, 90, 90]))->assertSessionHasErrors('marks.'.Subject::whereNull('department_id')->where('code', 'MATH')->value('id'));
@@ -106,6 +112,8 @@ class DhscResultTest extends TestCase
         // Back to the calculated class: the reason is dropped.
         $this->save($this->payload($marks))->assertSessionHas('status');
         $this->assertSame(['Fail', null, false], [$result->fresh()->class_label, $result->fresh()->class_reason, $result->fresh()->passed]);
+        // A Fail class needs no note.
+        $this->assertNull($result->fresh()->failNote());
     }
 
     public function test_the_vp_and_principal_read_it_and_others_are_refused(): void

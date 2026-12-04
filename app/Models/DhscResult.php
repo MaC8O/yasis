@@ -48,6 +48,27 @@ class DhscResult extends Model
         return $this->belongsTo(User::class, 'updated_by');
     }
 
+    /**
+     * Why a result is Fail while its class reads a passing class (QA suggestion, 4 December 2026):
+     * "Fail because MORAL/VALUES EDU is below the pass mark." Null when the class itself is a fail
+     * class, the result passed, or no subject is below the pass mark.
+     */
+    public function failNote(): ?string
+    {
+        $failing = $this->subjects->where('is_fail', true)->pluck('report_label');
+        if ($this->passed || $failing->isEmpty() || ! $this->grading_scheme_id) {
+            return null;
+        }
+        static $bands = [];
+        $bands[$this->grading_scheme_id] ??= \App\Services\Results\SchemeRules::fromScheme(GradingScheme::findOrFail($this->grading_scheme_id))->resultBands;
+        $class = collect($bands[$this->grading_scheme_id])->firstWhere('label', $this->class_label);
+        if (! $class || ($class['is_fail'] ?? false)) {
+            return null;
+        }
+
+        return 'Fail because '.$failing->join(', ', ' and ').' '.($failing->count() === 1 ? 'is' : 'are').' below the pass mark.';
+    }
+
     /** The total as printed ("56", not "56.00"). */
     public function total(): string
     {

@@ -76,13 +76,14 @@
             </div>
             <div>
                 <label for="ny-starts" class="block text-sm font-semibold mb-1">Starts</label>
-                <input id="ny-starts" name="starts_on" type="date" required value="{{ old('starts_on') }}" class="{{ $input }}">
+                <input id="ny-starts" name="starts_on" type="date" required value="{{ old('starts_on', $suggestedDates[0]) }}" class="{{ $input }}">
             </div>
             <div>
                 <label for="ny-ends" class="block text-sm font-semibold mb-1">Ends</label>
-                <input id="ny-ends" name="ends_on" type="date" required value="{{ old('ends_on') }}" class="{{ $input }}">
+                <input id="ny-ends" name="ends_on" type="date" required value="{{ old('ends_on', $suggestedDates[1]) }}" class="{{ $input }}">
             </div>
             <button type="submit" class="rounded-lg border border-neutral-300 bg-white px-5 py-2 text-sm font-semibold min-h-[44px]" data-create-year>Create planned year</button>
+            <p class="sm:col-span-4 text-xs text-neutral-500" data-next-year-hint>The next school year is {{ $suggestedYear }}: it follows the latest year, starts in {{ substr($suggestedYear, 0, 4) }} and must not overlap another year's dates.@if ($suggestedDates[0]) The dates suggested are the latest year's, one year on.@endif</p>
         </form>
     </x-card>
 </x-app-layout>

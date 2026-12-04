@@ -35,8 +35,12 @@
                         <span class="font-bold tabular-nums {{ $count ? 'text-warning' : 'text-success' }}">{{ $count }}</span>
                     </li>
                 @endforeach
-                <li class="flex items-center justify-between gap-3 py-2.5">
-                    <span>Student Control balance{{ $yearLabel ? ', '.$yearLabel : '' }}</span>
+                <li class="flex items-center justify-between gap-3 py-2.5" data-control-figure>
+                    <span>Student Control balance{{ $yearLabel ? ', '.$yearLabel : '' }}
+                        @unless ($controlCodeSet)
+                            <span class="block text-xs text-warning" data-control-not-set>The Student Control code isn't set, so this is from the last import. Set it on <a href="{{ route('treasurer.ledger.review') }}" class="underline">Ledger Review</a>.</span>
+                        @endunless
+                    </span>
                     <span class="font-bold tabular-nums">{{ $control !== null ? LedgerFormat::money($control) : '—' }}</span>
                 </li>
             </ul>

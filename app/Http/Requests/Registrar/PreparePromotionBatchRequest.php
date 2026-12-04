@@ -52,7 +52,8 @@ class PreparePromotionBatchRequest extends FormRequest
         return [
             'actions' => ['required', 'array'],
             'actions.*.student_id' => ['required', 'exists:students,id'],
-            'actions.*.action' => ['required', 'in:Promote,Retain,Graduate,Hold'],
+            // "Choose…" sends an empty action; after() names the student (QA suggestion).
+            'actions.*.action' => ['nullable', 'in:Promote,Retain,Graduate,Hold'],
             'actions.*.to_section_id' => ['nullable', 'exists:sections,id'],
             'actions.*.override_reason' => ['nullable', 'string', 'max:1000'],
         ];
@@ -65,6 +66,16 @@ class PreparePromotionBatchRequest extends FormRequest
                 return;
             }
             $names = Student::whereIn('id', collect($this->input('actions'))->pluck('student_id'))->pluck('name', 'id');
+            $undecided = false;
+            foreach ($this->input('actions') as $i => $row) {
+                if (($row['action'] ?? null) === null || $row['action'] === '') {
+                    $validator->errors()->add("actions.{$i}.action", "{$names[$row['student_id']]}: choose Promote, Retain or Graduate. Every student needs a decision before the batch is prepared.");
+                    $undecided = true;
+                }
+            }
+            if ($undecided) {
+                return;
+            }
             $held = PromotionBatch::heldStudentIds($this->route('section')->id);
             foreach ($this->input('actions') as $i => $row) {
                 $recommended = $this->recommendations()[(int) $row['student_id']]['action'] ?? null;

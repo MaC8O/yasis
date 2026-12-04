@@ -15,6 +15,7 @@ use App\Models\Subject;
 use App\Models\TeachingAssignment;
 use App\Models\User;
 use App\Services\Admissions\AdmissionPeriodService;
+use App\Services\SchoolYearPlanningService;
 use App\Services\Admissions\ApplicationSubmissionService;
 use App\Services\TeacherScope;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -43,6 +44,9 @@ class OnlineRegistrationR4bTest extends TestCase
         Storage::fake(AdmissionApplicationDocument::DISK);
         Notification::fake();
         $this->seedRoles();
+        // The year labels below are fixed (2026-2027, 2027-2028), so the dates are too (QA finding 4:
+        // a year's dates must match its name and not overlap another year's).
+        $this->travelTo('2026-12-04 10:00:00');
         $this->seedYearWithTerms();
         $this->registrar = $this->makeStaff('registrar', 'Registrar', 'registrar@test.local')->user;
     }
@@ -55,10 +59,21 @@ class OnlineRegistrationR4bTest extends TestCase
         ], $this->registrar);
     }
 
+    /** The dates the form suggests: this year's, one year on (2027-11-20 to 2028-07-29). */
+    private function nextStarts(): string
+    {
+        return app(SchoolYearPlanningService::class)->suggestedDates()[0];
+    }
+
+    private function nextEnds(): string
+    {
+        return app(SchoolYearPlanningService::class)->suggestedDates()[1];
+    }
+
     private function plannedYear(): AcademicYear
     {
         $this->actingAs($this->registrar)->post('/admissions/periods/school-years', [
-            'year_label' => '2027-2028', 'starts_on' => now()->addMonths(6)->toDateString(), 'ends_on' => now()->addMonths(16)->toDateString(),
+            'year_label' => '2027-2028', 'starts_on' => $this->nextStarts(), 'ends_on' => $this->nextEnds(),
         ])->assertRedirect()->assertSessionHas('status');
         $year = AcademicYear::where('year_label', '2027-2028')->sole();
         // Follow the redirect, so its flash message doesn't show on the next page under test.
@@ -76,7 +91,7 @@ class OnlineRegistrationR4bTest extends TestCase
         $this->actingAs($this->registrar)->post("/admissions/periods/{$p->id}/open-now")->assertSessionHas('status');
         $this->assertTrue($p->fresh()->isOpen());
         $this->actingAs($this->registrar)->get("/admissions/periods/{$p->id}/edit")->assertOk()
-            ->assertSee('Open, closes in')->assertSee('data-close-now', false)->assertSee('data-extend-form', false)->assertSee('(Asia/Yangon)');
+            ->assertSee('Open, closes in')->assertSee('data-close-now', false)->assertSee('data-confirm="Close registration for 2026-2027 now? The public form closes at once', false)->assertSee('data-extend-form', false)->assertSee('(Asia/Yangon)');
 
         // Extend: later than now, and later than the current closing time.
         $this->actingAs($this->registrar)->post("/admissions/periods/{$p->id}/extend", ['closes_at' => now()->addDays(5)->format('Y-m-d\TH:i')])
@@ -125,13 +140,51 @@ class OnlineRegistrationR4bTest extends TestCase
 
         $this->actingAs($this->registrar)->get('/registrar/dashboard')->assertOk()
             ->assertSee('data-registration-card', false)->assertSee('Open, closes in 4 days')
-            ->assertSeeInOrder(['data-applications-waiting', '>1<', 'application waiting'], false);
+            ->assertSeeInOrder(['data-applications-waiting', '>1<', 'application for 2026-2027 waiting'], false)
+            ->assertDontSee('data-applications-waiting-elsewhere', false)
+            ->assertSee('/admissions/applications?period='.$p->id, false);
+
+        // QA finding 5: this year's period closes and next year's opens with nothing waiting yet.
+        $p->forceFill(['closes_at' => now()->subMinute()])->save();
+        $next = $this->period(now()->subMinute()->toDateTimeString(), now()->addDays(10)->toDateTimeString(), $this->plannedYear());
+        $this->actingAs($this->registrar)->get('/registrar/dashboard')->assertOk()
+            ->assertSeeInOrder(['data-applications-waiting', '>0<', 'applications for 2027-2028 waiting'], false)
+            ->assertSeeInOrder(['data-applications-waiting-elsewhere', '>1<', 'application in other periods waiting for review'], false)
+            ->assertSee('/admissions/applications?period='.$next->id, false);
+    }
+
+    public function test_the_next_year_follows_the_latest_matches_its_dates_and_does_not_overlap(): void
+    {
+        // QA finding 4. This year (2026-2027) has no dates of its own: its terms give 2026-11-20 to 2027-07-29.
+        $page = $this->actingAs($this->registrar)->get('/admissions/periods/create')->assertOk()
+            ->assertSee('value="2027-2028"', false)
+            ->assertSee('id="ny-starts" name="starts_on" type="date" required value="'.$this->nextStarts().'"', false)
+            ->assertSee('id="ny-ends" name="ends_on" type="date" required value="'.$this->nextEnds().'"', false)
+            ->assertSee('The next school year is 2027-2028');
+        $this->assertSame(['2027-11-20', '2028-07-29'], [$this->nextStarts(), $this->nextEnds()]);
+
+        $post = fn (string $label, string $starts, string $ends) => $this->actingAs($this->registrar)
+            ->post('/admissions/periods/school-years', ['year_label' => $label, 'starts_on' => $starts, 'ends_on' => $ends]);
+
+        // A skipped year.
+        $post('2029-2030', '2029-06-01', '2030-03-31')->assertSessionHas('warning', 'The next school year is 2027-2028: a planned year follows the latest year, without skipping one.');
+        // A name that doesn't match the dates.
+        $post('2027-2028', '2028-06-01', '2029-03-31')->assertSessionHas('warning', '2027-2028 must start in 2027. A year that starts in 2028 is 2028-2029.');
+        // Dates overlapping this year (its terms run to 29 July 2027).
+        $post('2027-2028', '2027-06-01', '2028-03-31')->assertSessionHas('warning', 'These dates overlap 2026-2027 (20 Nov 2026 to 29 Jul 2027). Start 2027-2028 after 2026-2027 ends.');
+        $this->assertSame(0, AcademicYear::where('is_active', false)->count());
+
+        // The suggestion is accepted; the next suggestion follows it, one year on.
+        $post('2027-2028', $this->nextStarts(), $this->nextEnds())->assertSessionHas('status');
+        $this->assertSame('2028-2029', app(SchoolYearPlanningService::class)->suggestedLabel());
+        $this->assertSame(['2028-11-20', '2029-07-29'], app(SchoolYearPlanningService::class)->suggestedDates());
+        $post('2028-2029', '2028-07-01', '2029-03-31')->assertSessionHas('warning', 'These dates overlap 2027-2028 (20 Nov 2027 to 29 Jul 2028). Start 2028-2029 after 2027-2028 ends.');
     }
 
     public function test_the_next_school_year_is_created_ahead_as_a_planned_year(): void
     {
         $this->actingAs($this->registrar)->get('/admissions/periods/create')->assertOk()->assertSee('data-next-year-form', false)->assertSee('value="2027-2028"', false);
-        $this->actingAs($this->registrar)->post('/admissions/periods/school-years', ['year_label' => '2027-2029', 'starts_on' => now()->addMonths(6)->toDateString(), 'ends_on' => now()->addMonths(16)->toDateString()])
+        $this->actingAs($this->registrar)->post('/admissions/periods/school-years', ['year_label' => '2027-2029', 'starts_on' => $this->nextStarts(), 'ends_on' => $this->nextEnds()])
             ->assertSessionHas('warning', 'Write the school year as two years in a row, for example 2027-2028.');
         $year = $this->plannedYear();
 
@@ -142,7 +195,7 @@ class OnlineRegistrationR4bTest extends TestCase
         $this->assertSame($this->year->id, AcademicYear::where('is_active', true)->value('id'));
         $this->assertSame(['year' => '2027-2028', 'starts_on' => $year->starts_on->toDateString(), 'ends_on' => $year->ends_on->toDateString()],
             AuditLog::where('action', 'Created planned school year')->sole()->details);
-        $this->actingAs($this->registrar)->post('/admissions/periods/school-years', ['year_label' => '2027-2028', 'starts_on' => now()->addMonths(6)->toDateString(), 'ends_on' => now()->addMonths(16)->toDateString()])
+        $this->actingAs($this->registrar)->post('/admissions/periods/school-years', ['year_label' => '2027-2028', 'starts_on' => $this->nextStarts(), 'ends_on' => $this->nextEnds()])
             ->assertSessionHas('warning', '2027-2028 already exists.');
 
         // Registration for it can be planned straight away.
@@ -158,7 +211,13 @@ class OnlineRegistrationR4bTest extends TestCase
         $treasurer = $this->makeStaff('treasurer', 'Treasurer', 'treasurer@test.local')->user;
         $admin = $this->makeStaff('admin', 'Admin', 'admin@test.local')->user;
 
-        $this->actingAs($treasurer)->get('/treasurer/fee-schedule')->assertOk()->assertSee('2027-2028 (planned)');
+        $this->actingAs($treasurer)->get('/treasurer/fee-schedule')->assertOk()->assertSee('2027-2028 (planned)')
+            ->assertDontSee('data-planned-publish-note', false);
+        // QA suggestion: beside Publish, a planned year says families see it once it becomes current.
+        $this->actingAs($treasurer)->post("/treasurer/fee-schedule/start/{$year->id}")->assertSessionHasNoErrors();
+        $this->actingAs($treasurer)->get("/treasurer/fee-schedule?year={$year->id}")->assertOk()
+            ->assertSee('data-planned-publish-note', false)
+            ->assertSee('2027-2028 is a planned year: families see its schedule once it becomes the current school year, not before.');
         $this->actingAs($admin)->get('/admin/calendar')->assertOk()->assertSee('2027-2028 (planned)');
         $this->actingAs($this->registrar)->get('/registrar/calendar')->assertOk()->assertSee('2027-2028 (planned)');
         $this->actingAs($this->registrar)->get('/admissions/periods/create')->assertOk()->assertSee('2027-2028 (planned)');
@@ -243,6 +302,10 @@ class OnlineRegistrationR4bTest extends TestCase
         $current = $this->levelSection('Grade 5 A', '5');
         $this->pupil('Invented Current Pupil', $current);
         $next = Section::create(['academic_year_id' => $year->id, 'department_id' => $this->resultsDepartment->id, 'grade_level_id' => GradeLevel::where('code', '5')->value('id'), 'name' => 'Grade 5 Next', 'capacity' => 30]);
+
+        // QA suggestion: the admission date defaults to the planned year's first day, not today.
+        $this->actingAs($this->registrar)->get("{$url}/convert")->assertOk()
+            ->assertSee('name="admission_date" value="'.$year->starts_on->toDateString().'"', false);
 
         // A current-year class is refused for a 2027-2028 application; its own year's class is taken.
         $payload = ['mode' => 'new', 'student_id_number' => 'YAS-2028-0001', 'department_id' => $this->resultsDepartment->id, 'admission_date' => now()->toDateString(),

@@ -134,7 +134,7 @@
                 </div>
                 <div data-field data-review="date" data-label="{{ __('apply.f.date_of_birth') }}">
                     <label for="date_of_birth" class="{{ $label }}">{{ $bi('apply.f.date_of_birth', true) }}</label>
-                    <x-date-parts name="date_of_birth" :value="old('date_of_birth')" :from-year="now()->year - 25" :to-year="now()->year" required :label="__('apply.f.date_of_birth')" />
+                    <x-date-parts name="date_of_birth" :value="old('date_of_birth')" :from-year="now()->year - 25" :to-year="now()->year" required :label="__('apply.f.date_of_birth')" :before="today()->toDateString()" :before-message="__('apply.errors.dob_past')" />
                     {!! $serverError('date_of_birth') !!}
                 </div>
                 <div data-field>

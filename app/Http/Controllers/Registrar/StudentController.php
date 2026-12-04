@@ -27,7 +27,7 @@ class StudentController extends Controller
     {
         $activeYear = \App\Models\AcademicYear::where('is_active', true)->first();
 
-        $query = Student::query()->with(['department', 'guardians.user', 'enrollments.section']);
+        $query = Student::query()->with(['department', 'guardians.user', 'enrollments.section.academicYear']);
 
         if ($search = $request->string('search')->trim()->value()) {
             // Search matches name, student ID, or the class the student is enrolled in.
@@ -59,6 +59,9 @@ class StudentController extends Controller
             'departments' => Department::academic()->orderBy('name')->get(),
             'sections' => Section::whereHas('academicYear', fn ($q) => $q->where('is_active', true))->orderByRaw('LENGTH(name), name')->get(),
             'filters' => $request->only(['search', 'department', 'section']),
+            // QA finding 6: a class in another year (a planned one, most often) is shown with its year.
+            'activeYearId' => $activeYear?->id,
+            'plannedYearIds' => \App\Models\AcademicYear::planned()->pluck('id')->all(),
             'stats' => [
                 'active' => Student::currentlyEnrolled()->count(),
                 'newThisYear' => Student::where('enrollment_status', 'Enrolled')->whereYear('admission_date', now()->year)->count(),

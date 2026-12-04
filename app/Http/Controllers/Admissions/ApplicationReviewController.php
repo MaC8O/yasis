@@ -81,7 +81,22 @@ class ApplicationReviewController extends Controller
             'sections' => $sections,
             'departments' => Department::academic()->orderBy('name')->get(),
             'defaultDepartment' => $sections->first()?->department_id,
+            // QA suggestion: an application for a planned year is admitted on that year's first day.
+            'defaultAdmissionDate' => $this->defaultAdmissionDate($application),
         ])->header('Cache-Control', 'no-store, private, max-age=0');
+    }
+
+    private function defaultAdmissionDate(AdmissionApplication $application): string
+    {
+        $year = $application->period?->academicYear;
+        if ($year && $year->isPlanned()) {
+            $starts = $year->starts_on ?? $year->terms()->min('start_date');
+            if ($starts) {
+                return \Illuminate\Support\Carbon::parse($starts)->toDateString();
+            }
+        }
+
+        return now()->toDateString();
     }
 
     public function convert(Request $request, AdmissionApplication $application)

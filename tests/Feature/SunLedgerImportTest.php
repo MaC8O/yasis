@@ -147,6 +147,35 @@ class SunLedgerImportTest extends TestCase
         $this->assertSame([], Storage::disk(SunLedgerImporter::DISK)->allFiles(), 'the refused upload is deleted');
     }
 
+    public function test_a_line_key_repeated_in_an_account_is_refused_naming_the_account_and_line(): void
+    {
+        // QA finding 10: the second line silently replaced the first on import, and Publish then failed.
+        $text = (new ListingWriter(2021, 30))
+            ->account('1000290010', 'Invented Repeat Child', '0.00', [
+                [9, '100.00', 'Charging tuition fee', 'JV', null, true, 1, 100],
+                [9, '50.00', 'Charging lab fee', 'JV', null, true, 1, 100],
+                [10, '-150.00', 'Payment', 'CR'],
+            ])->render();
+
+        $r = app(AccountListingParser::class)->parse($text);
+        $this->assertFalse($r['ok']);
+        $this->assertCount(1, $r['errors']);
+        $this->assertMatchesRegularExpression('/^Account 1000290010: journal JV 00100 \/ 1 appears twice \(also on line \d+\)\. Each line key \(journal type, number and line\) must appear once in an account\.$/', $r['errors'][0]['message']);
+
+        $this->upload($text)->assertOk()
+            ->assertSee("This file can't be imported", false)->assertDontSee('name="token"', false)
+            ->assertSee('Account 1000290010: journal JV 00100 / 1 appears twice', false);
+        $this->assertSame(0, SunImportBatch::count());
+        $this->assertSame(0, SunLedgerLine::count());
+        $this->assertSame([], Storage::disk(SunLedgerImporter::DISK)->allFiles());
+
+        // The same key in two different accounts is normal (one journal line per account).
+        $ok = (new ListingWriter(2021, 30))
+            ->account('1000290010', 'Invented Repeat Child', '0.00', [[9, '100.00', 'Charging tuition fee', 'JV', null, true, 1, 100]])
+            ->account('1000290020', 'Invented Other Child', '0.00', [[9, '100.00', 'Charging tuition fee', 'JV', null, true, 1, 100]])->render();
+        $this->assertTrue(app(AccountListingParser::class)->parse($ok)['ok']);
+    }
+
     // --- Upload, summary, import, cancel ---------------------------------------------------------------------
 
     public function test_no_account_is_student_control_unless_the_setting_names_it_and_its_name_says_control(): void

@@ -181,7 +181,13 @@ class RegistrarReviewTest extends TestCase
             ->assertSee('data-unreviewed-sections', false)->assertSee('Not reviewed by the Registrar yet: 1 class')->assertSee('Grade 2-A');
 
         $this->release()->assertSessionHas('status')->assertSessionHas('warning');
-        $this->assertStringContainsString("the Registrar hasn't reviewed these classes: Grade 2-A", session('warning'));
+        // QA suggestion: each kind of problem on its own line, the unreviewed classes included.
+        $warnings = session('warning');
+        $this->assertIsArray($warnings);
+        $this->assertSame(['First results are released, but these classes have report cards the class teacher has not confirmed: Grade 2-A (4 of 4).',
+            "First results are released, but the Registrar hasn't reviewed these classes: Grade 2-A."], $warnings);
+        $this->actingAs($this->principal->user)->get('/principal/governance')->assertOk()
+            ->assertSeeInOrder(['data-flash-list', '<li>First results are released, but these classes', "<li>First results are released, but the Registrar hasn&#039;t reviewed"], false);
         $this->assertTrue($this->terms[0]->fresh()->results_released);
     }
 
@@ -202,7 +208,7 @@ class RegistrarReviewTest extends TestCase
         $this->flushSession();
         // Released; only the class teacher's unconfirmed cards are still mentioned.
         $this->release()->assertSessionHas('status');
-        $this->assertStringNotContainsString('Registrar', (string) session('warning'));
+        $this->assertStringNotContainsString('Registrar', implode(' ', (array) session('warning')));
         $this->assertTrue($this->terms[0]->fresh()->results_released);
     }
 

@@ -85,7 +85,9 @@ class TeacherGradebookController extends Controller
 
         $activeYear = AcademicYear::where('is_active', true)->first();
         $terms = $activeYear?->terms()->orderBy('sequence')->get() ?? collect();
-        $term = $terms->firstWhere('id', $request->integer('term')) ?? $terms->first();
+        // QA finding 8: without a chosen term, open on the current one (where marks are being entered).
+        $current = \App\Http\Controllers\Principal\GovernanceController::currentTermFor();
+        $term = $terms->firstWhere('id', $request->integer('term')) ?? $terms->firstWhere('id', $current?->id) ?? $terms->first();
 
         // SUPW (Grades 5-12) has a word per student, not a mark: no categories, no template (Q5).
         $section->loadMissing('gradeLevel');
