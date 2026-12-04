@@ -59,6 +59,27 @@ class ErrorPagesTest extends TestCase
         $this->withSession([SetPublicLocale::KEY => 'my'])->get('/no-such-page')->assertNotFound()->assertSee('Page not found');
     }
 
+    public function test_an_address_that_does_not_exist_is_the_styled_404_with_any_method(): void
+    {
+        foreach (['post', 'put', 'patch', 'delete'] as $method) {
+            $this->{$method}('/no-such-page')->assertNotFound()->assertSee('data-error-page="404"', false);
+        }
+        $teacher = $this->makeStaff('teacher', 'Teacher', 'teacher@test.local')->user;
+        $this->actingAs($teacher)->delete('/no-such-page/1')->assertNotFound()
+            ->assertSee('Back to your dashboard')->assertSee('href="'.route('teacher.dashboard').'"', false);
+    }
+
+    public function test_an_address_that_exists_with_the_wrong_method_is_still_405(): void
+    {
+        // /login answers GET and POST only.
+        $response = $this->put('/login')->assertStatus(405);
+        $this->assertContains('GET', array_map('trim', explode(',', $response->headers->get('Allow'))));
+        $this->delete('/login')->assertStatus(405);
+        // A public address: /apply/status answers GET and POST, not DELETE. (A route with a parameter,
+        // DELETE /behavior/reports/{id}, is covered by BehaviorReportWorkflowTest.)
+        $this->delete('/apply/status')->assertStatus(405);
+    }
+
     public function test_the_500_page_is_plain_and_reads_nothing_from_the_database(): void
     {
         DB::enableQueryLog();
