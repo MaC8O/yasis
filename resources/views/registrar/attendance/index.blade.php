@@ -58,7 +58,7 @@
                 <select name="status" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                     <option value="">All statuses</option>
                     @foreach (['Present', 'Absent', 'Tardy', 'Excused'] as $status)
-                        <option value="{{ $status }}" @selected($filters['status'] === $status)>{{ $status }}</option>
+                        <option value="{{ $status }}" @selected($filters['status'] === $status)>{{ \App\Support\AttendanceStatus::label($status) }}</option>
                     @endforeach
                 </select>
             </div>
@@ -88,7 +88,7 @@
                             <td class="py-2.5 text-neutral-500">{{ $record->section->name }}</td>
                             <td class="py-2.5">
                                 <x-badge :color="$record->status === 'Present' ? 'green' : ($record->status === 'Excused' ? 'blue' : ($record->status === 'Tardy' ? 'yellow' : 'pink'))">
-                                    {{ $record->status }}
+                                    {{ \App\Support\AttendanceStatus::label($record->status) }}
                                 </x-badge>
                             </td>
                             <td class="py-2.5 text-neutral-500">{{ $record->absenceNotice ? 'Linked' : '—' }}</td>
@@ -98,7 +98,7 @@
                                     @csrf @method('PUT')
                                     <select name="status" class="rounded-lg border border-neutral-200 bg-neutral-50 px-2 py-1.5 text-xs">
                                         @foreach (['Present', 'Absent', 'Tardy', 'Excused'] as $status)
-                                            <option value="{{ $status }}" @selected($record->status === $status)>{{ $status }}</option>
+                                            <option value="{{ $status }}" @selected($record->status === $status)>{{ \App\Support\AttendanceStatus::label($status) }}</option>
                                         @endforeach
                                     </select>
                                     <button type="submit" class="text-xs font-semibold text-brand hover:underline">Save</button>

@@ -49,7 +49,7 @@
     <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
         <x-stat-tile label="Present" color="green">{{ $counts['Present'] }}</x-stat-tile>
         <x-stat-tile label="Absent" color="pink">{{ $counts['Absent'] }}</x-stat-tile>
-        <x-stat-tile label="Tardy" color="yellow">{{ $counts['Tardy'] }}</x-stat-tile>
+        <x-stat-tile label="Late" color="yellow">{{ $counts['Tardy'] }}</x-stat-tile>
         <x-stat-tile label="Excused" color="blue">{{ $counts['Excused'] }}</x-stat-tile>
     </div>
 
@@ -71,11 +71,11 @@
             </div>
         @endif
 
-        <x-card title="Attendance sheet: {{ $section->name }}" subtitle="Mark present, absent, tardy, add remarks, and save.">
+        <x-card title="Attendance sheet: {{ $section->name }}" subtitle="Mark present, absent, late or excused, add remarks, and save.">
             {{-- QA suggestion: on a phone, say when more columns are off to the side. --}}
             <div x-data="{ more: false, check() { const el = this.$refs.scroller; this.more = el.scrollLeft + el.clientWidth < el.scrollWidth - 4; } }"
                  x-init="$nextTick(() => check())" @resize.window="check()">
-            <p x-show="more" x-cloak class="mb-2 text-xs font-semibold text-neutral-500" data-scroll-hint>Scroll sideways for more columns (Tardy, Excused, Remark) →</p>
+            <p x-show="more" x-cloak class="mb-2 text-xs font-semibold text-neutral-500" data-scroll-hint>Scroll sideways for more columns (Late, Excused, Remark) →</p>
             <div x-ref="scroller" @scroll="check()" class="overflow-x-auto" data-attendance-scroller>
             <table class="w-full text-sm">
                 <thead>
@@ -84,7 +84,7 @@
                         <th class="py-2 font-semibold">Name</th>
                         <th class="py-2 font-semibold text-center">Present</th>
                         <th class="py-2 font-semibold text-center">Absent</th>
-                        <th class="py-2 font-semibold text-center">Tardy</th>
+                        <th class="py-2 font-semibold text-center">Late</th>
                         <th class="py-2 font-semibold text-center">Excused</th>
                         <th class="py-2 font-semibold">Remark</th>
                     </tr>

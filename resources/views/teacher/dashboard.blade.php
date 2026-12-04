@@ -52,7 +52,7 @@
     @endif
 
     @if ($sectionAttendance->isNotEmpty())
-        <x-card title="Attendance rate — my classes" subtitle="Present, tardy, or excused over the last two weeks of recorded days.">
+        <x-card title="Attendance rate — my classes" subtitle="Days attended over the last two weeks of recorded days: present or late. An excused day counts as an absence, as on the report card.">
             <x-chart.bar-list :max="100" label-width="w-32"
                 :items="$sectionAttendance->map(fn ($row) => $row + ['display' => $row['value'].'%'])" />
         </x-card>

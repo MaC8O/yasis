@@ -76,9 +76,7 @@ class TeacherDashboardController extends Controller
 
             return [
                 'label' => $section->name,
-                'value' => $rows->count() > 0
-                    ? round($rows->whereIn('status', ['Present', 'Tardy', 'Excused'])->count() / $rows->count() * 100, 1)
-                    : 0,
+                'value' => \App\Services\AttendanceScoreService::pooledShare($rows) ?? 0,
             ];
         })->filter(fn ($row) => $row['value'] > 0)->values();
 

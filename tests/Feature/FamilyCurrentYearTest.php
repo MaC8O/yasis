@@ -120,6 +120,25 @@ class FamilyCurrentYearTest extends TestCase
         }
     }
 
+    public function test_staff_pages_say_late_and_the_stored_value_stays_tardy(): void
+    {
+        // Point 2: labels only; the stored value is still Tardy, so nothing is migrated.
+        $this->assertSame(3, AttendanceRecord::where('status', 'Tardy')->count());
+        $teacher = \App\Models\StaffProfile::whereHas('user', fn ($q) => $q->where('email', 'teacher@test.local'))->first();
+        $this->now->update(['homeroom_teacher_id' => $teacher->id]);
+        $registrar = $this->makeStaff('registrar', 'Registrar');
+
+        $visible = fn ($response) => preg_replace('/\s+/', ' ', strip_tags(preg_replace('/<(script|style).*?<\/>/s', '', $response->getContent())));
+        $sheet = $this->actingAs($teacher->user)->get('/teacher/attendance?section='.$this->now->id.'&date='.$this->terms[1]->start_date->toDateString())->assertOk();
+        $this->assertStringContainsString('Late', $visible($sheet));
+        $this->assertStringNotContainsString('Tardy', $visible($sheet));
+        $sheet->assertSee('value="Tardy"', false);
+
+        $corrections = $this->actingAs($registrar->user)->get('/registrar/attendance-corrections?from='.$this->terms[0]->start_date->toDateString().'&to='.today()->toDateString())->assertOk();
+        $this->assertStringContainsString('Late', $visible($corrections));
+        $this->assertStringNotContainsString('Tardy', $visible($corrections));
+    }
+
     public function test_the_schedule_shows_only_this_years_class(): void
     {
         $this->actingAs($this->studentUser)->get('/student/schedule')->assertOk()

@@ -5,7 +5,7 @@
     <p>Dear Guardian,</p>
     <p>
         This is to notify you that <strong>{{ $record->student->name }}</strong>
-        was marked <strong>{{ $record->status }}</strong> on {{ $record->attendance_date->format('F j, Y') }}
+        was marked <strong>{{ \App\Support\AttendanceStatus::label($record->status) }}</strong> on {{ $record->attendance_date->format('F j, Y') }}
         for {{ $record->section->name }}.
     </p>
     @if ($record->remark)

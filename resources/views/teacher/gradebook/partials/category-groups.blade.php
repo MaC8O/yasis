@@ -49,7 +49,7 @@
 
             <div x-show="isOpen({{ $category->id }})" x-cloak class="border-t border-neutral-100 px-4 py-3 space-y-2">
                 @if ($category->isAttendance())
-                    <p class="text-sm text-neutral-600">Calculated from the attendance records: days attended (Present and Tardy) over the student's recorded days, with Excused days left out. It shows read-only in the grid below.</p>
+                    <p class="text-sm text-neutral-600">Calculated from the attendance records with the school's rules: days attended (Present and Late, less one for every {{ \App\Services\AttendanceScoreService::rules()['lates_per_absence'] ?: 'no' }} late arrivals) over the student's recorded days, {{ \App\Services\AttendanceScoreService::rules()['excused'] === 'count_as_absent' ? 'with an Excused day counted as an absence' : 'with Excused days left out' }}. It shows read-only in the grid below.</p>
                 @else
                 @forelse ($items as $assessment)
                     @php $scored = $assessment->grades->whereIn('student_id', $rosterIds)->count(); @endphp

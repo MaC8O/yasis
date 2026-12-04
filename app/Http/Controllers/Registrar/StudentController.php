@@ -98,6 +98,8 @@ class StudentController extends Controller
             'student' => $student,
             'currentEnrollment' => $student->enrollments->firstWhere('status', 'Active'),
             'attendance' => $attendance,
+            // The rate and days absent with the school's rules, as on the report card and the family pages.
+            'attendanceFigures' => app(\App\Services\FamilyAttendanceService::class)->forStudent($student),
             'attendanceTotal' => $attendance->sum(),
         ];
     }

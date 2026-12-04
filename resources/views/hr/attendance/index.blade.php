@@ -50,7 +50,7 @@
                                             <input type="radio" name="statuses[{{ $loop->parent->index }}][status]" value="{{ $status }}"
                                                 class="peer sr-only" @checked($current === $status) @if($status === 'Present') data-present @endif>
                                             <span class="inline-block px-3 py-1.5 rounded-lg text-xs font-semibold border border-neutral-200 text-neutral-600 peer-checked:bg-brand peer-checked:text-white peer-checked:border-brand">
-                                                {{ $status }}
+                                                {{ \App\Support\AttendanceStatus::label($status) }}
                                             </span>
                                         </label>
                                     @endforeach
