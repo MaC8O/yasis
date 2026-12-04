@@ -1388,6 +1388,7 @@ Section 11.1, 11.2 and the status-page fix of 11.6 of [YASIS_Online_Registration
 - Questions: Western or Myanmar digits in dates and numbers (now Western: "1 မေ 2016"), and "နံနက်/ညနေ" for AM/PM.
 - Note for the school: phones still set to the old Zawgyi font may show the Unicode Myanmar text wrongly.
 - Added later: `apply.expired` (QA fixes 1, PR #75), the message when the application form's page had expired. QA fixes 2 added no new Myanmar text (the birth-date check on step 1 reuses `apply.errors.dob_past`).
+- Added by the advisor fixes (4 December): the error pages, all of `lang/my/errors.php` (the code line, the titles and messages for 403, 404, 419 and 500, and the three links), and `apply.footer.help` ("Help (user manual, in English)").
 
 **Tests:** `OnlineRegistrationR4Test` (13): the switch kept for the visit, the cookie, staff and sign-in pages staying English; the English and Myanmar files having the same keys and every key a public page uses (and Laravel's messages for every rule used); server messages, the receipt and the reset-code answer in Myanmar; Myanmar wording first; fields for the other kind of applicant neither required nor kept; denomination only for Christians and the baptism date only for SDA; 2.3 and its upload only for KG; the form's conditional markers and the default same-address tick; the day-month-year date (31 February refused) on the form and the status page; phone numbers in either form; the status page heading. `OnlineRegistrationTest` now sends the religion as a choice.
 
@@ -1431,7 +1432,7 @@ Five findings from the local QA run of 4 December 2026 (report in `D:\SDP\isms-l
 - **Browser check** (yasis_check, headless, 1280px and 390px): 17/17. Screenshots in `D:\SDP\isms-local\checks\qa-fix-1\` (reset codes masked).
 - **Deploy:** `npm run build` as usual; no migration, no `.env` change.
 
-## QA fixes 2 (branch qa-fix-2, done, in review)
+## QA fixes 2 (merged, PR #76)
 
 The rest of the QA report of 4 December 2026 (findings 3, 4, 5, 6, 8, 9, 10 and the eleven suggestions), and a follow-up to #75's reset codes. No migration, no new language strings.
 
@@ -1448,6 +1449,21 @@ The rest of the QA report of 4 December 2026 (findings 3, 4, 5, 6, 8, 9, 10 and 
 - **Full suite:** 767 passed.
 - **Browser check** (fresh yasis_check seed, headless, 1280px and 390px): 63/63. Screenshots in `D:\SDP\isms-local\checks\qa-fix-2\` (reset code masked). For the promotion form the check gave yasis_check a year freeze (copied from last year's) and lifted it afterwards; the attendance hint was also checked at 360px and 320px, since Grade 9-A fits at 390px on the seed.
 - **Deploy:** `npm run build` (the form's date check and the attendance hint are in the JS/Blade); no migration, no `.env` change.
+
+## Advisor fixes (branch advisor-fixes, done, in review)
+
+The advisor's review of 4 December 2026, six points, one PR. The owner approved the plan with: the school's attendance rules wherever a rate or absence count is shown; the "never used" rules for both buttons, checked on the server before any delete; and the user manual (now `docs/user-manual.md`) updated to match. No migration.
+
+- **1, this school year only:** `Student::currentSectionIds()` (enrolments in the active year). Student and guardian dashboards, attendance pages, schedule, notices, the fee statement PDF and behaviour use it. The leaks found: the dashboards counted every year's attendance (96%, 11 absences from last year's Grade 8-A), the attendance pages listed the last 30 records of any year, the schedule and its class count used every enrolment, behaviour mixed years without a label; notices and the fee PDF used Active enrolments (a planned-year class would have leaked). Grades and the fee schedule were already this year's. `FamilyAttendanceService` gives the figures with the report card's rules (an excused day is an absence, 3 lates are one; a locked term's frozen days absent); dashboard, Attendance page and report card agree (tested). Behaviour shows this year first, then earlier years labelled.
+- **2, "Late":** every label, button, report, export and message through `AttendanceStatus::label()`; the stored value stays `Tardy`. No Myanmar text mentions attendance. Not changed: the Admin's raw data export and existing audit rows (hash-chained).
+- **3, template gradebooks:** never "need category weights" (`GradebookTemplateService::appliesTo`); others count only categories not archived.
+- **4, nothing with history is deleted:** Admin "Delete (never used)" only for an account that never signed in, made no change and has nothing linked (`UserAccountService::historyReasons`), otherwise "Erase personal details" (name, e-mail, phone, address, birth date, photo erased, password scrambled, deactivated, records kept). Teacher Assignment "Remove (never used)" only when nothing was entered and it was made today or hasn't started, otherwise "End assignment" (ends today, kept). The server checks the rule before deleting.
+- **5, accessibility and error pages:** attendance controls named "Attendance for <name>: <status>", remarks "Remark for <name>", corrections "Correct attendance for <name> on <date>"; 136 labels linked to their controls in 31 views, plus the Admin settings, rows-per-page, promotion section and HR leave reason. A headless scan of every menu page per role (and the deeper pages) finds no unnamed control. Error pages 403, 404, 419, 500: in the app with the dashboard link when signed in, the sign-in style page with the home link when signed out, in English or Myanmar on the public pages; 500 reads nothing from the database. A fallback route makes unknown addresses a 404 inside the session.
+- **6, Help:** `/help` renders `docs/user-manual.md` (CommonMark, raw HTML stripped) with a contents list; Help in all 9 role menus opens the role's section; the public pages' header and footer open "Applying online (parents)"; the sign-in page opens "Signing in and your account".
+- **Tests:** new `FamilyCurrentYearTest`, `TeacherDashboardWeightsTest`, `AccountRemovalRulesTest`, `ErrorPagesTest`, `HelpPageTest`; updated `DashboardChartsTest`, `RegistrarClassManagementTest`, `TeacherScopeTest`, `GradebookOpensOnCurrentTermTest`, `OnlineRegistrationR4bTest`.
+- **Full suite:** 783 tests; the one full run found 5 failures (3 from the GET-only fallback route giving 405 to POSTs, 2 tests reading the old markup and wording), fixed and rerun on their own: pass.
+- **Browser check:** headless Playwright on a fresh `yasis_check` seed, 1280px and 390px: 101/101. student@ (past-year Grade 8-A enrolment): dashboard and Attendance page both 4 days absent, schedule Grade 9-A only, behaviour this year first; no "Tardy" on the teacher, Registrar, HR and Principal pages; the teacher dashboard shows "School template"; the Admin's two buttons and the assignment buttons with their confirm texts (dismissed, nothing deleted); 28 named attendance radios; 403/404 in the app, 404 signed out, public 404 and 419 in Myanmar and English; Help from all 9 menus lands on the role's section, the public and sign-in Help links. No sideways scroll at 390px. Screenshots and `results.json` in `D:\SDP\isms-local\checks\advisor-fixes\`. The 500 page is checked by `ErrorPagesTest` only (no safe way to break the check server).
+- **Deploy:** `npm run build` (new styles for the manual); `docs/user-manual.md` must be uploaded with the code. No migration, no `.env` change.
 
 ## Defaults applied so far
 
