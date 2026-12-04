@@ -48,9 +48,14 @@ class LeaveBalanceController extends Controller
             ->get()->sortBy(fn ($s) => $s->user?->name)->values();
         $balances = LeaveBalance::where('year', $f['year'])->whereIn('staff_id', $staff->pluck('id'))->get()->groupBy('staff_id');
         $low = LeaveEntitlementService::lowBalanceDays();
+        // QA suggestion: a second reminder the same day asks first (from the audit log of reminders).
+        $remindedToday = \App\Models\AuditLog::where('action', 'Sent leave balance reminder')->where('created_at', '>=', today())
+            ->whereIn('entity_id', $staff->pluck('id'))->get()
+            ->map(fn ($a) => $a->entity_id.'|'.($a->details['leave_type'] ?? '').'|'.($a->details['year'] ?? ''))->flip();
+        $yearLabel = LeaveYear::label($f['year']);
 
-        return $staff->map(function (StaffProfile $s) use ($types, $balances, $low) {
-            $cells = $types->map(function (LeaveType $t) use ($s, $balances, $low) {
+        return $staff->map(function (StaffProfile $s) use ($types, $balances, $low, $remindedToday, $yearLabel) {
+            $cells = $types->map(function (LeaveType $t) use ($s, $balances, $low, $remindedToday, $yearLabel) {
                 $b = ($balances[$s->id] ?? collect())->firstWhere('leave_type_id', $t->id);
                 $allocated = $b ? $b->allocated : (int) ($t->default_days ?? 0);
                 $used = $b?->used ?? 0;
@@ -58,7 +63,8 @@ class LeaveBalanceController extends Controller
                 $remaining = $allocated - $used - $pending;
 
                 return ['type' => $t, 'allocated' => $allocated, 'used' => $used, 'pending' => $pending, 'remaining' => $remaining,
-                    'low' => $remaining <= $low, 'default' => $b === null, 'notified' => $b?->low_balance_notified_at];
+                    'low' => $remaining <= $low, 'default' => $b === null, 'notified' => $b?->low_balance_notified_at,
+                    'remindedToday' => $remindedToday->has($s->id.'|'.$t->name.'|'.$yearLabel)];
             });
 
             return ['staff' => $s, 'name' => $s->user?->name ?? '—', 'hasLogin' => (bool) $s->user?->hasPortalAccess(), 'cells' => $cells,

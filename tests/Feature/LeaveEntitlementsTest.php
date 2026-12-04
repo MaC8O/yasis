@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\AcademicYear;
 use App\Models\AuditLog;
+use App\Services\LeaveEntitlementService;
 use App\Models\Department;
 use App\Models\Guardian;
 use App\Models\LeaveBalance;
@@ -204,10 +205,40 @@ class LeaveEntitlementsTest extends TestCase
         Notification::assertNothingSent();
     }
 
+    public function test_remind_is_offered_only_for_a_low_balance_and_a_second_one_the_same_day_asks_first(): void
+    {
+        // QA suggestion: Remind was offered on every row (7 of 7 days left) and twice sent two reminders.
+        $year = LeaveYear::current();
+        $form = ['staff_id' => $this->teacher->id, 'leave_type_id' => $this->annual->id, 'year' => $year];
+        // The teacher's actions cell in the table: from their Adjust field to the end of the cell.
+        $cell = fn () => preg_match('/id="t-'.$this->teacher->id.'-'.$this->annual->id.'-days".*?<\/td>/s',
+            $this->actingAs($this->hr->user)->get('/hr_office/leave/balances?type='.$this->annual->id)->assertOk()->getContent(), $m) ? $m[0] : '';
+
+        // 12 days left, above the low-balance number (2): no Remind, and the server refuses one.
+        $this->assertStringNotContainsString('data-remind', $cell());
+        $this->actingAs($this->hr->user)->post('/hr_office/leave/balances/remind', $form)
+            ->assertSessionHas('warning', 'Teacher Test User has 12 days of Personal leave left, more than the low-balance number (2), so no reminder is needed.');
+        $this->assertSame(0, $this->teacher->user->notifications()->count());
+
+        // Low: Remind is offered with no question; after one today, "Remind again" asks first.
+        SystemSetting::set(LeaveEntitlementService::LOW_BALANCE_SETTING, '12');
+        $this->assertStringContainsString('data-remind>Remind</button>', $cell());
+        $this->assertStringNotContainsString('data-confirm', $cell());
+        $this->actingAs($this->hr->user)->post('/hr_office/leave/balances/remind', $form)->assertSessionHas('status');
+        $this->assertStringContainsString('data-remind>Remind again</button>', $cell());
+        $this->assertStringContainsString('data-confirm="Teacher Test User was already reminded about Personal leave today. Send another reminder?"', $cell());
+
+        // The next day, no question again.
+        AuditLog::where('action', 'Sent leave balance reminder')->update(['created_at' => now()->subDay()]);
+        $this->assertStringNotContainsString('data-confirm', $cell());
+    }
+
     public function test_hr_reminds_by_hand_in_app_only_and_it_is_audited(): void
     {
         $this->useRealMail();
         $year = LeaveYear::current();
+        // A reminder by hand is for a low balance: 12 days left is low here.
+        SystemSetting::set(LeaveEntitlementService::LOW_BALANCE_SETTING, '12');
         $this->actingAs($this->hr->user)->post('/hr_office/leave/balances/remind', ['staff_id' => $this->teacher->id, 'leave_type_id' => $this->annual->id, 'year' => $year])
             ->assertSessionHas('status');
 
