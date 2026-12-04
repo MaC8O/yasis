@@ -285,6 +285,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::post('/users/{user}/reset-password', [UserManagementController::class, 'resetPassword'])->name('users.reset-password');
     Route::post('/users/{user}/set-password', [UserManagementController::class, 'setPassword'])->name('users.set-password');
     Route::post('/users/{user}/reset-code', [ResetCodeController::class, 'issue'])->name('users.reset-code');
+    Route::get('/users/{user}/reset-code', [ResetCodeController::class, 'showIssued'])->name('users.reset-code.show');
     Route::get('/mail-test', [\App\Http\Controllers\Admin\MailTestController::class, 'show'])->name('mail-test');
     Route::post('/mail-test', [\App\Http\Controllers\Admin\MailTestController::class, 'send'])->name('mail-test.send');
     Route::post('/users/{user}/unlock', [UserManagementController::class, 'unlock'])->name('users.unlock');
@@ -379,6 +380,7 @@ Route::middleware(['auth', 'role:registrar'])->prefix('registrar')->name('regist
     Route::post('/accounts/{user}/activate', [RegistrarAccountStatusController::class, 'activate'])->name('accounts.activate');
     Route::post('/accounts/{user}/resend-invite', [RegistrarAccountStatusController::class, 'resendInvite'])->name('accounts.resend-invite');
     Route::post('/accounts/{user}/reset-code', [ResetCodeController::class, 'issue'])->name('accounts.reset-code');
+    Route::get('/accounts/{user}/reset-code', [ResetCodeController::class, 'showIssued'])->name('accounts.reset-code.show');
 
     Route::get('/guardians', [GuardianController::class, 'index'])->name('guardians.index');
     Route::post('/guardians', [GuardianController::class, 'store'])->name('guardians.store');

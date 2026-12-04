@@ -61,7 +61,9 @@ class LoginAndResetCodeTest extends TestCase
     private function issueCode(User $actor, User $account): string
     {
         $prefix = $actor->hasRole('admin') ? 'admin/users' : 'registrar/accounts';
-        $response = $this->actingAs($actor)->post("/{$prefix}/{$account->id}/reset-code")->assertOk();
+        // Post-redirect-get (QA finding 7): the POST issues and redirects; the page shows the code once.
+        $issued = $this->actingAs($actor)->post("/{$prefix}/{$account->id}/reset-code")->assertRedirect("/{$prefix}/{$account->id}/reset-code");
+        $response = $this->get($issued->headers->get('Location'))->assertOk();
         $response->assertHeader('Cache-Control', 'max-age=0, no-store, private');
         $this->assertSame(1, preg_match('/data-reset-code[^>]*>([A-Z0-9]{4}-[A-Z0-9]{4})</', $response->getContent(), $m));
         auth()->logout();
@@ -221,6 +223,38 @@ class LoginAndResetCodeTest extends TestCase
         $this->travel(25)->hours();
 
         $this->redeem('09400111222', $code)->assertSessionHasErrors(['code' => ResetCodeService::WRONG]);
+    }
+
+    public function test_reloading_the_code_page_issues_nothing_and_says_the_code_was_shown(): void
+    {
+        // QA finding 7: reloading the old POST response issued a new code and cancelled the one read out.
+        $guardian = $this->phoneGuardian();
+        foreach (['registrar' => $this->registrar, 'admin' => $this->admin] as $actor) {
+            PasswordResetCode::query()->delete();
+            AuditLog::query()->delete();
+            $prefix = $actor->hasRole('admin') ? 'admin/users' : 'registrar/accounts';
+            $code = $this->issueCode($actor, $guardian->user);
+
+            // A reload of the code page (GET): no code on it, nothing issued, the code still works.
+            $reload = $this->actingAs($actor)->get("/{$prefix}/{$guardian->user_id}/reset-code")->assertOk()
+                ->assertSee('This code was already shown. Issue a new one if needed.')
+                ->assertDontSee($code)
+                ->assertSee('Issue a new code');
+            $reload->assertHeader('Cache-Control', 'max-age=0, no-store, private');
+            $this->assertSame(1, PasswordResetCode::count());
+            $this->assertNull(PasswordResetCode::sole()->cancelled_at);
+            $this->assertSame(1, AuditLog::where('action', 'Issued reset code')->count());
+            auth()->logout();
+        }
+
+        $this->redeem('09400111222', $code)->assertRedirect('/login')->assertSessionHas('status');
+    }
+
+    public function test_the_code_page_refuses_staff_accounts(): void
+    {
+        $teacher = $this->makeAccount('teacher', 'teacher@test.local');
+        $this->actingAs($this->admin)->get("/admin/users/{$teacher->id}/reset-code")->assertForbidden();
+        $this->actingAs($this->registrar)->get("/registrar/accounts/{$teacher->id}/reset-code")->assertForbidden();
     }
 
     public function test_no_code_for_staff_accounts_and_none_by_the_registrar_outside_family_accounts(): void
