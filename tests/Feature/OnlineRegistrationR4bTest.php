@@ -91,7 +91,7 @@ class OnlineRegistrationR4bTest extends TestCase
         $this->actingAs($this->registrar)->post("/admissions/periods/{$p->id}/open-now")->assertSessionHas('status');
         $this->assertTrue($p->fresh()->isOpen());
         $this->actingAs($this->registrar)->get("/admissions/periods/{$p->id}/edit")->assertOk()
-            ->assertSee('Open, closes in')->assertSee('data-close-now', false)->assertSee('data-extend-form', false)->assertSee('(Asia/Yangon)');
+            ->assertSee('Open, closes in')->assertSee('data-close-now', false)->assertSee('data-confirm="Close registration for 2026-2027 now? The public form closes at once', false)->assertSee('data-extend-form', false)->assertSee('(Asia/Yangon)');
 
         // Extend: later than now, and later than the current closing time.
         $this->actingAs($this->registrar)->post("/admissions/periods/{$p->id}/extend", ['closes_at' => now()->addDays(5)->format('Y-m-d\TH:i')])

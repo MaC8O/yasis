@@ -19,7 +19,10 @@
                 <a href="{{ route('admissions.periods.edit', $p) }}" class="rounded-lg border border-neutral-300 bg-white px-4 py-2 text-sm font-semibold min-h-[44px] inline-flex items-center" data-edit-dates>Edit dates</a>
             @endunless
         @elseif ($status === 'Open')
-            <form method="POST" action="{{ route('admissions.periods.close', $p) }}">@csrf
+            {{-- QA suggestion: closing takes effect at once, so it asks first. --}}
+            <form method="POST" action="{{ route('admissions.periods.close', $p) }}"
+                  data-confirm="Close registration for {{ $p->academicYear?->year_label }} now? The public form closes at once and families can't send an application until the period is reopened."
+                  onsubmit="return confirm(this.dataset.confirm);">@csrf
                 <button class="rounded-lg border border-danger-line text-danger bg-white px-4 py-2 text-sm font-semibold min-h-[44px]" data-close-now>Close now</button></form>
             <form method="POST" action="{{ route('admissions.periods.extend', $p) }}" class="flex flex-wrap items-end gap-2" data-extend-form>@csrf
                 <label class="text-xs font-semibold text-neutral-600">Extend to <span class="font-normal">(Asia/Yangon)</span>
