@@ -587,6 +587,7 @@ Route::middleware(['auth', 'role:principal'])->prefix('principal')->name('princi
     Route::get('/gradebook-template', [GradebookTemplateController::class, 'index'])->name('gradebook-template.index');
     Route::get('/report-rules', [ReportRulesController::class, 'index'])->name('report-rules.index');
     Route::put('/governance', [GovernanceController::class, 'update'])->name('governance.update');
+    Route::post('/governance/terms/{term}/lock-late', [GovernanceController::class, 'lockLate'])->name('governance.lock-late');
 
     Route::get('/registration/create', [PrincipalRegistrationController::class, 'create'])->name('registration.create');
     Route::post('/registration', [PrincipalRegistrationController::class, 'store'])->name('registration.store');
