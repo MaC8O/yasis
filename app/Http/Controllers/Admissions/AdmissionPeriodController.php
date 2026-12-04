@@ -117,6 +117,7 @@ class AdmissionPeriodController extends Controller
             'years' => AcademicYear::orderByDesc('year_label')->get(),
             'plannedYearIds' => AcademicYear::planned()->pluck('id')->all(),
             'suggestedYear' => app(SchoolYearPlanningService::class)->suggestedLabel(),
+            'suggestedDates' => app(SchoolYearPlanningService::class)->suggestedDates(),
             'chosenYear' => $request->integer('year') ?: null,
             'waiting' => $period->exists ? $period->applications()->whereIn('status', [AdmissionApplication::SUBMITTED, AdmissionApplication::UNDER_REVIEW])->count() : 0,
             'gradeLevels' => GradeLevel::active()->ordered()->get(),
