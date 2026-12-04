@@ -13,7 +13,10 @@
         </div>
     @endif
 
-    <form method="POST" action="{{ route('registrar.promotions.store', $section) }}">
+    {{-- QA suggestion: with no recommendation a row starts at "Choose…", and the batch waits for every decision. --}}
+    <form method="POST" action="{{ route('registrar.promotions.store', $section) }}"
+          x-data="{ missing: 0, count() { this.missing = [...this.$el.querySelectorAll('select[data-action]')].filter((s) => s.value === '').length; } }"
+          x-init="count()" @change="count()">
         @csrf
         <x-card title="Roster actions" subtitle="Choose Promote / Retain / Graduate for each student. Each decision starts at the calculated recommendation; a different decision needs a reason, which the VP and Principal see.">
             <div class="overflow-x-auto">
@@ -30,7 +33,7 @@
                         @forelse ($section->enrollments as $i => $enrollment)
                             @php
                                 $rec = $recommendations[$enrollment->student_id] ?? ['action' => null, 'basis' => 'No recommendation.'];
-                                $chosen = old("actions.{$i}.action", $rec['action'] ?? 'Promote');
+                                $chosen = old("actions.{$i}.action", $rec['action'] ?? '');
                                 // L3: SUPW Incomplete holds promotion: Hold, or Retain with a reason.
                                 $options = $rec['action'] === \App\Services\ResultService::HOLD ? ['Hold', 'Retain'] : ['Promote', 'Retain', 'Graduate'];
                                 $recLabel = \App\Services\ResultService::actionLabel($rec['action']);
@@ -50,7 +53,10 @@
                                 </td>
                                 <td class="py-2.5 pr-3">
                                     <label for="action-{{ $i }}" class="sr-only">Action for {{ $enrollment->student->name }}</label>
-                                    <select id="action-{{ $i }}" name="actions[{{ $i }}][action]" x-model="action" class="rounded-lg border border-neutral-200 bg-neutral-50 px-2 py-1.5 text-xs min-h-[36px]">
+                                    <select id="action-{{ $i }}" name="actions[{{ $i }}][action]" x-model="action" data-action class="rounded-lg border border-neutral-200 bg-neutral-50 px-2 py-1.5 text-xs min-h-[36px]">
+                                        @if (! $rec['action'])
+                                            <option value="" @selected($chosen === '')>Choose…</option>
+                                        @endif
                                         @foreach ($options as $option)
                                             <option value="{{ $option }}" @selected($chosen === $option)>{{ $option === 'Hold' ? 'Hold (SUPW incomplete)' : $option }}</option>
                                         @endforeach
@@ -86,7 +92,8 @@
                         class="bg-neutral-300 text-neutral-600 font-semibold rounded-lg px-6 py-3 text-sm cursor-not-allowed">Prepare batch</button>
                 <span class="text-xs text-neutral-500 self-center">Disabled until every term is locked (see above).</span>
             @else
-                <button type="submit" class="bg-brand text-white font-semibold rounded-lg px-6 py-3 text-sm hover:bg-brand-dark transition-colors">Prepare batch</button>
+                <button type="submit" :disabled="missing > 0" class="bg-brand text-white font-semibold rounded-lg px-6 py-3 text-sm hover:bg-brand-dark transition-colors disabled:bg-neutral-300 disabled:text-neutral-600 disabled:cursor-not-allowed" data-prepare-batch>Prepare batch</button>
+                <span x-show="missing > 0" x-cloak class="text-xs text-neutral-500 self-center" data-decisions-missing>Choose an action for every student first (<span x-text="missing"></span> left).</span>
             @endif
             <a href="{{ route('registrar.promotions.index') }}" class="text-sm font-semibold text-neutral-500 self-center">Cancel</a>
         </div>

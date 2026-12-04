@@ -140,6 +140,31 @@ class PromotionRecommendationTest extends TestCase
         $this->assertNull(PromotionBatchItem::where('student_id', $late->id)->sole()->recommended_action);
     }
 
+    public function test_without_a_recommendation_the_action_starts_at_choose_and_an_empty_decision_is_refused(): void
+    {
+        // QA suggestion: a blank start avoids an accidental Promote once the year is frozen.
+        $late = $this->pupil('Late Joiner', $this->section);
+        $this->setMarks($late, $this->section, $this->terms[0], self::KG_EXAMPLE);
+        $this->freezeYear();
+
+        $page = $this->actingAs($this->registrar->user)->get("/registrar/promotions/{$this->section->id}/create")->assertOk()->getContent();
+        preg_match_all('/<select id="action-\d+"[^>]*>(.*?)<\/select>/s', $page, $selects);
+        $choose = collect($selects[1])->first(fn ($s) => str_contains($s, 'Choose…'));
+        $this->assertNotNull($choose, 'the row without a recommendation offers Choose…');
+        $this->assertStringContainsString('<option value="" selected>Choose…</option>', $choose);
+        $this->assertSame(1, collect($selects[1])->filter(fn ($s) => str_contains($s, 'Choose…'))->count(), 'rows with a recommendation start at it');
+        $this->assertStringContainsString('data-decisions-missing', $page);
+        $this->assertStringContainsString(':disabled="missing > 0"', $page);
+
+        $refused = $this->store([
+            ['student_id' => $this->passing->id, 'action' => 'Promote'],
+            ['student_id' => $this->failing->id, 'action' => 'Retain'],
+            ['student_id' => $late->id, 'action' => ''],
+        ]);
+        $refused->assertSessionHasErrors(['actions.2.action' => 'Late Joiner: choose Promote, Retain or Graduate. Every student needs a decision before the batch is prepared.']);
+        $this->assertSame(0, PromotionBatch::count());
+    }
+
     public function test_a_batch_cannot_be_submitted_until_the_years_results_are_frozen(): void
     {
         $page = $this->actingAs($this->registrar->user)->get("/registrar/promotions/{$this->section->id}/create")->assertOk()
