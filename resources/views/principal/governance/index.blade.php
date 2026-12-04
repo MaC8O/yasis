@@ -146,11 +146,37 @@
                                     <x-badge color="pink">Locked</x-badge>
                                 @elseif ($term->id === $currentTerm?->id)
                                     <x-badge color="green">Current</x-badge>
+                                @elseif ($term->end_date->lt(today()))
+                                    <x-badge color="yellow">Not locked</x-badge>
                                 @else
                                     <x-badge color="blue">Open</x-badge>
                                 @endif
                             </td>
                         </tr>
+                        @if (array_key_exists($term->id, $lateEmptyCategories))
+                            @php $lateEmpty = $lateEmptyCategories[$term->id]; @endphp
+                            <tr class="border-b border-neutral-100 last:border-0" data-late-lock="{{ $term->id }}">
+                                <td colspan="4" class="pb-3">
+                                    <details class="rounded-xl border border-warning-line bg-warning-soft p-3 text-sm text-warning" @if (old('late_term') == $term->id) open @endif>
+                                        <summary class="cursor-pointer font-semibold min-h-[32px]">Lock {{ $term->name }} late</summary>
+                                        <p class="mt-1 text-xs">{{ $term->name }} ended on {{ $term->end_date->format('j M Y') }} and was never locked. Until it is, the year can't be frozen, so no promotion batch or Statement of Marks can be made. Locking now freezes its results from today's marks; the reason goes in the audit log.</p>
+                                        <form method="POST" action="{{ route('principal.governance.lock-late', $term) }}" class="mt-2 space-y-2 text-neutral-700">
+                                            @csrf
+                                            <input type="hidden" name="late_term" value="{{ $term->id }}">
+                                            @if ($lateEmpty)
+                                                <p class="text-xs text-warning">{{ count($lateEmpty) }} {{ count($lateEmpty) === 1 ? 'gradebook has' : 'gradebooks have' }} an empty category in {{ $term->name }}; a subject with no Examinations items gets no final mark.</p>
+                                                <label class="flex items-center gap-2 text-sm min-h-[44px]">
+                                                    <input type="checkbox" name="acknowledge_empty_categories" value="1" class="w-5 h-5"> Lock anyway
+                                                </label>
+                                            @endif
+                                            <label for="late-reason-{{ $term->id }}" class="block text-xs font-semibold">Why is it being locked late? (required)</label>
+                                            <textarea id="late-reason-{{ $term->id }}" name="reason" rows="2" maxlength="1000" required class="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm">{{ old('late_term') == $term->id ? old('reason') : '' }}</textarea>
+                                            <button type="submit" class="bg-brand text-white font-semibold rounded-lg px-4 py-2.5 text-sm min-h-[44px]">Lock {{ $term->name }}</button>
+                                        </form>
+                                    </details>
+                                </td>
+                            </tr>
+                        @endif
                     @empty
                         <tr><td colspan="4" class="py-4 text-neutral-400">No academic year set up yet — see Admin &gt; Academic Year.</td></tr>
                     @endforelse

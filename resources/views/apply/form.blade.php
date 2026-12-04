@@ -58,6 +58,13 @@
           @submit="submit($event)" @input.debounce.400ms="saveDraft()" @change="saveDraft()" class="space-y-4" data-apply-form>
         @csrf
         <input type="hidden" name="wording_hash" value="{{ $wordingHash }}">
+        {{-- The form's language, for the page shown if the session has ended when it is sent. --}}
+        <input type="hidden" name="lang" value="{{ app()->getLocale() }}">
+        @if (session('apply_expired'))
+            <div role="alert" class="rounded-xl bg-warning-soft border border-warning-line text-sm text-warning px-4 py-3" data-apply-expired>
+                {{ __('apply.expired') }}
+            </div>
+        @endif
         {{-- Honeypot: people never see or fill this. --}}
         <div class="hidden" aria-hidden="true"><label>Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
 
@@ -415,6 +422,21 @@
     </form>
 
     <script>
+        // QA finding 12: keep the session alive while the form is open (every 10 minutes, and when
+        // the page comes back into view, since phones pause timers), and refresh the form's token.
+        (() => {
+            const form = document.querySelector('[data-apply-form]');
+            const ping = () => fetch(@js(route('apply.keep-alive')), { credentials: 'same-origin', headers: { Accept: 'application/json' }, cache: 'no-store' })
+                .then((r) => (r.ok ? r.json() : null))
+                .then((data) => {
+                    if (data && data.token && form) {
+                        form.querySelectorAll('input[name="_token"]').forEach((input) => { input.value = data.token; });
+                    }
+                })
+                .catch(() => {});
+            setInterval(ping, 10 * 60 * 1000);
+            document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') ping(); });
+        })();
         window.applyMessages = @js(array_merge(__('apply.js'), [
             'files_count' => __('apply.part2.files_count'),
             'sending' => __('apply.buttons.sending'),

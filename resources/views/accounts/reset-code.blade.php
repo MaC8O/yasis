@@ -1,7 +1,8 @@
 {{--
-    Shown once, as the direct response to "Issue reset code" (Registrar or Admin). The code exists
-    only in this response: only its hash is saved, it is not flashed or in the session, not in the
-    audit entry, and the response is sent with Cache-Control: no-store.
+    After "Issue reset code" (Registrar or Admin) the POST redirects here. The code is shown once:
+    it is taken out of the session as this page is built, only its hash is saved, it is not in the
+    audit entry, and the response is sent with Cache-Control: no-store. A reload ($code null) says
+    it was already shown and offers to issue a new one; nothing is issued without that button.
 --}}
 <x-app-layout title="Reset code issued" subtitle="Read the code to the account holder by phone or Viber." :badge="ucfirst($layoutRole)" :role="$layoutRole">
     <x-card class="max-w-xl">
@@ -15,6 +16,21 @@
             </div>
         </div>
 
+        @if ($code === null)
+            <div class="mt-5 rounded-xl border border-warning-line bg-warning-soft p-4 text-sm text-warning" data-code-already-shown>
+                <p class="font-semibold">This code was already shown. Issue a new one if needed.</p>
+                <p class="mt-1 text-xs">A code is shown only once. Issuing a new one cancels the earlier code.</p>
+            </div>
+            <div class="mt-6 flex flex-wrap gap-3">
+                <form method="POST" action="{{ $issueUrl }}"
+                      data-confirm="Issue a new reset code for {{ $account->name }}? It cancels the earlier code."
+                      onsubmit="return confirm(this.dataset.confirm);">
+                    @csrf
+                    <button type="submit" class="bg-brand text-white font-semibold rounded-lg px-4 py-2.5 text-sm min-h-[44px]" data-issue-code>Issue a new code</button>
+                </form>
+                <a href="{{ $backUrl }}" class="inline-flex items-center border border-neutral-300 text-neutral-700 font-semibold rounded-lg px-4 py-2.5 text-sm min-h-[44px]">Done</a>
+            </div>
+        @else
         <div class="mt-5">
             <p id="code-label" class="text-xs font-bold uppercase tracking-wider text-neutral-500">Reset code</p>
             <code id="reset-code" aria-labelledby="code-label" data-reset-code
@@ -30,5 +46,6 @@
         <div class="mt-6">
             <a href="{{ $backUrl }}" class="inline-block bg-neutral-900 text-white font-semibold rounded-lg px-4 py-2.5 text-sm hover:bg-neutral-700">Done</a>
         </div>
+        @endif
     </x-card>
 </x-app-layout>

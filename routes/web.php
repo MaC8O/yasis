@@ -127,6 +127,8 @@ Route::middleware(SetPublicLocale::class)->group(function () {
     Route::get('/apply', [PublicApplicationController::class, 'create'])->name('apply.create');
     Route::post('/apply', [PublicApplicationController::class, 'store'])->middleware(['throttle:apply-submit', LimitApplicationSize::class])->name('apply.store');
     Route::get('/apply/submitted', [PublicApplicationController::class, 'submitted'])->name('apply.submitted');
+    // QA finding 12: the open form pings this every 10 minutes to keep its session (and token) alive.
+    Route::get('/apply/keep-alive', [PublicApplicationController::class, 'keepAlive'])->middleware('throttle:30,1')->name('apply.keep-alive');
     Route::get('/apply/status', [PublicApplicationController::class, 'status'])->name('apply.status');
     Route::post('/apply/status', [PublicApplicationController::class, 'lookup'])->middleware('throttle:apply-status')->name('apply.status.lookup');
 });
@@ -285,6 +287,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::post('/users/{user}/reset-password', [UserManagementController::class, 'resetPassword'])->name('users.reset-password');
     Route::post('/users/{user}/set-password', [UserManagementController::class, 'setPassword'])->name('users.set-password');
     Route::post('/users/{user}/reset-code', [ResetCodeController::class, 'issue'])->name('users.reset-code');
+    Route::get('/users/{user}/reset-code', [ResetCodeController::class, 'showIssued'])->name('users.reset-code.show');
     Route::get('/mail-test', [\App\Http\Controllers\Admin\MailTestController::class, 'show'])->name('mail-test');
     Route::post('/mail-test', [\App\Http\Controllers\Admin\MailTestController::class, 'send'])->name('mail-test.send');
     Route::post('/users/{user}/unlock', [UserManagementController::class, 'unlock'])->name('users.unlock');
@@ -379,6 +382,7 @@ Route::middleware(['auth', 'role:registrar'])->prefix('registrar')->name('regist
     Route::post('/accounts/{user}/activate', [RegistrarAccountStatusController::class, 'activate'])->name('accounts.activate');
     Route::post('/accounts/{user}/resend-invite', [RegistrarAccountStatusController::class, 'resendInvite'])->name('accounts.resend-invite');
     Route::post('/accounts/{user}/reset-code', [ResetCodeController::class, 'issue'])->name('accounts.reset-code');
+    Route::get('/accounts/{user}/reset-code', [ResetCodeController::class, 'showIssued'])->name('accounts.reset-code.show');
 
     Route::get('/guardians', [GuardianController::class, 'index'])->name('guardians.index');
     Route::post('/guardians', [GuardianController::class, 'store'])->name('guardians.store');
@@ -587,6 +591,7 @@ Route::middleware(['auth', 'role:principal'])->prefix('principal')->name('princi
     Route::get('/gradebook-template', [GradebookTemplateController::class, 'index'])->name('gradebook-template.index');
     Route::get('/report-rules', [ReportRulesController::class, 'index'])->name('report-rules.index');
     Route::put('/governance', [GovernanceController::class, 'update'])->name('governance.update');
+    Route::post('/governance/terms/{term}/lock-late', [GovernanceController::class, 'lockLate'])->name('governance.lock-late');
 
     Route::get('/registration/create', [PrincipalRegistrationController::class, 'create'])->name('registration.create');
     Route::post('/registration', [PrincipalRegistrationController::class, 'store'])->name('registration.store');

@@ -10,8 +10,10 @@ use Illuminate\Http\Request;
 
 /**
  * Reset codes (online registration R3). Staff side: the Registrar (guardian and student accounts)
- * or the Admin issues a code, shown once on this response only (not flashed, not in the session,
- * no-store). Public side: "I have a reset code" sets a new password with it.
+ * or the Admin issues a code. Post-redirect-get (QA finding 7): the POST issues the code, keeps it in
+ * the session only until the next page, and redirects; that page takes it out of the session and
+ * shows it once (no-store). Reloading shows that it was already shown and issues nothing. Public
+ * side: "I have a reset code" sets a new password with it.
  */
 class ResetCodeController extends Controller
 {
@@ -20,17 +22,50 @@ class ResetCodeController extends Controller
     public function issue(Request $request, User $user)
     {
         $code = $this->codes->issue($request->user(), $user);
-        $role = $request->user()->hasRole('admin') ? 'admin' : 'registrar';
+        $role = $this->role($request);
+        $showUrl = route($role === 'admin' ? 'admin.users.reset-code.show' : 'registrar.accounts.reset-code.show', $user);
+        $previous = url()->previous(route("{$role}.dashboard"));
+        // "Done" goes back to where the first code was asked for, also after "Issue a new code".
+        if ($previous !== $showUrl) {
+            $request->session()->put(self::backKey($user), $previous);
+        }
+        $request->session()->put(self::sessionKey($user), $code);
+
+        return redirect()->to($showUrl);
+    }
+
+    /** Shows a just-issued code once; afterwards, that it was shown, with a way to issue a new one. */
+    public function showIssued(Request $request, User $user)
+    {
+        abort_unless($user->isFamilyAccount(), 403, 'Reset codes are for guardian and student accounts only.');
+        $role = $this->role($request);
+        $code = $request->session()->pull(self::sessionKey($user));
 
         return response()
             ->view('accounts.reset-code', [
-                'account' => $user->fresh(),
+                'account' => $user,
                 'code' => $code,
                 'layoutRole' => $role,
-                'backUrl' => url()->previous(route("{$role}.dashboard")),
+                'backUrl' => $request->session()->get(self::backKey($user), route("{$role}.dashboard")),
+                'issueUrl' => route($role === 'admin' ? 'admin.users.reset-code' : 'registrar.accounts.reset-code', $user),
             ])
             ->header('Cache-Control', 'no-store, private, max-age=0')
             ->header('Pragma', 'no-cache');
+    }
+
+    private function role(Request $request): string
+    {
+        return $request->user()->hasRole('admin') ? 'admin' : 'registrar';
+    }
+
+    private static function sessionKey(User $user): string
+    {
+        return 'reset_code_issued.'.$user->id;
+    }
+
+    private static function backKey(User $user): string
+    {
+        return 'reset_code_back.'.$user->id;
     }
 
     public function show()

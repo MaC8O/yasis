@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Principal;
 
 use App\Exceptions\ActionRefused;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Principal\LockTermLateRequest;
 use App\Http\Requests\Principal\UpdateGovernanceRequest;
 use App\Models\AcademicYear;
 use App\Models\GradeLevel;
@@ -28,6 +29,10 @@ class GovernanceController extends Controller
         return view('principal.governance.index', [
             'activeYear' => $activeYear,
             'terms' => $activeYear?->terms()->orderBy('sequence')->get() ?? collect(),
+            // Ended, not locked and not the current term: each can be locked late (with a reason).
+            'lateEmptyCategories' => $activeYear ? $activeYear->terms()->where('is_locked', false)->where('end_date', '<', today())
+                ->where('id', '!=', $currentTerm?->id ?? 0)->get()
+                ->mapWithKeys(fn (Term $t) => [$t->id => $templates->emptyItemCategories($t)])->all() : [],
             'currentTerm' => $currentTerm,
             'activeFreeze' => $currentTerm ? ResultFreeze::active()->where('term_id', $currentTerm->id)->latest('id')->first() : null,
             'previousFreeze' => $currentTerm && ! $currentTerm->is_locked ? $freezes->previousFreeze($currentTerm) : null,
@@ -114,12 +119,50 @@ class GovernanceController extends Controller
         return self::currentTermFor();
     }
 
-    /** The term the Principal's grade lock applies to: the one running today, else the year's last. */
+    /**
+     * The term the Principal's grade lock and release apply to: the one running today; between two
+     * terms (or after the year), the one that ended most recently; before the year starts, its last.
+     */
     public static function currentTermFor(): ?Term
     {
         $activeYear = AcademicYear::where('is_active', true)->first();
+        $terms = $activeYear?->terms()->orderBy('sequence')->get() ?? collect();
+        $today = today();
 
-        return $activeYear?->terms()->where('start_date', '<=', today())->where('end_date', '>=', today())->first()
-            ?? $activeYear?->terms()->orderByDesc('sequence')->first();
+        return $terms->first(fn (Term $t) => $t->start_date->lte($today) && $t->end_date->gte($today))
+            ?? $terms->filter(fn (Term $t) => $t->end_date->lt($today))->sortBy('end_date')->last()
+            ?? $terms->last();
+    }
+
+    /**
+     * Finding 2 (QA 2026-12-04): a term that has ended without being locked can be locked late,
+     * with a reason, so the year can still be frozen. The current term keeps its own toggle.
+     */
+    public function lockLate(LockTermLateRequest $request, Term $term, ResultFreezeService $freezes, AuditService $audit)
+    {
+        $activeYear = AcademicYear::where('is_active', true)->first();
+        if (! $activeYear || $term->academic_year_id !== $activeYear->id) {
+            throw new ActionRefused("{$term->name} isn't in the current school year.");
+        }
+        if ($term->is_locked) {
+            throw new ActionRefused("{$term->name} is already locked.");
+        }
+        if (! $term->end_date->lt(today())) {
+            throw new ActionRefused("{$term->name} hasn't ended yet (it ends on {$term->end_date->format('j M Y')}). Lock it with the current-term control once it is the term to lock.");
+        }
+        if ($term->id === $this->currentTerm()?->id) {
+            throw new ActionRefused("{$term->name} is the current term: use the grade lock in Governance controls.");
+        }
+
+        DB::transaction(function () use ($request, $term, $freezes, $audit) {
+            $freezes->lock($term, $request->user());
+            $audit->log($request->user(), 'Locked term late', 'Term', $term->id, [
+                'term' => $term->name,
+                'ended' => $term->end_date->toDateString(),
+                'reason' => $request->validated('reason'),
+            ]);
+        });
+
+        return back()->with('status', "{$term->name} is locked and its results are frozen from today's marks.");
     }
 }

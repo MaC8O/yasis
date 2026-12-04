@@ -1405,7 +1405,7 @@ Section 11.1, 11.2 and the status-page fix of 11.6 of [YASIS_Online_Registration
 - **Browser check** (fresh yasis_check seed, 390px and 1280px): 40/40. Screenshots in `D:\SDP\isms-local\checks\R4\`, files `r4b-*.png`. It found one bug, fixed: Open now right after Close now was refused, because the opening was rounded down to the minute and fell before the other period's early close. It now opens to the second.
 - **Deploy:** run the migration; no new assets beyond `npm run build`; no `.env` change.
 
-## Online registration R4c: the agreement wording editor (done, in review)
+## Online registration R4c: the agreement wording editor (merged, PR #73)
 
 - **Built as planned** (section 11.3). Details in the spec, section 11, "As built (R4c)". No migration.
 - **The editor:** the "Agreement wording" page per period (Registrar and Admin). Statements can be added, edited, reordered and removed in English and Myanmar, and the Part IV paragraph edited. A preview in both languages updates as you type.
@@ -1414,6 +1414,20 @@ Section 11.1, 11.2 and the status-page fix of 11.6 of [YASIS_Online_Registration
 - **Tests:** `OnlineRegistrationR4cTest`, 8 tests: the page and access; add, edit, reorder, remove and renumbering; Part IV in both languages; bold only, with messages naming the statement and language; the service's tidying; an application's own copy; the audit details, "Nothing was changed" and archived periods; the wording check for a parent with the form open. `AdmissionPeriodTest` now edits the wording on the new page.
 - **Full suite:** 740 passed.
 - **Browser check** (fresh yasis_check seed, 390px and 1280px): 28/28. Screenshots in `D:\SDP\isms-local\checks\R4\`, files `r4c-*.png`. One fix from looking at them: a refused save listed the errors twice (the layout's box and the page's own), so the page's box was removed.
+- **Deploy:** `npm run build` as usual; no migration, no `.env` change.
+
+## QA fixes 1 (branch qa-fix-1, done, in review)
+
+Five findings from the local QA run of 4 December 2026 (report in `D:\SDP\isms-local\qa\2026-12-04\report.md`). No migration.
+
+- **Finding 2 (major), late term lock:** Setup & Controls marks an ended, unlocked term of the active year "Not locked" and offers "Lock {term} late": a warning that it is late and that results freeze from today's marks, a required reason, and "Lock anyway" when gradebooks have empty categories. Locking goes through `ResultFreezeService::lock`, with an extra "Locked term late" audit row (term, end date, reason). Refused: the current term, a term not ended, a locked term, another year's term. `GovernanceController::currentTermFor()` between two terms (and after the year) now gives the term that ended most recently, not the year's last; this also changes which term the dashboards' flags and the grade-lock toggle use in the gap.
+- **Finding 1 (major), Unlock:** `LoginLookup::clearThrottle(User)` clears the per-login sign-in limit for the account's e-mail and phone login. Called by Admin Unlock, a password the Admin sets, a reset code redeemed and an e-mailed reset completed. The per-IP limit is unchanged.
+- **Finding 7, reset codes:** post-redirect-get. The POST issues and redirects to `GET .../reset-code`, which shows the code once from the session (no-store). A reload says "This code was already shown. Issue a new one if needed." and issues nothing.
+- **Finding 11, stale sign-in form:** a 419 on `POST /login` returns to the sign-in page with "The page had expired. Please sign in again." and the e-mail or phone kept (never the password).
+- **Finding 12, stale application:** the open form pings `GET /apply/keep-alive` every 10 minutes and when the page comes back into view, and puts the fresh token in the form. A 419 on `POST /apply` returns to `/apply` in the form's language (hidden `lang` field) with `apply.expired`: answers kept on this device, files to attach again. **The Myanmar wording of `apply.expired` needs a check by a Myanmar reader.**
+- **Tests:** `LateTermLockTest` (6), `UnlockClearsSignInLimitTest` (4), `StaleSignInAndApplicationFormTest` (5), and 2 new in `LoginAndResetCodeTest` (its issue helper now follows the redirect).
+- **Full suite:** 757 passed.
+- **Browser check** (yasis_check, headless, 1280px and 390px): 17/17. Screenshots in `D:\SDP\isms-local\checks\qa-fix-1\` (reset codes masked).
 - **Deploy:** `npm run build` as usual; no migration, no `.env` change.
 
 ## Defaults applied so far

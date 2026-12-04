@@ -42,10 +42,28 @@ return Application::configure(basePath: dirname(__DIR__))
         // another tab signed out) sends a stale CSRF token, which would show "Page expired" (419).
         // For the logout route only, sign out anyway and go to the sign-in page.
         $exceptions->render(function (\Symfony\Component\HttpKernel\Exception\HttpException $e, \Illuminate\Http\Request $request) {
-            if ($e->getStatusCode() === 419
-                && $e->getPrevious() instanceof \Illuminate\Session\TokenMismatchException
-                && $request->routeIs('logout')) {
+            if ($e->getStatusCode() !== 419 || ! $e->getPrevious() instanceof \Illuminate\Session\TokenMismatchException) {
+                return null;
+            }
+            if ($request->routeIs('logout')) {
                 return app()->call([app(\App\Http\Controllers\Auth\AuthController::class), 'logout']);
+            }
+            // QA finding 11: a sign-in page left open too long. Back to it with what was typed in
+            // "Email or phone number" (never the password) and a plain message.
+            if ($request->is('login') && $request->isMethod('POST')) {
+                return redirect()->route('login')
+                    ->withInput($request->only('email'))
+                    ->with('status', 'The page had expired. Please sign in again.');
+            }
+            // QA finding 12: an application sent after the session ended. Back to the form in the
+            // language it was filled in (from the form, since the old session is gone): the draft
+            // brings back the answers, and the page says the files must be attached again.
+            if ($request->routeIs('apply.store')) {
+                $lang = in_array($request->input('lang'), \App\Http\Middleware\SetPublicLocale::LOCALES, true)
+                    ? $request->input('lang') : \App\Http\Middleware\SetPublicLocale::current($request);
+                $request->session()->put(\App\Http\Middleware\SetPublicLocale::KEY, $lang);
+
+                return redirect()->route('apply.create')->with('apply_expired', true);
             }
         });
     })->create();
