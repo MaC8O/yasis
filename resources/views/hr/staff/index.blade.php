@@ -2,12 +2,12 @@
     <x-card>
         <form method="GET" class="grid grid-cols-1 sm:grid-cols-4 gap-4 items-end">
             <div class="sm:col-span-2">
-                <label class="block text-sm font-semibold mb-1">Search</label>
-                <input type="text" name="search" value="{{ $filters['search'] ?? '' }}" placeholder="Name, ID, or role" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Search</label>
+                <input id="{{ $__fid }}" type="text" name="search" value="{{ $filters['search'] ?? '' }}" placeholder="Name, ID, or role" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
             </div>
             <div>
-                <label class="block text-sm font-semibold mb-1">Department</label>
-                <select name="department" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Department</label>
+                <select id="{{ $__fid }}" name="department" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                     <option value="">All departments</option>
                     @foreach ($departments as $department)
                         <option value="{{ $department->id }}" @selected(($filters['department'] ?? '') == $department->id)>{{ $department->name }}</option>

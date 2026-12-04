@@ -3,13 +3,13 @@
     <x-card>
         <form method="GET" class="grid grid-cols-1 sm:grid-cols-6 gap-4 items-end">
             <div class="sm:col-span-2">
-                <label class="block text-sm font-semibold mb-1">Search users</label>
-                <input type="text" name="search" value="{{ $filters['search'] ?? '' }}" placeholder="Search by name or email"
+                <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Search users</label>
+                <input id="{{ $__fid }}" type="text" name="search" value="{{ $filters['search'] ?? '' }}" placeholder="Search by name or email"
                     class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
             </div>
             <div>
-                <label class="block text-sm font-semibold mb-1">Role filter</label>
-                <select name="role" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Role filter</label>
+                <select id="{{ $__fid }}" name="role" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                     <option value="">All roles</option>
                     @foreach ($roles as $role)
                         <option value="{{ $role }}" @selected(($filters['role'] ?? '') === $role)>{{ ucwords(str_replace('_', ' ', $role)) }}</option>
@@ -17,8 +17,8 @@
                 </select>
             </div>
             <div>
-                <label class="block text-sm font-semibold mb-1">Show</label>
-                <select name="per_page" onchange="this.form.submit()" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Show</label>
+                <select id="{{ $__fid }}" name="per_page" onchange="this.form.submit()" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                     @foreach (\App\Support\PerPage::OPTIONS as $value)
                         <option value="{{ $value }}" @selected((string) request('per_page', '15') === (string) $value)>{{ $value }}</option>
                     @endforeach
@@ -143,21 +143,21 @@
               class="grid grid-cols-1 sm:grid-cols-4 gap-4 items-end">
             @csrf
             <div>
-                <label class="block text-sm font-semibold mb-1">Subject</label>
-                <select name="subject_type" x-model="type" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Subject</label>
+                <select id="{{ $__fid }}" name="subject_type" x-model="type" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                     <option value="student">Student</option>
                     <option value="guardian">Guardian</option>
                 </select>
             </div>
             <div>
-                <label class="block text-sm font-semibold mb-1" x-text="type === 'student' ? 'Student ID' : 'Guardian e-mail, phone or record number'"></label>
-                <input type="text" name="identifier" value="{{ old('identifier') }}" required
+                <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1" x-text="type === 'student' ? 'Student ID' : 'Guardian e-mail, phone or record number'"></label>
+                <input id="{{ $__fid }}" type="text" name="identifier" value="{{ old('identifier') }}" required
                        x-bind:placeholder="type === 'student' ? 'YAS-2026-0001' : 'guardian@example.com, 09 400 111 222 or G-123'"
                        class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
             </div>
             <div>
-                <label class="block text-sm font-semibold mb-1">Reason (required, audited)</label>
-                <input type="text" name="reason" value="{{ old('reason') }}" required maxlength="200"
+                <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Reason (required, audited)</label>
+                <input id="{{ $__fid }}" type="text" name="reason" value="{{ old('reason') }}" required maxlength="200"
                        placeholder="e.g. Family erasure request, retention period lapsed"
                        class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
             </div>

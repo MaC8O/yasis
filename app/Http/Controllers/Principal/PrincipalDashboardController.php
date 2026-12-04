@@ -28,9 +28,7 @@ class PrincipalDashboardController extends Controller
         $totalEnrollment = $enrollmentByDepartment->sum('students_count');
 
         $todayAttendance = AttendanceRecord::whereDate('attendance_date', today())->get();
-        $attendanceRate = $todayAttendance->count() > 0
-            ? round($todayAttendance->whereIn('status', ['Present', 'Tardy', 'Excused'])->count() / $todayAttendance->count() * 100, 1)
-            : null;
+        $attendanceRate = \App\Services\AttendanceScoreService::pooledShare($todayAttendance);
 
         $grades = Grade::with('assessment')->get();
         $academicAverage = $grades->count()
@@ -57,7 +55,7 @@ class PrincipalDashboardController extends Controller
             ->take(-10)
             ->map(fn ($rows, $date) => [
                 'label' => \Carbon\Carbon::parse($date)->format('M j'),
-                'value' => round($rows->whereIn('status', ['Present', 'Tardy', 'Excused'])->count() / max($rows->count(), 1) * 100, 1),
+                'value' => \App\Services\AttendanceScoreService::pooledShare($rows) ?? 0,
             ])
             ->values()
             ->all();

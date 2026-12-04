@@ -3,32 +3,32 @@
         <form method="POST" action="{{ route('hr_office.leave.submit-on-behalf') }}" class="grid grid-cols-1 sm:grid-cols-5 gap-4 items-end">
             @csrf
             <div>
-                <label class="block text-xs font-semibold text-neutral-500 mb-1">STAFF</label>
-                <select name="staff_id" required class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-xs font-semibold text-neutral-500 mb-1">STAFF</label>
+                <select id="{{ $__fid }}" name="staff_id" required class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                     @foreach ($staffList as $member)
                         <option value="{{ $member->id }}">{{ $member->user->name }}</option>
                     @endforeach
                 </select>
             </div>
             <div>
-                <label class="block text-xs font-semibold text-neutral-500 mb-1">TYPE</label>
-                <select name="leave_type_id" required class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-xs font-semibold text-neutral-500 mb-1">TYPE</label>
+                <select id="{{ $__fid }}" name="leave_type_id" required class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                     @foreach ($leaveTypes as $type)
                         <option value="{{ $type->id }}">{{ $type->name }}</option>
                     @endforeach
                 </select>
             </div>
             <div>
-                <label class="block text-xs font-semibold text-neutral-500 mb-1">FROM</label>
-                <input type="date" name="from_date" required class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-xs font-semibold text-neutral-500 mb-1">FROM</label>
+                <input id="{{ $__fid }}" type="date" name="from_date" required class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
             </div>
             <div>
-                <label class="block text-xs font-semibold text-neutral-500 mb-1">TO</label>
-                <input type="date" name="to_date" required class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-xs font-semibold text-neutral-500 mb-1">TO</label>
+                <input id="{{ $__fid }}" type="date" name="to_date" required class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
             </div>
             <button type="submit" class="bg-brand text-white font-semibold rounded-lg px-5 py-2.5 text-sm hover:bg-brand-dark transition-colors">Submit</button>
             <div class="sm:col-span-5">
-                <input type="text" name="reason" placeholder="Reason (e.g. family event, entered by HR on behalf)" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                <input type="text" name="reason" aria-label="Reason" placeholder="Reason (e.g. family event, entered by HR on behalf)" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
             </div>
         </form>
     </x-card>

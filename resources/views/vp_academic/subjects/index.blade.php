@@ -42,21 +42,21 @@
                 @csrf
                 <div class="grid grid-cols-2 gap-4">
                     <div>
-                        <label class="block text-sm font-semibold mb-1">Code</label>
-                        <input type="text" name="code" value="{{ old('code') }}" required placeholder="MATH9"
+                        <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Code</label>
+                        <input id="{{ $__fid }}" type="text" name="code" value="{{ old('code') }}" required placeholder="MATH9"
                             class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                     </div>
                     <div>
-                        <label class="block text-sm font-semibold mb-1">Department</label>
-                        <select name="department_id" required class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                        <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Department</label>
+                        <select id="{{ $__fid }}" name="department_id" required class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                             @foreach ($departments as $department)
                                 <option value="{{ $department->id }}">{{ $department->name }}</option>
                             @endforeach
                         </select>
                     </div>
                     <div class="col-span-2">
-                        <label class="block text-sm font-semibold mb-1">Subject name</label>
-                        <input type="text" name="name" value="{{ old('name') }}" required placeholder="Mathematics"
+                        <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Subject name</label>
+                        <input id="{{ $__fid }}" type="text" name="name" value="{{ old('name') }}" required placeholder="Mathematics"
                             class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                     </div>
                 </div>

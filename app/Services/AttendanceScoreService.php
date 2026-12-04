@@ -107,6 +107,18 @@ class AttendanceScoreService
         return ['school_days' => $schoolDays, 'rules' => $rules, 'students' => $students];
     }
 
+    /**
+     * A pooled share of days attended (a day's school-wide figure, a class over two weeks), in %:
+     * Present and Late attended; an Excused day an absence or left out by the school's rule. The
+     * 3-lates rule works per student over a term, so it can't apply to a pooled share.
+     */
+    public static function pooledShare(\Illuminate\Support\Collection $records, int $precision = 1): ?float
+    {
+        $counted = self::rules()['excused'] === 'count_as_absent' ? $records : $records->where('status', '!=', 'Excused');
+
+        return $counted->count() > 0 ? round($counted->whereIn('status', ['Present', 'Tardy'])->count() / $counted->count() * 100, $precision) : null;
+    }
+
     /** "Days absent" on the report card (§7.1): absent days, Excused days by the rule, and absences from late arrivals. */
     public static function daysAbsent(?array $row): int
     {

@@ -11,6 +11,7 @@ use App\Models\AttendanceRecord;
 use App\Models\Enrollment;
 use App\Models\LeaveBalance;
 use App\Models\Student;
+use App\Services\GradebookTemplateService;
 use App\Services\TeacherScope;
 use Illuminate\Http\Request;
 
@@ -37,14 +38,21 @@ class TeacherDashboardController extends Controller
             return $rosterCount > 0 && $markedCount < $rosterCount;
         })->values();
 
-        $gradebookOverview = $taught->map(function ($assignment) use ($term) {
-            $weight = AssessmentCategory::where('section_id', $assignment->section_id)
+        // Advisor review, 4 December 2026, point 3: a gradebook on the school's fixed template has its
+        // weights set (100%), even before its categories are first created, so it never "needs weights".
+        $templates = app(GradebookTemplateService::class);
+        $gradebookOverview = $taught->map(function ($assignment) use ($term, $templates) {
+            if ($templates->appliesTo($assignment->section)) {
+                return ['section' => $assignment->section->name, 'weight' => 100.0, 'ready' => true, 'template' => true];
+            }
+            $weight = AssessmentCategory::active()->where('section_id', $assignment->section_id)
                 ->where('subject_id', $assignment->subject_id)->where('term_id', $term?->id)->sum('weight_pct');
 
             return [
                 'section' => $assignment->section->name,
                 'weight' => (float) $weight,
                 'ready' => (float) $weight === 100.0,
+                'template' => false,
             ];
         });
 
@@ -76,9 +84,7 @@ class TeacherDashboardController extends Controller
 
             return [
                 'label' => $section->name,
-                'value' => $rows->count() > 0
-                    ? round($rows->whereIn('status', ['Present', 'Tardy', 'Excused'])->count() / $rows->count() * 100, 1)
-                    : 0,
+                'value' => \App\Services\AttendanceScoreService::pooledShare($rows) ?? 0,
             ];
         })->filter(fn ($row) => $row['value'] > 0)->values();
 

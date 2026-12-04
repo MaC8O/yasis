@@ -34,12 +34,12 @@
                     </div>
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-neutral-500 mb-1">TITLE</label>
-                    <input type="text" name="title" required placeholder="e.g. Registration window for 2027 opens Monday" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                    <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-xs font-semibold text-neutral-500 mb-1">TITLE</label>
+                    <input id="{{ $__fid }}" type="text" name="title" required placeholder="e.g. Registration window for 2027 opens Monday" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-neutral-500 mb-1">MESSAGE</label>
-                    <textarea name="body" rows="5" required placeholder="Write your announcement..." class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm"></textarea>
+                    <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-xs font-semibold text-neutral-500 mb-1">MESSAGE</label>
+                    <textarea id="{{ $__fid }}" name="body" rows="5" required placeholder="Write your announcement..." class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm"></textarea>
                 </div>
                 <button type="submit" class="bg-brand text-white font-semibold rounded-lg px-6 py-3 text-sm hover:bg-brand-dark transition-colors">Publish announcement</button>
             </form>

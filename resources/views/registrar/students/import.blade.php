@@ -12,8 +12,8 @@
         <form method="POST" action="{{ route('registrar.students.import.store') }}" enctype="multipart/form-data" class="space-y-4">
             @csrf
             <div>
-                <label class="block text-sm font-semibold mb-1">File (Excel / CSV)</label>
-                <input type="file" name="file" required accept=".xlsx,.xls,.csv" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">File (Excel / CSV)</label>
+                <input id="{{ $__fid }}" type="file" name="file" required accept=".xlsx,.xls,.csv" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
             </div>
             <p class="text-xs text-neutral-500">
                 Required columns: <code>student_id_number</code>, <code>name</code>, <code>department</code>.

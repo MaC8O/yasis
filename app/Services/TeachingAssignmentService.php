@@ -157,7 +157,21 @@ class TeachingAssignmentService
     }
 
     /**
-     * Delete the assignment if nothing was entered during it; otherwise end it today and keep it.
+     * "Remove (never used)" (advisor review, 4 December 2026, point 4): nothing was entered for it, and
+     * it was created today or hasn't started yet, so a same-day mistake can be undone. Anything else
+     * is history (who taught the class), so it is ended instead, never deleted.
+     */
+    public function neverUsed(TeachingAssignment $assignment): bool
+    {
+        if ($assignment->isEnded() || $this->enteredDuring($assignment)) {
+            return false;
+        }
+
+        return $assignment->created_at?->isToday() || $assignment->starts_on->isAfter(today());
+    }
+
+    /**
+     * Delete the assignment if it was never used; otherwise end it today and keep it.
      *
      * @return 'deleted'|'ended'
      */
@@ -169,7 +183,8 @@ class TeachingAssignmentService
         }
         $details = ['section' => $assignment->section->name, 'subject' => $assignment->subject->name, 'teacher' => $this->teacherName($assignment->teacher_id)];
 
-        if ($entered = $this->enteredDuring($assignment)) {
+        if (! $this->neverUsed($assignment)) {
+            $entered = $this->enteredDuring($assignment) ?: ['in effect since '.$assignment->starts_on->format('j M Y')];
             DB::transaction(function () use ($assignment, $details, $entered, $actor) {
                 $assignment->update(['ended_on' => now()->toDateString()]);
                 $this->audit->log($actor, 'Ended teaching assignment', 'TeachingAssignment', $assignment->id, $details + ['kept_because' => $entered]);

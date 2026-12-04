@@ -47,7 +47,7 @@
                                 <div class="min-w-0">
                                     <p class="text-sm font-semibold mb-1">Institution logo</p>
                                     <p class="text-xs text-neutral-400 mb-2">PNG, JPG or WebP · up to 4 MB · shown on the app and documents.</p>
-                                    <input type="file" name="institution_logo" accept="image/png,image/jpeg,image/webp"
+                                    <input type="file" name="institution_logo" aria-label="Institution logo" accept="image/png,image/jpeg,image/webp"
                                            @change="preview = $event.target.files.length ? URL.createObjectURL($event.target.files[0]) : null"
                                            class="block text-sm text-neutral-600 file:mr-3 file:rounded-lg file:border-0 file:bg-brand file:text-white file:font-semibold file:px-4 file:py-2 file:text-sm hover:file:bg-brand-dark file:cursor-pointer">
                                     @if ($logoUrl)
@@ -73,23 +73,23 @@
                                             </span>
                                         </label>
                                     @else
-                                        <label class="block text-sm font-semibold mb-1">{{ $field['label'] }}</label>
+                                        <label for="set-{{ $key }}" class="block text-sm font-semibold mb-1">{{ $field['label'] }}</label>
                                         @if ($field['type'] === 'readonly')
                                             {{-- Display only: no name attribute, so it is never submitted. --}}
-                                            <input type="text" value="{{ $settings[$key] }}" readonly aria-readonly="true"
+                                            <input id="set-{{ $key }}" type="text" value="{{ $settings[$key] }}" readonly aria-readonly="true"
                                                    class="w-full rounded-lg border border-neutral-200 bg-neutral-100 px-3 py-2.5 text-sm text-neutral-600 cursor-not-allowed outline-none">
                                         @elseif ($field['type'] === 'select')
-                                            <select name="{{ $key }}" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm focus:border-brand focus:ring-1 focus:ring-brand outline-none">
+                                            <select id="set-{{ $key }}" name="{{ $key }}" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm focus:border-brand focus:ring-1 focus:ring-brand outline-none">
 
                                                 @foreach ($field['options'] as $val => $labelText)
                                                     <option value="{{ $val }}" @selected($settings[$key] === $val)>{{ $labelText }}</option>
                                                 @endforeach
                                             </select>
                                         @elseif ($field['type'] === 'textarea')
-                                            <textarea name="{{ $key }}" rows="3" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm focus:border-brand focus:ring-1 focus:ring-brand outline-none">{{ $settings[$key] }}</textarea>
+                                            <textarea id="set-{{ $key }}" name="{{ $key }}" rows="3" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm focus:border-brand focus:ring-1 focus:ring-brand outline-none">{{ $settings[$key] }}</textarea>
                                         @else
                                             <input type="{{ $field['type'] === 'number' ? 'number' : ($field['type'] === 'email' ? 'email' : ($field['type'] === 'url' ? 'url' : 'text')) }}"
-                                                   name="{{ $key }}" value="{{ $settings[$key] }}" placeholder="{{ $field['placeholder'] ?? '' }}"
+                                                   id="set-{{ $key }}" name="{{ $key }}" value="{{ $settings[$key] }}" placeholder="{{ $field['placeholder'] ?? '' }}"
                                                    class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm focus:border-brand focus:ring-1 focus:ring-brand outline-none">
                                         @endif
                                         @isset($field['help'])<p class="text-xs text-neutral-400 mt-1">{{ $field['help'] }}</p>@endisset

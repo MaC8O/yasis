@@ -52,7 +52,7 @@
     @endif
 
     @if ($sectionAttendance->isNotEmpty())
-        <x-card title="Attendance rate — my classes" subtitle="Present, tardy, or excused over the last two weeks of recorded days.">
+        <x-card title="Attendance rate — my classes" subtitle="Days attended over the last two weeks of recorded days: present or late. An excused day counts as an absence, as on the report card.">
             <x-chart.bar-list :max="100" label-width="w-32"
                 :items="$sectionAttendance->map(fn ($row) => $row + ['display' => $row['value'].'%'])" />
         </x-card>
@@ -73,7 +73,7 @@
                         <tr class="border-b border-neutral-100 last:border-0">
                             <td class="py-2.5">{{ $row['section'] }}</td>
                             <td class="py-2.5">{{ rtrim(rtrim(number_format($row['weight'], 2), '0'), '.') }}%</td>
-                            <td class="py-2.5"><x-badge :color="$row['ready'] ? 'green' : 'yellow'">{{ $row['ready'] ? 'Ready' : 'Needs weight' }}</x-badge></td>
+                            <td class="py-2.5"><x-badge :color="$row['ready'] ? 'green' : 'yellow'">{{ $row['template'] ? 'School template' : ($row['ready'] ? 'Ready' : 'Needs weight') }}</x-badge></td>
                         </tr>
                     @empty
                         <tr><td colspan="3" class="py-4 text-neutral-400">No subject assignments yet.</td></tr>

@@ -60,11 +60,12 @@
                                         @if ($manage)
                                             <button type="button" class="min-h-[44px] sm:min-h-0 text-xs font-semibold text-brand hover:underline"
                                                     @click="open = true; action = @js(route('registrar.teaching-assignments.update', $a)); label = @js($row['subject']->name.' — '.$section->name.'. The new teacher takes over today; the current one keeps read access to what they entered.'); teacher = '{{ $a->teacher_id }}'">Change teacher</button>
+                                            @php($aNeverUsed = app(\App\Services\TeachingAssignmentService::class)->neverUsed($a))
                                             <form method="POST" action="{{ route('registrar.teaching-assignments.destroy', $a) }}" class="inline"
-                                                  data-confirm="Remove {{ $a->teacher?->user?->name }} from {{ $row['subject']->name }} in {{ $section->name }}? If they entered anything for it, the assignment is ended today and kept instead."
+                                                  data-confirm="{{ $aNeverUsed ? 'Remove '.$a->teacher?->user?->name.' from '.$row['subject']->name.' in '.$section->name.'? It was made today and nothing was entered for it, so it is deleted.' : 'End '.$a->teacher?->user?->name.'’s assignment to '.$row['subject']->name.' in '.$section->name.'? It ends today and is kept for the record.' }}"
                                                   onsubmit="return confirm(this.dataset.confirm);">
                                                 @csrf @method('DELETE')
-                                                <button type="submit" class="min-h-[44px] sm:min-h-0 text-xs font-semibold text-danger hover:underline">Remove</button>
+                                                <button type="submit" class="min-h-[44px] sm:min-h-0 text-xs font-semibold text-danger hover:underline" data-assignment-removal="{{ $aNeverUsed ? 'remove' : 'end' }}">{{ $aNeverUsed ? 'Remove (never used)' : 'End assignment' }}</button>
                                             </form>
                                         @endif
                                     @else

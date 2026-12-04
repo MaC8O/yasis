@@ -88,7 +88,7 @@
                                     </div>
                                     <div class="md:col-span-2 md:text-right">
                                         @if ($assignment && ! $section->isArchived())
-                                            <button type="submit" form="remove-{{ $assignment->id }}" class="min-h-[44px] text-sm md:text-xs font-semibold text-danger hover:underline">{{ ($entered[$assignment->subject_id] ?? []) ? 'End' : 'Remove' }}</button>
+                                            <button type="submit" form="remove-{{ $assignment->id }}" data-assignment-removal="{{ ($neverUsed[$assignment->subject_id] ?? false) ? 'remove' : 'end' }}" class="min-h-[44px] text-sm md:text-xs font-semibold text-danger hover:underline">{{ ($neverUsed[$assignment->subject_id] ?? false) ? 'Remove (never used)' : 'End assignment' }}</button>
                                         @endif
                                     </div>
                                 </div>
@@ -106,7 +106,7 @@
                     {{-- Remove forms live outside the bulk form (forms can't nest); buttons above point at them. --}}
                     @foreach ($current as $assignment)
                         <form id="remove-{{ $assignment->id }}" method="POST" action="{{ route('registrar.teaching-assignments.destroy', $assignment) }}" class="hidden"
-                              data-confirm="{{ ($entered[$assignment->subject_id] ?? []) ? 'End' : 'Remove' }} {{ $assignment->teacher?->user?->name }}'s assignment to {{ $assignment->subject?->name }} in {{ $section->name }}?{{ ($entered[$assignment->subject_id] ?? []) ? ' They entered '.implode(', ', $entered[$assignment->subject_id]).', so it ends today and is kept for the record.' : ' Nothing was entered for it, so it is deleted.' }}"
+                              data-confirm="{{ ($neverUsed[$assignment->subject_id] ?? false) ? 'Remove' : 'End' }} {{ $assignment->teacher?->user?->name }}'s assignment to {{ $assignment->subject?->name }} in {{ $section->name }}?{{ ($neverUsed[$assignment->subject_id] ?? false) ? ' It was made today and nothing was entered for it, so it is deleted.' : (($entered[$assignment->subject_id] ?? []) ? ' They entered '.implode(', ', $entered[$assignment->subject_id]).', so it' : ' It has been in effect since '.$assignment->starts_on->format('j M Y').', so it').' ends today and is kept for the record.' }}"
                               onsubmit="return confirm(this.dataset.confirm);">
                             @csrf @method('DELETE')
                         </form>

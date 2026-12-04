@@ -22,8 +22,8 @@
             <form method="POST" action="{{ route('teacher.leave.store') }}" class="space-y-4">
                 @csrf
                 <div>
-                    <label class="block text-xs font-semibold text-neutral-500 mb-1">LEAVE TYPE</label>
-                    <select name="leave_type_id" required class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                    <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-xs font-semibold text-neutral-500 mb-1">LEAVE TYPE</label>
+                    <select id="{{ $__fid }}" name="leave_type_id" required class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                         @foreach ($leaveTypes as $type)
                             <option value="{{ $type->id }}">{{ $type->name }} Leave</option>
                         @endforeach
@@ -31,17 +31,17 @@
                 </div>
                 <div class="grid grid-cols-2 gap-4">
                     <div>
-                        <label class="block text-xs font-semibold text-neutral-500 mb-1">FROM</label>
-                        <input type="date" name="from_date" required class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                        <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-xs font-semibold text-neutral-500 mb-1">FROM</label>
+                        <input id="{{ $__fid }}" type="date" name="from_date" required class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold text-neutral-500 mb-1">TO</label>
-                        <input type="date" name="to_date" required class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                        <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-xs font-semibold text-neutral-500 mb-1">TO</label>
+                        <input id="{{ $__fid }}" type="date" name="to_date" required class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                     </div>
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-neutral-500 mb-1">REASON</label>
-                    <textarea name="reason" rows="3" placeholder="Briefly explain the reason for leave..." class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm"></textarea>
+                    <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-xs font-semibold text-neutral-500 mb-1">REASON</label>
+                    <textarea id="{{ $__fid }}" name="reason" rows="3" placeholder="Briefly explain the reason for leave..." class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm"></textarea>
                 </div>
                 <button type="submit" class="bg-brand text-white font-semibold rounded-lg px-6 py-3 text-sm hover:bg-brand-dark transition-colors">Submit request</button>
                 <span class="text-xs text-neutral-400 ml-2">Class coverage is arranged by the Registrar.</span>

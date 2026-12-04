@@ -46,46 +46,46 @@
             @method('PUT')
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                    <label class="block text-sm font-semibold mb-1">Full name</label>
-                    <input type="text" name="name" value="{{ old('name', $editUser->name) }}" required
+                    <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Full name</label>
+                    <input id="{{ $__fid }}" type="text" name="name" value="{{ old('name', $editUser->name) }}" required
                         class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                 </div>
                 <div>
-                    <label class="block text-sm font-semibold mb-1">Email</label>
-                    <input type="email" name="email" value="{{ old('email', $editUser->email) }}" @required(! $editUser->login_phone)
+                    <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Email</label>
+                    <input id="{{ $__fid }}" type="email" name="email" value="{{ old('email', $editUser->email) }}" @required(! $editUser->login_phone)
                         class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                 </div>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-4 gap-4">
                 <div>
-                    <label class="block text-sm font-semibold mb-1">Date of birth</label>
-                    <input type="date" name="date_of_birth" value="{{ old('date_of_birth', $editUser->date_of_birth?->toDateString()) }}"
+                    <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Date of birth</label>
+                    <input id="{{ $__fid }}" type="date" name="date_of_birth" value="{{ old('date_of_birth', $editUser->date_of_birth?->toDateString()) }}"
                         class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                 </div>
                 <div>
-                    <label class="block text-sm font-semibold mb-1">Gender</label>
-                    <select name="gender" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                    <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Gender</label>
+                    <select id="{{ $__fid }}" name="gender" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                         <option value="">—</option>
                         <option value="Male" @selected(old('gender', $editUser->gender) === 'Male')>Male</option>
                         <option value="Female" @selected(old('gender', $editUser->gender) === 'Female')>Female</option>
                     </select>
                 </div>
                 <div>
-                    <label class="block text-sm font-semibold mb-1">Phone</label>
-                    <input type="text" name="phone" value="{{ old('phone', $editUser->phone) }}"
+                    <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Phone</label>
+                    <input id="{{ $__fid }}" type="text" name="phone" value="{{ old('phone', $editUser->phone) }}"
                         class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                 </div>
                 <div>
-                    <label class="block text-sm font-semibold mb-1">Address</label>
-                    <input type="text" name="address" value="{{ old('address', $editUser->address) }}"
+                    <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Address</label>
+                    <input id="{{ $__fid }}" type="text" name="address" value="{{ old('address', $editUser->address) }}"
                         class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                 </div>
             </div>
 
             <div>
-                <label class="block text-sm font-semibold mb-1">Role</label>
-                <select name="role" required class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Role</label>
+                <select id="{{ $__fid }}" name="role" required class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                     @foreach ($roles as $r)
                         <option value="{{ $r }}" @selected(old('role', $editUser->roles->first()?->name) === $r)>{{ ucwords(str_replace('_', ' ', $r)) }}</option>
                     @endforeach
@@ -118,13 +118,13 @@
             @csrf
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                    <label class="block text-sm font-semibold mb-1">New password</label>
-                    <input type="text" name="password" x-model="password" required minlength="8"
+                    <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">New password</label>
+                    <input id="{{ $__fid }}" type="text" name="password" x-model="password" required minlength="8"
                         class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm font-mono">
                 </div>
                 <div>
-                    <label class="block text-sm font-semibold mb-1">Confirm password</label>
-                    <input type="text" name="password_confirmation" required minlength="8"
+                    <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Confirm password</label>
+                    <input id="{{ $__fid }}" type="text" name="password_confirmation" required minlength="8"
                         class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm font-mono">
                 </div>
             </div>

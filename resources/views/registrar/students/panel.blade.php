@@ -7,9 +7,8 @@
     $statusColor = $student->enrollment_status === 'Enrolled' ? 'green' : ($student->enrollment_status === 'Graduated' ? 'blue' : 'pink');
     $primary = $student->guardians->firstWhere('pivot.is_primary', true) ?? $student->guardians->first();
     $guardianPhone = $primary?->phone ?? $primary?->user?->phone;
-    $rate = $attendanceTotal
-        ? (($attendance['Present'] ?? 0) + ($attendance['Tardy'] ?? 0) + ($attendance['Excused'] ?? 0)) / $attendanceTotal * 100
-        : null;
+    // The school's rules (an Excused day is an absence, 3 lates are one), as on the report card.
+    $rate = $attendanceFigures['rate'] ?? null;
 
     $circle = 'w-9 h-9 rounded-full border border-white/40 flex items-center justify-center transition-colors group-hover:bg-white group-hover:text-brand';
     $tile = 'group flex flex-col items-center gap-1 w-14 text-white text-[11px] font-medium';
@@ -79,7 +78,7 @@
         <span class="flex items-center gap-1.5">
             <x-icon name="chart" class="w-3.5 h-3.5" />
             @if ($rate !== null)
-                Attendance this year <strong class="tabular-nums">{{ round($rate) }}%</strong>
+                Attendance this year <strong class="tabular-nums">{{ $rate }}%</strong>
             @else
                 No attendance recorded this year
             @endif
@@ -196,13 +195,17 @@
             <dl class="{{ $dl }} border-t border-neutral-100">
                 @foreach ($bars as $status => $color)
                     <div class="flex justify-between items-center gap-4 px-4 py-2">
-                        <dt class="flex items-center gap-2 {{ $dt }}"><span class="w-2.5 h-2.5 rounded-sm {{ $color }}" aria-hidden="true"></span>{{ $status }}</dt>
+                        <dt class="flex items-center gap-2 {{ $dt }}"><span class="w-2.5 h-2.5 rounded-sm {{ $color }}" aria-hidden="true"></span>{{ \App\Support\AttendanceStatus::label($status) }}</dt>
                         <dd class="{{ $dd }} tabular-nums">{{ $attendance[$status] ?? 0 }}</dd>
                     </div>
                 @endforeach
                 <div class="flex justify-between gap-4 px-4 py-2 bg-neutral-50">
                     <dt class="text-ink font-semibold">Attendance rate</dt>
-                    <dd class="{{ $dd }} tabular-nums">{{ round($rate) }}%</dd>
+                    <dd class="{{ $dd }} tabular-nums">{{ $rate !== null ? $rate.'%' : '—' }}</dd>
+                </div>
+                <div class="flex justify-between gap-4 px-4 py-2 bg-neutral-50">
+                    <dt class="text-ink font-semibold">Days absent <span class="font-normal text-xs text-neutral-500">(excused and 3 lates count, as on the report card)</span></dt>
+                    <dd class="{{ $dd }} tabular-nums" data-panel-days-absent>{{ $attendanceFigures['days_absent'] ?? 0 }}</dd>
                 </div>
             </dl>
         @else

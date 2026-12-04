@@ -131,10 +131,10 @@ class DashboardChartsTest extends TestCase
             ->assertOk()->assertSee('Department performance');
 
         $this->actingAs($studentUser)->get('/student/dashboard')
-            ->assertOk()->assertSee('My attendance this year')->assertSee('My results by subject');
+            ->assertOk()->assertSee('My attendance, ')->assertSee('Every school day recorded this year')->assertSee('My results by subject');
 
         $this->actingAs($guardianUser)->get('/guardian/dashboard')
-            ->assertOk()->assertSee('attendance this year')->assertSee('days recorded');
+            ->assertOk()->assertSee('Every school day recorded this year')->assertSee('days recorded');
     }
 
     public function test_hr_and_registrar_and_treasurer_dashboards_render_with_no_data(): void

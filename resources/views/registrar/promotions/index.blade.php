@@ -3,7 +3,7 @@
         <x-card title="Start a new batch">
             <form method="GET" class="flex gap-4 items-end">
                 <div class="flex-1">
-                    <label class="block text-sm font-semibold mb-1">Section</label>
+                    <label for="section-select" class="block text-sm font-semibold mb-1">Section</label>
                     <select id="section-select" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                         @foreach ($sections as $section)
                             <option value="{{ route('registrar.promotions.create', $section) }}">{{ $section->name }} ({{ $section->department->name }})</option>

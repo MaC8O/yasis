@@ -227,7 +227,7 @@
             <dl class="{{ $dl }} border-t border-neutral-100">
                 @foreach ($bars as $status => $color)
                     <div class="flex justify-between items-center gap-4 px-4 py-2">
-                        <dt class="flex items-center gap-2 {{ $dt }}"><span class="w-2.5 h-2.5 rounded-sm {{ $color }}" aria-hidden="true"></span>{{ $status === 'On-Leave' ? 'On leave' : $status }}</dt>
+                        <dt class="flex items-center gap-2 {{ $dt }}"><span class="w-2.5 h-2.5 rounded-sm {{ $color }}" aria-hidden="true"></span>{{ $status === 'On-Leave' ? 'On leave' : \App\Support\AttendanceStatus::label($status) }}</dt>
                         <dd class="{{ $dd }} tabular-nums">{{ $attendance[$status] ?? 0 }}</dd>
                     </div>
                 @endforeach

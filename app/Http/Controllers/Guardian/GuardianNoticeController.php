@@ -16,7 +16,7 @@ class GuardianNoticeController extends Controller
         $children = $this->guardianChildren($request);
         $departmentIds = $children->pluck('department_id')->unique();
         // Class announcements from teachers target the children's current sections.
-        $sectionIds = \App\Models\Enrollment::whereIn('student_id', $children->pluck('id'))->where('status', 'Active')->pluck('section_id');
+        $sectionIds = $children->flatMap(fn ($c) => $c->currentSectionIds())->unique()->values(); // this school year's classes only
 
         $announcements = Announcement::where(function ($q) use ($departmentIds, $sectionIds) {
             $q->whereIn('audience_type', ['School', 'Guardians'])

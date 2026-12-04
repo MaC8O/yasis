@@ -2,8 +2,8 @@
     <x-card>
         <form method="GET" class="flex gap-4 items-end">
             <div>
-                <label class="block text-sm font-semibold mb-1">Date</label>
-                <input type="date" name="date" value="{{ $date->toDateString() }}" onchange="this.form.submit()" class="rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Date</label>
+                <input id="{{ $__fid }}" type="date" name="date" value="{{ $date->toDateString() }}" onchange="this.form.submit()" class="rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
             </div>
         </form>
     </x-card>
@@ -48,9 +48,10 @@
                                     @foreach (['Present', 'Absent', 'Tardy', 'On-Leave'] as $status)
                                         <label class="cursor-pointer">
                                             <input type="radio" name="statuses[{{ $loop->parent->index }}][status]" value="{{ $status }}"
-                                                class="peer sr-only" @checked($current === $status) @if($status === 'Present') data-present @endif>
+                                                class="peer sr-only" @checked($current === $status) @if($status === 'Present') data-present @endif
+                                                aria-label="Attendance for {{ $member->user->name }}: {{ \App\Support\AttendanceStatus::label($status) }}">
                                             <span class="inline-block px-3 py-1.5 rounded-lg text-xs font-semibold border border-neutral-200 text-neutral-600 peer-checked:bg-brand peer-checked:text-white peer-checked:border-brand">
-                                                {{ $status }}
+                                                {{ \App\Support\AttendanceStatus::label($status) }}
                                             </span>
                                         </label>
                                     @endforeach

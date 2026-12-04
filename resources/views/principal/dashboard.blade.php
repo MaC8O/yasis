@@ -14,7 +14,7 @@
             <a href="{{ route('principal.board-reports.index') }}" class="inline-block mt-5 bg-brand text-white font-semibold rounded-lg px-5 py-2.5 text-sm hover:bg-brand-dark transition-colors">Open Board reports</a>
         </x-card>
 
-        <x-card title="Attendance — recent school days" subtitle="School-wide share of students present, tardy, or excused.">
+        <x-card title="Attendance — recent school days" subtitle="School-wide share of students present or late each day. An excused day counts as an absence, as on the report card.">
             <x-chart.trend :points="$attendanceTrend" suffix="%" :ymax="100" />
         </x-card>
     </div>

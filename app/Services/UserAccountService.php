@@ -301,6 +301,51 @@ class UserAccountService
     }
 
     /** A link can go out: the account has an e-mail and real mail is set up (R3). */
+    /**
+     * What an account was used for (advisor review, 4 December 2026, point 4). Empty means it was
+     * created and never used, the only case "Delete (never used)" removes it. Checked explicitly,
+     * not left to the database: some links cascade (a guardian record and its children's links and
+     * absence notices; a staff record's attendance and leave), so a delete could take history with it.
+     *
+     * @return list<string>
+     */
+    public function historyReasons(User $user): array
+    {
+        $reasons = [];
+        $id = $user->id;
+        if ($user->last_login_at || \App\Models\AuditLog::where('user_id', $id)->where('action', 'Logged in')->exists()) {
+            $reasons[] = 'it has signed in';
+        }
+        if (\App\Models\AuditLog::where('user_id', $id)->where('action', '!=', 'Logged in')->exists()) {
+            $reasons[] = 'it has made changes recorded in the audit log';
+        }
+        if (\App\Models\Student::where('user_id', $id)->exists()) {
+            $reasons[] = 'it is a student’s login';
+        }
+        if ($guardian = \App\Models\Guardian::where('user_id', $id)->first()) {
+            if ($guardian->students()->exists()) {
+                $reasons[] = 'it is linked to children';
+            }
+            if (\App\Models\AbsenceNotice::where('guardian_id', $guardian->id)->exists()) {
+                $reasons[] = 'it has absence notices';
+            }
+        }
+        if (\App\Models\StaffProfile::whereKey($id)->exists()) {
+            $balanceIds = \App\Models\LeaveBalance::where('staff_id', $id)->pluck('id');
+            $checks = [
+                'it has staff attendance' => \App\Models\StaffAttendance::where('staff_id', $id)->exists(),
+                'it has leave requests' => \App\Models\LeaveRequest::where('staff_id', $id)->exists(),
+                'it has teaching assignments' => \App\Models\TeachingAssignment::where('teacher_id', $id)->exists(),
+                'it is or was a homeroom teacher' => \App\Models\Section::where('homeroom_teacher_id', $id)->exists(),
+                'its leave balances were used or adjusted' => \App\Models\LeaveBalance::whereIn('id', $balanceIds)->where(fn ($q) => $q->where('used', '>', 0)->orWhere('pending', '>', 0))->exists()
+                    || \App\Models\AuditLog::where('entity_type', 'LeaveBalance')->whereIn('entity_id', $balanceIds)->exists(),
+            ];
+            $reasons = array_merge($reasons, array_keys(array_filter($checks)));
+        }
+
+        return $reasons;
+    }
+
     public function canEmailLink(User $user): bool
     {
         return filled($user->email) && MailSetup::configured();

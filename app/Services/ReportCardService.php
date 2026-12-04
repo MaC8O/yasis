@@ -164,6 +164,15 @@ class ReportCardService
         return $subject->roundedMark ?? '';
     }
 
+    /**
+     * A term's "Days absent" exactly as the report card prints it: the frozen figure once the term
+     * is locked, otherwise worked out from the records. Used by the family pages so they agree.
+     */
+    public function termDaysAbsent(Student $student, Section $section, Term $term): ?int
+    {
+        return $this->daysAbsent($student, $section, $term, \App\Models\ResultFreeze::active()->where('term_id', $term->id)->latest('id')->value('id'));
+    }
+
     private function daysAbsent(Student $student, $section, Term $term, ?int $freezeId): ?int
     {
         if ($freezeId) {

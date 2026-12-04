@@ -96,6 +96,9 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', fn () => redirect()->route('login'));
 
+// Advisor review, point 6: Help, the user manual rendered from docs/user-manual.md, open to all.
+Route::get('/help', [\App\Http\Controllers\HelpController::class, 'show'])->name('help');
+
 // Short role addresses (§3.3: Admin → /admin, VP → /vp, HR → /hr, …) forward to the role's dashboard,
 // so typing /admin opens the sign-in page (then the dashboard) instead of a 404.
 foreach (['admin', 'principal', 'vp_academic', 'registrar', 'teacher', 'treasurer', 'hr_office', 'guardian', 'student'] as $roleHome) {
@@ -668,3 +671,8 @@ Route::middleware(['auth', 'role:student'])->prefix('student')->name('student.')
     Route::get('/notices', [StudentNoticeController::class, 'index'])->name('notices.index');
     Route::get('/behavior', [StudentBehaviorController::class, 'index'])->name('behavior.index');
 });
+
+// Advisor review, 4 December 2026, point 5: an unknown address shows the school's 404 page inside
+// the web middleware, so a signed-in user gets their menu and dashboard link, and the public pages'
+// language choice applies (?lang= works there too).
+Route::any('{fallbackPlaceholder}', fn () => abort(404))->where('fallbackPlaceholder', '.*')->fallback()->middleware(SetPublicLocale::class);
