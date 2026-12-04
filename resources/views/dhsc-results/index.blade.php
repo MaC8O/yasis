@@ -54,6 +54,7 @@
                                     <td class="py-1.5 px-2 text-xs min-w-[10rem]" data-dhsc>
                                         @if ($d)
                                             <span class="font-semibold">{{ $d->summary() }}</span> · {{ $d->passed ? 'Pass' : 'Fail' }}
+                                            @if ($note = $d->failNote())<span class="block text-danger" data-fail-note>{{ $note }}</span>@endif
                                             @if ($d->class_reason)<span class="block text-neutral-500">Calculated {{ $d->calculated_class ?? '—' }}; {{ $d->class_reason }}</span>@endif
                                         @else
                                             <span class="text-neutral-500">Not entered</span>
@@ -79,7 +80,7 @@
                                 <p class="tabular-nums text-sm whitespace-nowrap">Avg {{ $r?->isComplete() ? $r->average : '—' }}</p>
                             </div>
                             <p class="text-xs {{ $row['eligible'] === false ? 'text-danger' : 'text-neutral-600' }}">{{ $row['eligibility'] }}</p>
-                            <p class="text-xs mt-1">DHSC: @if ($d)<span class="font-semibold">{{ $d->summary() }}</span> · {{ $d->passed ? 'Pass' : 'Fail' }}@else<span class="text-neutral-500">Not entered</span>@endif</p>
+                            <p class="text-xs mt-1">DHSC: @if ($d)<span class="font-semibold">{{ $d->summary() }}</span> · {{ $d->passed ? 'Pass' : 'Fail' }}@if ($note = $d->failNote())<span class="block text-danger" data-fail-note>{{ $note }}</span>@endif @else<span class="text-neutral-500">Not entered</span>@endif</p>
                             @if ($canEdit)
                                 <a href="{{ route('dhsc-results.edit', [$section, $row['student']]) }}" class="mt-1 inline-flex items-center min-h-[44px] text-sm font-semibold text-brand">{{ $d ? 'Change DHSC result' : 'Enter DHSC result' }}</a>
                             @endif
