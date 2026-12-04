@@ -73,7 +73,7 @@
                         <tr class="border-b border-neutral-100 last:border-0">
                             <td class="py-2.5">{{ $row['section'] }}</td>
                             <td class="py-2.5">{{ rtrim(rtrim(number_format($row['weight'], 2), '0'), '.') }}%</td>
-                            <td class="py-2.5"><x-badge :color="$row['ready'] ? 'green' : 'yellow'">{{ $row['ready'] ? 'Ready' : 'Needs weight' }}</x-badge></td>
+                            <td class="py-2.5"><x-badge :color="$row['ready'] ? 'green' : 'yellow'">{{ $row['template'] ? 'School template' : ($row['ready'] ? 'Ready' : 'Needs weight') }}</x-badge></td>
                         </tr>
                     @empty
                         <tr><td colspan="3" class="py-4 text-neutral-400">No subject assignments yet.</td></tr>
