@@ -61,6 +61,9 @@ return [
         'review' => 'Review the application',
     ],
 
+    // QA finding 12: shown when the form was sent after its session had ended.
+    'expired' => 'The page was open too long, so the application was not sent. Your answers were kept on this device and are back in the form below. Please attach the files again, check the form and press Send.',
+
     'draft' => [
         'note' => 'What you type is kept on this device for 7 days, in case the page reloads or the connection drops. Files, the private details, the NRC number, the ticks and the signatures are never kept.',
         'restored' => 'We brought back what you typed on this device (saved :time). Files, the private details, the ticks and the signatures need entering again.',

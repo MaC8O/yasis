@@ -127,6 +127,8 @@ Route::middleware(SetPublicLocale::class)->group(function () {
     Route::get('/apply', [PublicApplicationController::class, 'create'])->name('apply.create');
     Route::post('/apply', [PublicApplicationController::class, 'store'])->middleware(['throttle:apply-submit', LimitApplicationSize::class])->name('apply.store');
     Route::get('/apply/submitted', [PublicApplicationController::class, 'submitted'])->name('apply.submitted');
+    // QA finding 12: the open form pings this every 10 minutes to keep its session (and token) alive.
+    Route::get('/apply/keep-alive', [PublicApplicationController::class, 'keepAlive'])->middleware('throttle:30,1')->name('apply.keep-alive');
     Route::get('/apply/status', [PublicApplicationController::class, 'status'])->name('apply.status');
     Route::post('/apply/status', [PublicApplicationController::class, 'lookup'])->middleware('throttle:apply-status')->name('apply.status.lookup');
 });

@@ -42,6 +42,16 @@ class PublicApplicationController extends Controller
         ]);
     }
 
+    /**
+     * Keeps an open application form's session alive (QA finding 12) and hands back the current
+     * form token, so a form left open, or a phone that slept past the session, can still be sent.
+     */
+    public function keepAlive(Request $request)
+    {
+        return response()->json(['token' => csrf_token()])
+            ->header('Cache-Control', 'no-store, private, max-age=0');
+    }
+
     public function store(Request $request)
     {
         // A filled honeypot is a bot: answer as if all went well, store nothing.
