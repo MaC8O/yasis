@@ -24,7 +24,7 @@ use App\Models\User;
 use App\Services\SectionService;
 use App\Services\TeachingAssignmentService;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\Hash;
+use Database\Seeders\Concerns\DemoPasswords;
 use Illuminate\Support\Str;
 use Spatie\Permission\Models\Role;
 
@@ -113,7 +113,7 @@ class DatabaseSeeder extends Seeder
         foreach ($staffDemo as $demo) {
             $user = User::firstOrCreate(
                 ['email' => $demo['email']],
-                ['name' => $demo['name'], 'password' => Hash::make('password'), 'status' => 'Active']
+                ['name' => $demo['name'], 'password' => DemoPasswords::hashFor($demo['email'], 'password'), 'status' => 'Active']
             );
             $user->syncRoles([$demo['role']]);
 
@@ -142,7 +142,7 @@ class DatabaseSeeder extends Seeder
         foreach ($hrOnboardedStaff as $demo) {
             $user = User::firstOrCreate(
                 ['email' => $demo['email']],
-                ['name' => $demo['name'], 'password' => Hash::make('password'), 'status' => $demo['status']]
+                ['name' => $demo['name'], 'password' => DemoPasswords::hashFor($demo['email'], 'password'), 'status' => $demo['status']]
             );
             $user->syncRoles([$demo['role']]);
 
@@ -172,7 +172,7 @@ class DatabaseSeeder extends Seeder
             $email = Str::slug($aux['name']).'.'.Str::lower($aux['staff_id_number']).'@internal.yasis.edu';
             $user = User::firstOrCreate(
                 ['email' => $email],
-                ['name' => $aux['name'], 'password' => Hash::make(Str::password(16)), 'status' => 'Inactive']
+                ['name' => $aux['name'], 'password' => DemoPasswords::hashFor($email), 'status' => 'Inactive']
             );
             $auxiliaryProfiles[$aux['staff_id_number']] = StaffProfile::firstOrCreate(
                 ['id' => $user->id],
@@ -191,7 +191,7 @@ class DatabaseSeeder extends Seeder
         // Demo guardian with two children (one has a Student portal login, matching the login screen's demo list).
         $guardianUser = User::firstOrCreate(
             ['email' => 'guardian@yasis.edu'],
-            ['name' => 'Daw Hla Myint', 'password' => Hash::make('password'), 'status' => 'Active']
+            ['name' => 'Daw Hla Myint', 'password' => DemoPasswords::hashFor('guardian@yasis.edu', 'password'), 'status' => 'Active']
         );
         $guardianUser->syncRoles(['guardian']);
         $guardian = Guardian::firstOrCreate(
@@ -201,7 +201,7 @@ class DatabaseSeeder extends Seeder
 
         $studentUser = User::firstOrCreate(
             ['email' => 'student@yasis.edu'],
-            ['name' => 'Saw Htoo Aung', 'password' => Hash::make('password'), 'status' => 'Active']
+            ['name' => 'Saw Htoo Aung', 'password' => DemoPasswords::hashFor('student@yasis.edu', 'password'), 'status' => 'Active']
         );
         $studentUser->syncRoles(['student']);
         $childA = Student::firstOrCreate(

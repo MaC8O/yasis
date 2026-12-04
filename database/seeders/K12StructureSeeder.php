@@ -20,8 +20,8 @@ use App\Models\Term;
 use App\Models\User;
 use App\Services\SectionService;
 use App\Services\TeachingAssignmentService;
+use Database\Seeders\Concerns\DemoPasswords;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
 /**
@@ -74,9 +74,10 @@ class K12StructureSeeder extends Seeder
 
         $teachers = [];
         foreach ($teacherNames as $i => $name) {
+            $teacherEmail = Str::slug($name, '.').'@yasis.edu';
             $user = User::firstOrCreate(
-                ['email' => Str::slug($name, '.').'@yasis.edu'],
-                ['name' => $name, 'password' => Hash::make('password'), 'status' => 'Active']
+                ['email' => $teacherEmail],
+                ['name' => $name, 'password' => DemoPasswords::hashFor($teacherEmail, 'password'), 'status' => 'Active']
             );
             $user->assignRole('teacher');
 
@@ -213,9 +214,10 @@ class K12StructureSeeder extends Seeder
                     // Every two students share a family guardian (non-portal: Pending login).
                     if ($pendingGuardian === null) {
                         $guardianName = 'Daw '.Str::of($first)->explode(' ')->first().' '.$last;
+                        $familyEmail = 'family.'.Str::lower($last).'.'.$seq.'@family.yasis.edu';
                         $guardianUser = User::firstOrCreate(
-                            ['email' => 'family.'.Str::lower($last).'.'.$seq.'@family.yasis.edu'],
-                            ['name' => $guardianName, 'password' => Hash::make(Str::password(16)), 'status' => 'Pending']
+                            ['email' => $familyEmail],
+                            ['name' => $guardianName, 'password' => DemoPasswords::hashFor($familyEmail), 'status' => 'Pending']
                         );
                         $guardianUser->assignRole('guardian');
                         $pendingGuardian = Guardian::firstOrCreate(

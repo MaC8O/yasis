@@ -60,3 +60,4 @@ Take the site down first (`php artisan down`), and do this only when told to.
 | 2026-12-03 | 88d82c5 → 7f5c0f0 (#63 to #67) | `20261203-083942` | 8 migrations (136 in all); new folder `applications` |
 | 2026-12-03 | 7f5c0f0 → 215a983 (#68 to #70) | `20261203-104435` | no migrations; vendor rebuilt (composer.lock changed) |
 | 2026-12-04 | 215a983 → a5289a6 (#71 to #73) | `20261203-172428` | 1 migration (137 in all); new build (Myanmar font, 4 entries); vendor unchanged |
+| 2026-12-04 | a5289a6 → 54c332b (#75 to #77) | `20261204-124842` | no migrations (137), `vendor/` unchanged, new build (old one kept as `build-before-deploy-20261204b`); at the owner's request the demo passwords were checked against the 2 December list (64 of 64 matched, nothing reset); the CSV and the checker were uploaded with mode 600 and deleted afterwards |

@@ -1465,6 +1465,10 @@ The advisor's review of 4 December 2026, six points, one PR. The owner approved 
 - **Browser check:** headless Playwright on a fresh `yasis_check` seed, 1280px and 390px: 101/101. student@ (past-year Grade 8-A enrolment): dashboard and Attendance page both 4 days absent, schedule Grade 9-A only, behaviour this year first; no "Tardy" on the teacher, Registrar, HR and Principal pages; the teacher dashboard shows "School template"; the Admin's two buttons and the assignment buttons with their confirm texts (dismissed, nothing deleted); 28 named attendance radios; 403/404 in the app, 404 signed out, public 404 and 419 in Myanmar and English; Help from all 9 menus lands on the role's section, the public and sign-in Help links. No sideways scroll at 390px. Screenshots and `results.json` in `D:\SDP\isms-local\checks\advisor-fixes\`. The 500 page is checked by `ErrorPagesTest` only (no safe way to break the check server).
 - **Deploy:** `npm run build` (new styles for the manual); `docs/user-manual.md` must be uploaded with the code. No migration, no `.env` change.
 
+## Local demo passwords (branch demo-passwords-file)
+
+After the advisor fixes (#75 to #77) were deployed to staging (main 54c332b, 4 December 2026; see the log in `staging-deploy.md`), the owner asked for the local passwords to match staging's list. `DEMO_PASSWORDS_FILE` (optional, in `.env`, empty in `.env.example` and in phpunit.xml) names a CSV (email, ..., password); when it is readable, the seeders give each listed account that password (`Database\Seeders\Concerns\DemoPasswords`), otherwise seeding is exactly as before. Neither the file nor its path is in the repository. The local databases `yasis_db` and `yasis_check` were set to the list through the User model (64 accounts each; `password_set_at` only on the 24 Active ones). Local logins are therefore no longer `password`: scripts read the CSV. Tests: `DemoPasswordsSeedingTest`. No migration, no deploy.
+
 ## Defaults applied so far
 
 | Rule | Default | Question (rules file) | Where it lives |
