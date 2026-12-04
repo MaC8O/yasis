@@ -65,8 +65,8 @@ class TeachingAssignmentController extends Controller
         $what = "{$teachingAssignment->subject->name} in {$teachingAssignment->section->name}";
 
         return back()->with('status', $outcome === 'deleted'
-            ? "Teaching assignment removed ({$what})."
-            : "Teaching assignment ended today ({$what}). It is kept because the teacher entered work for it.");
+            ? "Teaching assignment removed ({$what}): it was never used."
+            : "Teaching assignment ended today ({$what}). It is kept for the record.");
     }
 
     /** Section detail page: set teachers for several subjects in one save. */

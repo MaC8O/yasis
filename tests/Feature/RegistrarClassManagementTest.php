@@ -407,14 +407,14 @@ class RegistrarClassManagementTest extends TestCase
         $math = $this->subject('MATH');
 
         $empty = $this->assignment($section, 'ENG');
-        $this->asRegistrar()->delete("/registrar/teaching-assignments/{$empty->id}")->assertSessionHas('status', 'Teaching assignment removed (English in Grade 9-A).');
+        $this->asRegistrar()->delete("/registrar/teaching-assignments/{$empty->id}")->assertSessionHas('status', 'Teaching assignment removed (English in Grade 9-A): it was never used.');
         $this->assertDatabaseMissing('teaching_assignments', ['id' => $empty->id]);
         $this->assertDatabaseHas('audit_logs', ['action' => 'Removed teaching assignment', 'entity_id' => $empty->id, 'role' => 'registrar']);
 
         $graded = $this->assignment($section, 'MATH');
         $this->gradeFor($section, $math);
         $this->asRegistrar()->delete("/registrar/teaching-assignments/{$graded->id}")
-            ->assertSessionHas('status', 'Teaching assignment ended today (Mathematics in Grade 9-A). It is kept because the teacher entered work for it.');
+            ->assertSessionHas('status', 'Teaching assignment ended today (Mathematics in Grade 9-A). It is kept for the record.');
         $this->assertSame(today()->toDateString(), $graded->fresh()->ended_on->toDateString());
         $this->assertSame(['1 grade', '1 gradebook item'], AuditLog::where('action', 'Ended teaching assignment')->sole()->details['kept_because']);
         $this->asRegistrar()->delete("/registrar/teaching-assignments/{$graded->id}")->assertSessionHasErrors('assignment');
@@ -424,7 +424,15 @@ class RegistrarClassManagementTest extends TestCase
         Assessment::query()->update(['created_at' => now()->subDay()]);
         $next = app(TeachingAssignmentService::class)->assign($section->id, $math->id, $this->teacherB->id, $this->registrar->user);
         $this->assertSame(today()->toDateString(), $next->starts_on->toDateString());
-        $this->asRegistrar()->delete("/registrar/teaching-assignments/{$next->id}")->assertSessionHas('status', 'Teaching assignment removed (Mathematics in Grade 9-A).');
+        $this->asRegistrar()->delete("/registrar/teaching-assignments/{$next->id}")->assertSessionHas('status', 'Teaching assignment removed (Mathematics in Grade 9-A): it was never used.');
+
+        // Advisor review, point 4: made before today and in effect, with nothing entered: still history,
+        // so it is ended, never deleted.
+        $older = $this->assignment($section, 'MORAL', $this->teacherB);
+        $older->forceFill(['created_at' => now()->subDays(3)])->save();
+        $this->assertFalse(app(TeachingAssignmentService::class)->neverUsed($older));
+        $this->asRegistrar()->delete("/registrar/teaching-assignments/{$older->id}")->assertSessionHas('status', fn ($m) => str_ends_with($m, 'It is kept for the record.'));
+        $this->assertNotNull($older->fresh()->ended_on);
 
         // SUPW words and lesson plans count as entered work too.
         $supw = $this->assignment($section, 'SUPW', $this->teacherB);

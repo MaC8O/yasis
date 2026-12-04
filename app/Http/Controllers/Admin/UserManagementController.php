@@ -284,56 +284,71 @@ class UserManagementController extends Controller
     }
 
     /**
-     * Users who have already acted in the system (audit log entries, grades entered, attendance
-     * recorded, leave decided, etc.) are referenced by FK from records that must survive for
-     * non-repudiation (§3.8). Deleting those users would either violate the DB's referential
-     * integrity or silently orphan historical records, so a real delete is only performed when
-     * the database confirms the row has no dependents; otherwise we fall back to a GDPR/PDPA-style
-     * erasure — scrub PII, deactivate, keep the row so existing references stay valid.
+     * "Delete (never used)" or "Erase personal details" (advisor review, 4 December 2026, point 4).
+     * An account is truly deleted only when UserAccountService::historyReasons() finds nothing: it
+     * never signed in, made no change and has nothing linked to it. That is checked before deleting,
+     * not left to the database, because some links cascade and would take history with them.
+     * Otherwise its personal details are erased: name, e-mail, phone login, phone, address, date of
+     * birth and photo replaced or cleared, password scrambled, status Inactive. Every record that
+     * mentions it stays, so the audit trail keeps resolving (§3.8).
      */
-    public function destroy(Request $request, User $user, AuditService $audit)
+    public function destroy(Request $request, User $user, AuditService $audit, UserAccountService $accounts)
     {
         if ($user->id === $request->user()->id) {
-            return back()->with('status', 'You cannot delete your own account. Ask another Admin, or deactivate your account instead.');
+            return back()->with('status', 'You cannot delete or erase your own account. Ask another Admin, or deactivate your account instead.');
         }
 
         $userId = $user->id;
         $name = $user->name;
 
-        if ($user->photo_path) {
-            Storage::disk('public')->delete($user->photo_path);
-            $user->photo_path = null;
+        $deleted = DB::transaction(function () use ($user, $request, $audit, $userId, $name, $accounts) {
+            $reasons = $accounts->historyReasons($user->fresh());
+            if ($reasons === []) {
+                try {
+                    DB::transaction(function () use ($user, $request, $audit, $userId, $name) {
+                        if ($user->photo_path) {
+                            Storage::disk('public')->delete($user->photo_path);
+                        }
+                        $user->delete();
+                        $audit->log($request->user(), 'Deleted user', 'User', $userId, ['name' => $name, 'outcome' => 'deleted', 'reason' => 'never used']);
+                    });
+
+                    return true;
+                } catch (QueryException $e) {
+                    // A link the check doesn't know about: keep the account and erase it instead.
+                    throw_unless($e->getCode() === '23000', $e);
+                    $reasons = ['other records refer to it'];
+                }
+            }
+
+            $photo = $user->photo_path;
+            $user->forceFill([
+                'name' => "Erased User #{$userId}",
+                'email' => "erased-{$userId}@deleted.yasis.edu",
+                'login_phone' => null,
+                'phone' => null,
+                'address' => null,
+                'date_of_birth' => null,
+                'photo_path' => null,
+                'password' => Hash::make(Str::random(32)),
+                'status' => 'Inactive',
+                'failed_login_attempts' => 0,
+                'locked_until' => null,
+                'remember_token' => Str::random(60),
+            ])->save();
+            if ($photo) {
+                Storage::disk('public')->delete($photo);
+            }
+            $audit->log($request->user(), 'Erased user PII — linked records retained for audit trail', 'User', $userId, ['outcome' => 'anonymized', 'kept_because' => $reasons]);
+
+            return false;
+        });
+
+        if ($deleted) {
+            return redirect()->route('admin.users.index')->with('status', "{$name}'s account was never used, so it was deleted.");
         }
 
-        // The stated exception to "never hard delete": the data-retention erasure path. Each
-        // outcome commits together with its audit entry, so an erasure can never go unrecorded.
-        try {
-            DB::transaction(function () use ($user, $request, $audit, $userId, $name) {
-                $user->delete();
-                $audit->log($request->user(), 'Deleted user', 'User', $userId, ['name' => $name, 'outcome' => 'deleted']);
-            });
-
-            return redirect()->route('admin.users.index')->with('status', "{$name}'s account permanently deleted.");
-        } catch (QueryException $e) {
-            // Only an integrity-constraint violation (23000) means "has dependents"; rethrow anything else.
-            throw_unless($e->getCode() === '23000', $e);
-
-            DB::transaction(function () use ($user, $request, $audit, $userId) {
-                $user->forceFill([
-                    'name' => "Erased User #{$userId}",
-                    'email' => "erased-{$userId}@deleted.yasis.edu",
-                    'password' => Hash::make(Str::random(32)),
-                    'status' => 'Inactive',
-                    'failed_login_attempts' => 0,
-                    'locked_until' => null,
-                    'remember_token' => Str::random(60),
-                ])->save();
-
-                $audit->log($request->user(), 'Erased user PII — linked records retained for audit trail', 'User', $userId, ['outcome' => 'anonymized']);
-            });
-
-            return redirect()->route('admin.users.index')
-                ->with('status', "{$name} has linked academic, financial, or audit records, so the account was anonymized and deactivated instead of being removed, to preserve the audit trail.");
-        }
+        return redirect()->route('admin.users.index')
+            ->with('status', "{$name}'s personal details were erased and the account deactivated. Its records are kept, because it was used.");
     }
 }

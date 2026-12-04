@@ -121,6 +121,8 @@ class SectionController extends Controller
             'expectedIds' => $expected->pluck('id'),
             'current' => $current,
             'entered' => $entered,
+            // Advisor review, point 4: only a never-used assignment can be removed; anything else is ended.
+            'neverUsed' => $current->mapWithKeys(fn ($a) => [$a->subject_id => $assignments->neverUsed($a)]),
             'ended' => $section->teachingAssignments->whereNotNull('ended_on')->sortByDesc('ended_on')->values(),
             'teachers' => StaffProfile::where('role_type', 'Teacher')->whereIn('status', ['Active', 'Probation'])
                 ->with('user')->get()->sortBy('user.name')->values(),

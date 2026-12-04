@@ -330,13 +330,19 @@
     <div class="flex items-center justify-between gap-3 px-4 py-2.5 border-t border-neutral-200 bg-neutral-50 text-xs">
         <a href="{{ route('admin.users.edit', $u) }}" class="font-semibold text-brand hover:underline">Open full profile →</a>
         @unless ($isSelf)
+            @php
+                // Advisor review, point 4: only an account never used can be deleted; otherwise it is erased.
+                $history = app(\App\Services\UserAccountService::class)->historyReasons($u);
+            @endphp
             <form method="POST" action="{{ route('admin.users.destroy', $u) }}"
-                  data-confirm="Delete {{ $u->name }}? This is for data-erasure requests only — to stop someone signing in, use Deactivate instead. If this account has linked records (grades, attendance, audit history, etc.) it will be anonymized and deactivated instead of removed, to preserve the audit trail."
+                  data-confirm="{{ $history === []
+                      ? 'Delete '.$u->name.'? This account was never used (never signed in, nothing linked to it), so it is removed. This is for an account created by mistake.'
+                      : 'Erase '.$u->name.'’s personal details? The name, e-mail, phone, address, date of birth and photo on the account are erased and it is deactivated. It is kept, with every record that mentions it, because '.implode(', ', $history).'. To only stop someone signing in, use Deactivate instead.' }}"
                   onsubmit="return confirm(this.dataset.confirm);">
                 @csrf
                 @method('DELETE')
-                <button type="submit" class="flex items-center gap-1 font-semibold text-danger hover:underline">
-                    <x-icon name="trash" class="w-3.5 h-3.5" /> Delete account
+                <button type="submit" class="flex items-center gap-1 font-semibold text-danger hover:underline" data-account-removal="{{ $history === [] ? 'delete' : 'erase' }}">
+                    <x-icon name="trash" class="w-3.5 h-3.5" /> {{ $history === [] ? 'Delete (never used)' : 'Erase personal details' }}
                 </button>
             </form>
         @endunless
