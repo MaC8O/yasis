@@ -316,7 +316,7 @@ Added 2026-12-03 after testing R1 to R3 on staging. R4 changes no rules of the a
 
 ### 11.2 Easier to fill in
 
-- Steps with a progress bar: Student, Parents and guardian, Documents, Agreements, Review. Next and Back keep everything typed. Still one submit at the end (no server drafts, section 3).
+- Steps with a progress bar: Student, Parents and guardian, Documents, Agreements, Review. A parent can open any step at any time (Next, Back, Enter in a text box, or the step bar), whatever is filled in; everything typed is kept. Each of the first four steps shows its state in the step bar: not started, done, or the number of items still to complete. The only hard check is at the end: Submit (on the Review step) is off until every field the server requires is complete and valid, and under it a list of what is missing, by step, each item a link to its field. Still one submit at the end (no server drafts, section 3).
 - A Review step that shows everything entered, with an Edit link per section, before Submit.
 - Conditional fields:
   - 1.6b "Last attended date in YAS" only for a returning student; 1.6a "Last school" only for a new one.
@@ -326,7 +326,7 @@ Added 2026-12-03 after testing R1 to R3 on staging. R4 changes no rules of the a
 - Date of birth as three drop-downs (day, month name, year), day first, in both languages. Not the browser's date box, which shows mm/dd/yyyy. The same on the status page.
 - Phone fields with a hint ("09 …") and the same normalising as sign-in, so "+95 9…" and "09…" are both accepted.
 - A draft kept in the parent's own browser (localStorage), restored if the page is reloaded or the connection drops, with a "Start again" button that clears it. The NRC number and uploaded files are never stored there. Reads and writes wrapped so the form still works when storage is blocked.
-- Required fields clearly marked, errors shown next to the field and summarised at the top of the step, large touch targets, and a check at 390px for every step.
+- Required fields clearly marked, a format problem (phone, e-mail, date, file type or size) shown next to the field when the parent leaves it (it never stops them moving on), large touch targets, and a check at 390px for every step.
 
 ### 11.3 Agreement wording as full CRUD
 
@@ -371,14 +371,27 @@ Where the build differs from or adds to the text above:
 - **Myanmar drafts:** every Myanmar text that isn't on the paper form, and the checklist items, are drafts listed for the school to proofread. Dates in Myanmar use Myanmar month names with Western digits ("1 မေ 2016", "ညနေ 5:49"); the digits are a question for the school.
 - **Font:** Noto Sans Myanmar (SIL OFL 1.1, the `@fontsource/noto-sans-myanmar` package), built into `public/build`. Only the Myanmar range is declared, so a browser downloads it only for a page with Myanmar text.
 - **Changing the language mid-form** reloads the page. The browser draft brings the typed text back; when files, private details, ticks or signatures would be lost, the page says so first and asks.
-- **Steps:** Student, Parents and guardian, Documents, Agreements, Review, with a progress bar. The step buttons go back freely and forward only through complete steps. Enter in a text box moves on instead of sending.
+- **Steps:** Student, Parents and guardian, Documents, Agreements, Review, with a progress bar. Enter in a text box moves on instead of sending. (Free movement between steps replaces the original "forward only through complete steps": see "As built (free steps)" below.)
 - **Conditional fields** are hidden and disabled (not sent) in the browser, and the server ignores them when they don't apply: the last school only for a new student, the date in YAS only for a former student, the denomination only when the religion is Christian, the baptism date only for the Seventh-day Adventist denomination, checklist 2.3 (and its upload) only for KG1 and KG2, 2.4 and 2.5 (and the photo upload) only for a new student. 2.6 is always shown with its condition in the label. "Same as the father's address" is ticked by default.
 - **Religion and denomination** are now choices: Christian, Buddhist, Muslim, Hindu or Other (with a text box), and for a Christian family Seventh-day Adventist or another church (with a text box). The stored value is the English choice or the typed text, as before.
 - **Dates** (date of birth on the form and the status page, and the baptism date) are three drop-downs, day first, the month as a word; a date that doesn't exist (31 February) is refused with its own message.
 - **Phone numbers** are accepted as `09…` or `+95 9…`, with spaces, dashes or brackets, and kept in one form (`09400111222`). A number from another country keeps its `+` (`+66812345678`). Anything else is refused.
 - **The browser draft** (localStorage, key `yasis-apply-draft:<period id>`) is saved as the parent types and restored on reload unless the server has just sent the form back with its own values. It never holds the NRC number, ethnicity, blood type, religion, denomination, baptism date, the agreement ticks, the signatures or files. It expires after 7 days, "Start again" clears it, and the receipt page clears it after a successful submit.
-- **Errors** are listed at the top of the step and beside each field, in the page's language; server errors are shown the same way.
+- **Errors** are shown beside each field, in the page's language; server errors are shown the same way. (The boxes at the top of each step went with free steps, below.)
 - **Status page:** its error box now says "We couldn't find that application." The status words are translated; `data-status-value` keeps the English value.
+
+### As built (free steps)
+
+Parents can move between all five steps in any order; the only hard check is at submission.
+
+- **Moving:** Next, Back, Enter in a text box (steps 1-4) and the step bar always move, whatever is filled in. The step bar items are buttons with `aria-current` on the open step.
+- **State of a step** (steps 1-4), in the button's text and colour and `data-step-state`: *Not started* (nothing typed or chosen apart from the page's presets: nationality Myanmar, main contact father, mother's address same as the father's), *Done*, or *N to complete*. It updates as the parent types.
+- **What counts:** only what the server requires, checked with the browser's own rules plus the form's extra ones (a phone, a date that exists, at least one parent with name and phone, the main contact's name and phone, the other guardian's relationship, the 2.8 tick, every agreement tick, both signatures, at most 10 files). Conditional fields count only when shown. Optional parts (denomination, baptism date, documents, the second parent) never block Submit.
+- **Format checks** (phone, e-mail, a date that doesn't exist or is not in the past) appear beside the field when the parent leaves it. They never block moving. An empty required field gets no message there; it is listed under Submit instead.
+- **Submit** is disabled on step 5 until nothing is missing, with a line under it saying why (`aria-describedby`). The list under it is a polite live region, grouped by step. A step the parent never opened still lists its required fields. Each item opens its step and focuses the field. Enter on step 5 and a script's `requestSubmit()` do nothing while it is off. Once the POST starts the button is disabled again, so a double click sends one request.
+- **The server still checks everything** (`PublicApplicationController::validated()`, no change to the rules). A refused submission returns to the form at the first step with an error; each error key maps to its step (`ApplicationForm::stepOf`); the step bar shows the counts and the list under Submit shows the server's messages until the parent changes that field. A message that belongs to no field (the agreement wording changed) shows as a note and does not block Submit. Everything typed is kept except files and the NRC number (R4a); the notice names both ("attach the files again", "type the NRC number again").
+- **The draft** is unchanged: it keeps typed text only (no NRC, signatures, agreement ticks, section 7 fields or files), expires after 7 days, and the parent returns to the step they were on (at most step 4).
+- New words are in `lang/en/apply.php` and `lang/my/apply.php` (the `js` array and `errors.reattach_nrc*`); the Myanmar ones are drafts for the school to proofread.
 
 ### As built (R4b: period controls and a planned year)
 

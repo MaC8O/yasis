@@ -86,6 +86,21 @@ final class ApplicationForm
     /** Item 2.8 must be ticked: it is a condition, not a document. */
     public const REQUIRED_TICKS = ['2.8'];
 
+    /**
+     * The step of the form (1 Student, 2 Parents and guardian, 3 Documents, 4 Agreements) that a
+     * field's name belongs to. Used to show a refused submission's errors on their steps, and by
+     * the tests. The Review step (5) has no fields of its own.
+     */
+    public static function stepOf(string $key): int
+    {
+        return match (true) {
+            str_starts_with($key, 'father'), str_starts_with($key, 'mother'), str_starts_with($key, 'other'), $key === 'main_contact' => 2,
+            str_starts_with($key, 'checklist'), str_starts_with($key, 'documents') => 3,
+            str_starts_with($key, 'agree'), str_contains($key, 'signature'), $key === 'nrc_number', $key === 'wording_hash' => 4,
+            default => 1,
+        };
+    }
+
     /** Documents only the Registrar and the Principal may open: 2.6 shows the family's religion. */
     public const SENSITIVE_DOCUMENTS = ['2.6'];
 
