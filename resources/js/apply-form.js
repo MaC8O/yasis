@@ -1,6 +1,9 @@
 /*
- * The public application form (/apply, R4): five steps, checks before moving on, a Review step,
- * and a draft of the typed text kept in this browser only. Loaded before Alpine starts (it is
+ * The public application form (/apply, R4): five steps a parent can open in any order, a Review
+ * step, and a draft of the typed text kept in this browser only. Nothing blocks moving between
+ * steps: each step shows whether it is not started, done, or how many items are still to
+ * complete, and Submit (on the Review step) stays off, with a list of what is missing, until every
+ * field the server requires is complete. The server checks everything again. Loaded before Alpine starts (it is
  * listed before app.js in the public layout). Every word shown comes from window.applyMessages,
  * which the page fills from lang/<locale>/apply.php.
  *
@@ -20,6 +23,8 @@ const NOT_KEPT = new Set([
 ]);
 const MAX_BYTES = 5 * 1024 * 1024;
 const MAX_FILES = 10;
+// Filled in by the page itself: a field still holding its preset value doesn't count as "started".
+const PRESET = { nationality: 'Myanmar', main_contact: 'father', 'mother[same_address_as_father]': '1' };
 
 const fmt = (text, params = {}) => String(text ?? '').replace(/:(\w+)/g, (all, key) => (key in params ? params[key] : all));
 
@@ -54,8 +59,12 @@ window.applyForm = function applyForm(cfg) {
         religion: cfg.religion || '',
         denomination: cfg.denomination || '',
         fileCount: 0,
-        problem: '',
         sending: false,
+        status: { 1: { items: [], notes: [], started: false }, 2: { items: [], notes: [], started: false }, 3: { items: [], notes: [], started: false }, 4: { items: [], notes: [], started: false } },
+        total: 0,
+        flags: [],
+        dismissed: {},
+        timer: null,
         restoredAt: null,
         cleared: false,
         confirmReset: false,
@@ -71,6 +80,8 @@ window.applyForm = function applyForm(cfg) {
             this.$nextTick(() => {
                 if (!cfg.hasOld) this.restoreDraft();
                 this.countFiles();
+                this.flags = (cfg.serverErrors || []).map((f) => ({ ...f, el: this.elFor(f.key) }));
+                this.refresh();
                 this.ready = true;
             });
             // The language links are in the page header, outside the form.
@@ -82,14 +93,21 @@ window.applyForm = function applyForm(cfg) {
                     this.$nextTick(() => this.$root.querySelector('[data-lang-warning]')?.scrollIntoView({ block: 'center' }));
                 }
             }));
-            const edited = (event) => this.clearFieldError(event.target);
+            const edited = (event) => {
+                this.clearFieldError(event.target);
+                this.clearFlags(event.target);
+                this.refreshSoon();
+            };
             this.$root.addEventListener('input', edited);
             this.$root.addEventListener('change', edited);
+            // A format problem (phone, e-mail, date) shows beside the field when the parent leaves it.
+            this.$root.addEventListener('focusout', (event) => this.checkFormat(event));
             this.$root.addEventListener('keydown', (event) => {
-                // Enter in a text box moves on, it doesn't send the form from an early step.
-                if (event.key === 'Enter' && event.target.tagName === 'INPUT' && this.step < 5) {
+                // Enter in a text box moves to the next step; it never sends the form, and on the last
+                // step it does nothing (Submit is the button, and only when it is on).
+                if (event.key === 'Enter' && event.target.tagName === 'INPUT') {
                     event.preventDefault();
-                    this.next();
+                    if (this.step < 5) this.go(this.step + 1);
                 }
             });
         },
@@ -166,30 +184,31 @@ window.applyForm = function applyForm(cfg) {
             return false;
         },
 
-        // ── Checks ────────────────────────────────────────────────────────────────────────────
+        // ── What is complete ──────────────────────────────────────────────────────────────────
         fieldsIn(n) {
             return [...this.section(n).querySelectorAll('input, select, textarea')]
                 .filter((el) => el.type !== 'hidden' && !el.matches(':disabled'));
         },
+        /** The problem with a day/month/year group, or ''. */
+        dateProblem(wrap) {
+            const [d, m, y] = [...wrap.querySelectorAll('select')];
+            const chosen = [d, m, y].filter((x) => x.value !== '').length;
+            if (chosen > 0 && chosen < 3) return M.date;
+            if (chosen === 3) {
+                const date = new Date(+y.value, +m.value - 1, +d.value);
+                if (date.getMonth() !== +m.value - 1) return M.date_invalid;
+                // QA finding 3: a date that must be in the past (the school's today, from the server).
+                if (wrap.dataset.before) {
+                    const iso = [y.value, String(m.value).padStart(2, '0'), String(d.value).padStart(2, '0')].join('-');
+                    if (iso >= wrap.dataset.before) return wrap.dataset.beforeMessage;
+                }
+            }
+            return '';
+        },
         customChecks() {
             const $ = (sel) => this.$root.querySelector(sel);
             this.$root.querySelectorAll('[data-phone]').forEach((el) => el.setCustomValidity(phoneIsValid(el.value) ? '' : M.phone));
-            this.$root.querySelectorAll('[data-date-parts]').forEach((wrap) => {
-                const [d, m, y] = [...wrap.querySelectorAll('select')];
-                let problem = '';
-                const chosen = [d, m, y].filter((s) => s.value !== '').length;
-                if (chosen > 0 && chosen < 3) problem = M.date;
-                else if (chosen === 3) {
-                    const date = new Date(+y.value, +m.value - 1, +d.value);
-                    if (date.getMonth() !== +m.value - 1) problem = M.date_invalid;
-                    // QA finding 3: a date that must be in the past (the school's today, from the server).
-                    else if (wrap.dataset.before) {
-                        const iso = [y.value, String(m.value).padStart(2, '0'), String(d.value).padStart(2, '0')].join('-');
-                        if (iso >= wrap.dataset.before) problem = wrap.dataset.beforeMessage;
-                    }
-                }
-                d.setCustomValidity(problem);
-            });
+            this.$root.querySelectorAll('[data-date-parts]').forEach((wrap) => wrap.querySelector('select').setCustomValidity(this.dateProblem(wrap)));
             const filled = (sel) => ($(sel)?.value || '').trim() !== '';
             const anyPhone = ['father', 'mother', 'other'].some((r) => filled('#' + r + '-name') && filled('#' + r + '-phone'));
             if (phoneIsValid($('#father-phone').value)) $('#father-phone').setCustomValidity(anyPhone ? '' : M.one_phone);
@@ -223,33 +242,126 @@ window.applyForm = function applyForm(cfg) {
         labelOf(el) {
             return el.dataset.label || el.closest('[data-label]')?.dataset.label || el.name;
         },
-        /** The problems listed at the top of the step, and each one beside its field. */
-        showProblems(n, list) {
-            this.step = n;
-            const box = this.section(n).querySelector('[data-step-errors]');
-            box.innerHTML = '';
-            box.className = 'rounded-xl bg-danger-soft border border-danger-line text-danger text-sm px-4 py-3';
-            box.setAttribute('role', 'alert');
-            const title = document.createElement('p');
-            title.className = 'font-semibold';
-            title.textContent = M.step_problems;
-            const ul = document.createElement('ul');
-            ul.className = 'list-disc list-inside mt-1 space-y-0.5';
-            for (const el of list) {
-                const message = this.messageFor(el);
-                const li = document.createElement('li');
-                const link = document.createElement('a');
-                link.href = '#';
-                link.className = 'underline';
-                link.textContent = this.labelOf(el) + ': ' + message;
-                link.addEventListener('click', (event) => { event.preventDefault(); el.focus(); });
-                li.appendChild(link);
-                ul.appendChild(li);
-                this.markField(el, message);
+        /** Has the parent put anything in step n (apart from what the page presets)? */
+        startedIn(n) {
+            for (const el of this.section(n).querySelectorAll('input, select, textarea')) {
+                if (el.type === 'hidden' || el.matches(':disabled')) continue;
+                if (el.type === 'file') { if (el.files.length) return true; continue; }
+                if (el.type === 'radio' || el.type === 'checkbox') {
+                    if (el.checked && PRESET[el.name] !== el.value) return true;
+                    continue;
+                }
+                const value = String(el.value).trim();
+                if (value !== '' && PRESET[el.name] !== value) return true;
             }
-            box.append(title, ul);
-            this.problem = '';
-            this.$nextTick(() => { box.scrollIntoView({ block: 'start', behavior: 'smooth' }); list[0]?.focus({ preventScroll: true }); });
+            return false;
+        },
+        /** The field a server error key belongs to ("father.phone" is father[phone]), if the page has one. */
+        elFor(key) {
+            const base = String(key).replace(/\.\d+$/, '');
+            const bracket = base.replace(/\.(\w+)/g, '[$1]');
+            for (const name of [bracket, bracket + '[]', base + '_day', base + '_choice']) {
+                // A hidden input (the wording check) is no field to fill in: its message stays a note.
+                const found = [...this.$root.querySelectorAll('[name="' + name + '"]')].filter((el) => !el.disabled && el.type !== 'hidden');
+                if (found.length) return found.find((el) => el.required) || found[0];
+            }
+            return null;
+        },
+        /** The parent changed this field: the server's message about it no longer holds. */
+        clearFlags(target) {
+            if (!target || !target.name) return;
+            const wrap = target.closest?.('[data-date-parts]');
+            for (const f of this.flags) {
+                if (!f.el) continue;
+                const fWrap = f.el.closest('[data-date-parts]');
+                if (f.el === target || f.el.name === target.name || (wrap && fWrap === wrap)) this.dismissed[f.key] = true;
+            }
+        },
+        /**
+         * Works out, for every step, what is still to complete: the fields the server requires that
+         * are empty or wrong, plus what the server refused and the parent hasn't changed since.
+         */
+        refresh() {
+            const status = {};
+            let total = 0;
+            for (let n = 1; n <= 4; n++) {
+                const bad = this.invalidIn(n);
+                const items = bad.map((el) => ({ step: n, el, text: this.labelOf(el) + ': ' + this.messageFor(el) }));
+                const notes = [];
+                for (const f of this.flags.filter((x) => x.step === n && !this.dismissed[x.key])) {
+                    if (!f.el) notes.push(M.server_note + ' ' + f.message);
+                    else if (!bad.includes(f.el)) items.push({ step: n, el: f.el, text: this.labelOf(f.el) + ': ' + f.message });
+                }
+                status[n] = { items, notes, started: this.startedIn(n) };
+                total += items.length;
+            }
+            this.status = status;
+            this.total = total;
+        },
+        refreshSoon() {
+            clearTimeout(this.timer);
+            // After Alpine has shown or hidden the fields that apply to this child.
+            this.timer = setTimeout(() => this.refresh(), 150);
+        },
+        stateOf(n) {
+            const s = this.status[n];
+            if (!s) return '';
+            return s.items.length === 0 ? 'done' : (s.started ? 'to_fix' : 'not_started');
+        },
+        stateText(n) {
+            const state = this.stateOf(n);
+            if (state === 'done') return M.state_done;
+            if (state === 'not_started') return M.state_not_started;
+            return state === 'to_fix' ? fmt(M.state_to_fix, { n: this.status[n].items.length }) : '';
+        },
+        stateClass(n) {
+            return {
+                done: 'bg-brand-soft text-brand border-brand-soft',
+                to_fix: 'bg-warning-soft text-ink border-warning-line',
+            }[this.stateOf(n)] || 'bg-white text-neutral-600 border-neutral-200';
+        },
+        get canSubmit() { return this.total === 0; },
+        get submitWhy() {
+            if (this.total === 0) return M.missing_none;
+            return this.total === 1 ? M.submit_why_one : fmt(M.submit_why_many, { n: this.total });
+        },
+        /** What is missing, grouped by step, for the list under Submit. */
+        get missingGroups() {
+            return [1, 2, 3, 4]
+                .map((n) => ({ step: n, title: (M.titles || {})[n] || '', items: this.status[n].items, notes: this.status[n].notes }))
+                .filter((g) => g.items.length || g.notes.length);
+        },
+        /** A list item: open its step and put the cursor in the field. */
+        focusItem(item) {
+            this.go(item.step, false);
+            this.$nextTick(() => {
+                item.el.focus({ preventScroll: true });
+                item.el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+            });
+        },
+
+        // ── Format checks beside the field, when the parent leaves it ─────────────────────────
+        // They only say how a typed value is wrong (phone, e-mail, date); what is merely empty or
+        // incomplete is listed under Submit. Nothing here stops the parent moving on.
+        checkFormat(event) {
+            const el = event.target;
+            if (!el.matches || !el.matches('input, select, textarea') || el.type === 'file') return;
+            const wrap = el.closest('[data-date-parts]');
+            if (wrap) {
+                if (event.relatedTarget && wrap.contains(event.relatedTarget)) return; // still inside the date
+                const first = wrap.querySelector('select');
+                const problem = this.dateProblem(wrap);
+                if (problem && [...wrap.querySelectorAll('select')].some((x) => x.value !== '')) this.markField(first, problem);
+                else this.clearFieldError(first);
+                return;
+            }
+            const value = String(el.value ?? '').trim();
+            if (value === '' || el.type === 'checkbox' || el.type === 'radio') return;
+            let problem = '';
+            if (el.matches('[data-phone]') && !phoneIsValid(value)) problem = M.phone;
+            else if (el.type === 'email' && !el.checkValidity()) problem = M.email;
+            if (problem) this.markField(el, problem);
+            else this.clearFieldError(el);
         },
         markField(el, message) {
             el.setAttribute('aria-invalid', 'true');
@@ -267,41 +379,29 @@ window.applyForm = function applyForm(cfg) {
         clearFieldError(el) {
             if (!el || !el.closest) return;
             el.removeAttribute('aria-invalid');
-            el.closest('[data-field]')?.querySelector(':scope > [data-field-error]')?.remove();
-        },
-        clearProblems(n) {
-            const box = this.section(n)?.querySelector('[data-step-errors]');
-            if (box) { box.innerHTML = ''; box.className = 'hidden'; }
+            const field = el.closest('[data-field]');
+            field?.querySelector(':scope > [data-field-error]')?.remove();
+            field?.querySelector(':scope > [data-server-error]')?.remove();
         },
 
-        // ── Moving between steps ──────────────────────────────────────────────────────────────
-        go(n) {
-            this.problem = '';
+        // ── Moving between steps: always allowed ─────────────────────────────────────────────
+        go(n, scroll = true) {
             this.step = n;
+            this.refresh();
             if (n === 5) this.buildReview();
             this.saveDraft();
-            this.$nextTick(() => this.$root.scrollIntoView({ block: 'start', behavior: 'smooth' }));
+            if (scroll) this.$nextTick(() => this.$root.scrollIntoView({ block: 'start', behavior: 'smooth' }));
         },
-        next() {
-            const bad = this.invalidIn(this.step);
-            if (bad.length) { this.showProblems(this.step, bad); return; }
-            this.clearProblems(this.step);
-            this.go(this.step + 1);
-        },
-        /** The step buttons: back freely, forward only through steps that are complete. */
-        jump(n) {
-            for (let s = this.step; s < n && s <= 4; s++) {
-                const bad = this.invalidIn(s);
-                if (bad.length) { this.showProblems(s, bad); return; }
-                this.clearProblems(s);
-            }
-            this.go(n);
-        },
+        next() { this.go(Math.min(5, this.step + 1)); },
         submit(event) {
+            // One send at a time, and never while something is missing (Enter, a script, a double click).
+            if (this.sending) { event.preventDefault(); return; }
             if (this.step < 5) { event.preventDefault(); this.next(); return; }
-            for (let n = 1; n <= 4; n++) {
-                const bad = this.invalidIn(n);
-                if (bad.length) { event.preventDefault(); this.showProblems(n, bad); return; }
+            this.refresh();
+            if (!this.canSubmit) {
+                event.preventDefault();
+                this.$nextTick(() => this.$root.querySelector('[data-missing-list]')?.focus());
+                return;
             }
             this.saveDraft();
             this.sending = true;
@@ -372,6 +472,7 @@ window.applyForm = function applyForm(cfg) {
             note.textContent = messages.join(' ');
             note.className = 'text-xs mt-1 ' + (refused ? 'text-danger' : 'text-neutral-500');
             this.countFiles();
+            this.refreshSoon();
         },
         async shrink(file) {
             try {

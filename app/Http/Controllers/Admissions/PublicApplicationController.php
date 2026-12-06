@@ -65,6 +65,8 @@ class PublicApplicationController extends Controller
         }
 
         $hadFiles = collect($request->allFiles())->flatten()->isNotEmpty();
+        // Neither files nor the NRC number come back with the form (the NRC is never kept): the notice says so.
+        $hadNrc = filled($request->input('nrc_number'));
 
         try {
             if ($request->input('wording_hash') !== $this->wordingHash($period->agreement_texts)) {
@@ -74,18 +76,27 @@ class PublicApplicationController extends Controller
             $data = $this->validated($request, $period);
             $application = $this->submissions->submit($period, $data, $this->files($request, $data), $request->ip());
         } catch (ValidationException $e) {
-            $back = redirect()->route('apply.create')->withErrors($e->errors())->withInput($request->except(['website', 'nrc_number']));
-
-            return $hadFiles ? $back->with('reattach', true) : $back;
+            return $this->refused(redirect()->route('apply.create')->withErrors($e->errors())->withInput($request->except(['website', 'nrc_number'])), $hadFiles, $hadNrc);
         } catch (ActionRefused $e) {
-            $back = redirect()->route('apply.create')->with('warning', $e->getMessage())->withInput($request->except(['website', 'nrc_number']));
-
-            return $hadFiles ? $back->with('reattach', true) : $back;
+            return $this->refused(redirect()->route('apply.create')->with('warning', $e->getMessage())->withInput($request->except(['website', 'nrc_number'])), $hadFiles, $hadNrc);
         }
 
         $request->session()->put(self::RECEIPT, ['id' => $application->id, 'until' => now()->addMinutes(self::RECEIPT_MINUTES)->timestamp]);
 
         return redirect()->route('apply.submitted');
+    }
+
+    /** Back to the form: everything typed stays, except what the browser can't or mustn't keep. */
+    private function refused($back, bool $hadFiles, bool $hadNrc)
+    {
+        if ($hadFiles) {
+            $back->with('reattach', true);
+        }
+        if ($hadNrc) {
+            $back->with('reattach_nrc', true);
+        }
+
+        return $back;
     }
 
     /** The reference and a printable summary, for the browser that submitted it, for a short time. */

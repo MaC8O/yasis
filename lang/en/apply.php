@@ -201,6 +201,15 @@ return [
         'made_smaller' => ':name was made smaller to send.',
         'too_large' => ':name is too large even when made smaller. Take the photo again at a lower size.',
         'complete_step' => 'Please complete this step.',
+        // Free movement between steps: the state of each step, and what stops Submit.
+        'state_not_started' => 'Not started',
+        'state_done' => 'Done',
+        'state_to_fix' => ':n to complete',
+        'missing_title' => 'Still to complete before you can submit',
+        'missing_none' => 'Everything is complete. You can submit your application.',
+        'submit_why_one' => 'Submit is turned off until the 1 item below is complete. Choose it to go to the field.',
+        'submit_why_many' => 'Submit is turned off until the :n items below are complete. Choose an item to go to its field.',
+        'server_note' => 'The school’s check said:',
     ],
 
     // Messages from the server.
@@ -208,6 +217,8 @@ return [
         'heading' => '{1} The application was not sent. Please fix the following item:|[2,*] The application was not sent. Please fix the following items:',
         'reattach_title' => 'Please attach your files again.',
         'reattach' => 'The application was not sent, so the files you chose were not kept. Everything you typed is still here.',
+        'reattach_nrc_title' => 'Please type the NRC number again.',
+        'reattach_nrc' => 'The NRC number is never kept, not even when the application is not sent. Everything else you typed is still here.',
         'wording_changed' => 'The agreement wording changed while you were filling in the form. Please read Parts III and IV and tick them again.',
         'last_school' => 'Enter the last school attended (1.6a) for a new student.',
         'last_attended_yas' => 'Enter when the child last attended YAS (1.6b) for a former student.',

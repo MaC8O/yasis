@@ -49,10 +49,18 @@
                 <p>{{ session('warning') }}</p>
             </div>
         @endif
-        @if (session('reattach'))
+        {{-- A refused application: what the browser can't keep (files) or never keeps (the NRC number) must be added again. --}}
+        @if (session('reattach') || session('reattach_nrc'))
             <div role="alert" class="flex items-start gap-3 bg-warning-soft border border-warning-line text-warning text-sm rounded-xl px-4 py-3" data-reattach>
                 <x-icon name="upload" class="w-5 h-5 mt-0.5" />
-                <p><span class="font-semibold">{{ __('apply.errors.reattach_title') }}</span> {{ __('apply.errors.reattach') }}</p>
+                <div class="space-y-1">
+                    @if (session('reattach'))
+                        <p data-reattach-files><span class="font-semibold">{{ __('apply.errors.reattach_title') }}</span> {{ __('apply.errors.reattach') }}</p>
+                    @endif
+                    @if (session('reattach_nrc'))
+                        <p data-reattach-nrc><span class="font-semibold">{{ __('apply.errors.reattach_nrc_title') }}</span> {{ __('apply.errors.reattach_nrc') }}</p>
+                    @endif
+                </div>
             </div>
         @endif
         @if ($errors->any())

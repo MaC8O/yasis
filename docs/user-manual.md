@@ -70,13 +70,15 @@ Have ready: the child's details in English and Myanmar, both parents' (or a guar
 
 ### Filling in the form
 
-Choose English or မြန်မာ at the top. The form has five steps, with a progress bar:
+Choose English or မြန်မာ at the top. The form has five steps, with a progress bar. You can open any step at any time, in any order: use Next, Back or the step buttons. Nothing is checked until you send the application. Each step button tells you where it stands: *Not started*, *Done*, or how many items are still to complete. If you type a phone number, e-mail or date in the wrong format, a note appears beside it when you leave the field.
 
 1. Student: name in English and Myanmar, date of birth (day, month, year), nationality, gender, the grade you are applying for, and the other details. Some fields appear only when they apply, for example the baptism date for Seventh-day Adventist families, or "last attended date at YAS" for a returning student.
 2. Parents and guardian: father, mother, and another guardian if the child lives with someone else. At least one name and phone number is needed. Email is optional. Choose who the school should contact first.
 3. Documents: tick each item you will bring on registration day, and attach copies if you have them. The originals and the refundable deposit (20,000 Ks, new students only) are still brought to the school.
 4. Agreements: read and tick each student statement and the parent's agreement, and type the student's and the parent's full names as signatures.
-5. Review: check everything. Use Edit on any part to change it, then Submit.
+5. Review: check everything. Use Edit on any part to change it. The Send application button stays grey until everything the school needs is filled in; under it a list shows what is still missing, step by step. Choose an item in the list to go straight to that field.
+
+If the school's system sends the form back with a problem you could not have seen (for example the agreement wording changed while you were filling it in), the steps show what to fix and everything you typed is still there, except attached files and the NRC number, which you add again.
 
 If the page is reloaded or the connection drops, what you typed comes back. Attached files, the NRC number, private details and the typed signatures are not kept, so add them again. "Start again" clears the saved draft. The draft is removed after you submit, or after 7 days.
 

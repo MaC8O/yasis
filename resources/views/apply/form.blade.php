@@ -19,15 +19,12 @@
     // A paper-form label in the page's language, with the other language below it, as on paper.
     $bi = fn (string $key, bool $required = false) => new \Illuminate\Support\HtmlString(e(__($key)).($required ? ' '.$star : '').' <span class="'.$second.'" lang="'.$other.'">'.e(__($key, [], $other)).'</span>');
 
-    $stepOf = function (string $key): int {
-        return match (true) {
-            str_starts_with($key, 'father'), str_starts_with($key, 'mother'), str_starts_with($key, 'other'), $key === 'main_contact' => 2,
-            str_starts_with($key, 'checklist'), str_starts_with($key, 'documents') => 3,
-            str_starts_with($key, 'agree'), str_contains($key, 'signature'), $key === 'nrc_number', $key === 'wording_hash' => 4,
-            default => 1,
-        };
-    };
-    $firstStep = $errors->any() ? collect($errors->keys())->map($stepOf)->min() : 1;
+    // A refused submission: every error on its own step (the script counts them in the step bar and
+    // in the list under Submit); the form opens at the first step that has one.
+    $serverErrors = collect($errors->getMessages())
+        ->map(fn ($messages, $key) => ['key' => $key, 'message' => (string) ($messages[0] ?? ''), 'step' => ApplicationForm::stepOf($key)])
+        ->values()->all();
+    $firstStep = $serverErrors ? collect($serverErrors)->min('step') : 1;
     $checked = old('checklist', []);
     $agreed = old('agree_student', []);
     $hasOld = $errors->any() || session()->hasOldInput();
@@ -54,7 +51,7 @@
 
     @if ($period)
     <form method="POST" action="{{ route('apply.store') }}" enctype="multipart/form-data" novalidate
-          x-data="applyForm(@js(['firstStep' => $firstStep, 'type' => old('applicant_type'), 'grade' => old('grade_level_id'), 'sameAddress' => $sameAddressDefault, 'religion' => $religionChoice, 'denomination' => $denominationChoice, 'hasOld' => $hasOld, 'period' => $period->id, 'locale' => $locale]))"
+          x-data="applyForm(@js(['firstStep' => $firstStep, 'type' => old('applicant_type'), 'grade' => old('grade_level_id'), 'sameAddress' => $sameAddressDefault, 'religion' => $religionChoice, 'denomination' => $denominationChoice, 'hasOld' => $hasOld, 'period' => $period->id, 'locale' => $locale, 'serverErrors' => $serverErrors]))"
           @submit="submit($event)" @input.debounce.400ms="saveDraft()" @change="saveDraft()" class="space-y-4" data-apply-form>
         @csrf
         <input type="hidden" name="wording_hash" value="{{ $wordingHash }}">
@@ -106,10 +103,14 @@
             <ol class="grid grid-cols-5 gap-1 text-[11px] sm:text-xs font-semibold" aria-label="{{ __('apply.steps.progress') }}">
                 @foreach ($steps as $i => $name)
                     <li>
-                        <button type="button" @click="jump({{ $i + 1 }})" class="w-full rounded-lg px-1.5 py-2 text-left border min-h-[44px] leading-tight"
-                                :class="step === {{ $i + 1 }} ? 'bg-brand text-white border-brand' : (step > {{ $i + 1 }} ? 'bg-brand-soft text-brand border-brand-soft' : 'bg-white text-neutral-600 border-neutral-200')"
-                                :aria-current="step === {{ $i + 1 }} ? 'step' : null" data-step-button="{{ $i + 1 }}">
+                        {{-- Every step can be opened at any time. Its state (not started, done, or how many items are still to complete) is part of the button's name. --}}
+                        <button type="button" @click="go({{ $i + 1 }})" class="w-full rounded-lg px-1.5 py-2 text-left border min-h-[44px] leading-tight"
+                                :class="step === {{ $i + 1 }} ? 'bg-brand text-white border-brand' : stateClass({{ $i + 1 }})"
+                                :aria-current="step === {{ $i + 1 }} ? 'step' : null" data-step-button="{{ $i + 1 }}" :data-step-state="stateOf({{ $i + 1 }})">
                             <span class="block opacity-80">{{ $i + 1 }}</span>{{ __('apply.steps.'.$name) }}
+                            @if ($i < 4)
+                                <span class="block font-normal mt-0.5" x-text="stateText({{ $i + 1 }})" data-step-state-text></span>
+                            @endif
                         </button>
                     </li>
                 @endforeach
@@ -119,7 +120,6 @@
         {{-- Step 1: Part I --}}
         <section x-show="step === 1" data-step="1" class="bg-white rounded-2xl border border-neutral-200 px-5 py-5 sm:px-8 sm:py-6 space-y-4">
             <h2 class="text-lg font-bold text-ink">{{ $bi('apply.part1.title') }}</h2>
-            <div data-step-errors class="hidden"></div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div data-field>
@@ -230,7 +230,6 @@
         {{-- Step 2: parents (Part III, 3.11 to 3.20) --}}
         <section x-show="step === 2" x-cloak data-step="2" class="bg-white rounded-2xl border border-neutral-200 px-5 py-5 sm:px-8 sm:py-6 space-y-5">
             <h2 class="text-lg font-bold text-ink">{{ __('apply.parents.title') }}</h2>
-            <div data-step-errors class="hidden"></div>
             <p class="text-sm text-neutral-700">{{ __('apply.parents.intro') }}</p>
             @if ($err('father.phone') && ! old('father.phone'))<p class="text-sm text-danger" data-server-error>{{ $err('father.phone') }}</p>@endif
 
@@ -297,7 +296,6 @@
         {{-- Step 3: Part II --}}
         <section x-show="step === 3" x-cloak data-step="3" class="bg-white rounded-2xl border border-neutral-200 px-5 py-5 sm:px-8 sm:py-6 space-y-4">
             <h2 class="text-lg font-bold text-ink">{{ $bi('apply.part2.title') }}</h2>
-            <div data-step-errors class="hidden"></div>
             <p class="text-sm text-neutral-700">{{ __('apply.part2.intro') }}</p>
             @if ($err('checklist') || $err('documents'))
                 <div class="text-sm text-danger" data-server-error>@foreach (array_merge($errors->get('checklist'), $errors->get('documents')) as $m)<p>{{ $m }}</p>@endforeach</div>
@@ -338,7 +336,6 @@
         {{-- Step 4: Parts III and IV. In Myanmar the Myanmar wording comes first. --}}
         <section x-show="step === 4" x-cloak data-step="4" class="bg-white rounded-2xl border border-neutral-200 px-5 py-5 sm:px-8 sm:py-6 space-y-4">
             <h2 class="text-lg font-bold text-ink">{{ $bi('apply.part3.title') }}</h2>
-            <div data-step-errors class="hidden"></div>
             @if ($err('agree_student'))<p class="text-sm text-danger" data-server-error>{{ $err('agree_student') }}</p>@endif
             @if ($err('wording_hash'))<p class="text-sm text-danger" data-server-error>{{ $err('wording_hash') }}</p>@endif
             <ul class="space-y-2" data-review="statements" data-label="{{ __('apply.part3.title') }}">
@@ -409,15 +406,42 @@
             </template>
         </section>
 
-        <div role="alert" x-show="problem" x-cloak class="text-sm text-danger font-semibold" x-text="problem" data-client-error></div>
 
         <div class="flex flex-wrap items-center gap-3 no-print">
             <button type="button" x-show="step > 1" x-cloak @click="go(step - 1)" class="rounded-lg border border-neutral-300 bg-white px-5 py-3 text-sm font-semibold min-h-[44px]" data-back>{{ __('apply.buttons.back') }}</button>
             <button type="button" x-show="step < 4" @click="next()" class="bg-brand text-white font-semibold rounded-lg px-6 py-3 text-sm min-h-[44px]" data-next>{{ __('apply.buttons.next') }}</button>
             <button type="button" x-show="step === 4" x-cloak @click="next()" class="bg-brand text-white font-semibold rounded-lg px-6 py-3 text-sm min-h-[44px]" data-next data-to-review>{{ __('apply.buttons.review') }}</button>
-            <button type="submit" x-show="step === 5" x-cloak :disabled="sending" class="bg-brand text-white font-semibold rounded-lg px-6 py-3 text-sm min-h-[44px] disabled:opacity-60" data-submit>
+            <button type="submit" x-show="step === 5" x-cloak :disabled="sending || ! canSubmit" aria-describedby="submit-why" class="bg-brand text-white font-semibold rounded-lg px-6 py-3 text-sm min-h-[44px] disabled:opacity-60 disabled:cursor-not-allowed" data-submit>
                 <span x-text="sending ? msg('sending') : msg('send')">{{ __('apply.buttons.send') }}</span>
             </button>
+        </div>
+
+        {{-- What is still missing, by step. The region is always in the page (so a screen reader announces
+             what appears in it); it fills only on the last step. Each item opens its step and focuses the field. --}}
+        <div aria-live="polite" class="no-print" data-missing-live>
+            <template x-if="step === 5">
+                <div class="rounded-xl border px-4 py-3 space-y-3" :class="canSubmit ? 'border-brand-soft bg-brand-soft text-brand' : 'border-warning-line bg-warning-soft text-ink'" data-missing-list tabindex="-1">
+                    <p id="submit-why" class="text-sm font-semibold" x-text="submitWhy" data-submit-why></p>
+                    <template x-if="missingGroups.length">
+                        <div class="space-y-3">
+                            <h3 class="text-sm font-bold" x-show="! canSubmit" x-text="msg('missing_title')"></h3>
+                            <template x-for="group in missingGroups" :key="group.step">
+                                <div :data-missing-step="group.step">
+                                    <p class="text-sm font-semibold" x-text="group.title"></p>
+                                    <ul class="mt-1 space-y-1 text-sm list-disc list-inside">
+                                        <template x-for="item in group.items">
+                                            <li><a href="#" class="underline font-semibold text-brand min-h-[44px] inline-flex items-center" @click.prevent="focusItem(item)" x-text="item.text" data-missing-item></a></li>
+                                        </template>
+                                        <template x-for="note in group.notes">
+                                            <li class="text-neutral-700" x-text="note" data-missing-note></li>
+                                        </template>
+                                    </ul>
+                                </div>
+                            </template>
+                        </div>
+                    </template>
+                </div>
+            </template>
         </div>
     </form>
 
