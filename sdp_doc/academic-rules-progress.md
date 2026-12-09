@@ -34,7 +34,7 @@ Source of truth: [YASIS_Academic_and_Fee_Rules.md](YASIS_Academic_and_Fee_Rules.
 | C4. Grade 10 Final column = MYUM's DHSC result (L6) | Merged, on staging (10 December) | `dhsc-final-column`, PR #84 |
 | C5. Student IDs never reused; students sign in with their ID | Merged, on staging (10 December) | `student-ids`, PR #85 |
 | C3. Leave year = school year (L18), with a recount of existing balances | Merged, on staging (10 December; switch run, school-year dates to be set by the owner); refusal message follow-up in a PR | `leave-year`, PR #86; `leave-guard-message` |
-| C6. Class placement page (moves within a grade, only before any records) | Planned | |
+| C6. Class placement page (moves within a grade, only before any records) | PR open, awaiting review | `class-placement` |
 | C8. The school's student list import | Planned | |
 | C9. Student photos (private, bulk upload by ID) | Planned | |
 
@@ -1523,6 +1523,19 @@ The 9 December decisions on student IDs ([YASIS_School_Answers_3.md](YASIS_Schoo
 - **Wording:** the sign-in box reads "Email, phone number or student ID"; the reset code page takes a student ID too (same lookup), English and Myanmar. Myanmar draft to proofread: "ကျောင်းသားအမှတ်" for "student ID" in `lang/my/reset_code.php`. The import page lists rows saved with an unusual ID under "Saved, please check", not as errors.
 - **Tests:** `StudentIdTest` (11); a conversion test in `AdmissionReviewTest`; `RegistrarAccountManagementTest` (the sign-in is now active with a temporary password) and `LoginAndResetCodeTest` (wording) updated.
 - **Deploy:** 1 migration, no build change. Goes to staging together with C4 (#84).
+
+## C6: class placement (branch class-placement)
+
+From the school's answers of 9 December ([YASIS_School_Answers_3.md](YASIS_School_Answers_3.md)): a grade is split into classes only when it is large; the Registrar moves students between classes of the same grade.
+
+**Migrations:** none.
+
+- **Page:** Registrar menu, "Class Placement" (`/registrar/placement`). Choose the school year (active by default; planned years listed too) and the grade (only grades with a class that year); filter by current class and search by name or student ID. The grade's classes are shown with their counts (Active enrolments / capacity). Each student has a box; "select all" ticks every student in the current filter who can move. "Move selected to" lists the grade's classes with their open seats.
+- **The rule** (`ClassPlacementService`): a move only changes `enrollments.section_id` of the student's Active enrolment that year, to another class of the same grade and year. Nothing else is created, so there is never a grade without a class and every roster query stays as it is (they read `section_id` and `status`). Refused, naming the student and the reason: anything recorded for the student in their current class (attendance, gradebook marks, term results, DHSC results, SUPW status); a class of another grade or year, the class they are in, an archived class, a class without a grade level, no Active enrolment this year, an earlier withdrawn or completed enrolment in the target class, and too few open seats. Term results and DHSC results are counted as marks, since both are marks for the class. A batch is all or nothing. The checks run inside a transaction with the target class and the enrolments locked, so attendance taken a moment before still blocks.
+- **On the page** a student who can't move has the box off and "No: has attendance and marks in Grade 9-A". A grade with one class says there is nowhere to move.
+- **Audit:** "Moved student to another class" per student, with from and to.
+- **Not built (Future works):** dated moves after records exist.
+- **Tests:** `ClassPlacementTest` (14).
 
 ## C3: leave year = school year (branch leave-year, PR #86)
 
