@@ -15,7 +15,7 @@ Privacy: `G-1 format sample.docx` holds real statements for 74 Grade 1 students 
 | L3 | SUPW Incomplete at promotion | Not promoted until complete; result shown as Incomplete | Change: a third outcome, "Incomplete", that holds promotion. Not "Retain" |
 | L4 | Grade 10 Computer | No Computer subject in Grade 10 | Remove Computer from the Grade 10 curriculum. Clear FQ4 |
 | L5 | What the MYUM Grade 10 result contains | Marks per subject, letters, points and class | Registrar enters marks per subject; letters, points, total and class follow from the Grade 10 scheme |
-| L6 | DHSC eligibility rule; Grade 10 Final column | Not answered (the question is highlighted but has no answer) | Ask again. Keep the defaults flagged |
+| L6 | DHSC eligibility rule; Grade 10 Final column | Not answered (the question is highlighted but has no answer) | Ask again. Keep the defaults flagged. **Answered 9 December** ([round 3](YASIS_School_Answers_3.md)) |
 | L7 | Position for students who fail | Shown as "Fail" | Change: failed students get "Fail" in the Position row and aren't ranked. Top three ignores them |
 | L8 | PE on the Grade 5-9 statement and average | Yes | Check PE is listed on the 5-9 Statement of Marks and counted. Clear Q21/L8 |
 | L9 | Registrar check: block or warn | Results not released until the Registrar has verified | Set registrar_review = require. Clear L9 |
@@ -27,10 +27,10 @@ Privacy: `G-1 format sample.docx` holds real statements for 74 Grade 1 students 
 | L15 | Account codes reused | No, a code is not given to a new student | Reverses T3. See "Account codes" below |
 | L16 | Fee statement format | The Sun "Statement of Account" (sample) | Adapt the family statement layout (below) |
 | L17 | Salary sheet | Blank monthly payroll report (below) | New work: payroll, smaller than feared |
-| L18 | Leave entitlements and leave year | Five days sick leave, five days personal leave. Leave year not answered | Change the defaults: Sick 5, Personal 5. "Annual" becomes "Personal". Keep L18 open for the leave year |
+| L18 | Leave entitlements and leave year | Five days sick leave, five days personal leave. Leave year not answered | Change the defaults: Sick 5, Personal 5. "Annual" becomes "Personal". Keep L18 open for the leave year. **Leave year answered 9 December: the school year** ([round 3](YASIS_School_Answers_3.md)) |
 | L19 | Logins for non-teaching staff | HR prints their documents | Confirms no logins. Clear L19 |
  
-Not sent: the student list template. The G-1 file is a fee statement, not a student list, so the student import still waits for it.
+Not sent: the student list template. The G-1 file is a fee statement, not a student list, so the student import still waits for it. (The school sent its student list on 9 December; see [round 3](YASIS_School_Answers_3.md).)
  
 ## Instalments for 2026-2027 (L12)
  
@@ -93,15 +93,15 @@ Attendance is taken in every class. The school's two rules then split cleanly:
  
 - Classroom attendance (the 10% mark and the 10%-per-subject exam rule) comes from each subject's own attendance.
 - School attendance (the 80% rule) stays on the daily attendance.
-Suggested design: the subject teacher takes attendance for their class and subject on each day it meets, pre-filled from that day's daily attendance (a student absent all day is pre-marked absent), so a normal lesson is one tap. The late and excused rules apply per subject. The `subject_attendance_source` setting from 9b switches to `subject`. Open point: can a subject meet more than once a day for the same class (double periods)? Default: one record per class, subject and day.
+Suggested design: the subject teacher takes attendance for their class and subject on each day it meets, pre-filled from that day's daily attendance (a student absent all day is pre-marked absent), so a normal lesson is one tap. The late and excused rules apply per subject. The `subject_attendance_source` setting from 9b switches to `subject`. Open point: can a subject meet more than once a day for the same class (double periods)? Default: one record per class, subject and day. **Answered 9 December: double periods are allowed**, so subject attendance needs more than one record per class, subject and day (for example a period number or the lesson's time).
  
 ## Questions still to ask
  
-1. L6: for the DHSC, is the rule at least 40% in every subject of the school's term results? What should the Grade 10 card's Final column show: the four-term average, or the MYUM result once it arrives?
-2. What is the current Student Control account code in Sun?
-3. Does the leave year follow the calendar year or the school year?
+1. *(Answered 9 December, round 3.)* L6: for the DHSC, is the rule at least 40% in every subject of the school's term results? What should the Grade 10 card's Final column show: the four-term average, or the MYUM result once it arrives?
+2. *(Answered 9 December as T12: the setting stays empty; each student keeps one code.)* What is the current Student Control account code in Sun?
+3. *(Answered 9 December: the school year.)* Does the leave year follow the calendar year or the school year?
 4. Payroll: who can see salaries; is the Rice Loan a fixed monthly amount, and should its balance be tracked?
-5. Can a subject meet twice in one day for the same class (double periods)?
-6. The student list template, still to come.
+5. *(Answered 9 December: yes.)* Can a subject meet twice in one day for the same class (double periods)?
+6. *(The school's list arrived 9 December.)* The student list template, still to come.
 7. The session date (9 or 10 December).
  

@@ -28,7 +28,15 @@ Source of truth: [YASIS_Academic_and_Fee_Rules.md](YASIS_Academic_and_Fee_Rules.
 | B. School answers, round 2 (results): SUPW Incomplete holds promotion (L3), students who fail read "Fail" and aren't ranked (L7), Grade 10 term results are the average only, DHSC eligibility (L6 default) and MYUM's DHSC result entered by the Registrar (L5) | Merged | `results-answers-2`, PR #64 |
 | R1. Online registration: registration periods, the public application form (`/apply`) with optional documents, the status page and the Registrar's applications list ([YASIS_Online_Registration.md](YASIS_Online_Registration.md)) | Merged | `online-registration-r1`, PR #65 |
 | R2. Online registration: office review (Start review, the six Part V boxes, the Principal's decision) and turning a granted application into a student (new or re-enrolled record, guardians linked or added, guardians without a login), the new student and guardian fields | Merged | `online-registration-r2`, PR #66 |
-| R3. Online registration: sign-in by e-mail or phone (guardians), one-time reset codes, giving a guardian without a login one, no invite or reset link until mail is really set up, erasing a guardian without a login, mail settings from `.env` and the Admin's mail test | PR open, awaiting review | `online-registration-r3`, PR #67 |
+| R3. Online registration: sign-in by e-mail or phone (guardians), one-time reset codes, giving a guardian without a login one, no invite or reset link until mail is really set up, erasing a guardian without a login, mail settings from `.env` and the Admin's mail test | Merged | `online-registration-r3`, PR #67 |
+| C1. School answers, round 3 (docs): L6, L18 and T12 closed, double periods allowed, the 9 December decisions and the build order ([YASIS_School_Answers_3.md](YASIS_School_Answers_3.md)) | PR open, awaiting review | `school-answers-3-docs` |
+| C2. Online registration switch (Setup & Controls, off by default) | Planned | |
+| C4. Grade 10 Final column = MYUM's DHSC result (L6) | Planned | |
+| C5. Student IDs never reused; students sign in with their ID | Planned | |
+| C3. Leave year = school year (L18), with a recount of existing balances | Planned | |
+| C6. Class placement page (moves within a grade, only before any records) | Planned | |
+| C8. The school's student list import | Planned | |
+| C9. Student photos (private, bulk upload by ID) | Planned | |
 
 ## Phase 1: grade levels (merged)
 
@@ -1224,6 +1232,8 @@ The school answered the 2 December letter on 3 December 2026 ([YASIS_School_Answ
 
 **New question for the Treasurer: T12.** What is the current Student Control account code in Sun?
 
+**T12 answered (9 December 2026):** each student keeps one Sun account code for their whole time at the school. The control account setting stays empty, and the reused-code warning stays on. No change to the build.
+
 **Tests:** `SchoolAnswersRound2MigrationTest` (4: settings, curriculum and fees with rollback; leave with rollback; held reviews and statements with rollback; the "as of" date), plus new tests in `SunAccountLinksTest` (grade tag, warn by default, the settings box), `SunLedgerImportTest` (the control rule), `StatementOfMarksTest` (PE), `ReportCardTest` (frozen Grade 10 Computer). Tests that asserted the old defaults were updated.
 
 **Migrate check:** a copy of `yasis_check` with the old values (the 10c seed and browser check): migrated, rolled back (rules, settings, leave types, the Computer row, flags, instalments and all 40 balances identical to before), and migrated again. Teacher A's hand-adjusted Personal balance was kept. Row counts unchanged.
@@ -1266,7 +1276,7 @@ Applies L3, L5 and L7 from the school's answers of 3 December ([YASIS_School_Ans
 - Eligibility (L6 default, flagged): every counted subject's year mark at least 40 (`dhsc_eligibility_min_mark`). Shown on DHSC Results and with the recommendation; nothing is blocked.
 - **DHSC Results** (new page; Registrar, VP, Principal): each Grade 10 class with year marks, average, eligibility and the DHSC result. The Registrar enters MYUM's mark per counted subject; letters, points, total and class come from the Grade 10 scheme (a subject below 40 fails the result). The class can be set by hand to a scheme class with a reason (shown as "set by hand"). Audited as "Entered DHSC result" / "Changed DHSC result".
 - Recommendation: "No recommendation: waiting for the DHSC result" (with eligible or not so far) until a result is entered; then Promote on a pass, otherwise Retain. Not eligible on the frozen year: "Not eligible for the DHSC: Retain", unless a result is entered.
-- The Grade 10 card's Final column stays the school's four-term average (flagged L6 on DHSC Results).
+- The Grade 10 card's Final column stays the school's four-term average (flagged L6 on DHSC Results). L6 was answered on 9 December: the Final column becomes MYUM's DHSC result (C4).
 
 **Tests:** `ResultsAnswersRound2Test` (6), `DhscResultTest` (4), `ResultsAnswersRound2MigrationTest` (2: the migrated state, and the rollback refusal with a Hold item); tests asserting the old ranking, Q19 and Grade 10 point totals were updated (`ResultServiceTest`, `SchoolAnswersResultsTest`, `ReportCardTest`, `StatementOfMarksTest`, `GradingSchemeTest`, `FamilyResultsTest`, `RegistrarReviewTest`, `SchoolAnswersRound2MigrationTest`). Full suite: 655 tests; one failure (the round 2 settings test assumed FQ3 was still set) fixed and rerun.
 
@@ -1450,7 +1460,7 @@ The rest of the QA report of 4 December 2026 (findings 3, 4, 5, 6, 8, 9, 10 and 
 - **Browser check** (fresh yasis_check seed, headless, 1280px and 390px): 63/63. Screenshots in `D:\SDP\isms-local\checks\qa-fix-2\` (reset code masked). For the promotion form the check gave yasis_check a year freeze (copied from last year's) and lifted it afterwards; the attendance hint was also checked at 360px and 320px, since Grade 9-A fits at 390px on the seed.
 - **Deploy:** `npm run build` (the form's date check and the attendance hint are in the JS/Blade); no migration, no `.env` change.
 
-## Advisor fixes (branch advisor-fixes, done, in review)
+## Advisor fixes (merged, PR #77)
 
 The advisor's review of 4 December 2026, six points, one PR. The owner approved the plan with: the school's attendance rules wherever a rate or absence count is shown; the "never used" rules for both buttons, checked on the server before any delete; and the user manual (now `docs/user-manual.md`) updated to match. No migration.
 
@@ -1465,7 +1475,7 @@ The advisor's review of 4 December 2026, six points, one PR. The owner approved 
 - **Browser check:** headless Playwright on a fresh `yasis_check` seed, 1280px and 390px: 101/101. student@ (past-year Grade 8-A enrolment): dashboard and Attendance page both 4 days absent, schedule Grade 9-A only, behaviour this year first; no "Tardy" on the teacher, Registrar, HR and Principal pages; the teacher dashboard shows "School template"; the Admin's two buttons and the assignment buttons with their confirm texts (dismissed, nothing deleted); 28 named attendance radios; 403/404 in the app, 404 signed out, public 404 and 419 in Myanmar and English; Help from all 9 menus lands on the role's section, the public and sign-in Help links. No sideways scroll at 390px. Screenshots and `results.json` in `D:\SDP\isms-local\checks\advisor-fixes\`. The 500 page is checked by `ErrorPagesTest` only (no safe way to break the check server).
 - **Deploy:** `npm run build` (new styles for the manual); `docs/user-manual.md` must be uploaded with the code. No migration, no `.env` change.
 
-## Online registration: free steps (branch free-steps, PR open)
+## Online registration: free steps (merged, PR #80)
 
 The application form's steps open in any order; the only hard check is at submission (spec section 11.2 and "As built (free steps)"). Owner's decisions (6 December): keep the validation in `PublicApplicationController::validated()` for this PR; the NRC number is still dropped after a server refusal and added to the "attach the files again" notice; only fields the server requires count; a step never opened still lists its required fields under Submit; Enter on step 5 must not submit while Submit is off; double submit guarded.
 
@@ -1492,14 +1502,14 @@ After the advisor fixes (#75 to #77) were deployed to staging (main 54c332b, 4 D
 | Grade 11-12 report order | Compulsory subjects, then Biology, Chemistry, Physics, World History, World Geography, Accounting, then SUPW. | not asked | `sort_order` |
 | Report labels | The card's capitals, for example `MORAL/VALUES EDU`. | not asked | `report_label` |
 | Rounding | Marks, averages and point totals are rounded to whole numbers, half up, before the band lookup (60.5 is Second). The GPA is rounded to two decimals, half up. | Q10 | `grading_schemes` rounding columns, flagged Q10 |
-| Grade 10 below 40 | For the DHSC result: a subject below 40 is Fail (0 points) and fails the result; below 40 points is Fail. For eligibility: every counted year mark at least 40. | L5 (answered), L6 (eligibility, open) | Grade 10 bands; `report_rules.dhsc_eligibility_min_mark` = 40, flagged L6 |
+| Grade 10 below 40 | For the DHSC result: a subject below 40 is Fail (0 points) and fails the result; below 40 points is Fail. For eligibility: every counted year mark (the term average per subject) at least 40. | L5 (answered), L6 (answered 9 December) | Grade 10 bands; `report_rules.dhsc_eligibility_min_mark` = 40 (the L6 flag is cleared in C4) |
 | Grade 11-12 failed subject | A failed compulsory subject fails the year, whatever the GPA. | not asked (rules file section 6) | `subject_fail_rule` = `any_compulsory` |
 | Year mark | A subject's year mark is the simple average of its four rounded term marks, and there is none until every term has a mark. | Q3 (answered) | `ResultService::liveSectionYear()` |
 | Building the result | The average, point total and GPA use the rounded subject marks, the figures printed on the card. | Q10 | `ResultService::combine()` |
 | "G.P.A" row | The average for KG1-10 (Grade 10: of its seven counted subjects) and the GPA for 11-12. The family pages still label Grade 10's result "Point total". | Q12 (answered, 9a) | `StudentResultData::average` |
 | Position | Ranked by the printed figure (Grade 10 by its average). Ties share a position and the next follows on (1, 2, 2, 3). Only complete results are ranked. Freezes made before 9a keep 1, 2, 2, 4. | Q13 (answered, 9a) | `grading_schemes.tie_ranking`, `rank_basis` |
 | SUPW (11-12) | No Fail; it counts in nothing. | Q5 (answered) | `completion` grading mode |
-| Grade 10 result | Terms and year: the average and positions only. Points, total and class come from MYUM's DHSC result, entered by the Registrar. The card's Final column is the four-term average. | Q6, L5 (answered), L6 (Final column, open) | `ResultService`, `dhsc_results` |
+| Grade 10 result | Terms and year: the average and positions only. Points, total and class come from MYUM's DHSC result, entered by the Registrar. The card's Final column is the four-term average until C4, then MYUM's DHSC result (L6 answered 9 December). | Q6, L5, L6 (answered) | `ResultService`, `dhsc_results`, `ReportCardService` |
 | Pass/Fail subjects | PASS when the rounded mark reaches the scheme's pass mark (the lowest band that is not a fail band). | not asked | `ResultService::subject()` |
 | Grade 10 promotion | The DHSC result decides: Promote on a pass, otherwise Retain; waiting until it is entered. Not eligible on the frozen year: Retain, unless a result is entered. | Q11, L5 | `ResultService::promotionRecommendations()` |
 | Failed students' position | "Fail", not ranked; only students who pass are ranked. Total number in class counts everyone; top three leaves them out. Each freeze keeps its own rule. | L7 / Q20 (answered, results PR) | `grading_schemes.failed_ranking` = not_ranked |
@@ -1560,7 +1570,7 @@ The school's answers are in [YASIS_School_Answers.md](YASIS_School_Answers.md). 
 - FQ8. Should ISMS hold back report cards when fees are owing, or only warn the Registrar? (Default warn: `report_rules.outstanding_fees_check`, flagged FQ8.)
 - FQ9. Can a student's account code be given to a new student after they leave? (8b-2 handles either answer.)
 
-**Sent on 2 December (the follow-up letter, see below):** Q19 (replaced by L6), Q20 (L7), Q21 (L8), and FQ1-FQ9 (L1-L4, L11-L15). **Answered on 3 December**, see the L table below. **Applied in the results PR:** L3, L5, L7 (Q19 and Q20 cleared). **Online registration (sent 3 December, open):** M6 to M12, defaults in the table above; M10 now reads "a parent or guardian" (owner, 3 December). **New question:** the Myanmar 3.6 spelling (see the R2 section). **Still open:** Q2 (never asked), Q10, L6 (eligibility rule and the Grade 10 Final column, defaults flagged), L2 (subject attendance) and L17 (payroll) to build, the leave year (L18), T12 (the Student Control code), the payroll and double-period points in the answers file.
+**Sent on 2 December (the follow-up letter, see below):** Q19 (replaced by L6), Q20 (L7), Q21 (L8), and FQ1-FQ9 (L1-L4, L11-L15). **Answered on 3 December**, see the L table below. **Applied in the results PR:** L3, L5, L7 (Q19 and Q20 cleared). **Online registration (sent 3 December, open):** M6 to M12, defaults in the table above; M10 now reads "a parent or guardian" (owner, 3 December). **New question:** the Myanmar 3.6 spelling (see the R2 section). **Answered on 9 December** ([YASIS_School_Answers_3.md](YASIS_School_Answers_3.md)): L6 (eligibility as built; the Grade 10 Final column becomes MYUM's DHSC result), L18 (the leave year is the school year), T12 (one code per student; the control setting stays empty), double periods (allowed). **Still open:** Q2 (never asked), Q10, L2 (subject attendance, now with double periods) and L17 (payroll) to build, the payroll points in the answers file.
 
 ### Question numbers: letter to the school vs rules file
 The letter sent to the school left out Q2 (Nursery), so from Q2 onwards each letter number is one less than the rules file's number. **The rules file's numbers are the ones used in the code, the data (`pending_question`) and this file.**
@@ -1596,11 +1606,11 @@ The follow-up letter sent to the school on 2 December numbers its questions L1 t
 | Letter | In the code, data and this file | Question | The school's answer (3 December 2026) | Where it's applied |
 |---|---|---|---|---|
 | L1 | FQ1 | Excused absences | Yes, an excused absence counts as an absence | Round 2: FQ1 cleared (the default stays) |
-| L2 | FQ2 | Subject attendance | Every class, not once a day | Later PR (subject attendance); FQ2 stays |
+| L2 | FQ2 | Subject attendance | Every class, not once a day; double periods allowed (9 December) | Later PR (subject attendance, more than one record per class, subject and day); FQ2 stays |
 | L3 | FQ3 | SUPW Incomplete and promotion | Not promoted until complete; shown as "Incomplete" | Results PR: outcome Incomplete, Hold in the batch, FQ3 cleared |
 | L4 | FQ4 | Grade 10 Computer | No Computer in Grade 10 | Round 2: the row is retired, FQ4 cleared; frozen results keep it |
 | L5 | — (new) | What the MYUM Grade 10 result contains | Marks per subject, letters, points and class | Results PR: DHSC Results page, the Registrar enters it |
-| L6 | — (new; replaces Q19) | DHSC eligibility rule, and what the Grade 10 card's Final column shows | Not answered | Results PR: defaults applied (every counted year mark at least 40; Final column = four-term average), flagged L6; Q19 cleared |
+| L6 | — (new; replaces Q19) | DHSC eligibility rule, and what the Grade 10 card's Final column shows | Not answered on 3 December. **9 December:** at least 40% in every subject of the term results (the term average per subject); the Final column is MYUM's DHSC result | Results PR: defaults applied (every counted year mark at least 40; Final column = four-term average), flagged L6; Q19 cleared. C4: the Final column and the flag |
 | L7 | Q20 | Position for students who fail | Shown as "Fail", not ranked | Results PR: `failed_ranking` = not_ranked, Q20 cleared |
 | L8 | Q21 | PE on the Grade 5-9 statement | Yes, listed and counted | Round 2: already so, now tested |
 | L9 | — (new, for 10b) | Whether the Registrar's check blocks release or only warns | Not released until the Registrar has verified | Round 2: `registrar_review` = require, L9 cleared |
@@ -1612,7 +1622,7 @@ The follow-up letter sent to the school on 2 December numbers its questions L1 t
 | L15 | FQ9 | Account code reuse | No, codes aren't reused | Round 2: name changes only warn by default (`fees.sun_name_change`), the grade tag is ignored, year-ranged links kept |
 | L16 | — (new, for 10a) | The school's fee statement format | Sun's Statement of Account | Round 2: Date, Reference, Description, Debit, Credit (+ Balance), brought forward, "Balance as of" |
 | L17 | — (new) | Salary sheet | A blank monthly payroll report | Later PR (payroll) |
-| L18 | — (new, for 10c) | Leave entitlements and leave year | Five days sick, five days personal; the leave year not answered | Round 2: Annual renamed Personal, 5 and 5; L18 stays open for the leave year only |
+| L18 | — (new, for 10c) | Leave entitlements and leave year | Five days sick, five days personal; the leave year not answered on 3 December. **9 December:** the school year | Round 2: Annual renamed Personal, 5 and 5. C3: the school year, from its start date to the day before the next school year starts |
 | L19 | — (new) | Logins for non-teaching staff | No logins; HR prints their documents | Confirmed (10c already does it) |
 
 ## Notes for the next session

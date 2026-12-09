@@ -50,7 +50,7 @@ Default: the school's levels are KG1, KG2 and Grades 1 to 12. The current seed d
 - A progress report card goes to parents once per term.
 - The report card has a column per term for the first three terms. The "Final" column is the whole-year result (Q3, answered).
 
-A subject's yearly mark is the simple average of its four term marks (Q3). The year's result (average, point total or GPA), class of pass and position are worked out from the yearly marks like a term's. The Final column, the Statement of Marks and the promotion recommendation all show this same year result. The fourth term's own result is not printed on the card.
+A subject's yearly mark is the simple average of its four term marks (Q3). The year's result (average, point total or GPA), class of pass and position are worked out from the yearly marks like a term's. The Final column, the Statement of Marks and the promotion recommendation all show this same year result. The fourth term's own result is not printed on the card. Grade 10's Final column is MYUM's DHSC result instead (L6, section 5).
 
 ---
 
@@ -245,6 +245,8 @@ While Q19 is open, the point total is still shown for every student, but the cla
 The card's G.P.A row holds the average of the seven counted subjects (Q12, answered), and Grade 10 ranks by that average. The point total still decides the class of pass.
 
 Default for promotion to Grade 11: the system records the school's eligibility decision and the external result entered by the Registrar. The system does not calculate a DHSC pass itself. See Q11.
+
+**Eligibility and the Final column (L6, answered 9 December 2026):** a student may sit the DHSC with at least 40% in every subject of the term results, read as the term average per subject: every counted subject's year mark (the average of its four term marks) at least 40 (`report_rules.dhsc_eligibility_min_mark`). The Final column of the Grade 10 report card is the DHSC result from MYUM: the mark per subject, with the DHSC total and its class in the G.P.A row and Position blank; it is blank with a note until the Registrar enters the result. The school's four-term averages stay on DHSC Results.
 
 ---
 
