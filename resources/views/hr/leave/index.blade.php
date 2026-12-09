@@ -81,7 +81,7 @@
             </x-card>
         </div>
 
-        <x-card title="Leave balances" subtitle="Remaining = allocated − used − pending.">
+        <x-card title="Leave balances" :subtitle="'Leave year '.\App\Support\LeaveYear::describe(\App\Support\LeaveYear::current()).'. Remaining = allocated − used − pending.'">
             <table class="w-full text-sm">
                 <thead>
                     <tr class="text-left text-neutral-500 border-b border-neutral-200">

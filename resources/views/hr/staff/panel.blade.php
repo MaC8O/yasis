@@ -163,7 +163,7 @@
 
     {{-- Leave --}}
     <div x-show="tab === 'leave'" x-cloak role="tabpanel" class="max-h-[460px] overflow-y-auto">
-        <p class="{{ $group }} border-t-0">Balances · {{ now()->year }}</p>
+        <p class="{{ $group }} border-t-0">Balances · leave year {{ \App\Support\LeaveYear::describe(\App\Support\LeaveYear::current()) }}</p>
         <ul class="divide-y divide-neutral-100 text-sm">
             @forelse ($staffMember->leaveBalances as $balance)
                 @php
@@ -188,7 +188,7 @@
                     @endif
                 </li>
             @empty
-                <li class="px-4 py-3 text-neutral-400">No leave balances set up for {{ now()->year }}.</li>
+                <li class="px-4 py-3 text-neutral-400">No leave balances set up for leave year {{ \App\Support\LeaveYear::label(\App\Support\LeaveYear::current()) }}.</li>
             @endforelse
         </ul>
 

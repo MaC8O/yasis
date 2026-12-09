@@ -191,6 +191,7 @@ SUPW has no marks. Choose Pass or Incomplete for each student. When an Incomplet
 
 - Upload lesson plans for your classes. The VP Academic reviews them.
 - Request leave from your dashboard, which shows how many days of each type you have left. You get a reminder when you are down to 2 days or fewer of a type.
+- Leave follows the school year: Personal 5 and Sick 5 days start again when a new school year starts, and the leave pages show the leave year's dates (for example "Leave year 2026-2027 (1 June 2026 to 31 May 2027)"). A request counts in the leave year of its first day, so leave in April and May counts toward the school year that is ending.
 
 ## Registrar
 
@@ -309,7 +310,9 @@ Each account page shows the ledger lines with Debit, Credit and Balance, and a C
 
 - Staff records: teaching and non-teaching staff. Non-teaching staff (driver, receptionist, canteen, maintenance) have no login. HR prints their documents for them.
 - Staff attendance and leave: record and decide leave requests. Teachers request leave themselves; HR enters leave for everyone else.
-- Leave Settings: the default days per year for each leave type (currently Personal 5 and Sick 5), whether the leave year follows the calendar year or the school year, and the low-balance number (2 days). A request counts in the leave year of its first day.
+- Leave Settings: the default days per year for each leave type (currently Personal 5 and Sick 5), the leave year, and the low-balance number (2 days). The leave year is the school year (the school's answer, December 2026): it runs from a school year's start date to the day before the next school year starts, and each new school year starts again from the defaults. The page shows the current leave year and every school year's dates. A request counts in the leave year of its first day. Adjustments you make on Leave Balances stay with the year they were made for.
+- A change that would move an existing leave request into another leave year isn't saved, whether it's the leave-year choice here or a school year's dates on the Admin's Academic Year page. The message names one of the requests; keep the dates so it stays where it is, or cancel and re-enter it first.
+- The low-balance reminder is sent once per type and leave year, so it can come again in the next school year.
 - Leave Balances: every staff member with allocated, taken, pending and remaining days per type. Filter by department, type and low balance, and export to CSV. Use Adjust to change one person's allocation for a year, with a reason. It can't go below what's already taken or pending.
 - Reminders: when an approval leaves someone with 2 days or fewer, they get a notice in the system automatically. You can also send one by hand with Remind. Staff without a login are marked "No login" so you can tell them in person.
 
@@ -321,6 +324,7 @@ Each account page shows the ledger lines with Debit, Credit and Balance, and a C
   - "Erase personal details" appears for every other account. It erases the name, email, phone, address, date of birth and photo on the account, scrambles the password and deactivates it. The account and every record that mentions it are kept, so the history stays. The confirmation says why it can't be deleted.
   - To only stop someone signing in, use Deactivate instead. You can't delete or erase your own account.
 - School years: create a year, add its four terms, and activate it. Only one year is active. A year the Registrar created as "planned" from registration waits here until you add its terms and activate it.
+- A school year's start and end dates: under Edit, "School year starts on" and "School year ends on". Both are optional: without a start date the year starts with its first term. They must hold the year's terms, start in the year the name starts with (2026-2027 starts in 2026) and not overlap another year. The leave year follows these dates, so a change that would move an existing leave request into another leave year isn't saved.
 - Curriculum, grading schemes and report card rules: the subjects per grade, the grading bands and classes of pass, and the rules the school confirmed (for example: excused absences count, three lates are one absence, the Registrar must review before release). Each rule still waiting for the school's answer is marked with its question number.
 - Registration Periods (while online registration is on) and Leave Settings: the same pages as the Registrar and HR.
 - Mail Test: shows whether email is set up (never the password) and sends one test email to an address you type. Until email is set up, the system sends no links. People use reset codes from the office instead.

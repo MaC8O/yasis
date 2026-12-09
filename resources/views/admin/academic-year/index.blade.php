@@ -1,4 +1,4 @@
-<x-app-layout title="Academic Year" subtitle="Set the active academic year and its four terms." badge="Admin" role="admin">
+<x-app-layout title="Academic Year" subtitle="Set the active academic year, its dates and its four terms." badge="Admin" role="admin">
     <x-card title="Add academic year" subtitle="Creates 4 nine-week terms automatically, starting from the date below.">
         <form method="POST" action="{{ route('admin.academic-year.store') }}" class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
             @csrf
@@ -46,14 +46,43 @@
                     </div>
                 </div>
 
+                @php $firstTerm = $year->terms->min('start_date'); @endphp
+                <p class="text-sm text-neutral-600 mb-4" data-year-dates="{{ $year->id }}">
+                    <span class="font-semibold">School year:</span>
+                    @if ($year->starts_on)
+                        from {{ $year->starts_on->format('j M Y') }}
+                    @elseif ($firstTerm)
+                        from {{ $firstTerm->format('j M Y') }} <span class="text-neutral-400">(first term; no start date set)</span>
+                    @else
+                        <span class="text-neutral-400">no start date or terms yet</span>
+                    @endif
+                    @if ($year->ends_on) to {{ $year->ends_on->format('j M Y') }} @endif
+                </p>
+
                 <div x-show="editing" x-cloak>
                     <form method="POST" action="{{ route('admin.academic-year.update', $year) }}" class="space-y-4 mb-4 border border-neutral-200 rounded-xl p-4 bg-neutral-50">
                         @csrf @method('PUT')
-                        <div class="sm:w-1/3">
-                            <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Year label</label>
-                            <input id="{{ $__fid }}" type="text" name="year_label" value="{{ $year->year_label }}" required
-                                class="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2.5 text-sm">
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                            <div>
+                                <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Year label</label>
+                                <input id="{{ $__fid }}" type="text" name="year_label" value="{{ $year->year_label }}" required
+                                    class="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2.5 text-sm">
+                            </div>
+                            <div>
+                                <label for="ay-start-{{ $year->id }}" class="block text-sm font-semibold mb-1">School year starts on</label>
+                                <input id="ay-start-{{ $year->id }}" type="date" name="starts_on" value="{{ $year->starts_on?->toDateString() }}"
+                                    aria-describedby="ay-dates-help-{{ $year->id }}" class="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2.5 text-sm">
+                            </div>
+                            <div>
+                                <label for="ay-end-{{ $year->id }}" class="block text-sm font-semibold mb-1">School year ends on</label>
+                                <input id="ay-end-{{ $year->id }}" type="date" name="ends_on" value="{{ $year->ends_on?->toDateString() }}"
+                                    aria-describedby="ay-dates-help-{{ $year->id }}" class="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2.5 text-sm">
+                            </div>
                         </div>
+                        <p id="ay-dates-help-{{ $year->id }}" class="text-xs text-neutral-500">
+                            Optional. Empty, the school year starts with its first term. The leave year (when it follows the school year) runs from this start to the day before the next school year starts.
+                            A change that would move a leave request into another leave year isn't saved.
+                        </p>
                         <div class="grid grid-cols-1 sm:grid-cols-4 gap-4">
                             @foreach ($year->terms->sortBy('sequence') as $i => $term)
                                 <div>

@@ -31,9 +31,9 @@ Source of truth: [YASIS_Academic_and_Fee_Rules.md](YASIS_Academic_and_Fee_Rules.
 | R3. Online registration: sign-in by e-mail or phone (guardians), one-time reset codes, giving a guardian without a login one, no invite or reset link until mail is really set up, erasing a guardian without a login, mail settings from `.env` and the Admin's mail test | Merged | `online-registration-r3`, PR #67 |
 | C1. School answers, round 3 (docs): L6, L18 and T12 closed, double periods allowed, the 9 December decisions and the build order ([YASIS_School_Answers_3.md](YASIS_School_Answers_3.md)) | Merged | `school-answers-3-docs`, PR #82 |
 | C2. Online registration switch (Setup & Controls, off by default) | Merged, on staging (9 December) | `registration-switch`, PR #83 |
-| C4. Grade 10 Final column = MYUM's DHSC result (L6) | PR open, awaiting review | `dhsc-final-column`, PR #84 |
-| C5. Student IDs never reused; students sign in with their ID | PR open, awaiting review | `student-ids` |
-| C3. Leave year = school year (L18), with a recount of existing balances | Planned | |
+| C4. Grade 10 Final column = MYUM's DHSC result (L6) | Merged, on staging (10 December) | `dhsc-final-column`, PR #84 |
+| C5. Student IDs never reused; students sign in with their ID | Merged, on staging (10 December) | `student-ids`, PR #85 |
+| C3. Leave year = school year (L18), with a recount of existing balances | PR open, awaiting review | `leave-year`, PR #86 |
 | C6. Class placement page (moves within a grade, only before any records) | Planned | |
 | C8. The school's student list import | Planned | |
 | C9. Student photos (private, bulk upload by ID) | Planned | |
@@ -1495,7 +1495,7 @@ The school isn't using online registration yet ([YASIS_School_Answers_3.md](YASI
 - **Myanmar drafts to proofread:** `apply.unavailable.page_title`, `title`, `body`, `contact` in `lang/my/apply.php`.
 - **Staging (9 December, 2b45e3f):** the switch is off (no setting row). Checked signed out: /apply and /apply/status show "Online registration is not available" (200), /admissions/periods and /admissions/applications give 404. The Principal's card reads Off with "Turn online registration on" (rendered on the server). Period #1 is still Open in the data but can't be reached while the switch is off.
 
-## C4: Grade 10 Final column (branch dhsc-final-column, PR open)
+## C4: Grade 10 Final column (PR #84, merged; on staging 10 December)
 
 L6, answered on 9 December ([YASIS_School_Answers_3.md](YASIS_School_Answers_3.md)).
 
@@ -1509,7 +1509,7 @@ L6, answered on 9 December ([YASIS_School_Answers_3.md](YASIS_School_Answers_3.m
 - **Browser check (2026-12-09):** headless Playwright on a fresh `yasis_check` seed (seeded with `DEMO_PASSWORDS_FILE` empty), 1280px and 390px: 80/80 (off, on, off again; guest, Registrar, Admin, VP, Treasurer, Principal). Screenshots in `D:\SDP\isms-local\checks\registration-switch\`.
 - **Deploy:** no migration, no build change (the CSS is identical), no `.env` change; upload `docs/user-manual.md` with the code. Deploying closes staging's online registration (period #1 stays as it is, hidden).
 
-## C5: student IDs and sign-in (branch student-ids, PR open)
+## C5: student IDs and sign-in (PR #85, merged; on staging 10 December)
 
 The 9 December decisions on student IDs ([YASIS_School_Answers_3.md](YASIS_School_Answers_3.md)).
 
@@ -1522,6 +1522,35 @@ The 9 December decisions on student IDs ([YASIS_School_Answers_3.md](YASIS_Schoo
 - **Wording:** the sign-in box reads "Email, phone number or student ID"; the reset code page takes a student ID too (same lookup), English and Myanmar. Myanmar draft to proofread: "ကျောင်းသားအမှတ်" for "student ID" in `lang/my/reset_code.php`. The import page lists rows saved with an unusual ID under "Saved, please check", not as errors.
 - **Tests:** `StudentIdTest` (11); a conversion test in `AdmissionReviewTest`; `RegistrarAccountManagementTest` (the sign-in is now active with a temporary password) and `LoginAndResetCodeTest` (wording) updated.
 - **Deploy:** 1 migration, no build change. Goes to staging together with C4 (#84).
+
+## C3: leave year = school year (branch leave-year, PR #86)
+
+L18, answered on 9 December ([YASIS_School_Answers_3.md](YASIS_School_Answers_3.md)): the leave year is the school year; Personal 5 and Sick 5 reset each school year.
+
+**Part 1, the dry run (reviewed 10 December):**
+
+- `LeaveYear` (signatures of `of`, `current`, `label` unchanged; calendar mode kept): a school year starts on `academic_years.starts_on`, or its first term's start when that is empty, and runs to the day before the next school year starts (the latest one to its `ends_on`, or open). New `range()` / `rangeText()` for the pages ("1 June 2026 to 31 May 2027").
+- `App\Services\LeaveYearSwitch`: `plan()` (the dry run, reads only) and `apply()`. A counted request (Approved = used, Pending = pending, leave types with a balance) whose leave year changes moves its days from the old balance to its school year's. Everything else in a balance stays: the allocation (HR's adjustments kept) and days no request explains (seeded or older figures). A balance created for a school year starts from the type's default, or what is already taken if more. **Stops**, changing nothing: a request before every school year; two school years starting in the same calendar year; a balance below zero.
+- `php artisan leave:school-year-plan` prints the dry run (staff by staff number, no names) and exits 1 on a stop. Migration `2027_03_30_090000_leave_year_is_the_school_year` prints the same lines, then applies it, sets `leave_year` = school and `leave_year_confirmed` = 1; rollback restores the balances it changed, removes the ones it created while untouched (refuses otherwise), and the settings.
+- **Dry run on staging (10 December, read-only, the two classes loaded from a temporary folder outside the web root and deleted afterwards):** 2025-2026 from 1 Jun 2025 (first term) to 31 May 2026; 2026-2027 from 1 Jun 2026 (first term), open. 2 requests counted (the third, Unpaid, has no balance), none moving; 41 balances keep their figures, 0 change, 0 new; balances of 2026 are now shown as 2026-2027. No stops.
+- Tests: `LeaveYearSwitchTest` (7); `LeaveEntitlementsTest` starts from the calendar leave year (phase 10c's rules).
+
+**Part 2, the dates in the app and on the leave pages:**
+
+- **Admin, Academic Year:** "School year starts on" and "School year ends on" under Edit (optional; empty, the year starts with its first term). Refused: a start after the first term, a start outside the name's first year (2026-2027 starts in 2026), an end before the last term or before the start, and dates that overlap another year (each year's own date where set, else its terms'). Date changes are audited (`Edited academic year`, details `dates` from → to). The year's card shows "School year: from …" and, when no start date is set, "(first term; no start date set)".
+- **The leave guard** (`LeaveYearSwitch::guard`): once the leave year is the school year, balances are stored per leave year but a request's leave year is computed from the dates, so a later date change could separate a request from its balance. Every change that can do this runs inside the guard, in a transaction, and is refused with nothing saved when it would cause one of these itself (what was already so doesn't block an unrelated save): a counted request (Approved or Pending, a type with a balance) would change leave year or fall before every school year, or two school years would start in the same calendar year. The message gives the count and one request number. Guarded: the Admin's year edit (its dates and the term editor), creating a year, deleting a year, creating a planned year (Registrar or Admin, registration), and the leave-year choice on Leave Settings. In the calendar leave year date changes move nothing, so they always pass: that is why staging's dates go in before the switch.
+- **Leave pages show the leave year with its dates** ("Leave year 2026-2027 (1 June 2026 to 31 May 2027)", `LeaveYear::describe`): the teacher's leave page and dashboard card, HR's Leave Management balances card, Leave Balances, and the staff record page and side panel. The staff panel used the calendar year (`now()->year`) in its heading and the staff record page listed every year's balances under "current year": both now show the current leave year only.
+- **Leave Settings:** the current leave year with its dates, each school year's leave-year dates (whichever mode is chosen) and where they come from, and the guard. Saving the page no longer clears `leave_year_confirmed` once it is set (its box is hidden then, so an unticked box used to turn it back to "Waiting on the school").
+- **Low-balance reminders** are stamped per balance row, and each school year has its own row, so a reminder sent in one school year doesn't stop the next one's (tested across 31 May / 1 June).
+- **User manual:** teacher leave, HR's Leave Settings, the Admin's school-year dates.
+- Tests: `LeaveYearSwitchTest` (13 in all): a request already before every school year doesn't block unrelated saves; the dates through the Admin page (saved, audited, refused when they don't hold the terms, don't match the name or overlap); a date change, a term change and a delete refused when they would move a request, the same change passing in the calendar leave year; the settings switch guarded and the confirmation kept; the leave pages' dates; the reminder across a school-year boundary.
+
+**Deploy order (staging), so the dates are set first, through the app:**
+
+1. Backups; deploy the code and a new CSS build (rebuilt from merged main); **don't run `migrate` yet** (the switch migration stays pending; the leave year stays the calendar year, so date changes move nothing). Leave the leave-year choice on Leave Settings as the calendar year until the migration has run.
+2. The Admin sets each school year's start and end dates on Academic Year (the school's real dates, from the owner).
+3. `php artisan leave:school-year-plan`: the dry run with those dates, reviewed by the owner.
+4. `php artisan migrate --pretend`, then `migrate`: the switch prints the same lines and applies them.
 
 ## Local demo passwords (branch demo-passwords-file)
 
@@ -1661,7 +1690,7 @@ The follow-up letter sent to the school on 2 December numbers its questions L1 t
 | L15 | FQ9 | Account code reuse | No, codes aren't reused | Round 2: name changes only warn by default (`fees.sun_name_change`), the grade tag is ignored, year-ranged links kept |
 | L16 | — (new, for 10a) | The school's fee statement format | Sun's Statement of Account | Round 2: Date, Reference, Description, Debit, Credit (+ Balance), brought forward, "Balance as of" |
 | L17 | — (new) | Salary sheet | A blank monthly payroll report | Later PR (payroll) |
-| L18 | — (new, for 10c) | Leave entitlements and leave year | Five days sick, five days personal; the leave year not answered on 3 December. **9 December:** the school year | Round 2: Annual renamed Personal, 5 and 5. C3: the school year, from its start date to the day before the next school year starts |
+| L18 | — (new, for 10c) | Leave entitlements and leave year | Five days sick, five days personal; the leave year not answered on 3 December. **9 December:** the school year | Round 2: Annual renamed Personal, 5 and 5. C3 (PR #86): the school year, from its start date to the day before the next school year starts |
 | L19 | — (new) | Logins for non-teaching staff | No logins; HR prints their documents | Confirmed (10c already does it) |
 
 ## Notes for the next session

@@ -6,7 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Models\AcademicYear;
 use App\Models\Term;
 use App\Services\AuditService;
+use App\Services\LeaveYearSwitch;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Validation\ValidationException;
 
 class AcademicYearController extends Controller
 {
@@ -17,31 +20,36 @@ class AcademicYearController extends Controller
         ]);
     }
 
-    public function store(Request $request, AuditService $audit)
+    public function store(Request $request, AuditService $audit, LeaveYearSwitch $leaveYear)
     {
         $data = $request->validate([
             'year_label' => ['required', 'string', 'max:20', 'unique:academic_years,year_label'],
             'start_date' => ['required', 'date'],
         ]);
 
-        $year = AcademicYear::create([
-            'year_label' => $data['year_label'],
-            'is_active' => false,
-        ]);
-
-        $start = \Carbon\Carbon::parse($data['start_date']);
-        for ($i = 1; $i <= 4; $i++) {
-            $termStart = $start->copy()->addWeeks(($i - 1) * 9);
-            $termEnd = $termStart->copy()->addWeeks(9)->subDay();
-
-            Term::create([
-                'academic_year_id' => $year->id,
-                'name' => "Term {$i}",
-                'sequence' => $i,
-                'start_date' => $termStart,
-                'end_date' => $termEnd,
+        // C3: a new year's first term can start a new leave year, so it goes through the leave guard.
+        $year = $leaveYear->guard(function () use ($data) {
+            $year = AcademicYear::create([
+                'year_label' => $data['year_label'],
+                'is_active' => false,
             ]);
-        }
+
+            $start = Carbon::parse($data['start_date']);
+            for ($i = 1; $i <= 4; $i++) {
+                $termStart = $start->copy()->addWeeks(($i - 1) * 9);
+                $termEnd = $termStart->copy()->addWeeks(9)->subDay();
+
+                Term::create([
+                    'academic_year_id' => $year->id,
+                    'name' => "Term {$i}",
+                    'sequence' => $i,
+                    'start_date' => $termStart,
+                    'end_date' => $termEnd,
+                ]);
+            }
+
+            return $year;
+        });
 
         $audit->log($request->user(), 'Created academic year', 'AcademicYear', $year->id);
 
@@ -58,29 +66,81 @@ class AcademicYearController extends Controller
         return back()->with('status', "{$academicYear->year_label} is now the active academic year.");
     }
 
-    public function update(Request $request, AcademicYear $academicYear, AuditService $audit)
+    /**
+     * The label, the terms' dates, and (C3) the school year's own start and end dates. A school year
+     * starts on its start date, or its first term's start when that is empty; the leave year follows
+     * it, so the change goes through the leave guard (LeaveYearSwitch::guard).
+     */
+    public function update(Request $request, AcademicYear $academicYear, AuditService $audit, LeaveYearSwitch $leaveYear)
     {
         $data = $request->validate([
             'year_label' => ['required', 'string', 'max:20', "unique:academic_years,year_label,{$academicYear->id}"],
-            'terms' => ['required', 'array'],
+            'starts_on' => ['nullable', 'date'],
+            'ends_on' => ['nullable', 'date'],
+            'terms' => ['array'],
             'terms.*.id' => ['required', 'exists:terms,id'],
             'terms.*.start_date' => ['required', 'date'],
             'terms.*.end_date' => ['required', 'date', 'after:terms.*.start_date'],
-        ]);
+        ], [], ['starts_on' => 'start date', 'ends_on' => 'end date']);
 
-        $academicYear->update(['year_label' => $data['year_label']]);
+        $before = ['starts_on' => $academicYear->starts_on?->toDateString(), 'ends_on' => $academicYear->ends_on?->toDateString()];
+        $leaveYear->guard(function () use ($academicYear, $data) {
+            $academicYear->update(['year_label' => $data['year_label'], 'starts_on' => $data['starts_on'] ?? null, 'ends_on' => $data['ends_on'] ?? null]);
+            foreach ($data['terms'] ?? [] as $termData) {
+                $term = $academicYear->terms()->findOrFail($termData['id']);
+                $term->update(['start_date' => $termData['start_date'], 'end_date' => $termData['end_date']]);
+            }
+            $this->checkDates($academicYear->fresh());
+        });
 
-        foreach ($data['terms'] as $termData) {
-            $term = $academicYear->terms()->findOrFail($termData['id']);
-            $term->update(['start_date' => $termData['start_date'], 'end_date' => $termData['end_date']]);
-        }
-
-        $audit->log($request->user(), 'Edited academic year', 'AcademicYear', $academicYear->id);
+        $after = ['starts_on' => $data['starts_on'] ?? null, 'ends_on' => $data['ends_on'] ?? null];
+        $changes = collect($after)->filter(fn ($v, $k) => $v !== $before[$k])->map(fn ($v, $k) => ['from' => $before[$k], 'to' => $v])->all();
+        $audit->log($request->user(), 'Edited academic year', 'AcademicYear', $academicYear->id, $changes ? ['dates' => $changes] : null);
 
         return redirect()->route('admin.academic-year.index')->with('status', "{$academicYear->year_label} updated.");
     }
 
-    public function destroy(Request $request, AcademicYear $academicYear, AuditService $audit)
+    /** C3: the school year's own dates must hold its terms, match its name and not overlap another year. */
+    private function checkDates(AcademicYear $year): void
+    {
+        $first = $year->terms()->min('start_date');
+        $last = $year->terms()->max('end_date');
+        $starts = $year->starts_on;
+        $ends = $year->ends_on;
+        $fail = fn (string $field, string $message) => throw ValidationException::withMessages([$field => $message]);
+
+        if ($starts && $first && $starts->gt(Carbon::parse($first))) {
+            $fail('starts_on', "The school year can't start after its first term (".Carbon::parse($first)->format('j M Y').').');
+        }
+        if ($starts && preg_match('/^(\d{4})-(\d{4})$/', $year->year_label, $m) && $starts->year !== (int) $m[1]) {
+            $fail('starts_on', "{$year->year_label} must start in {$m[1]}.");
+        }
+        $effectiveStart = $starts ?? ($first ? Carbon::parse($first) : null);
+        if ($ends && $effectiveStart && $ends->lte($effectiveStart)) {
+            $fail('ends_on', 'The school year must end after it starts.');
+        }
+        if ($ends && $last && $ends->lt(Carbon::parse($last))) {
+            $fail('ends_on', "The school year can't end before its last term (".Carbon::parse($last)->format('j M Y').').');
+        }
+        if (! $starts && ! $ends) {
+            return;
+        }
+        // Each year's own date where set, else its terms' (one date can be set without the other).
+        $span = function (AcademicYear $y): array {
+            $terms = $y->terms()->selectRaw('MIN(start_date) as f, MAX(end_date) as t')->first();
+
+            return [$y->starts_on ?? ($terms?->f ? Carbon::parse($terms->f) : null), $y->ends_on ?? ($terms?->t ? Carbon::parse($terms->t) : null)];
+        };
+        [$from, $to] = $span($year);
+        foreach (AcademicYear::whereKeyNot($year->id)->get() as $other) {
+            [$oFrom, $oTo] = $span($other);
+            if ($from && $to && $oFrom && $oTo && $from->lte($oTo) && $to->gte($oFrom)) {
+                $fail($starts ? 'starts_on' : 'ends_on', "These dates overlap {$other->year_label} ({$oFrom->format('j M Y')} to {$oTo->format('j M Y')}).");
+            }
+        }
+    }
+
+    public function destroy(Request $request, AcademicYear $academicYear, AuditService $audit, LeaveYearSwitch $leaveYear)
     {
         if ($academicYear->is_active) {
             return back()->withErrors(['year' => "{$academicYear->year_label} is the active year and cannot be deleted. Activate another year first."]);
@@ -95,8 +155,10 @@ class AcademicYearController extends Controller
         $label = $academicYear->year_label;
         $id = $academicYear->id;
 
-        $academicYear->terms()->delete();
-        $academicYear->delete();
+        $leaveYear->guard(function () use ($academicYear) {
+            $academicYear->terms()->delete();
+            $academicYear->delete();
+        });
 
         $audit->log($request->user(), 'Deleted academic year', 'AcademicYear', $id);
 

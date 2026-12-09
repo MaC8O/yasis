@@ -1,5 +1,7 @@
+@use('App\Support\LeaveYear')
 <x-app-layout title="Leave Request" subtitle="Submit a leave request and track its approval status." badge="Teacher" role="teacher">
     <x-card>
+        <p class="text-sm text-neutral-600 mb-3" data-leave-year>Leave year {{ LeaveYear::describe(LeaveYear::current()) }}. A request counts in the leave year of its first day.</p>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
             @foreach ($leaveTypes as $type)
                 @php $balance = $balances[$type->id]; @endphp
