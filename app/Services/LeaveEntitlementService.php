@@ -149,7 +149,8 @@ class LeaveEntitlementService
      */
     public function saveSettings(array $defaults, string $leaveYear, int $lowBalanceDays, array $confirmed, bool $leaveYearConfirmed, User $actor): array
     {
-        return DB::transaction(function () use ($defaults, $leaveYear, $lowBalanceDays, $confirmed, $leaveYearConfirmed, $actor) {
+        // C3: switching the leave year moves requests between leave years, so it goes through the leave guard.
+        return app(LeaveYearSwitch::class)->guard(function () use ($defaults, $leaveYear, $lowBalanceDays, $confirmed, $leaveYearConfirmed, $actor) {
             $changes = [];
             foreach (LeaveType::all() as $type) {
                 if (! array_key_exists($type->id, $defaults) || ! $type->keepsBalance()) {
@@ -163,7 +164,7 @@ class LeaveEntitlementService
                 }
             }
             foreach ([LeaveYear::SETTING => [LeaveYear::mode(), $leaveYear], self::LOW_BALANCE_SETTING => [(string) self::lowBalanceDays(), (string) $lowBalanceDays],
-                self::LEAVE_YEAR_CONFIRMED => [SystemSetting::get(self::LEAVE_YEAR_CONFIRMED, '0'), $leaveYearConfirmed ? '1' : '0']] as $key => [$from, $to]) {
+                self::LEAVE_YEAR_CONFIRMED => [$was = SystemSetting::get(self::LEAVE_YEAR_CONFIRMED, '0'), $was === '1' || $leaveYearConfirmed ? '1' : '0']] as $key => [$from, $to]) {
                 if ($from !== $to) {
                     $changes[$key] = ['from' => $from, 'to' => $to];
                     SystemSetting::set($key, $to);

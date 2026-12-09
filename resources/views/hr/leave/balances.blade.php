@@ -4,7 +4,7 @@
     $query = array_filter(['year' => $year, 'department' => $department, 'type' => $type?->id, 'low' => $onlyLow ? 1 : null], fn ($v) => $v !== null);
     $lowCount = $allRows->where('low', true)->count();
 @endphp
-<x-app-layout title="Leave Balances" :subtitle="'Leave taken, pending and remaining for every staff member, '.LeaveYear::label($year).'.'" badge="HR" role="hr_office">
+<x-app-layout title="Leave Balances" :subtitle="'Leave taken, pending and remaining for every staff member, leave year '.LeaveYear::describe($year).'.'" badge="HR" role="hr_office">
     <x-card>
         <form method="GET" class="grid grid-cols-2 sm:grid-cols-5 gap-3 items-end">
             <div>

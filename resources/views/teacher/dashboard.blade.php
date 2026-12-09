@@ -83,7 +83,7 @@
             <a href="{{ route('teacher.gradebook.index') }}" class="inline-block mt-4 text-sm font-semibold text-brand hover:underline">Open gradebook</a>
         </x-card>
 
-        <x-card title="My leave balance">
+        <x-card title="My leave balance" :subtitle="'Leave year '.\App\Support\LeaveYear::describe(\App\Support\LeaveYear::current())">
             <div class="space-y-2">
                 @foreach ($leaveBalances as $balance)
                     <div class="flex justify-between text-sm">

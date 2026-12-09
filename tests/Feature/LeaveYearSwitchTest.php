@@ -13,7 +13,9 @@ use App\Services\LeaveEntitlementService;
 use App\Services\LeaveYearSwitch;
 use App\Support\LeaveYear;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use App\Models\AuditLog;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Notification;
 use Tests\Feature\Concerns\SeedsCoreData;
 use Tests\TestCase;
 
@@ -170,6 +172,134 @@ class LeaveYearSwitchTest extends TestCase
         $this->assertSame('18 May 2026 to 31 March 2027', LeaveYear::rangeText(2026));
         // Before every school year: the calendar year, as before.
         $this->assertSame(2024, LeaveYear::of('2024-12-01'));
+    }
+
+    // â”€â”€ After the switch: the dates are set through the app, and guarded â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
+    private function admin(): \App\Models\User
+    {
+        return \App\Models\User::where('email', 'admin@test.local')->first() ?? $this->makeStaff('admin', 'Admin', 'admin@test.local')->user;
+    }
+
+    /** The edit form as the Admin's page sends it: label, the year's own dates, and its terms. */
+    private function editYear(AcademicYear $year, array $changes = [], array $termChanges = []): \Illuminate\Testing\TestResponse
+    {
+        $terms = $year->terms()->orderBy('sequence')->get()->values()->map(fn ($t) => ['id' => $t->id,
+            'start_date' => $termChanges['start_date'] ?? $t->start_date->toDateString(), 'end_date' => $t->end_date->toDateString()])->all();
+
+        return $this->actingAs($this->admin())->from(route('admin.academic-year.index'))->put(route('admin.academic-year.update', $year), $changes + [
+            'year_label' => $year->year_label, 'starts_on' => $year->starts_on?->toDateString(), 'ends_on' => $year->ends_on?->toDateString(), 'terms' => $terms,
+        ]);
+    }
+
+    public function test_the_admin_sets_a_school_years_dates_and_the_leave_year_follows(): void
+    {
+        $year = AcademicYear::where('year_label', '2026-2027')->sole();
+        $this->actingAs($this->admin())->get(route('admin.academic-year.index'))->assertOk()
+            ->assertSee('School year starts on')->assertSee('(first term; no start date set)', false);
+
+        $this->editYear($year, ['starts_on' => '2026-05-18', 'ends_on' => '2027-05-16'])->assertSessionHasNoErrors()->assertSessionHas('status');
+        $this->assertSame(['2026-05-18', '2027-05-16'], [$year->fresh()->starts_on->toDateString(), $year->fresh()->ends_on->toDateString()]);
+        $log = AuditLog::where('action', 'Edited academic year')->latest('id')->first();
+        $this->assertSame(['starts_on' => ['from' => null, 'to' => '2026-05-18'], 'ends_on' => ['from' => null, 'to' => '2027-05-16']], $log->details['dates']);
+
+        SystemSetting::set(LeaveYear::SETTING, 'school');
+        $this->assertSame('2026-2027 (18 May 2026 to 16 May 2027)', LeaveYear::describe(LeaveYear::of('2026-12-01')));
+        $this->assertSame('2025-2026 (2 June 2025 to 17 May 2026)', LeaveYear::describe(2025));
+
+        // The dates must hold the terms, match the name, and not overlap another year.
+        $this->editYear($year, ['starts_on' => '2026-06-15'])->assertSessionHasErrors('starts_on');
+        $this->editYear($year, ['starts_on' => '2025-12-01'])->assertSessionHasErrors('starts_on');
+        $this->editYear($year, ['ends_on' => '2026-07-01'])->assertSessionHasErrors('ends_on');
+        AcademicYear::where('year_label', '2025-2026')->update(['starts_on' => '2025-06-02', 'ends_on' => '2026-05-31']);
+        $this->editYear($year, ['starts_on' => '2026-05-25'])->assertSessionHasErrors('starts_on');
+        $this->assertSame('2026-05-18', $year->fresh()->starts_on->toDateString());
+    }
+
+    public function test_a_date_change_that_would_move_a_leave_request_is_refused(): void
+    {
+        SystemSetting::set(LeaveYear::SETTING, 'school');
+        $year = AcademicYear::where('year_label', '2026-2027')->sole();
+        $r = $this->request('2026-05-25', 1, 'Pending'); // 2025-2026 now (its first term starts 1 June 2026)
+
+        $this->editYear($year, ['starts_on' => '2026-05-18'])->assertSessionHas('warning', fn ($w) => str_contains($w, "1 leave request (for example #{$r->id}) would move to another leave year"));
+        $this->assertNull($year->fresh()->starts_on);
+        // The term editor too: moving the first term earlier moves the year's start.
+        $this->editYear($year, [], ['start_date' => '2026-05-20'])->assertSessionHas('warning');
+        $this->assertSame('2026-06-01', $year->terms()->min('start_date'));
+        // A start that keeps the request where it is passes.
+        $this->editYear($year, ['starts_on' => '2026-05-26'])->assertSessionHasNoErrors()->assertSessionMissing('warning');
+        // Deleting the older year would leave the request before every school year.
+        $old = AcademicYear::where('year_label', '2025-2026')->sole();
+        $this->actingAs($this->admin())->from(route('admin.academic-year.index'))->delete(route('admin.academic-year.destroy', $old))
+            ->assertSessionHas('warning', fn ($w) => str_contains($w, 'would start before every school year'));
+        $this->assertNotNull($old->fresh());
+
+        // In the calendar leave year the same date change moves nothing, so it is saved.
+        SystemSetting::set(LeaveYear::SETTING, 'calendar');
+        $this->editYear($year->fresh(), ['starts_on' => '2026-05-18'])->assertSessionMissing('warning')->assertSessionHasNoErrors();
+    }
+
+    public function test_switching_the_leave_year_on_the_settings_page_is_guarded_and_keeps_the_confirmation(): void
+    {
+        $hr = $this->makeStaff('hr_office', 'HR_Office', 'hr@test.local')->user;
+        $form = ['defaults' => [], 'leave_year' => 'school', 'low_balance_days' => 2];
+        $r = $this->request('2026-03-10', 1, 'Pending'); // calendar 2026, school 2025-2026
+        $this->actingAs($hr)->from('/leave-settings')->put('/leave-settings', $form)->assertSessionHas('warning', fn ($w) => str_contains($w, "#{$r->id}"));
+        $this->assertSame('calendar', LeaveYear::mode());
+
+        $r->update(['status' => 'Cancelled']);
+        $this->actingAs($hr)->put('/leave-settings', $form + ['leave_year_confirmed' => 1])->assertSessionHas('status');
+        $this->assertSame(['school', '1'], [LeaveYear::mode(), SystemSetting::get(LeaveEntitlementService::LEAVE_YEAR_CONFIRMED)]);
+        // Saved again without the box (it is no longer shown): the confirmation stays.
+        $this->actingAs($hr)->put('/leave-settings', ['defaults' => [], 'leave_year' => 'school', 'low_balance_days' => 3])->assertSessionHas('status');
+        $this->assertSame('1', SystemSetting::get(LeaveEntitlementService::LEAVE_YEAR_CONFIRMED));
+
+        $this->actingAs($hr)->get('/leave-settings')->assertOk()->assertDontSee('Waiting on the school (L18)')
+            ->assertSee('Now: leave year 2026-2027 (from 1 June 2026).', false)
+            ->assertSee('2025-2026: 2 June 2025 to 31 May 2026', false);
+    }
+
+    public function test_the_leave_pages_show_the_leave_years_dates(): void
+    {
+        SystemSetting::set(LeaveYear::SETTING, 'school');
+        AcademicYear::where('year_label', '2026-2027')->update(['ends_on' => '2027-05-30']);
+        $text = 'Leave year 2026-2027 (1 June 2026 to 30 May 2027)';
+        $hr = $this->makeStaff('hr_office', 'HR_Office', 'hr@test.local')->user;
+        $this->actingAs($this->teacher->user)->get(route('teacher.leave.index'))->assertOk()->assertSee($text);
+        $this->actingAs($this->teacher->user)->get(route('teacher.dashboard'))->assertOk()->assertSee($text);
+        $this->actingAs($hr)->get(route('hr_office.leave.index'))->assertOk()->assertSee($text);
+        $this->actingAs($hr)->get('/hr_office/leave/balances')->assertOk()->assertSee('leave year 2026-2027 (1 June 2026 to 30 May 2027)');
+        $this->actingAs($hr)->get(route('hr_office.staff.show', $this->teacher))->assertOk()->assertSee($text);
+    }
+
+    public function test_the_low_balance_reminder_starts_again_with_each_school_year(): void
+    {
+        Notification::fake();
+        SystemSetting::set(LeaveYear::SETTING, 'school');
+        $hr = $this->makeStaff('hr_office', 'HR_Office', 'hr@test.local')->user;
+        // Reminded in 2025-2026 already.
+        $old = $this->balance(2025, 5, 3);
+        $old->update(['low_balance_notified_at' => now()->subMonth()]);
+
+        $onBehalf = fn (string $from, string $to) => $this->actingAs($hr)->post('/hr_office/leave/on-behalf', [
+            'staff_id' => $this->teacher->id, 'leave_type_id' => $this->personal->id, 'from_date' => $from, 'to_date' => $to,
+        ])->assertSessionHasNoErrors();
+        $approveLatest = fn () => $this->actingAs($hr)->post('/hr_office/leave/'.LeaveRequest::latest('id')->value('id').'/approve')->assertSessionHas('status');
+
+        // 31 May 2026 is still 2025-2026: no second reminder there.
+        $onBehalf('2026-05-31', '2026-05-31');
+        $approveLatest();
+        Notification::assertNothingSent();
+        $this->assertSame(4, $old->fresh()->used);
+
+        // 1 June 2026 starts 2026-2027 with 5 days again; 3 taken leaves 2, so a new reminder.
+        $onBehalf('2026-06-01', '2026-06-03');
+        $approveLatest();
+        $new = LeaveBalance::where('year', 2026)->sole();
+        $this->assertSame([5, 3], [$new->allocated, $new->used]);
+        $this->assertNotNull($new->low_balance_notified_at);
+        Notification::assertSentTo($this->teacher->user, \App\Notifications\LeaveBalanceNotice::class);
     }
 
     public function test_calendar_mode_is_unchanged(): void

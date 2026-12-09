@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Exceptions\ActionRefused;
 use App\Models\SystemSetting;
 use App\Support\LeaveYear;
 use Carbon\CarbonInterface;
@@ -136,6 +137,60 @@ class LeaveYearSwitch
 
             return $plan + ['undo' => $undo];
         });
+    }
+
+    /**
+     * Run a change to the school years' dates, their terms or the leave-year setting, and refuse it,
+     * changing nothing, when it would put a counted leave request (Approved or Pending, a type with
+     * a balance) in another leave year than the one its days are kept in, or before every school
+     * year, or would give two school years the same leave year. Balances are stored per leave year,
+     * so a request that changed leave year would no longer be found when it is approved or cancelled.
+     * In the calendar leave year, date changes move nothing and always pass.
+     */
+    public function guard(callable $change): mixed
+    {
+        return DB::transaction(function () use ($change) {
+            $before = $this->keys();
+            $result = $change();
+            $after = $this->keys();
+
+            $problems = [];
+            $moved = collect($after)->filter(fn ($key, $id) => $key !== null && $key !== $before[$id]);
+            if ($moved->isNotEmpty()) {
+                $first = $moved->keys()->first();
+                $problems[] = $moved->count().' leave '.($moved->count() === 1 ? 'request' : 'requests').' (for example #'.$first.') would move to another leave year';
+            }
+            $outside = collect($after)->filter(fn ($key) => $key === null);
+            if ($outside->isNotEmpty()) {
+                $problems[] = $outside->count().' leave '.($outside->count() === 1 ? 'request' : 'requests').' (for example #'.$outside->keys()->first().') would start before every school year';
+            }
+            if (LeaveYear::mode() === 'school') {
+                $shared = LeaveYear::schoolYearStarts()->groupBy(fn ($y) => $y['start']->year)->filter(fn ($g) => $g->count() > 1);
+                foreach ($shared as $year => $group) {
+                    $problems[] = 'school years '.$group->pluck('label')->implode(' and ')." would both start in {$year}";
+                }
+            }
+            if ($problems) {
+                throw new ActionRefused('Not saved: '.implode('; ', $problems).'. Leave days are kept per leave year, so this would separate them from their balance. Change the dates so these stay where they are, or ask HR to cancel and re-enter the requests first.');
+            }
+
+            return $result;
+        });
+    }
+
+    /** @return array<int, ?int> each counted request's leave year now (null: before every school year, school mode) */
+    private function keys(): array
+    {
+        $school = LeaveYear::mode() === 'school';
+
+        return DB::table('leave_requests as r')->join('leave_types as t', 't.id', '=', 'r.leave_type_id')
+            ->whereIn('r.status', array_keys(self::COUNTED))->where('t.name', '!=', 'Unpaid')
+            ->pluck('r.from_date', 'r.id')
+            ->map(function ($from) use ($school) {
+                $date = Carbon::parse($from)->startOfDay();
+
+                return $school ? LeaveYear::schoolYearOf($date) : $date->year;
+            })->all();
     }
 
     /** The plan as lines to print: the dry run. */

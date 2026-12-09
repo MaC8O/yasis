@@ -24,6 +24,10 @@ class LeaveSettingsController extends Controller
             'leaveYear' => LeaveYear::mode(),
             'leaveYearConfirmed' => SystemSetting::get(LeaveEntitlementService::LEAVE_YEAR_CONFIRMED, '0') === '1',
             'lowDays' => LeaveEntitlementService::lowBalanceDays(),
+            // C3: each school year's leave year, whichever mode is chosen, so the choice can be seen first.
+            'schoolYears' => ($starts = LeaveYear::schoolYearStarts())->map(fn (array $y, int $i) => $y + [
+                'end' => $starts->get($i + 1)['start'] ?? null ? $starts->get($i + 1)['start']->copy()->subDay() : $y['ends_on'],
+            ]),
         ]);
     }
 

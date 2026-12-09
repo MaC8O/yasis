@@ -86,7 +86,8 @@ class SchoolYearPlanningService
             }
         }
 
-        $year = AcademicYear::create(['year_label' => $label, 'is_active' => false, 'starts_on' => $starts, 'ends_on' => $ends]);
+        // C3: a planned year's start date starts a leave year (school leave year), so it goes through the leave guard.
+        $year = app(LeaveYearSwitch::class)->guard(fn () => AcademicYear::create(['year_label' => $label, 'is_active' => false, 'starts_on' => $starts, 'ends_on' => $ends]));
         $this->audit->log($actor, 'Created planned school year', 'AcademicYear', $year->id,
             ['year' => $label, 'starts_on' => $starts->toDateString(), 'ends_on' => $ends->toDateString()]);
 

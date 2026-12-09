@@ -97,6 +97,14 @@ class LeaveYear
         return $end ? $start->format('j F Y').' to '.$end->format('j F Y') : 'from '.$start->format('j F Y');
     }
 
+    /** For the leave pages: "2026-2027 (1 June 2026 to 31 May 2027)" in the school leave year, "2026" in the calendar one. */
+    public static function describe(int $year): string
+    {
+        $range = self::mode() === 'school' ? self::rangeText($year) : null;
+
+        return self::label($year).($range ? " ({$range})" : '');
+    }
+
     /**
      * Every school year with a start, oldest first: `starts_on`, or its first term's start.
      *

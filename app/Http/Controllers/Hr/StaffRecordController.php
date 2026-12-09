@@ -135,7 +135,8 @@ class StaffRecordController extends Controller
     public function show(StaffProfile $staffProfile)
     {
         return view('hr.staff.show', [
-            'staffMember' => $staffProfile->load(['user', 'department', 'leaveBalances.leaveType', 'leaveRequests.leaveType']),
+            'staffMember' => $staffProfile->load(['user', 'department', 'leaveRequests.leaveType',
+                'leaveBalances' => fn ($q) => $q->where('year', \App\Support\LeaveYear::current())->with('leaveType')]),
         ]);
     }
 
