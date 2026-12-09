@@ -33,7 +33,7 @@ Source of truth: [YASIS_Academic_and_Fee_Rules.md](YASIS_Academic_and_Fee_Rules.
 | C2. Online registration switch (Setup & Controls, off by default) | Merged, on staging (9 December) | `registration-switch`, PR #83 |
 | C4. Grade 10 Final column = MYUM's DHSC result (L6) | Merged, on staging (10 December) | `dhsc-final-column`, PR #84 |
 | C5. Student IDs never reused; students sign in with their ID | Merged, on staging (10 December) | `student-ids`, PR #85 |
-| C3. Leave year = school year (L18), with a recount of existing balances | PR open, awaiting review | `leave-year`, PR #86 |
+| C3. Leave year = school year (L18), with a recount of existing balances | Merged, on staging (10 December; switch run, school-year dates to be set by the owner); refusal message follow-up in a PR | `leave-year`, PR #86; `leave-guard-message` |
 | C6. Class placement page (moves within a grade, only before any records) | Planned | |
 | C8. The school's student list import | Planned | |
 | C9. Student photos (private, bulk upload by ID) | Planned | |
