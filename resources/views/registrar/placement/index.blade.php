@@ -38,7 +38,7 @@
                 <div>
                     <label for="p-search" class="block text-sm font-semibold mb-1">Search</label>
                     <div class="flex gap-2">
-                        <input id="p-search" type="search" name="search" value="{{ $search }}" placeholder="Name or student ID"
+                        <input id="p-search" type="search" name="search" value="{{ $search }}" placeholder="Name or ID"
                                class="min-w-0 flex-1 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm min-h-[44px]">
                         <button type="submit" class="bg-brand text-white font-semibold rounded-lg px-4 py-2.5 text-sm min-h-[44px] hover:bg-brand-dark">Search</button>
                     </div>
