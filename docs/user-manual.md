@@ -356,7 +356,7 @@ Each account page shows the ledger lines with Debit, Credit and Balance, and a C
 - Registration Periods (while online registration is on) and Leave Settings: the same pages as the Registrar and HR.
 - Mail Test: shows whether email is set up (never the password) and sends one test email to an address you type. Until email is set up, the system sends no links. People use reset codes from the office instead.
 - Data & Backup: retention and erasure. Find a guardian by email, phone or record number (G-123) before erasing. Erasing clears personal details and keeps amounts and history.
-- Audit log: every change in the system, with who, which role and when.
+- Audit log: every change in the system, with who, which role and when, the IP address and a short browser and device description (for example "Chrome on Android"). The device comes from what the browser reports, so treat it as a hint, not proof. No location is looked up from the IP. A wrong password on an existing account is listed as "Failed sign-in"; what was typed is never stored. Attempts with a sign-in name that has no account are only counted, not listed.
 
 ## Common questions and problems
 

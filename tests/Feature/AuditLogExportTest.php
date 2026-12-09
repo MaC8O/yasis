@@ -38,7 +38,7 @@ class AuditLogExportTest extends TestCase
 
         $csv = $response->streamedContent();
         // Header carries the enriched columns (IP + Details).
-        $this->assertStringContainsString('When,Category,User,Role,IP,Action,Entity,', $csv);
+        $this->assertStringContainsString('When,Category,User,Role,IP,Device,Action,Entity,', $csv);
         $this->assertStringContainsString('Details', $csv);
         $this->assertStringContainsString('Entered grades', $csv);
         $this->assertStringContainsString('Section,7', $csv);

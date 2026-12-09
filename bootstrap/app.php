@@ -11,6 +11,11 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // No proxy is trusted, on purpose (checked on staging, 10 December). Hostinger's edge (hcdn)
+        // and its web server already hand PHP the visitor's real address as REMOTE_ADDR, and a
+        // made-up X-Forwarded-For from a visitor doesn't change it. Trusting a proxy here would let
+        // that header choose the IP recorded in the audit log and used by the sign-in limits.
+        // Never trust all proxies ('*').
         $middleware->alias([
             'role' => \Spatie\Permission\Middleware\RoleMiddleware::class,
             'permission' => \Spatie\Permission\Middleware\PermissionMiddleware::class,

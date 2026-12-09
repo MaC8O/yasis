@@ -139,6 +139,11 @@ class AuthController extends Controller
         $attempts = $user->failed_login_attempts + 1;
         $threshold = SecurityPolicy::lockoutThreshold();
 
+        // An attempt on an existing account is audited with its IP and device (owner, 10 December).
+        // Nothing typed is stored: no password, not even the sign-in name used. Attempts on
+        // unknown accounts stay counted only (the per-IP and per-name limits).
+        $audit->log($user, 'Failed sign-in', 'User', $user->id, ['attempt' => $attempts]);
+
         if ($attempts >= $threshold) {
             $user->forceFill([
                 'failed_login_attempts' => 0,

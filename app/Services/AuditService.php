@@ -23,8 +23,11 @@ class AuditService
         $fromHttp = $request->route() !== null;
         $ipAddress = $fromHttp ? $request->ip() : null;
         $userAgent = $fromHttp && $request->userAgent() ? Str::limit($request->userAgent(), 500, '') : null;
+        // "Chrome on Android": from the browser text only, never a location lookup. Not hashed:
+        // the hash covers the user agent it comes from.
+        $device = $fromHttp ? \App\Support\DeviceDescription::from($request->userAgent()) : null;
 
-        return DB::transaction(function () use ($user, $action, $entityType, $entityId, $details, $ipAddress, $userAgent) {
+        return DB::transaction(function () use ($user, $action, $entityType, $entityId, $details, $ipAddress, $userAgent, $device) {
             // Lock the current chain head so concurrent appends serialize and cannot fork the
             // hash chain. The lock is held until the enclosing transaction commits, so it also
             // covers callers that wrap log() in their own DB::transaction().
@@ -35,6 +38,7 @@ class AuditService
                 'role' => $user->getRoleNames()->first() ?? 'Unknown',
                 'ip_address' => $ipAddress,
                 'user_agent' => $userAgent,
+                'device' => $device,
                 'action' => $action,
                 'entity_type' => $entityType,
                 'entity_id' => $entityId,

@@ -9,7 +9,7 @@ class AuditLog extends Model
 {
     public $timestamps = false;
 
-    protected $fillable = ['user_id', 'role', 'ip_address', 'user_agent', 'action', 'entity_type', 'entity_id', 'details', 'created_at', 'prev_hash', 'hash'];
+    protected $fillable = ['user_id', 'role', 'ip_address', 'user_agent', 'device', 'action', 'entity_type', 'entity_id', 'details', 'created_at', 'prev_hash', 'hash'];
 
     protected function casts(): array
     {
@@ -106,7 +106,7 @@ class AuditLog extends Model
     public function getCategoryAttribute(): string
     {
         $action = strtolower($this->action);
-        foreach (['logged in', 'logged out', 'login', 'log out', 'password', 'unlock', 'locked'] as $needle) {
+        foreach (['logged in', 'logged out', 'login', 'log out', 'password', 'unlock', 'locked', 'sign-in'] as $needle) {
             if (str_contains($action, $needle)) {
                 return 'Authentication';
             }
@@ -119,7 +119,7 @@ class AuditLog extends Model
     public static function categoryScopeConstraints(string $category): array
     {
         $entities = array_keys(array_filter(self::ENTITY_CATEGORY, fn ($c) => $c === $category));
-        $authNeedles = ['%logged in%', '%logged out%', '%login%', '%log out%', '%password%', '%unlock%', '%locked%'];
+        $authNeedles = ['%logged in%', '%logged out%', '%login%', '%log out%', '%password%', '%unlock%', '%locked%', '%sign-in%'];
 
         return compact('entities', 'authNeedles');
     }
