@@ -20,7 +20,9 @@ class RegistrarDashboardController extends Controller
     public function index(AdmissionPeriodService $periods)
     {
         // R4b: the registration period at a glance: the open one, else the next planned one.
-        $period = $periods->open() ?? AdmissionPeriod::notArchived()->with('academicYear')->where('opens_at', '>', now())->orderBy('opens_at')->first();
+        // PR C2: none of it while online registration is off (the panel is hidden).
+        $online = \App\Support\OnlineRegistration::enabled();
+        $period = ! $online ? null : $periods->open() ?? AdmissionPeriod::notArchived()->with('academicYear')->where('opens_at', '>', now())->orderBy('opens_at')->first();
         $waiting = [AdmissionApplication::SUBMITTED, AdmissionApplication::UNDER_REVIEW];
 
         // Absent records covered by an active guardian absence notice — likely misclassifications (§3.6).
@@ -35,10 +37,11 @@ class RegistrarDashboardController extends Controller
 
         return view('registrar.dashboard', [
             'needsCorrection' => $needsCorrection,
+            'onlineRegistration' => $online,
             'registrationPeriod' => $period,
             // QA finding 5: the count is the shown period's; other periods' waiting ones are named apart.
             'applicationsWaiting' => $period ? $period->applications()->whereIn('status', $waiting)->count() : 0,
-            'applicationsWaitingElsewhere' => AdmissionApplication::whereIn('status', $waiting)
+            'applicationsWaitingElsewhere' => ! $online ? 0 : AdmissionApplication::whereIn('status', $waiting)
                 ->when($period, fn ($q) => $q->where('admission_period_id', '!=', $period->id))->count(),
             'activeStudents' => Student::currentlyEnrolled()->count(),
             'missingGuardian' => Student::doesntHave('guardians')->count(),

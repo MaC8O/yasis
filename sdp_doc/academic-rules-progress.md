@@ -29,8 +29,8 @@ Source of truth: [YASIS_Academic_and_Fee_Rules.md](YASIS_Academic_and_Fee_Rules.
 | R1. Online registration: registration periods, the public application form (`/apply`) with optional documents, the status page and the Registrar's applications list ([YASIS_Online_Registration.md](YASIS_Online_Registration.md)) | Merged | `online-registration-r1`, PR #65 |
 | R2. Online registration: office review (Start review, the six Part V boxes, the Principal's decision) and turning a granted application into a student (new or re-enrolled record, guardians linked or added, guardians without a login), the new student and guardian fields | Merged | `online-registration-r2`, PR #66 |
 | R3. Online registration: sign-in by e-mail or phone (guardians), one-time reset codes, giving a guardian without a login one, no invite or reset link until mail is really set up, erasing a guardian without a login, mail settings from `.env` and the Admin's mail test | Merged | `online-registration-r3`, PR #67 |
-| C1. School answers, round 3 (docs): L6, L18 and T12 closed, double periods allowed, the 9 December decisions and the build order ([YASIS_School_Answers_3.md](YASIS_School_Answers_3.md)) | PR open, awaiting review | `school-answers-3-docs` |
-| C2. Online registration switch (Setup & Controls, off by default) | Planned | |
+| C1. School answers, round 3 (docs): L6, L18 and T12 closed, double periods allowed, the 9 December decisions and the build order ([YASIS_School_Answers_3.md](YASIS_School_Answers_3.md)) | Merged | `school-answers-3-docs`, PR #82 |
+| C2. Online registration switch (Setup & Controls, off by default) | PR open, awaiting review | `registration-switch` |
 | C4. Grade 10 Final column = MYUM's DHSC result (L6) | Planned | |
 | C5. Student IDs never reused; students sign in with their ID | Planned | |
 | C3. Leave year = school year (L18), with a recount of existing balances | Planned | |
@@ -1483,6 +1483,19 @@ The application form's steps open in any order; the only hard check is at submis
 - **Tests:** `OnlineRegistrationFreeStepsTest` (8). Browser check on a fresh local seed, English and Myanmar at 1280px and 390px (44 checks each, 176 in all): fill step 3 first, jump to step 1, skip to step 5 (Submit off, list by step, Enter and `requestSubmit()` send nothing), follow a list link, fill the rest, reload (draft restored, no NRC, signatures, ticks, section-7 fields or files in it), double click sends one request, a refusal (changed wording; over-long values) comes back with counts, notes and kept text, then a corrected send is accepted. Screenshots in `D:\SDP\isms-local\checks\free-steps\`.
 - **For the school to proofread (Myanmar drafts in `lang/my/apply.php`):** `js.state_not_started` (မစရသေးပါ), `js.state_done` (ပြီးပါပြီ), `js.state_to_fix` (ဖြည့်စွက်ရန် :n ခု), `js.missing_title`, `js.missing_none`, `js.submit_why_one`, `js.submit_why_many`, `js.server_note`, `errors.reattach_nrc_title`, `errors.reattach_nrc`.
 - **Before deploying:** `npm run build`, upload `public/build`; no migration. Also upload `docs/user-manual.md`.
+
+## C2: online registration switch (branch registration-switch, PR open)
+
+The school isn't using online registration yet ([YASIS_School_Answers_3.md](YASIS_School_Answers_3.md)). The code, periods and applications stay; a switch hides it. No migration: the setting `online_registration_enabled` is off when it doesn't exist.
+
+- **The switch:** `App\Support\OnlineRegistration`; a card of its own on the Principal's Setup & Controls (its own form and route, `principal.governance.online-registration`, so the term controls are never sent with it). Audited "Turned online registration on" / "off" with from and to; setting it to its current state changes nothing.
+- **Off:** `RequireOnlineRegistration` (alias `online-registration`) on both admission route groups answers 404 for every role and for signed-out visitors (it runs before the sign-in check). On the public group (`online-registration:public`) GET /apply and /apply/status show "Online registration is not available" (200, English or Myanmar); sending the form, the receipt, a status lookup and the keep-alive ping get the same page with 404 (JSON 404 for the ping), before the throttles, so nothing is saved or looked up. Hidden: the Admissions and Registration Periods menu items (all roles), the Registrar's Online registration panel (its queries skipped), the sign-in page's apply box, the public footer's form and status links, the help page's "Back to online registration", and the public error pages link to the home page instead.
+- **On:** everything as before.
+- **Not affected:** Register Student, the old CSV import and the Principal's "assist registration". Creating a planned school year from the periods page is hidden while off; the Admin's Academic Year page still creates years.
+- **Myanmar drafts to proofread:** `apply.unavailable.page_title`, `title`, `body`, `contact` in `lang/my/apply.php`.
+- **Tests:** new `OnlineRegistrationSwitchTest` (8); the registration tests turn the switch on in `setUp`; `ErrorPagesTest` and `HelpPageTest` check both states. Full suite: 805 passed.
+- **Browser check (2026-12-09):** headless Playwright on a fresh `yasis_check` seed (seeded with `DEMO_PASSWORDS_FILE` empty), 1280px and 390px: 80/80 (off, on, off again; guest, Registrar, Admin, VP, Treasurer, Principal). Screenshots in `D:\SDP\isms-local\checks\registration-switch\`.
+- **Deploy:** no migration, no build change (the CSS is identical), no `.env` change; upload `docs/user-manual.md` with the code. Deploying closes staging's online registration (period #1 stays as it is, hidden).
 
 ## Local demo passwords (branch demo-passwords-file)
 

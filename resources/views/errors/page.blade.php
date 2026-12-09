@@ -38,9 +38,18 @@
         }
     }
     $dashboard = $role && \Illuminate\Support\Facades\Route::has("{$role}.dashboard") ? route("{$role}.dashboard") : null;
+    // PR C2: the registration link only while online registration is on (a 500 reads no database: home).
+    $registrationOn = false;
+    if ($public && $code !== 500) {
+        try {
+            $registrationOn = \App\Support\OnlineRegistration::enabled();
+        } catch (\Throwable) {
+            $registrationOn = false;
+        }
+    }
     [$linkUrl, $linkText] = match (true) {
         $dashboard !== null => [$dashboard, __('errors.dashboard')],
-        $public => [url('/apply'), __('errors.registration')],
+        $public && $registrationOn => [url('/apply'), __('errors.registration')],
         default => [url('/'), __('errors.home')],
     };
     $title = __("errors.{$code}.title");

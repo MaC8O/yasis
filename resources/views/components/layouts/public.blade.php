@@ -81,7 +81,7 @@
 
         <footer class="pt-2 pb-6 text-xs text-neutral-500 flex flex-wrap justify-between gap-2 no-print">
             <span>© {{ now()->year }} {{ __('apply.school_short') }}</span>
-            <span><a href="{{ route('apply.create') }}" class="underline">{{ __('apply.footer.form') }}</a> · <a href="{{ route('apply.status') }}" class="underline">{{ __('apply.footer.status') }}</a> · <a href="{{ route('login') }}" class="underline">{{ __('apply.footer.sign_in') }}</a> · <a href="{{ \App\Http\Controllers\HelpController::urlFor('public') }}" class="underline">{{ __('apply.footer.help') }}</a></span>
+            <span>@if (\App\Support\OnlineRegistration::enabled())<a href="{{ route('apply.create') }}" class="underline">{{ __('apply.footer.form') }}</a> · <a href="{{ route('apply.status') }}" class="underline">{{ __('apply.footer.status') }}</a> · @endif<a href="{{ route('login') }}" class="underline">{{ __('apply.footer.sign_in') }}</a> · <a href="{{ \App\Http\Controllers\HelpController::urlFor('public') }}" class="underline">{{ __('apply.footer.help') }}</a></span>
         </footer>
     </main>
 </body>

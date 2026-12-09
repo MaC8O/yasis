@@ -57,10 +57,13 @@
         </button>
     </form>
 
+    {{-- PR C2: only while online registration is on. --}}
+    @if (\App\Support\OnlineRegistration::enabled())
     <div class="mt-6 rounded-xl border border-neutral-200 px-4 py-3 text-sm" data-apply-link>
         <p class="font-semibold text-neutral-800">New to the school?</p>
         <p class="text-neutral-600"><a href="{{ route('apply.create') }}" class="text-brand font-semibold underline">Apply for admission online</a> · <a href="{{ route('apply.status') }}" class="underline">Check an application</a></p>
     </div>
+    @endif
 
     <p class="flex items-center justify-center gap-1.5 text-xs text-neutral-400 mt-6">
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-3.5 h-3.5">

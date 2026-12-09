@@ -1,5 +1,6 @@
 <x-app-layout title="Setup & Controls" subtitle="Governance controls are Principal-owned. Technical settings are Admin-managed and shown here for reference." badge="Governance" role="principal">
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="space-y-6">
         <x-card title="Governance controls" subtitle="Principal-owned decisions that gate academic workflows.">
             <form method="POST" action="{{ route('principal.governance.update') }}" class="space-y-4">
                 @csrf @method('PUT')
@@ -124,6 +125,22 @@
                 <button type="submit" class="bg-brand text-white font-semibold rounded-lg px-6 py-3 text-sm hover:bg-brand-dark transition-colors">Save controls</button>
             </form>
         </x-card>
+
+        {{-- PR C2: the online registration switch, a form of its own so the term controls are never sent with it. --}}
+        <x-card title="Online registration" subtitle="The public application form (/apply) and the Admissions pages." data-online-registration-card>
+            <p class="text-sm {{ $onlineRegistration ? 'text-success' : 'text-neutral-700' }} font-semibold" data-online-registration-state>
+                {{ $onlineRegistration ? 'On: families can apply online while a registration period is open.' : 'Off: /apply says online registration is not available, and the Admissions pages are hidden for every role.' }}
+            </p>
+            <p class="text-xs text-neutral-500 mt-1">Registration periods, applications and their files are kept either way. Students are added through the student list import or one at a time on the Students page.</p>
+            <form method="POST" action="{{ route('principal.governance.online-registration') }}" class="mt-3">
+                @csrf @method('PUT')
+                <input type="hidden" name="online_registration" value="{{ $onlineRegistration ? 'off' : 'on' }}">
+                <button type="submit" class="{{ $onlineRegistration ? 'rounded-lg border border-neutral-300 bg-white' : 'bg-brand text-white rounded-lg' }} px-5 py-2.5 text-sm font-semibold min-h-[44px]" data-online-registration-toggle>
+                    {{ $onlineRegistration ? 'Turn online registration off' : 'Turn online registration on' }}
+                </button>
+            </form>
+        </x-card>
+        </div>
 
         <x-card title="Academic calendar" subtitle="{{ $activeYear?->year_label ?? 'No active year' }}, four terms of nine weeks each.">
             <table class="w-full text-sm">

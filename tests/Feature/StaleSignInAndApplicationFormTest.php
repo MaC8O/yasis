@@ -27,6 +27,7 @@ class StaleSignInAndApplicationFormTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        \App\Models\SystemSetting::set(\App\Support\OnlineRegistration::SETTING, '1'); // PR C2: online registration is off by default
 
         // Laravel skips the CSRF check in tests; this checks tokens as in a real request.
         $this->app->bind(ValidateCsrfToken::class, fn ($app) => new class($app, $app['encrypter']) extends ValidateCsrfToken

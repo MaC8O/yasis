@@ -126,7 +126,8 @@ Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->n
 // --- ONLINE REGISTRATION (public, no account) --- the application form, its receipt and the
 // status page. Rate-limited per IP; the submit also has a request size limit and a honeypot.
 // R4: every page in English or Myanmar (SetPublicLocale, ?lang=my), staff pages stay in English.
-Route::middleware(SetPublicLocale::class)->group(function () {
+// PR C2: while online registration is off, every /apply address shows "not available".
+Route::middleware([SetPublicLocale::class, 'online-registration:public'])->group(function () {
     Route::get('/apply', [PublicApplicationController::class, 'create'])->name('apply.create');
     Route::post('/apply', [PublicApplicationController::class, 'store'])->middleware(['throttle:apply-submit', LimitApplicationSize::class])->name('apply.store');
     Route::get('/apply/submitted', [PublicApplicationController::class, 'submitted'])->name('apply.submitted');
@@ -138,7 +139,8 @@ Route::middleware(SetPublicLocale::class)->group(function () {
 
 // --- ADMISSIONS (staff) --- registration periods: Registrar and Admin. Applications: the
 // Registrar's list, read-only for the Principal and the VP.
-Route::middleware(['auth', 'role:registrar|admin'])->prefix('admissions/periods')->name('admissions.periods.')->group(function () {
+// PR C2: while online registration is off, every admission address answers 404 (before sign-in and role checks).
+Route::middleware(['online-registration', 'auth', 'role:registrar|admin'])->prefix('admissions/periods')->name('admissions.periods.')->group(function () {
     Route::get('/', [AdmissionPeriodController::class, 'index'])->name('index');
     Route::get('/create', [AdmissionPeriodController::class, 'create'])->name('create');
     Route::post('/', [AdmissionPeriodController::class, 'store'])->name('store');
@@ -157,7 +159,7 @@ Route::middleware(['auth', 'role:registrar|admin'])->prefix('admissions/periods'
 });
 // The Treasurer reads applications to sign their Part V box (no sensitive fields, no 2.6 documents).
 // Each box's signer is checked in AdmissionReviewService; the decision is the Principal's.
-Route::middleware(['auth', 'role:registrar|principal|vp_academic|treasurer'])->prefix('admissions/applications')->name('admissions.applications.')->group(function () {
+Route::middleware(['online-registration', 'auth', 'role:registrar|principal|vp_academic|treasurer'])->prefix('admissions/applications')->name('admissions.applications.')->group(function () {
     Route::get('/', [ApplicationController::class, 'index'])->name('index');
     Route::get('/export/{period}', [ApplicationController::class, 'export'])->middleware('role:registrar|principal|vp_academic')->name('export');
     Route::get('/{application}', [ApplicationController::class, 'show'])->name('show');
@@ -595,6 +597,7 @@ Route::middleware(['auth', 'role:principal'])->prefix('principal')->name('princi
     Route::get('/gradebook-template', [GradebookTemplateController::class, 'index'])->name('gradebook-template.index');
     Route::get('/report-rules', [ReportRulesController::class, 'index'])->name('report-rules.index');
     Route::put('/governance', [GovernanceController::class, 'update'])->name('governance.update');
+    Route::put('/governance/online-registration', [GovernanceController::class, 'onlineRegistration'])->name('governance.online-registration');
     Route::post('/governance/terms/{term}/lock-late', [GovernanceController::class, 'lockLate'])->name('governance.lock-late');
 
     Route::get('/registration/create', [PrincipalRegistrationController::class, 'create'])->name('registration.create');

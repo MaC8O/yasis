@@ -64,6 +64,8 @@ The public pages (the online application, checking an application, and "I have a
 
 The online application is the school's paper Application Form, filled in on a phone or computer. You don't need an account. It is open only during the registration period. Outside it, the page says when registration opens, or that it is closed.
 
+**At the moment the school doesn't take applications online.** The page says "Online registration is not available". Please contact the school office to register a student.
+
 ### Before you start
 
 Have ready: the child's details in English and Myanmar, both parents' (or a guardian's) names, occupations, addresses and phone numbers, and, if you like, photos or scans of the documents in the checklist. Photos taken with a phone are fine. Large photos are made smaller automatically before they are sent. PDFs must be under 5 MB each, and at most 10 files can be attached.
@@ -210,7 +212,9 @@ SUPW has no marks. Choose Pass or Incomplete for each student. When an Incomplet
 
 ### Online registration
 
-Registration Periods:
+Online registration is off at the moment: the school adds students through the student list import, or one at a time with Register Student. While it is off, the Admissions and Registration Periods pages and the dashboard's Online registration panel are hidden, and the public form says "Online registration is not available". The Principal turns it on or off on Setup & Controls. Periods and applications are kept while it is off.
+
+When it is on, Registration Periods:
 
 1. Create a period: the school year, opening and closing times (Yangon time), the grades open for application, and a note shown on the form. If next year doesn't exist yet, use "Create the next school year". It is created as a planned year, and the Admin activates it later.
 2. Control it with the buttons for its state: Open now, Close now, Extend to, Reopen until. The label shows the state, for example "Open, closes in 5 days". Only one period can be open at a time.
@@ -240,7 +244,7 @@ Admissions, for each application:
 - Behaviour: review reports, deduct or restore points with a reason, and follow students at each warning stage. Students and guardians see a report before it is reviewed.
 - Attendance Check: students over the 10% term limit or below 80% for the year are flagged. Nothing is blocked automatically. People decide.
 - Lesson plans and announcements: review teachers' lesson plans and post announcements.
-- Admissions: sign the VP Academic box on an application under review. DHSC results are read-only for you.
+- Admissions (while online registration is on): sign the VP Academic box on an application under review. DHSC results are read-only for you.
 
 ## Principal
 
@@ -260,9 +264,13 @@ If a term must be changed after locking, you can unlock and relock it, either ke
 - Promotion batches, after the VP. Students with SUPW Incomplete can only be held or retained.
 - Statements of Marks, prepared by the Registrar and issued by you.
 
+### Online registration on or off
+
+On Setup & Controls, the Online registration card turns the public application form and the Admissions pages on or off for everyone. It is off until you turn it on. While it is off, /apply and the status page say "Online registration is not available", and the Admissions menus are hidden for every role. Registration periods, applications and their files are kept, so turning it back on brings everything back as it was. Each change is recorded in the audit log.
+
 ### Admissions
 
-On an application under review, sign the Principal box, then decide Granted, Withheld or Denied. You can only decide after the Registrar has signed. Withheld and Denied need a short note. Missing signatures from other boxes show as a warning.
+While online registration is on: on an application under review, sign the Principal box, then decide Granted, Withheld or Denied. You can only decide after the Registrar has signed. Withheld and Denied need a short note. Missing signatures from other boxes show as a warning.
 
 ### Oversight
 
@@ -293,7 +301,7 @@ Each account page shows the ledger lines with Debit, Credit and Balance, and a C
 ### Also
 
 - Fee Reports: owing, settled and in-credit totals by grade, and charges and payments by month.
-- Admissions: sign the Treasurer box on applications under review. You don't see the private fields.
+- Admissions (while online registration is on): sign the Treasurer box on applications under review. You don't see the private fields.
 
 ## HR Office
 
@@ -312,7 +320,7 @@ Each account page shows the ledger lines with Debit, Credit and Balance, and a C
   - To only stop someone signing in, use Deactivate instead. You can't delete or erase your own account.
 - School years: create a year, add its four terms, and activate it. Only one year is active. A year the Registrar created as "planned" from registration waits here until you add its terms and activate it.
 - Curriculum, grading schemes and report card rules: the subjects per grade, the grading bands and classes of pass, and the rules the school confirmed (for example: excused absences count, three lates are one absence, the Registrar must review before release). Each rule still waiting for the school's answer is marked with its question number.
-- Registration Periods and Leave Settings: the same pages as the Registrar and HR.
+- Registration Periods (while online registration is on) and Leave Settings: the same pages as the Registrar and HR.
 - Mail Test: shows whether email is set up (never the password) and sends one test email to an address you type. Until email is set up, the system sends no links. People use reset codes from the office instead.
 - Data & Backup: retention and erasure. Find a guardian by email, phone or record number (G-123) before erasing. Erasing clears personal details and keeps amounts and history.
 - Audit log: every change in the system, with who, which role and when.

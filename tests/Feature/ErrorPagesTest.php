@@ -49,6 +49,9 @@ class ErrorPagesTest extends TestCase
 
     public function test_public_pages_follow_the_visitors_language(): void
     {
+        // PR C2: the link to online registration only while it is on; off (the default), the home page.
+        $this->get('/apply/qa-expired')->assertStatus(419)->assertSee('This page has expired')->assertSee('Go to the home page')->assertDontSee('Go to online registration');
+        \App\Models\SystemSetting::set(\App\Support\OnlineRegistration::SETTING, '1');
         $this->get('/apply/qa-expired')->assertStatus(419)->assertSee('This page has expired')->assertSee('Go to online registration');
 
         $this->withSession([SetPublicLocale::KEY => 'my'])->get('/apply/qa-expired')->assertStatus(419)

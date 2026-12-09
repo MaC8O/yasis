@@ -50,7 +50,10 @@ class HelpPageTest extends TestCase
 
     public function test_the_public_pages_and_sign_in_link_to_help(): void
     {
-        $this->get('/help')->assertOk()->assertSee('Applying online (parents)')->assertSee('Back to online registration');
+        // PR C2: "Back to online registration" only while online registration is on (off by default).
+        $this->get('/help')->assertOk()->assertSee('Applying online (parents)')->assertDontSee('Back to online registration');
+        \App\Models\SystemSetting::set(\App\Support\OnlineRegistration::SETTING, '1');
+        $this->get('/help')->assertOk()->assertSee('Back to online registration');
         $this->get('/login')->assertOk()->assertSee('href="'.HelpController::urlFor('sign-in').'"', false);
         $this->get('/apply')->assertOk()->assertSee('href="'.HelpController::urlFor('public').'"', false);
         $this->get('/apply?lang=my');
