@@ -30,8 +30,8 @@ Source of truth: [YASIS_Academic_and_Fee_Rules.md](YASIS_Academic_and_Fee_Rules.
 | R2. Online registration: office review (Start review, the six Part V boxes, the Principal's decision) and turning a granted application into a student (new or re-enrolled record, guardians linked or added, guardians without a login), the new student and guardian fields | Merged | `online-registration-r2`, PR #66 |
 | R3. Online registration: sign-in by e-mail or phone (guardians), one-time reset codes, giving a guardian without a login one, no invite or reset link until mail is really set up, erasing a guardian without a login, mail settings from `.env` and the Admin's mail test | Merged | `online-registration-r3`, PR #67 |
 | C1. School answers, round 3 (docs): L6, L18 and T12 closed, double periods allowed, the 9 December decisions and the build order ([YASIS_School_Answers_3.md](YASIS_School_Answers_3.md)) | Merged | `school-answers-3-docs`, PR #82 |
-| C2. Online registration switch (Setup & Controls, off by default) | PR open, awaiting review | `registration-switch` |
-| C4. Grade 10 Final column = MYUM's DHSC result (L6) | Planned | |
+| C2. Online registration switch (Setup & Controls, off by default) | Merged, on staging (9 December) | `registration-switch`, PR #83 |
+| C4. Grade 10 Final column = MYUM's DHSC result (L6) | PR open, awaiting review | `dhsc-final-column` |
 | C5. Student IDs never reused; students sign in with their ID | Planned | |
 | C3. Leave year = school year (L18), with a recount of existing balances | Planned | |
 | C6. Class placement page (moves within a grade, only before any records) | Planned | |
@@ -1276,7 +1276,7 @@ Applies L3, L5 and L7 from the school's answers of 3 December ([YASIS_School_Ans
 - Eligibility (L6 default, flagged): every counted subject's year mark at least 40 (`dhsc_eligibility_min_mark`). Shown on DHSC Results and with the recommendation; nothing is blocked.
 - **DHSC Results** (new page; Registrar, VP, Principal): each Grade 10 class with year marks, average, eligibility and the DHSC result. The Registrar enters MYUM's mark per counted subject; letters, points, total and class come from the Grade 10 scheme (a subject below 40 fails the result). The class can be set by hand to a scheme class with a reason (shown as "set by hand"). Audited as "Entered DHSC result" / "Changed DHSC result".
 - Recommendation: "No recommendation: waiting for the DHSC result" (with eligible or not so far) until a result is entered; then Promote on a pass, otherwise Retain. Not eligible on the frozen year: "Not eligible for the DHSC: Retain", unless a result is entered.
-- The Grade 10 card's Final column stays the school's four-term average (flagged L6 on DHSC Results). L6 was answered on 9 December: the Final column becomes MYUM's DHSC result (C4).
+- The Grade 10 card's Final column was the school's four-term average (flagged L6 on DHSC Results). L6 was answered on 9 December: the Final column is MYUM's DHSC result since C4.
 
 **Tests:** `ResultsAnswersRound2Test` (6), `DhscResultTest` (4), `ResultsAnswersRound2MigrationTest` (2: the migrated state, and the rollback refusal with a Hold item); tests asserting the old ranking, Q19 and Grade 10 point totals were updated (`ResultServiceTest`, `SchoolAnswersResultsTest`, `ReportCardTest`, `StatementOfMarksTest`, `GradingSchemeTest`, `FamilyResultsTest`, `RegistrarReviewTest`, `SchoolAnswersRound2MigrationTest`). Full suite: 655 tests; one failure (the round 2 settings test assumed FQ3 was still set) fixed and rerun.
 
@@ -1484,7 +1484,7 @@ The application form's steps open in any order; the only hard check is at submis
 - **For the school to proofread (Myanmar drafts in `lang/my/apply.php`):** `js.state_not_started` (မစရသေးပါ), `js.state_done` (ပြီးပါပြီ), `js.state_to_fix` (ဖြည့်စွက်ရန် :n ခု), `js.missing_title`, `js.missing_none`, `js.submit_why_one`, `js.submit_why_many`, `js.server_note`, `errors.reattach_nrc_title`, `errors.reattach_nrc`.
 - **Before deploying:** `npm run build`, upload `public/build`; no migration. Also upload `docs/user-manual.md`.
 
-## C2: online registration switch (branch registration-switch, PR open)
+## C2: online registration switch (PR #83, merged; on staging 9 December)
 
 The school isn't using online registration yet ([YASIS_School_Answers_3.md](YASIS_School_Answers_3.md)). The code, periods and applications stay; a switch hides it. No migration: the setting `online_registration_enabled` is off when it doesn't exist.
 
@@ -1493,6 +1493,18 @@ The school isn't using online registration yet ([YASIS_School_Answers_3.md](YASI
 - **On:** everything as before.
 - **Not affected:** Register Student, the old CSV import and the Principal's "assist registration". Creating a planned school year from the periods page is hidden while off; the Admin's Academic Year page still creates years.
 - **Myanmar drafts to proofread:** `apply.unavailable.page_title`, `title`, `body`, `contact` in `lang/my/apply.php`.
+- **Staging (9 December, 2b45e3f):** the switch is off (no setting row). Checked signed out: /apply and /apply/status show "Online registration is not available" (200), /admissions/periods and /admissions/applications give 404. The Principal's card reads Off with "Turn online registration on" (rendered on the server). Period #1 is still Open in the data but can't be reached while the switch is off.
+
+## C4: Grade 10 Final column (branch dhsc-final-column, PR open)
+
+L6, answered on 9 December ([YASIS_School_Answers_3.md](YASIS_School_Answers_3.md)).
+
+- **The card** (`ReportCardService::build`, screen and PDF alike): for a `point_total` level (Grade 10), the Final column on the last term's card shows MYUM's DHSC mark per subject as the Registrar entered it on DHSC Results; another track's subjects keep "-". The G.P.A row shows the DHSC total and its class, for example "55 (Second)". Position is blank. Total in class and days absent are as before. The column is never marked provisional.
+- **Before the result is entered:** the Final column is blank, with the note "Final: the DHSC result from MYUM isn't entered yet. The school's four-term averages are on DHSC Results." Once entered, the note gives the summary and, on a fail, the subject below the pass mark.
+- **Not changed:** terms 1 to 3 (the school's averages and positions), other grades' Final column, eligibility (every counted year mark at least 40), recommendations and promotion, the Statement of Marks, frozen results.
+- **L6 flag:** migration `2027_03_10_090000_close_l6_dhsc_eligibility` clears `pending_question` on `dhsc_eligibility_min_mark` (value 40 kept); rolling back puts it back. DHSC Results and Report Card Rules no longer say "waiting on the school".
+- **Tests:** `DhscFinalColumnTest` (5); updated `ReportCardTest` (the rules test now keeps FQ2 as its unconfirmed example), `ResultsAnswersRound2Test`, `ResultsAnswersRound2MigrationTest`.
+- **Deploy:** 1 migration (data only, no build change).
 - **Tests:** new `OnlineRegistrationSwitchTest` (8); the registration tests turn the switch on in `setUp`; `ErrorPagesTest` and `HelpPageTest` check both states. Full suite: 805 passed.
 - **Browser check (2026-12-09):** headless Playwright on a fresh `yasis_check` seed (seeded with `DEMO_PASSWORDS_FILE` empty), 1280px and 390px: 80/80 (off, on, off again; guest, Registrar, Admin, VP, Treasurer, Principal). Screenshots in `D:\SDP\isms-local\checks\registration-switch\`.
 - **Deploy:** no migration, no build change (the CSS is identical), no `.env` change; upload `docs/user-manual.md` with the code. Deploying closes staging's online registration (period #1 stays as it is, hidden).

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\DhscResult;
 use App\Models\GradeLevel;
 use App\Models\PersonalityRating;
 use App\Models\PromotionBatchItem;
@@ -22,6 +23,11 @@ use App\Services\Results\StudentResultData;
  * result, position and class size, and the days absent of the four terms together. It is filled on
  * the last term's report only, from the year's freeze when every term is locked. Terms after the
  * report's term are blank.
+ *
+ * Grade 10 (a `point_total` level; L6, answered 9 December 2026): the Final column is MYUM's DHSC
+ * result instead, as the Registrar entered it on DHSC Results: the mark per subject, the DHSC
+ * total and its class in the G.P.A row, and no position. Until it is entered the column is blank,
+ * with a note. The school's four-term averages stay on DHSC Results (eligibility, L6).
  */
 class ReportCardService
 {
@@ -106,12 +112,37 @@ class ReportCardService
             }
         }
         $subjects = $rows->sortBy('sort')->values()->map(fn ($r) => [
+            'code' => $r['code'],
             'label' => $r['label'],
             'hours' => $r['hours'],
             'cells' => collect($columns)->map(fn ($c) => $c['shown'] ? $this->cell($c['result'], $r['code']) : '')->all(),
         ])->all();
 
         $basis = $level?->gradingScheme?->result_basis;
+
+        // L6: Grade 10's Final column is MYUM's DHSC result, not the school's year.
+        $dhscColumn = null;
+        $dhsc = null;
+        if ($basis === 'point_total') {
+            $dhscColumn = collect($columns)->search(fn ($c) => $c['year'] && $c['shown']);
+            $dhscColumn = $dhscColumn === false ? null : $dhscColumn;
+            if ($dhscColumn !== null) {
+                // The column stays provisional until the year is frozen: its class size and days absent can change.
+                $dhsc = DhscResult::with('subjects.subject')->where('student_id', $student->id)
+                    ->where('academic_year_id', $section->academic_year_id)->first();
+            }
+        }
+        $dhscMarks = $dhsc ? $dhsc->subjects->mapWithKeys(fn ($s) => [$s->subject?->code => $this->trimMark($s->mark)]) : collect();
+        if ($dhscColumn !== null) {
+            $subjects = array_map(function (array $row) use ($dhscColumn, $dhscMarks, $columns) {
+                $code = $row['code'];
+                $own = $columns[$dhscColumn]['result']?->subject($code);
+                // Another track's subject keeps "-"; a DHSC subject shows MYUM's mark; anything else is blank.
+                $row['cells'][$dhscColumn] = $own && $own->inCurriculum && ! $own->taken ? '-' : (string) ($dhscMarks[$code] ?? '');
+
+                return $row;
+            }, $subjects);
+        }
 
         return [
             'student' => $student,
@@ -128,15 +159,17 @@ class ReportCardService
             'subjects' => $subjects,
             // Q12: the card's "G.P.A" row holds the average for KG1-10 (Grade 10's average of its counted
             // subjects; its class comes from MYUM's DHSC result, L5) and the GPA for 11-12. Grade 10's
-            // card keeps its printed label "G.P.A". Grade 10's Final column is the four-term average (L6).
+            // card keeps its printed label "G.P.A". Grade 10's Final column is MYUM's DHSC result (L6, below).
             'gpaLabel' => ['average' => 'G.P.A (AVERAGE %)', 'point_total' => 'G.P.A', 'gpa' => 'G.P.A'][$basis] ?? 'G.P.A',
-            'gpaRow' => collect($columns)->map(fn ($c) => $c['shown'] && $c['result']?->isComplete()
-                ? ($basis === 'point_total' ? (string) $c['result']->average : $c['result']->value) : '')->all(),
-            // L7: a student who fails isn't ranked; the row reads "Fail".
-            'positionRow' => collect($columns)->map(fn ($c) => $c['shown'] ? ($c['result']?->positionText() ?? '') : '')->all(),
+            'gpaRow' => collect($columns)->map(fn ($c, $seq) => $seq === $dhscColumn
+                ? ($dhsc ? $dhsc->total().' ('.($dhsc->class_label ?? '—').')' : '')
+                : ($c['shown'] && $c['result']?->isComplete()
+                    ? ($basis === 'point_total' ? (string) $c['result']->average : $c['result']->value) : ''))->all(),
+            // L7: a student who fails isn't ranked; the row reads "Fail". Grade 10's Final (DHSC) has no position.
+            'positionRow' => collect($columns)->map(fn ($c, $seq) => $seq !== $dhscColumn && $c['shown'] ? ($c['result']?->positionText() ?? '') : '')->all(),
             'totalRow' => collect($columns)->map(fn ($c) => $c['shown'] ? (string) $c['total'] : '')->all(),
             'daysAbsentRow' => collect($columns)->map(fn ($c) => $c['shown'] && $c['daysAbsent'] !== null ? (string) $c['daysAbsent'] : '')->all(),
-            'notes' => $this->notes($columns),
+            'notes' => $this->notes($columns, $dhscColumn, $dhsc),
             'provisional' => collect($columns)->contains(fn ($c) => $c['shown'] && ! $c['frozen']),
             'personality' => $this->personality($student, $term, $terms),
             'acknowledgements' => $this->acknowledgements($student, $terms, $term),
@@ -187,11 +220,27 @@ class ReportCardService
         return $row ? AttendanceScoreService::daysAbsent($row) : null;
     }
 
+    /** "56.00" → "56", "56.50" → "56.5", "100.00" → "100": MYUM's marks as printed. */
+    private function trimMark($mark): string
+    {
+        $text = (string) $mark;
+
+        return str_contains($text, '.') ? rtrim(rtrim($text, '0'), '.') : $text;
+    }
+
     /** Why a shown column has no G.P.A, for the screen version (e.g. Grade 10 waiting on Q6). */
-    private function notes(array $columns): array
+    private function notes(array $columns, int|string|null $dhscColumn = null, ?DhscResult $dhsc = null): array
     {
         $notes = [];
-        foreach ($columns as $c) {
+        foreach ($columns as $seq => $c) {
+            if ($seq === $dhscColumn) {
+                // L6: Grade 10's Final is MYUM's DHSC result.
+                $notes[] = $dhsc
+                    ? 'Final: the DHSC result from MYUM, '.$dhsc->summary().'.'.($dhsc->failNote() ? ' '.$dhsc->failNote() : '')
+                    : "Final: the DHSC result from MYUM isn't entered yet. The school's four-term averages are on DHSC Results.";
+
+                continue;
+            }
             $name = $c['year'] ? 'Final (the year)' : $c['term']->name;
             if ($c['shown'] && $c['result'] && ! $c['result']->isComplete()) {
                 $notes[] = $name.': '.implode(' ', $c['result']->reasons);

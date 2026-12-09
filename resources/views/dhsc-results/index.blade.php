@@ -19,9 +19,10 @@
             </form>
         </x-card>
 
-        <div class="rounded-xl border border-warning-line bg-warning-soft px-4 py-3 text-sm text-warning" role="note" data-l6>
-            <p><span class="font-semibold">Waiting on the school (L6).</span> Eligible to sit the DHSC: every counted subject's year mark is at least {{ $minMark }}. This is a default the school hasn't confirmed; nothing is blocked by it.</p>
-            <p class="mt-1">The Grade 10 report card's Final column shows the school's four-term average, not MYUM's result (also L6).</p>
+        {{-- L6, answered by the school on 9 December 2026. --}}
+        <div class="rounded-xl border border-info-line bg-info-soft px-4 py-3 text-sm text-ink" role="note" data-l6>
+            <p><span class="font-semibold">Eligible to sit the DHSC:</span> at least {{ $minMark }} in every counted subject's year mark (the average of its four term marks), as the school decided (L6). Nothing is blocked by it.</p>
+            <p class="mt-1">The Grade 10 report card's Final column shows MYUM's DHSC result entered here: the mark per subject, and the total and class in the G.P.A row. It is blank until the result is entered.</p>
         </div>
 
         <x-card :title="$section->name.' · '.$year->year_label" subtitle="Year marks are the average of the four term marks. Not eligible students are recommended Retain once the year is frozen, unless a DHSC result is entered.">

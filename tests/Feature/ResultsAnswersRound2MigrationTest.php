@@ -24,7 +24,8 @@ class ResultsAnswersRound2MigrationTest extends TestCase
     public function test_the_answers_are_applied_and_the_flags_cleared(): void
     {
         $this->assertSame(['hold', null], [ReportRule::value('supw_incomplete_blocks_promotion'), ReportRule::where('key', 'supw_incomplete_blocks_promotion')->value('pending_question')]);
-        $this->assertSame(['40', 'L6'], [ReportRule::value('dhsc_eligibility_min_mark'), ReportRule::where('key', 'dhsc_eligibility_min_mark')->value('pending_question')]);
+        // L6 was answered on 9 December 2026: 2027_03_10_090000 clears the flag and keeps the value.
+        $this->assertSame(['40', null], [ReportRule::value('dhsc_eligibility_min_mark'), ReportRule::where('key', 'dhsc_eligibility_min_mark')->value('pending_question')]);
         $this->assertSame(['not_ranked'], GradingScheme::distinct()->pluck('failed_ranking')->all());
         $this->assertSame(['Q10'], GradingScheme::distinct()->pluck('pending_question')->all());
         $this->assertSame(0, GradingSchemeBand::where('pending_question', 'like', '%Q19%')->count());
