@@ -121,7 +121,7 @@ class LoginAndResetCodeTest extends TestCase
                 ->assertSessionHasErrors(['email' => 'These credentials do not match our records.']);
         }
         $this->post('/login', ['email' => '+95 9 400 555 000', 'password' => 'wrong'])->assertSessionHasErrors('email');
-        $this->assertStringContainsString('Too many failed sign-in attempts for this e-mail or phone number', session('errors')->first('email'));
+        $this->assertStringContainsString('Too many failed sign-in attempts for this e-mail, phone number or student ID', session('errors')->first('email'));
     }
 
     public function test_a_guardian_locked_out_by_phone_is_locked_for_the_email_too(): void

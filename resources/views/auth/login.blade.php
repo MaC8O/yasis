@@ -8,7 +8,7 @@
     </div>
 
     <h1 class="text-2xl font-bold text-neutral-900">Sign in to your account</h1>
-    <p class="text-sm text-neutral-500 mt-1 mb-6">Staff sign in with their e-mail. Parents can use their e-mail or the phone number the school office set up.</p>
+    <p class="text-sm text-neutral-500 mt-1 mb-6">Staff sign in with their e-mail. Parents can use their e-mail or the phone number the school office set up. Students use their student ID.</p>
 
     @if (session('status'))
         <div class="mb-4 text-sm text-success bg-success-soft border border-success-line rounded-lg px-3 py-2">
@@ -25,7 +25,7 @@
     <form method="POST" action="{{ route('login') }}" class="space-y-4" x-data="{ showPassword: false }">
         @csrf
         <div>
-            <label for="email" class="block text-sm font-semibold text-neutral-900 mb-1">Email or phone number</label>
+            <label for="email" class="block text-sm font-semibold text-neutral-900 mb-1">Email, phone number or student ID</label>
             <input id="email" type="text" name="email" value="{{ old('email') }}" required autofocus autocomplete="username"
                 placeholder="you@yasis.edu"
                 class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-gold">

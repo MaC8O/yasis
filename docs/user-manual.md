@@ -28,13 +28,13 @@ The test site is isms.morgan-dev.site. It asks for a site password before the lo
 
 ### Signing in
 
-The login page has one box, "Email or phone number", and a password box.
+The login page has one box, "Email, phone number or student ID", and a password box.
 
 - Staff (teachers, office and leadership) sign in with their school email address.
 - Parents and guardians sign in with their email address, or with their phone number if the school set one up. 09 400 111 222 and +95 9 400 111 222 count as the same number.
-- Students sign in with their email address.
+- Students sign in with their student ID, for example A050 (small or capital letters both work), and the password the Registrar gave them. The first time, they must choose their own password.
 
-After five wrong tries, the account or number is locked for a short time. Wait, then try again, or ask the school office for a reset code.
+After five wrong tries, the account, number or ID is locked for a short time. Wait, then try again, or ask the school office for a reset code.
 
 ### Your first sign-in
 
@@ -51,7 +51,7 @@ A new account starts as "Pending". You make it active in one of two ways:
 ### Using a reset code
 
 1. On the login page, choose "I have a reset code".
-2. Enter your email or phone number, the code (for example ABCD-EFGH, the dash and capitals don't matter) and your new password twice.
+2. Enter your email, phone number or student ID, the code (for example ABCD-EFGH, the dash and capitals don't matter) and your new password twice.
 3. Sign in with your new password.
 
 A code works once and for 24 hours. After five wrong tries it stops working, and you need a new one from the office. Never share a code with anyone except the person it was issued for.
@@ -134,7 +134,7 @@ Behaviour notices, school announcements and other messages appear under notifica
 
 ## Students
 
-Students see the same information as their guardians, for themselves only:
+Sign in with your student ID and the temporary password the Registrar gives you; you choose your own password the first time (see "Signing in" above). Students see the same information as their guardians, for themselves only:
 
 - Grades and report cards, once released, with marks per subject, the average or GPA, and position.
 - Attendance, with absent, late and excused days.
@@ -205,6 +205,8 @@ SUPW has no marks. Choose Pass or Incomplete for each student. When an Incomplet
 
 ### Students and guardians
 
+- Student IDs: each ID is given once and never again, even after the student leaves or the record is erased. "a050" and "A050" count as the same ID. An ID is saved as you type it. The school's IDs are a letter and three digits (A050); any other form is saved with a warning so you can check it. The same rule applies on Register Student, the Principal's assisted registration, the CSV import (an ID already given is skipped) and Create student from an application.
+- Student sign-in: on the student's page, under Portal login, choose "Create sign-in and temporary password" (an e-mail is optional). The temporary password is shown once: give it to the student in person. The student signs in with their student ID and must choose their own password the first time. If it is lost, issue a reset code from the student's account.
 - Register Student, the student pages and the CSV import hold the student's details, including the name in Myanmar, nationality, last school and the private fields (religion, ethnicity, blood type, baptism date, NRC), which only you and the Principal see.
 - Guardians: add or edit a guardian, link them to students, and set the primary guardian. Each guardian has a record number such as G-123.
 - Sign-in for guardians: in the guardian's "Sign-in" section, give a guardian without a login a phone login, or add, change or remove one. A reset code appears straight away. Pass it on by phone or Viber. A number can be the login of only one person. If it's already used, the page tells you whose it is.
@@ -331,6 +333,7 @@ Each account page shows the ledger lines with Debit, Credit and Balance, and a C
 | --- | --- |
 | "Checking your browser" when opening the site | Wait a few seconds. It's the host's protection and only appears on the first visit |
 | Locked out after wrong passwords | Wait a few minutes, or ask the office for a reset code |
+| "Student ID ... was already issued" | IDs are never given twice, even for a student who left or was erased. Choose another ID, or find the returning student's old record |
 | "Email isn't set up yet" | Ask the school office for a reset code |
 | A reset code doesn't work | It may be used, older than 24 hours, or cancelled after 5 wrong tries. Ask for a new one |
 | A teacher can't see a class | The Registrar checks the teacher's assignment for this school year |

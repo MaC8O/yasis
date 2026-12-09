@@ -194,11 +194,12 @@ class UserProvisioningService
     }
 
     /**
-     * Give an existing student record a portal login (Pending until the student sets a
-     * password from the e-mailed link). The account, the link to the student record and
-     * the audit entry are written in one transaction.
+     * Give an existing student record a portal login, Pending (no link is e-mailed). The caller
+     * then activates it with a temporary password ({@see UserAccountService::activate()}); the
+     * student signs in with their student ID (C5), or the e-mail if one is given. The account,
+     * the link to the student record and the audit entry are written in one transaction.
      */
-    public function provisionStudentLogin(Student $student, string $email, User $actor): User
+    public function provisionStudentLogin(Student $student, ?string $email, User $actor): User
     {
         return DB::transaction(function () use ($student, $email, $actor) {
             $student = Student::whereKey($student->id)->lockForUpdate()->firstOrFail();
@@ -208,9 +209,10 @@ class UserProvisioningService
             }
 
             $user = $this->provisionAccount(
-                ['name' => $student->name, 'email' => $email],
+                ['name' => $student->name, 'email' => ($email ?? '') !== '' ? $email : null],
                 'student',
                 $actor,
+                invite: false,
                 auditAction: 'Created student portal login',
             );
 

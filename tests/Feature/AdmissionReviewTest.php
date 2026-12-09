@@ -97,6 +97,25 @@ class AdmissionReviewTest extends TestCase
         return $a->fresh();
     }
 
+    public function test_conversion_never_reissues_an_id_and_warns_about_an_unusual_form(): void
+    {
+        // C5: an ID kept after erasure is refused, whatever the spaces and capitals.
+        $old = Student::create(['student_id_number' => 'C120', 'name' => 'Former Pupil', 'admission_date' => now()->subYears(3),
+            'department_id' => $this->resultsDepartment->id, 'enrollment_status' => 'Enrolled']);
+        app(\App\Services\RetentionService::class)->eraseStudent($old, 'Invented request', $this->registrar);
+        $a = $this->granted($this->apply());
+
+        $this->actingAs($this->registrar)->post($this->url($a, '/convert'), $this->convertPayload(['student_id_number' => ' c120 ']))
+            ->assertSessionHas('warning', 'Student ID c120 was already issued. An ID is never given again, even after the student leaves or the record is erased.');
+        $this->assertNull($a->fresh()->converted_student_id);
+
+        // Another form than a letter and 3 digits is saved as written, with a note.
+        $this->actingAs($this->registrar)->post($this->url($a, '/convert'), $this->convertPayload(['student_id_number' => 'yas-2027-0903']))->assertSessionHas('status');
+        $this->assertStringContainsString("Student ID yas-2027-0903 isn't in the school's usual form", session('status'));
+        $this->assertSame('yas-2027-0903', Student::find($a->fresh()->converted_student_id)->student_id_number);
+        $this->assertSame($a->fresh()->converted_student_id, Student::where('student_id_number', 'YAS-2027-0903')->value('id'));
+    }
+
     private function convertPayload(array $over = []): array
     {
         return array_replace_recursive([

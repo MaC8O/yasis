@@ -31,8 +31,8 @@ Source of truth: [YASIS_Academic_and_Fee_Rules.md](YASIS_Academic_and_Fee_Rules.
 | R3. Online registration: sign-in by e-mail or phone (guardians), one-time reset codes, giving a guardian without a login one, no invite or reset link until mail is really set up, erasing a guardian without a login, mail settings from `.env` and the Admin's mail test | Merged | `online-registration-r3`, PR #67 |
 | C1. School answers, round 3 (docs): L6, L18 and T12 closed, double periods allowed, the 9 December decisions and the build order ([YASIS_School_Answers_3.md](YASIS_School_Answers_3.md)) | Merged | `school-answers-3-docs`, PR #82 |
 | C2. Online registration switch (Setup & Controls, off by default) | Merged, on staging (9 December) | `registration-switch`, PR #83 |
-| C4. Grade 10 Final column = MYUM's DHSC result (L6) | PR open, awaiting review | `dhsc-final-column` |
-| C5. Student IDs never reused; students sign in with their ID | Planned | |
+| C4. Grade 10 Final column = MYUM's DHSC result (L6) | PR open, awaiting review | `dhsc-final-column`, PR #84 |
+| C5. Student IDs never reused; students sign in with their ID | PR open, awaiting review | `student-ids` |
 | C3. Leave year = school year (L18), with a recount of existing balances | Planned | |
 | C6. Class placement page (moves within a grade, only before any records) | Planned | |
 | C8. The school's student list import | Planned | |
@@ -1508,6 +1508,20 @@ L6, answered on 9 December ([YASIS_School_Answers_3.md](YASIS_School_Answers_3.m
 - **Tests:** new `OnlineRegistrationSwitchTest` (8); the registration tests turn the switch on in `setUp`; `ErrorPagesTest` and `HelpPageTest` check both states. Full suite: 805 passed.
 - **Browser check (2026-12-09):** headless Playwright on a fresh `yasis_check` seed (seeded with `DEMO_PASSWORDS_FILE` empty), 1280px and 390px: 80/80 (off, on, off again; guest, Registrar, Admin, VP, Treasurer, Principal). Screenshots in `D:\SDP\isms-local\checks\registration-switch\`.
 - **Deploy:** no migration, no build change (the CSS is identical), no `.env` change; upload `docs/user-manual.md` with the code. Deploying closes staging's online registration (period #1 stays as it is, hidden).
+
+## C5: student IDs and sign-in (branch student-ids, PR open)
+
+The 9 December decisions on student IDs ([YASIS_School_Answers_3.md](YASIS_School_Answers_3.md)).
+
+- **Registry:** `issued_student_ids` (model `IssuedStudentId`): `key` (trimmed, capitals; unique), the ID as written, the student. Rows are never deleted (the model refuses). `App\Support\StudentId` holds the rule; the Student model's `creating`/`updating` events claim the ID, so every way a student is added goes through it: Register Student, the Principal's assisted registration, the CSV import, Create student from an application, the seeders, and the C8 import to come. Changing an ID keeps the old one reserved. Erasure's `ERASED-<id>` placeholder is never registered, and IDs starting with ERASED- are refused.
+- **Stored as written:** surrounding spaces dropped, capitals kept as typed; "a050" and "A050" are the same ID. A form other than a letter and 3 digits is saved with a warning (flash, conversion note, import row).
+- **Erasure:** the student's row in the registry stays, so the ID stays reserved; the erased account can't be found by it. Students erased before this PR hold ERASED-<id> and their original IDs aren't recorded, so those can't be reserved (the migration counts them).
+- **Sign-in:** `LoginLookup` looks up an e-mail, then a student ID, then a phone number ("A050" would otherwise be read as the phone 050). An ID finds only a student-role family account of the student holding that ID today. The rate-limit key of anything with a letter is the ID key, so A050 and B050 don't share the phone key 050; `clearThrottle` includes the ID. Lockout, the per-ID and per-IP limits are the same as for everyone.
+- **Giving a student a sign-in:** the student page's "Create sign-in and temporary password" creates the student account and activates it at once (`UserAccountService::activate`): the temporary password is shown once, `must_reset_password` is set, e-mail optional, no link sent. Audited "Created student portal login" and "Activated user".
+- **Migration** `2027_03_20_090000_create_issued_student_ids`: registers every existing student (not ERASED-), prints a count line (registered, not in the usual form, erased with unknown IDs), and stops before creating anything if two students share an ID once trimmed and in capitals. Rollback drops the table.
+- **Wording:** the sign-in box reads "Email, phone number or student ID"; the reset code page takes a student ID too (same lookup), English and Myanmar. Myanmar draft to proofread: "ကျောင်းသားအမှတ်" for "student ID" in `lang/my/reset_code.php`. The import page lists rows saved with an unusual ID under "Saved, please check", not as errors.
+- **Tests:** `StudentIdTest` (11); a conversion test in `AdmissionReviewTest`; `RegistrarAccountManagementTest` (the sign-in is now active with a temporary password) and `LoginAndResetCodeTest` (wording) updated.
+- **Deploy:** 1 migration, no build change. Goes to staging together with C4 (#84).
 
 ## Local demo passwords (branch demo-passwords-file)
 

@@ -27,6 +27,38 @@ class Student extends Model
         return ['date_of_birth' => 'date', 'admission_date' => 'date', 'baptism_date' => 'date', 'nrc_number' => 'encrypted'];
     }
 
+    /**
+     * C5: every student ID goes through the issued-ID registry, however the student is added. An ID
+     * is stored as written (surrounding spaces dropped), reserved for good under its normalised key;
+     * changing an ID keeps the old one reserved too. Erasure's ERASED-<id> placeholder is the one
+     * value not registered.
+     */
+    protected static function booted(): void
+    {
+        static::creating(function (Student $student) {
+            $student->student_id_number = trim((string) $student->student_id_number);
+            $student->claimedId = \App\Support\StudentId::claim($student->student_id_number);
+        });
+        static::created(function (Student $student) {
+            $student->claimedId?->update(['student_id' => $student->id]);
+            $student->claimedId = null;
+        });
+        static::updating(function (Student $student) {
+            if (! $student->isDirty('student_id_number') || \App\Support\StudentId::isErased((string) $student->student_id_number)) {
+                return;
+            }
+            $student->student_id_number = trim((string) $student->student_id_number);
+            $key = \App\Support\StudentId::normalize($student->student_id_number);
+            $mine = \App\Models\IssuedStudentId::where('key', $key)->where('student_id', $student->id)->exists();
+            if (! $mine) {
+                \App\Support\StudentId::claim($student->student_id_number, $student);
+            }
+        });
+    }
+
+    /** The registry row reserved while this student is being created. */
+    public ?\App\Models\IssuedStudentId $claimedId = null;
+
     public function maskedNrc(): ?string
     {
         $nrc = $this->nrc_number;

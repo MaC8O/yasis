@@ -27,18 +27,18 @@ class AuthController extends Controller
 
     public function login(Request $request, AuditService $audit)
     {
-        // One field, "Email or phone number" (online registration R3). It keeps the name "email".
+        // One field, "Email, phone number or student ID" (R3, C5). It keeps the name "email".
         $credentials = $request->validate([
             'email' => ['required', 'string', 'max:255'],
             'password' => ['required'],
-        ], ['email.required' => 'Enter your e-mail address or phone number.']);
+        ], ['email.required' => 'Enter your e-mail address, phone number or student ID.']);
         $identifier = trim($credentials['email']);
 
         // Per-IP defence-in-depth against password-spraying: reject before touching the
         // database once this network has produced too many failures in the window.
         $this->ensureIpNotThrottled($request);
 
-        // An e-mail first, otherwise a phone login (guardian and student accounts only).
+        // An e-mail first, then a student ID, otherwise a phone login (C5; IDs and phones find guardian and student accounts only).
         $user = LoginLookup::find($identifier);
 
         if ($user && $user->isLocked()) {
@@ -116,7 +116,7 @@ class AuthController extends Controller
         ]);
     }
 
-    /** The same limit as the account lockout, kept per e-mail or phone number typed. */
+    /** The same limit as the account lockout, kept per e-mail, phone number or student ID typed. */
     protected function ensureIdentifierNotThrottled(string $identifier): void
     {
         $key = LoginLookup::throttleKey('login-id', $identifier);
@@ -125,7 +125,7 @@ class AuthController extends Controller
         }
 
         throw ValidationException::withMessages([
-            'email' => 'Too many failed sign-in attempts for this e-mail or phone number. Try again in '
+            'email' => 'Too many failed sign-in attempts for this e-mail, phone number or student ID. Try again in '
                 .max(1, (int) ceil(RateLimiter::availableIn($key) / 60)).' minute(s), or contact the Admin office.',
         ]);
     }

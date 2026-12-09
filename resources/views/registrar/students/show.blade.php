@@ -57,18 +57,19 @@
 
         <x-card title="Portal login" subtitle="The student's own sign-in to view grades, attendance and schedule.">
             @if ($student->user)
-                <p class="text-sm text-neutral-500 mb-3">{{ $student->user->email }}</p>
+                <p class="text-sm text-neutral-500 mb-3" data-student-login-label>Signs in with {{ $student->user->loginLabel() }}</p>
                 <x-badge :color="match ($student->user->status) { 'Active' => 'green', 'Inactive' => 'pink', default => 'yellow' }">Portal {{ strtolower($student->user->status) }}</x-badge>
                 @include('registrar.partials.account-status-actions', ['account' => $student->user])
             @else
-                <p class="text-sm text-neutral-400 mb-3">No portal login yet. Creating one e-mails the student a link to set their password.</p>
-                <form method="POST" action="{{ route('registrar.students.login.store', $student) }}" class="flex flex-col sm:flex-row gap-2">
+                <p class="text-sm text-neutral-500 mb-3">No sign-in yet. The student signs in with their student ID, <span class="font-semibold">{{ $student->student_id_number }}</span>, and a temporary password shown to you once. They choose their own password the first time.</p>
+                <form method="POST" action="{{ route('registrar.students.login.store', $student) }}" class="flex flex-col sm:flex-row gap-2" data-student-login-form>
                     @csrf
-                    <label for="student-login-email" class="sr-only">Student e-mail</label>
-                    <input id="student-login-email" type="email" name="email" value="{{ old('email') }}" required placeholder="student@example.com"
+                    <label for="student-login-email" class="sr-only">Student e-mail (optional)</label>
+                    <input id="student-login-email" type="email" name="email" value="{{ old('email') }}" placeholder="E-mail (optional)"
                            class="flex-1 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm">
-                    <button type="submit" class="bg-brand text-white font-semibold rounded-lg px-4 py-2 text-sm hover:bg-brand-dark transition-colors">Create portal login</button>
+                    <button type="submit" class="bg-brand text-white font-semibold rounded-lg px-4 py-2 text-sm hover:bg-brand-dark transition-colors">Create sign-in and temporary password</button>
                 </form>
+                @error('email') <p class="mt-1 text-sm text-danger">{{ $message }}</p> @enderror
             @endif
         </x-card>
 
