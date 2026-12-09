@@ -88,6 +88,7 @@ return [
             ['label' => 'Students', 'route' => 'registrar.students.index', 'icon' => 'student'],
             ['label' => 'Guardians', 'route' => 'registrar.guardians.index', 'icon' => 'users'],
             ['label' => 'Sections', 'route' => 'registrar.sections.index', 'icon' => 'layers'],
+            ['label' => 'Class Placement', 'route' => 'registrar.placement.index', 'icon' => 'users'],
             ['label' => 'Tracks', 'route' => 'registrar.tracks.index', 'icon' => 'check-square'],
             ['label' => 'Transcripts', 'route' => 'registrar.documents.index', 'icon' => 'document'],
             ['label' => 'Fee Records', 'route' => 'registrar.fees.index', 'icon' => 'money'],

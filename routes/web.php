@@ -389,6 +389,10 @@ Route::middleware(['auth', 'role:registrar'])->prefix('registrar')->name('regist
     Route::post('/accounts/{user}/reset-code', [ResetCodeController::class, 'issue'])->name('accounts.reset-code');
     Route::get('/accounts/{user}/reset-code', [ResetCodeController::class, 'showIssued'])->name('accounts.reset-code.show');
 
+    // C6: class placement, moves between classes of the same grade and year before any records.
+    Route::get('/placement', [\App\Http\Controllers\Registrar\ClassPlacementController::class, 'index'])->name('placement.index');
+    Route::post('/placement/move', [\App\Http\Controllers\Registrar\ClassPlacementController::class, 'move'])->name('placement.move');
+
     Route::get('/guardians', [GuardianController::class, 'index'])->name('guardians.index');
     Route::post('/guardians', [GuardianController::class, 'store'])->name('guardians.store');
     Route::get('/guardians/{guardian}', [GuardianController::class, 'show'])->name('guardians.show');
