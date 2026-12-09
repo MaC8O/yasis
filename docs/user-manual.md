@@ -108,7 +108,7 @@ After signing in, the dashboard lists your children. If you have more than one c
 
 ### Results and report cards
 
-- Each term's report card appears once the Principal releases the term's results. It shows each subject's marks for First, Second, Third and Final (the Final column is the whole-year result), the G.P.A or average, position in class, the number in class and days absent.
+- Each term's report card appears once the Principal releases the term's results. It shows each subject's marks for First, Second, Third and Final (the Final column is the whole-year result), the G.P.A or average, position in class, the number in class and days absent. For Grade 10 the Final column is the DHSC result from MYUM: the mark per subject, and the DHSC total and class in the G.P.A row, with no position. It stays blank until the school enters the result.
 - A student who fails shows "Fail" instead of a position. If SUPW is still Incomplete at the end of the year, the card says promotion is held until it is complete.
 - Press "I acknowledge this report" after reading each report card. This replaces the signature on the paper card.
 
@@ -232,7 +232,7 @@ Admissions, for each application:
 
 - Results Review: after the Principal locks a term, check each class's marks and positions, then mark the class as reviewed. Results can't be released until every class is reviewed. A review no longer counts if the term is unlocked and locked again.
 - Top three: the 1st, 2nd and 3rd places in each class for a term or the year. Tied students share a place, and failed students aren't ranked.
-- DHSC Results (Grade 10): enter each student's MYUM marks per subject when the result arrives in May. Letters, points, total and class are worked out from the Grade 10 scale. You can set the class by hand, with a reason, if MYUM's sheet differs. Eligibility to sit the exam is shown for each student.
+- DHSC Results (Grade 10): enter each student's MYUM marks per subject when the result arrives in May. Letters, points, total and class are worked out from the Grade 10 scale. You can set the class by hand, with a reason, if MYUM's sheet differs. Eligibility to sit the exam is shown for each student: at least 40 in every counted subject's year mark. What you enter here fills the Final column of the student's Grade 10 report card (the mark per subject, and the total and class in the G.P.A row); until then that column is blank with a note.
 - Promotion: prepare the batch for each class. Each student has a recommendation (Promote, Retain, Hold for SUPW Incomplete, or waiting for the DHSC result). A different decision needs a reason. The VP and Principal approve. Held students appear in a follow-up batch.
 - Documents: prepare a Statement of Marks for a locked year. If the student's fees are owing, a warning shows the balance, and you decide whether to continue.
 

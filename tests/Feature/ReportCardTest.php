@@ -421,7 +421,7 @@ class ReportCardTest extends TestCase
         $this->actingAs($admin->user)->put('/admin/report-rules', ['values' => $values, 'confirmed' => ['min_attendance_pct']])->assertSessionHas('status');
         $this->assertSame(85, ReportRule::minAttendancePct());
         $this->assertNull(ReportRule::where('key', 'min_attendance_pct')->value('pending_question'));
-        $this->assertSame('L6', ReportRule::where('key', 'dhsc_eligibility_min_mark')->value('pending_question')); // not confirmed: kept
+        $this->assertSame('FQ2', ReportRule::where('key', 'subject_attendance_source')->value('pending_question')); // not confirmed: kept
         $log = AuditLog::where('action', 'Updated report card rules')->sole();
         $this->assertSame(['from' => '80', 'to' => '85'], $log->details['changes']['min_attendance_pct']['value']);
 

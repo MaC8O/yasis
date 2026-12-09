@@ -280,7 +280,7 @@ class ResultsAnswersRound2Test extends TestCase
         // The page shows eligibility (flagged L6) to the Registrar, the VP and the Principal.
         foreach ([$this->registrar, $this->vp, $this->principal] as $staff) {
             $this->actingAs($staff->user)->get("/dhsc-results?section={$section->id}")->assertOk()
-                ->assertSee('Waiting on the school (L6)')->assertSee('Not eligible. Below 40: MATHEMATICS 35.')->assertSee('Eligible');
+                ->assertSee('as the school decided (L6)')->assertDontSee('Waiting on the school (L6)')->assertSee('Not eligible. Below 40: MATHEMATICS 35.')->assertSee('Eligible');
         }
     }
 
