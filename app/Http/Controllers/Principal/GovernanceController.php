@@ -17,6 +17,8 @@ use App\Services\GradebookTemplateService;
 use App\Services\RegistrarReviewService;
 use App\Services\ReportCardActionsService;
 use App\Services\ResultFreezeService;
+use App\Support\OnlineRegistration;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class GovernanceController extends Controller
@@ -54,6 +56,7 @@ class GovernanceController extends Controller
                 'transcript_issuance_enabled' => SystemSetting::get('transcript_issuance_enabled', '0'),
                 'principal_may_assist_registration' => SystemSetting::get('principal_may_assist_registration', '1'),
             ],
+            'onlineRegistration' => OnlineRegistration::enabled(),
         ]);
     }
 
@@ -113,6 +116,24 @@ class GovernanceController extends Controller
         }
 
         return $response;
+    }
+
+    /**
+     * PR C2: the Principal turns online registration on or off (its own form, so the term controls
+     * above are never sent with it). Audited; periods and applications are kept either way.
+     */
+    public function onlineRegistration(Request $request, AuditService $audit)
+    {
+        $data = $request->validate(['online_registration' => ['required', 'in:on,off']]);
+        $on = $data['online_registration'] === 'on';
+
+        if (! OnlineRegistration::set($on, $request->user(), $audit)) {
+            return back()->with('status', 'Online registration is already '.($on ? 'on' : 'off').'. Nothing was changed.');
+        }
+
+        return back()->with('status', $on
+            ? 'Online registration is on. The Admissions pages are back, and families can apply while a registration period is open.'
+            : 'Online registration is off. The Admissions pages are hidden and /apply says online registration is not available. Periods and applications are kept.');
     }
 
     private function currentTerm(): ?Term

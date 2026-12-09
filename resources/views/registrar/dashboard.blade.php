@@ -6,7 +6,8 @@
         <x-stat-tile label="Documents queue" :href="route('registrar.documents.index')" color="pink">{{ number_format($documentsQueue) }}</x-stat-tile>
     </div>
 
-    {{-- R4b: online registration at a glance. --}}
+    {{-- R4b: online registration at a glance; PR C2: only while online registration is on. --}}
+    @if ($onlineRegistration)
     <x-card title="Online registration" data-registration-card>
         <div class="flex flex-col sm:flex-row sm:items-center gap-3">
             <div class="flex-1 min-w-0">
@@ -29,6 +30,7 @@
             </div>
         </div>
     </x-card>
+    @endif
 
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <x-card title="Registrar work queue" subtitle="Daily record and enrollment tasks.">

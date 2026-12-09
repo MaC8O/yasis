@@ -14,7 +14,10 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'role' => \Spatie\Permission\Middleware\RoleMiddleware::class,
             'permission' => \Spatie\Permission\Middleware\PermissionMiddleware::class,
+            'online-registration' => \App\Http\Middleware\RequireOnlineRegistration::class,
         ]);
+        // PR C2: the switch answers 404 before the sign-in check, so a signed-out visitor isn't sent to sign in first.
+        $middleware->prependToPriorityList(\Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests::class, \App\Http\Middleware\RequireOnlineRegistration::class);
 
         // Signed-in users who open a guest-only page (/login, or / which redirects there) go to
         // their own dashboard. Laravel's default target is "/", which redirects back to /login —

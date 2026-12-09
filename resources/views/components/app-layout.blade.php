@@ -1,6 +1,10 @@
 @php
     $role = $role ?? auth()->user()?->getRoleNames()->first();
     $nav = config("portal_nav.$role", ['portal_label' => 'Portal', 'items' => []]);
+    // PR C2: while online registration is off, its menu items (Admissions, Registration Periods) are hidden.
+    if (! \App\Support\OnlineRegistration::enabled()) {
+        $nav['items'] = array_values(array_filter($nav['items'], fn ($item) => ! \App\Support\OnlineRegistration::isAdmissionsRoute($item['route'])));
+    }
     $initials = collect(explode(' ', auth()->user()?->name ?? '?'))->map(fn ($w) => mb_substr($w, 0, 1))->take(2)->implode('');
 
     // Flash messages: 'status' is the app-wide success key; 'warning' / 'error' are also honoured.

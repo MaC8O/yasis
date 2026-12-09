@@ -41,6 +41,7 @@ class OnlineRegistrationR4bTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        \App\Models\SystemSetting::set(\App\Support\OnlineRegistration::SETTING, '1'); // PR C2: online registration is off by default
         Storage::fake(AdmissionApplicationDocument::DISK);
         Notification::fake();
         $this->seedRoles();
