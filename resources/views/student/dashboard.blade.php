@@ -1,4 +1,11 @@
 <x-app-layout title="Student Dashboard" subtitle="Quick overview of your academic progress, schedule, attendance, and notices." :badge="$student->name" role="student">
+    <div class="flex items-center gap-4" data-student-identity>
+        <x-student-photo :student="$student" class="w-16 h-16" text="text-lg" :alt="$student->name" />
+        <div class="min-w-0">
+            <p class="font-bold text-lg text-ink">{{ $student->name }}</p>
+            <p class="text-sm text-neutral-500">{{ $student->student_id_number }}</p>
+        </div>
+    </div>
     <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
         <x-stat-tile :label="'Term '.(($report?->resultLabel() ?? 'Result') === 'GPA' ? 'GPA' : mb_strtolower($report?->resultLabel() ?? 'result'))" :href="route('student.grades.index')" color="blue">{{ $report?->resultDisplay() ?? '—' }}</x-stat-tile>
         <x-stat-tile label="Attendance rate" :href="route('student.attendance.index')" color="green">{{ $attendanceRate !== null ? $attendanceRate.'%' : '—' }}</x-stat-tile>

@@ -35,10 +35,13 @@ class RetentionService
 
     public function eraseStudent(Student $student, string $reason, User $actor): void
     {
+        // C9: the photo goes too; its file is deleted once the erasure has committed.
+        $photo = $student->photo_path;
         DB::transaction(function () use ($student, $reason, $actor) {
             $student->update([
                 'student_id_number' => 'ERASED-'.$student->id,
                 'name' => 'Erased Record '.$student->id,
+                'photo_path' => null,
                 'date_of_birth' => null,
                 'gender' => null,
                 'religious_background' => null,
@@ -64,6 +67,7 @@ class RetentionService
             $this->audit->log($actor, Str::limit("Retention erasure of student record: {$reason}", 255), 'Student', $student->id,
                 array_filter(['behavior_rows_scrubbed' => $behavior, 'ledger_lines_scrubbed' => $ledger]) ?: null);
         });
+        app(\App\Services\StudentPhotos\StudentPhotoService::class)->deleteFile($photo);
     }
 
     public function eraseGuardian(Guardian $guardian, string $reason, User $actor): void

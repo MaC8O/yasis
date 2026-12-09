@@ -18,6 +18,7 @@ class StudentPhotoAndSearchTest extends TestCase
     public function test_registration_accepts_and_normalizes_a_student_photo(): void
     {
         Storage::fake('public');
+        Storage::fake('student_photos');
         $this->seedRoles();
         $department = $this->seedDepartment('High School');
         $registrar = $this->makeStaff('registrar', 'Registrar');
@@ -34,12 +35,15 @@ class StudentPhotoAndSearchTest extends TestCase
         $student = Student::where('student_id_number', 'YAS-2026-9001')->firstOrFail();
         $this->assertNotNull($student->photo_path);
         $this->assertStringEndsWith('.jpg', $student->photo_path); // normalized to JPEG
-        Storage::disk('public')->assertExists($student->photo_path);
+        // C9: on the private disk, never the public one.
+        Storage::disk('student_photos')->assertExists($student->photo_path);
+        $this->assertSame([], Storage::disk('public')->allFiles());
     }
 
     public function test_a_photo_can_be_added_after_registration_via_edit(): void
     {
         Storage::fake('public');
+        Storage::fake('student_photos');
         $this->seedRoles();
         $department = $this->seedDepartment('High School');
         $registrar = $this->makeStaff('registrar', 'Registrar');
@@ -58,7 +62,9 @@ class StudentPhotoAndSearchTest extends TestCase
 
         $student->refresh();
         $this->assertNotNull($student->photo_path);
-        Storage::disk('public')->assertExists($student->photo_path);
+        // C9: on the private disk, never the public one.
+        Storage::disk('student_photos')->assertExists($student->photo_path);
+        $this->assertSame([], Storage::disk('public')->allFiles());
     }
 
     public function test_students_can_be_searched_and_filtered_by_class(): void

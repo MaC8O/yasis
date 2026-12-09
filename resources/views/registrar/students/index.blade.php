@@ -83,13 +83,7 @@
                                 <td class="py-2 pl-4 pr-2 text-neutral-500 tabular-nums whitespace-nowrap">{{ $student->student_id_number }}</td>
                                 <td class="py-2 px-2">
                                     <div class="flex items-center gap-2.5">
-                                        @if ($student->photo_path)
-                                            <img src="{{ Storage::url($student->photo_path) }}" alt="" class="w-8 h-8 rounded-full object-cover border border-neutral-200 shrink-0">
-                                        @else
-                                            <span class="w-8 h-8 rounded-full bg-brand text-white font-semibold text-[10px] flex items-center justify-center shrink-0">
-                                                {{ collect(explode(' ', $student->name))->map(fn ($w) => mb_substr($w, 0, 1))->take(2)->implode('') }}
-                                            </span>
-                                        @endif
+                                        <x-student-photo :student="$student" class="w-8 h-8" text="text-[10px]" />
                                         <button type="button" class="text-left font-medium text-ink hover:underline"
                                                 :aria-pressed="selected === {{ $student->id }}">{{ $student->name }}</button>
                                         @if ($student->guardians->isEmpty())
