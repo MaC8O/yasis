@@ -31,3 +31,8 @@ One branch and one PR each, the owner reviews each before the next starts: 1 (th
 
 - **Dated class moves in the middle of a year.** Moving a student after attendance, marks or SUPW exist in their class would need an effective date, the old records kept with the old class, and every class list and result made aware of the dates. Marks belong to each class's own gradebook, so a move inside a term would split that term's marks across two classes. Not built; PR 6 refuses such a move instead.
 - **A timetable** (days and periods). Not needed for now; double periods are allowed whenever one is built.
+- **Payroll (L17).** Moved to Future Works by the owner on 10 December. What the school told us, for when it is built:
+  - **The template:** the school's monthly "Payroll Report for <month year>" per employee (blank template `Payroll Report for 2026-27.pdf`, described in [YASIS_School_Answers_2.md](YASIS_School_Answers_2.md#payroll-l17)): the school header, the name, Credit (Employee salary, Cost of Living Allowance, Responsibility Allowance, Internet; Total Credit), Deduction (Total Deduction), Net Cash = Total Credit minus Total Deduction, Prepared by (HR) and Approved by (Treasurer) with signature lines. No tax, social security or leave deduction.
+  - **Who sees salaries:** only HR, the Treasurer and the staff member themselves.
+  - **The Rice Loan is removed:** it is no longer a deduction, so no loan amount or balance is kept.
+  - The first version would be records plus arithmetic: standing amounts per staff member, a monthly run HR can edit, the Treasurer's approval, and the payslip printed in this layout.
