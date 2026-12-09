@@ -60,6 +60,7 @@ class StudentImportController extends Controller
         $created = [];
         $skipped = [];
         $errors = [];
+        $warnings = []; // saved rows with something to check (C5: an ID in another form)
 
         foreach ($rows as $i => $row) {
             $rowNum = $i + 2;
@@ -74,8 +75,14 @@ class StudentImportController extends Controller
                 continue;
             }
 
-            if (Student::where('student_id_number', $studentIdNumber)->exists()) {
-                $skipped[] = "Row {$rowNum}: {$studentIdNumber} already exists — skipped.";
+            // C5: an ID already issued (to a current, former or erased student) is never given again.
+            if (\App\Support\StudentId::isIssued($studentIdNumber)) {
+                $skipped[] = "Row {$rowNum}: {$studentIdNumber} was already issued — skipped.";
+
+                continue;
+            }
+            if ($reason = \App\Support\StudentId::refusal($studentIdNumber)) {
+                $errors[] = "Row {$rowNum}: {$reason}";
 
                 continue;
             }
@@ -131,6 +138,10 @@ class StudentImportController extends Controller
                 'department_id' => $department->id,
                 'enrollment_status' => 'Enrolled',
             ]);
+
+            if ($warning = \App\Support\StudentId::formatWarning($studentIdNumber)) {
+                $warnings[] = "Row {$rowNum}: {$warning}";
+            }
 
             $sectionName = trim((string) ($row['section'] ?? ''));
             if ($sectionName !== '') {
@@ -198,7 +209,7 @@ class StudentImportController extends Controller
         $audit->log($request->user(), 'Bulk-imported students ('.count($created).' created)', 'Student');
 
         return redirect()->route('registrar.students.import')
-            ->with('status', count($created).' student(s) imported, '.count($skipped).' skipped, '.count($errors).' error(s).')
-            ->with('importResults', ['created' => $created, 'skipped' => $skipped, 'errors' => $errors]);
+            ->with('status', count($created).' student(s) imported, '.count($skipped).' skipped, '.count($errors).' error(s)'.($warnings ? ', '.count($warnings).' to check.' : '.'))
+            ->with('importResults', ['created' => $created, 'skipped' => $skipped, 'errors' => $errors, 'warnings' => $warnings]);
     }
 }

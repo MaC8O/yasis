@@ -64,15 +64,17 @@ class RegistrarAccountManagementTest extends TestCase
         Notification::fake();
         $student = $this->makeStudent();
 
+        // C5: created and activated at once with a temporary password shown once; no setup link is e-mailed.
         $this->actingAs($this->registrar)->post(route('registrar.students.login.store', $student), [
             'email' => 'ayemin@test.local',
-        ])->assertRedirect()->assertSessionHas('status');
+        ])->assertOk()->assertSee('Temporary password')->assertHeader('Cache-Control', 'max-age=0, no-store, private');
 
         $user = User::where('email', 'ayemin@test.local')->firstOrFail();
         $this->assertSame(['student'], $user->getRoleNames()->all());
-        $this->assertSame('Pending', $user->status);
+        $this->assertSame(['Active', true], [$user->status, $user->must_reset_password]);
         $this->assertSame($user->id, $student->fresh()->user_id);
-        Notification::assertSentTo($user, ResetPassword::class);
+        Notification::assertNotSentTo($user, ResetPassword::class);
+        $this->assertTrue(AuditLog::where('action', 'Activated user')->where('entity_id', $user->id)->exists());
 
         $audit = AuditLog::where('action', 'Created student portal login')->firstOrFail();
         $this->assertSame('registrar', $audit->role);

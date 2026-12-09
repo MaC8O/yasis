@@ -117,10 +117,13 @@ class User extends Authenticatable
         return $roles->isNotEmpty() && $roles->diff(self::FAMILY_ROLES)->isEmpty();
     }
 
-    /** How this account signs in, for the pages: e-mail, phone, both or none. */
+    /** How this account signs in, for the pages: student ID, e-mail, phone, or none. */
     public function loginLabel(): string
     {
-        return collect([$this->email, $this->login_phone ? 'phone '.$this->login_phone : null])->filter()->implode(' · ') ?: 'No sign-in yet';
+        $studentId = $this->hasRole('student') ? $this->student?->student_id_number : null;
+
+        return collect([$studentId ? 'student ID '.$studentId : null, $this->email, $this->login_phone ? 'phone '.$this->login_phone : null])
+            ->filter()->implode(' · ') ?: 'No sign-in yet';
     }
 
     public function resetCodes()

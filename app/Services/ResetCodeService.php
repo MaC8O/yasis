@@ -37,7 +37,7 @@ class ResetCodeService
     public const WINDOW_SECONDS = 900;
 
     /** The English wording of the one answer for any wrong detail (lang/<locale>/reset_code.php "wrong"). */
-    public const WRONG = 'This code does not work for that e-mail or phone number. Check both and try again, or ask the school office for a new code.';
+    public const WRONG = 'This code does not work for that e-mail, phone number or student ID. Check both and try again, or ask the school office for a new code.';
 
     public function __construct(private AuditService $audit, private UserAccountService $accounts) {}
 

@@ -117,7 +117,7 @@ class StudentController extends Controller
     public function store(Request $request, AuditService $audit, \App\Services\AvatarService $avatars)
     {
         $data = $request->validate([
-            'student_id_number' => ['required', 'string', 'max:30', 'unique:students,student_id_number'],
+            'student_id_number' => ['required', 'string', 'max:30', \App\Support\StudentId::rule()],
             'name' => ['required', 'string', 'max:255'],
             'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
             'date_of_birth' => ['nullable', 'date'],
@@ -189,7 +189,8 @@ class StudentController extends Controller
             ? (\App\Support\MailSetup::configured() ? " The guardian's portal invite was e-mailed." : ' '.\App\Support\MailSetup::notSetUpMessage()." Use “Issue reset code” on the guardian's page.")
             : '';
 
-        return redirect()->route('registrar.students.index')->with('status', "{$student->name} registered.".$note);
+        return redirect()->route('registrar.students.index')->with('status', "{$student->name} registered ({$student->student_id_number}).".$note)
+            ->with('warning', \App\Support\StudentId::formatWarning($student->student_id_number));
     }
 
     public function show(Request $request, Student $student, AuditService $audit)
@@ -203,14 +204,28 @@ class StudentController extends Controller
         ]);
     }
 
-    /** Give a student record its portal login (Pending until the student sets a password). */
-    public function storeLogin(StoreStudentLoginRequest $request, Student $student)
+    /**
+     * Give a student their sign-in (C5): the account is created and activated at once with a
+     * temporary password, shown on this response only (as Activate does: not flashed, no-store).
+     * The student signs in with their student ID and must choose a password the first time.
+     */
+    public function storeLogin(StoreStudentLoginRequest $request, Student $student, \App\Services\UserAccountService $accounts)
     {
-        $user = $this->provisioning->provisionStudentLogin($student, $request->validated('email'), $request->user());
+        [$user, $temporary] = DB::transaction(function () use ($request, $student, $accounts) {
+            $user = $this->provisioning->provisionStudentLogin($student, $request->validated('email'), $request->user());
 
-        return back()->with('status', \App\Support\MailSetup::configured()
-            ? "Portal login created for {$student->name}. A setup link was e-mailed to {$user->email}."
-            : "Portal login created for {$student->name}. ".\App\Support\MailSetup::notSetUpMessage());
+            return [$user, $accounts->activate($request->user(), $user)];
+        });
+
+        return response()
+            ->view('accounts.activated', [
+                'account' => $user->fresh(),
+                'temporaryPassword' => $temporary,
+                'layoutRole' => 'registrar',
+                'backUrl' => route('registrar.students.show', $student),
+            ])
+            ->header('Cache-Control', 'no-store, private, max-age=0')
+            ->header('Pragma', 'no-cache');
     }
 
     public function edit(Student $student)

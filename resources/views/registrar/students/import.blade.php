@@ -56,5 +56,14 @@
                 @endforelse
             </x-card>
         </div>
+        @if (! empty($results['warnings']))
+            <x-card title="Saved, please check ({{ count($results['warnings']) }})" class="mt-4">
+                <div data-import-warnings>
+                    @foreach ($results['warnings'] as $line)
+                        <p class="text-sm text-warning py-1 border-b border-neutral-100 last:border-0">{{ $line }}</p>
+                    @endforeach
+                </div>
+            </x-card>
+        @endif
     @endif
 </x-app-layout>

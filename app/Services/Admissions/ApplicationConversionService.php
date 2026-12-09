@@ -98,9 +98,10 @@ class ApplicationConversionService
                 $student->save();
                 $notes[] = "Re-enrolled {$student->name} ({$student->student_id_number}), {$before} before.";
             } else {
+                // C5: an ID is issued once; the same rule as every other way a student is added.
                 $number = trim((string) ($input['student_id_number'] ?? ''));
-                if ($number === '' || Student::where('student_id_number', $number)->exists()) {
-                    throw new ActionRefused($number === '' ? 'Enter the student ID.' : "Student ID {$number} is already used.");
+                if ($reason = \App\Support\StudentId::refusal($number)) {
+                    throw new ActionRefused($reason);
                 }
                 $student = Student::create($this->studentFields($application) + [
                     'student_id_number' => $number,
@@ -109,6 +110,9 @@ class ApplicationConversionService
                     'enrollment_status' => 'Enrolled',
                 ]);
                 $notes[] = "Created {$student->name} ({$number}).";
+                if ($warning = \App\Support\StudentId::formatWarning($number)) {
+                    $notes[] = $warning;
+                }
             }
 
             if ($section) {
