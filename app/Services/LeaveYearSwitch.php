@@ -145,30 +145,30 @@ class LeaveYearSwitch
      * a balance) in another leave year than the one its days are kept in, or before every school
      * year, or would give two school years the same leave year. Balances are stored per leave year,
      * so a request that changed leave year would no longer be found when it is approved or cancelled.
-     * In the calendar leave year, date changes move nothing and always pass.
+     * In the calendar leave year, date changes move nothing and always pass. Only what the change
+     * itself causes is refused: a request already before every school year, or two years already
+     * sharing a start year, doesn't block unrelated saves.
      */
     public function guard(callable $change): mixed
     {
         return DB::transaction(function () use ($change) {
             $before = $this->keys();
+            $sharedBefore = $this->sharedStarts()->keys()->all();
             $result = $change();
             $after = $this->keys();
 
             $problems = [];
-            $moved = collect($after)->filter(fn ($key, $id) => $key !== null && $key !== $before[$id]);
+            $count = fn ($c) => $c->count().' leave '.($c->count() === 1 ? 'request' : 'requests').' (for example #'.$c->keys()->first().')';
+            $moved = collect($after)->filter(fn ($k, $id) => $k['key'] !== $before[$id]['key']);
             if ($moved->isNotEmpty()) {
-                $first = $moved->keys()->first();
-                $problems[] = $moved->count().' leave '.($moved->count() === 1 ? 'request' : 'requests').' (for example #'.$first.') would move to another leave year';
+                $problems[] = $count($moved).' would move to another leave year';
             }
-            $outside = collect($after)->filter(fn ($key) => $key === null);
+            $outside = collect($after)->filter(fn ($k, $id) => $k['outside'] && ! $before[$id]['outside']);
             if ($outside->isNotEmpty()) {
-                $problems[] = $outside->count().' leave '.($outside->count() === 1 ? 'request' : 'requests').' (for example #'.$outside->keys()->first().') would start before every school year';
+                $problems[] = $count($outside).' would start before every school year';
             }
-            if (LeaveYear::mode() === 'school') {
-                $shared = LeaveYear::schoolYearStarts()->groupBy(fn ($y) => $y['start']->year)->filter(fn ($g) => $g->count() > 1);
-                foreach ($shared as $year => $group) {
-                    $problems[] = 'school years '.$group->pluck('label')->implode(' and ')." would both start in {$year}";
-                }
+            foreach ($this->sharedStarts()->except($sharedBefore) as $year => $group) {
+                $problems[] = 'school years '.$group->pluck('label')->implode(' and ')." would both start in {$year}";
             }
             if ($problems) {
                 throw new ActionRefused('Not saved: '.implode('; ', $problems).'. Leave days are kept per leave year, so this would separate them from their balance. Change the dates so these stay where they are, or ask HR to cancel and re-enter the requests first.');
@@ -178,7 +178,12 @@ class LeaveYearSwitch
         });
     }
 
-    /** @return array<int, ?int> each counted request's leave year now (null: before every school year, school mode) */
+    /**
+     * Each counted request's leave year as LeaveYear::of() gives it, and whether it starts before
+     * every school year (school leave year only).
+     *
+     * @return array<int, array{key: int, outside: bool}>
+     */
     private function keys(): array
     {
         $school = LeaveYear::mode() === 'school';
@@ -188,9 +193,20 @@ class LeaveYearSwitch
             ->pluck('r.from_date', 'r.id')
             ->map(function ($from) use ($school) {
                 $date = Carbon::parse($from)->startOfDay();
+                $schoolYear = $school ? LeaveYear::schoolYearOf($date) : null;
 
-                return $school ? LeaveYear::schoolYearOf($date) : $date->year;
+                return ['key' => $schoolYear ?? $date->year, 'outside' => $school && $schoolYear === null];
             })->all();
+    }
+
+    /** In the school leave year: start years shared by two or more school years, with those years. */
+    private function sharedStarts(): \Illuminate\Support\Collection
+    {
+        if (LeaveYear::mode() !== 'school') {
+            return collect();
+        }
+
+        return LeaveYear::schoolYearStarts()->groupBy(fn ($y) => $y['start']->year)->filter(fn ($g) => $g->count() > 1);
     }
 
     /** The plan as lines to print: the dry run. */

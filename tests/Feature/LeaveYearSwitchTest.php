@@ -240,6 +240,29 @@ class LeaveYearSwitchTest extends TestCase
         $this->editYear($year->fresh(), ['starts_on' => '2026-05-18'])->assertSessionMissing('warning')->assertSessionHasNoErrors();
     }
 
+    public function test_a_request_already_before_every_school_year_does_not_block_unrelated_changes(): void
+    {
+        SystemSetting::set(LeaveYear::SETTING, 'school');
+        // Entered by HR for a date before the first school year (2 June 2025): no school year, so its calendar year.
+        $old = $this->request('2025-03-03', 1, 'Pending');
+        $this->assertSame(2025, LeaveYear::of('2025-03-03'));
+
+        $hr = $this->makeStaff('hr_office', 'HR_Office', 'hr@test.local')->user;
+        $this->actingAs($hr)->from('/leave-settings')->put('/leave-settings', ['defaults' => [], 'leave_year' => 'school', 'low_balance_days' => 3])
+            ->assertSessionMissing('warning')->assertSessionHas('status');
+        $this->assertSame('3', SystemSetting::get(LeaveEntitlementService::LOW_BALANCE_SETTING));
+
+        $year = AcademicYear::where('year_label', '2026-2027')->sole();
+        $this->editYear($year, ['ends_on' => '2027-05-28'])->assertSessionMissing('warning')->assertSessionHasNoErrors();
+        $this->actingAs($this->admin())->post(route('admin.academic-year.store'), ['year_label' => '2027-2028', 'start_date' => '2027-06-01'])
+            ->assertSessionMissing('warning')->assertSessionHas('status');
+
+        // A change that does move it is still refused: a 2024-2025 year from September 2024 would take it from 2025 to 2024-2025.
+        $this->actingAs($this->admin())->from(route('admin.academic-year.index'))->post(route('admin.academic-year.store'), ['year_label' => '2024-2025', 'start_date' => '2024-09-02'])
+            ->assertSessionHas('warning', fn ($w) => str_contains($w, "#{$old->id}"));
+        $this->assertFalse(AcademicYear::where('year_label', '2024-2025')->exists());
+    }
+
     public function test_switching_the_leave_year_on_the_settings_page_is_guarded_and_keeps_the_confirmation(): void
     {
         $hr = $this->makeStaff('hr_office', 'HR_Office', 'hr@test.local')->user;
