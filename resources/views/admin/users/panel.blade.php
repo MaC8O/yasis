@@ -81,16 +81,11 @@
                 @endif
             </form>
 
-            {{-- R3: a one-time code for guardian and student accounts (never staff), shown once. --}}
-            @if ($u->isFamilyAccount() && in_array($u->status, ['Active', 'Pending'], true) && ! $u->isErased())
-                <form method="POST" action="{{ route('admin.users.reset-code', $u) }}"
-                      data-confirm="Issue a reset code for {{ $u->name }}? It is shown once on the next page and cancels any earlier code."
-                      onsubmit="return confirm(this.dataset.confirm);">
-                    @csrf
-                    <button type="submit" class="{{ $tile }}" title="A one-time code to set a new password, read out by phone" data-issue-code>
-                        <span class="{{ $circle }}"><x-icon name="key" class="w-4 h-4" /></span> Reset code
-                    </button>
-                </form>
+            {{-- A one-time code for any account with a sign-in but your own, after the identity checklist. --}}
+            @if ($u->hasPortalAccess() && ! $isSelf && in_array($u->status, ['Active', 'Pending'], true) && ! $u->isErased())
+                <a href="{{ route('admin.users.reset-code.check', $u) }}" class="{{ $tile }}" title="Check who is asking, then a one-time code to set a new password, read out by phone" data-issue-code>
+                    <span class="{{ $circle }}"><x-icon name="key" class="w-4 h-4" /></span> Reset code
+                </a>
             @endif
 
             @if ($u->isLocked())

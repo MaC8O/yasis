@@ -196,13 +196,16 @@ class GuardianController extends Controller
             'login_email' => ['nullable', 'email', 'max:255'],
         ]);
         $code = $logins->enable($request->user(), $guardian, $data['login_phone'] ?? null, $data['login_email'] ?? null);
+        $account = $guardian->fresh('user')->user;
 
         return response()
             ->view('accounts.reset-code', [
-                'account' => $guardian->fresh('user')->user,
+                'account' => $account,
                 'code' => $code,
+                'signIn' => app(\App\Services\ResetCodeService::class)->signInFor($account),
                 'layoutRole' => 'registrar',
                 'backUrl' => route('registrar.guardians.show', $guardian),
+                'checkUrl' => route('registrar.accounts.reset-code.check', $account),
             ])
             ->header('Cache-Control', 'no-store, private, max-age=0')
             ->header('Pragma', 'no-cache');

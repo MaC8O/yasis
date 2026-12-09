@@ -112,8 +112,9 @@ Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
     Route::post('/login', [AuthController::class, 'login']);
 
-    Route::get('/forgot-password', [ForgotPasswordController::class, 'show'])->name('password.request');
-    Route::post('/forgot-password', [ForgotPasswordController::class, 'send'])->name('password.email');
+    // In English or Myanmar like "I have a reset code" (reset codes, 10 December 2026).
+    Route::get('/forgot-password', [ForgotPasswordController::class, 'show'])->middleware(SetPublicLocale::class)->name('password.request');
+    Route::post('/forgot-password', [ForgotPasswordController::class, 'send'])->middleware(SetPublicLocale::class)->name('password.email');
     Route::get('/reset-password/{token}', [ForgotPasswordController::class, 'showReset'])->name('password.reset');
     Route::post('/reset-password', [ForgotPasswordController::class, 'reset'])->name('password.update');
     // R3: one-time codes from the school office (limits per identifier and IP in ResetCodeService).
@@ -293,6 +294,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::post('/users/{user}/set-password', [UserManagementController::class, 'setPassword'])->name('users.set-password');
     Route::post('/users/{user}/reset-code', [ResetCodeController::class, 'issue'])->name('users.reset-code');
     Route::get('/users/{user}/reset-code', [ResetCodeController::class, 'showIssued'])->name('users.reset-code.show');
+    Route::get('/users/{user}/reset-code/check', [ResetCodeController::class, 'check'])->name('users.reset-code.check');
     Route::get('/mail-test', [\App\Http\Controllers\Admin\MailTestController::class, 'show'])->name('mail-test');
     Route::post('/mail-test', [\App\Http\Controllers\Admin\MailTestController::class, 'send'])->name('mail-test.send');
     Route::post('/users/{user}/unlock', [UserManagementController::class, 'unlock'])->name('users.unlock');
@@ -388,6 +390,7 @@ Route::middleware(['auth', 'role:registrar'])->prefix('registrar')->name('regist
     Route::post('/accounts/{user}/resend-invite', [RegistrarAccountStatusController::class, 'resendInvite'])->name('accounts.resend-invite');
     Route::post('/accounts/{user}/reset-code', [ResetCodeController::class, 'issue'])->name('accounts.reset-code');
     Route::get('/accounts/{user}/reset-code', [ResetCodeController::class, 'showIssued'])->name('accounts.reset-code.show');
+    Route::get('/accounts/{user}/reset-code/check', [ResetCodeController::class, 'check'])->name('accounts.reset-code.check');
 
     Route::get('/guardians', [GuardianController::class, 'index'])->name('guardians.index');
     Route::post('/guardians', [GuardianController::class, 'store'])->name('guardians.store');

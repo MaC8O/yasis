@@ -25,14 +25,9 @@
         </form>
     @endif
 
-    {{-- R3: a one-time code, shown once on the next page (works for phone and e-mail logins). --}}
+    {{-- R3: a one-time code after the identity checklist (student ID, phone and e-mail logins). --}}
     @if (in_array($account->status, ['Active', 'Pending'], true) && ! $blocker)
-        <form method="POST" action="{{ route('registrar.accounts.reset-code', $account) }}" class="inline"
-              data-confirm="Issue a reset code for {{ $account->name }}? It is shown once on the next page and cancels any earlier code."
-              onsubmit="return confirm(this.dataset.confirm);">
-            @csrf
-            <button type="submit" class="text-xs font-semibold text-brand hover:underline" data-issue-code>Issue reset code</button>
-        </form>
+        <a href="{{ route('registrar.accounts.reset-code.check', $account) }}" class="text-xs font-semibold text-brand hover:underline" data-issue-code>Issue reset code</a>
     @endif
 
     @if (in_array($account->status, ['Active', 'Pending'], true))

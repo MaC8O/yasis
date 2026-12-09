@@ -201,9 +201,7 @@ class UserManagementController extends Controller
 
         // R3: no link without real mail (or without an e-mail): it would land in laravel.log.
         if (! $accounts->canEmailLink($user)) {
-            return back()->with('warning', $user->isFamilyAccount()
-                ? "Email isn't set up yet (or {$user->name} has no e-mail), so no reset link was sent. Issue a reset code instead."
-                : "Email isn't set up yet, so no reset link was sent. Use “Set password” to give {$user->name} a temporary password.");
+            return back()->with('warning', "Email isn't set up yet (or {$user->name} has no e-mail), so no reset link was sent. Use “Reset code” instead.");
         }
 
         // §3.1/§6.2: force the user through the set-password screen on next login and

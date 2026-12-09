@@ -43,18 +43,36 @@ A new account starts as "Pending". You make it active in one of two ways:
 1. If the school has email set up and you gave an email address, you receive a link. Open it and choose your password.
 2. If you have no email, or email isn't set up yet, the office gives you a reset code (see below). Use it on "I have a reset code" to choose your password.
 
-### Forgot your password
+### Forgot your password (parents, students and staff)
 
-- With an email address: on the login page, choose "Forgot password" and follow the link in the email.
-- Without an email address, or if the page says "Email isn't set up yet": contact the school office. The Registrar gives you a reset code by phone or Viber.
+1. On the login page, choose "Forgot your password?". The page says to contact the school office for a reset code. It is in English and Myanmar (the switch at the top).
+2. Contact the school office: parents and students call the Registrar; staff ask the Admin.
+3. Answer the office's questions, so they know it's you:
+   - Parents: your child's name, your child's student ID and date of birth. Call from the phone number the school has for you.
+   - Students: your full name, your student ID and your date of birth.
+   - Staff: the Admin knows you or calls you back on the phone on file, and checks your school email.
+4. The office reads you an 8-character code by phone or Viber, for example ABCD-EFGH.
+5. Back on "Forgot your password?" (or "I have a reset code" on the login page), enter:
+   - your sign-in: student ID (students), phone number (parents) or staff email (staff). A parent who signs in with an email can enter that;
+   - the code (the dash and capitals don't matter);
+   - your new password twice.
+6. Sign in with your new password.
 
-### Using a reset code
+A code works once and for 24 hours. After five wrong tries it stops working, and you need a new one from the office. A new code cancels the old one. Never share a code with anyone except the person it was issued for.
 
-1. On the login page, choose "I have a reset code".
-2. Enter your email, phone number or student ID, the code (for example ABCD-EFGH, the dash and capitals don't matter) and your new password twice.
-3. Sign in with your new password.
+When the school has email set up, "Forgot your password?" also lets someone with an email address get a reset link by email instead.
 
-A code works once and for 24 hours. After five wrong tries it stops working, and you need a new one from the office. Never share a code with anyone except the person it was issued for.
+### Issuing a reset code (Registrar and Admin)
+
+Who can issue one: the Registrar for parents and students; the Admin for every account, staff included, but not for their own account (another Admin does that).
+
+1. Open the account: the Registrar from the student's or guardian's page ("Issue reset code" beside the portal status); the Admin from Users, the user's panel ("Reset code").
+2. The "Check who is asking" page shows what's on file: for a parent, the linked children with student ID and date of birth, and the phone numbers; for a student, the student ID and date of birth; for staff, the email and phone.
+3. Ask the caller first, then compare with the page. Tick each check once it matches. If anything doesn't match, don't issue a code: choose Cancel.
+4. With every box ticked, choose "Issue reset code". The code is shown once. Read it to the person by phone or Viber, and tell them what to enter as their sign-in (the page says which).
+5. Choose Done. If the code is lost, "Issue a new code" takes you through the checks again and cancels the earlier code.
+
+Your name and the checks you ticked are kept in the audit log with each code. A code shown when you give a guardian a phone login is logged separately, as "at phone-login setup".
 
 ### Language
 
@@ -211,7 +229,7 @@ SUPW has no marks. Choose Pass or Incomplete for each student. When an Incomplet
 - Register Student, the student pages and the CSV import hold the student's details, including the name in Myanmar, nationality, last school and the private fields (religion, ethnicity, blood type, baptism date, NRC), which only you and the Principal see.
 - Guardians: add or edit a guardian, link them to students, and set the primary guardian. Each guardian has a record number such as G-123.
 - Sign-in for guardians: in the guardian's "Sign-in" section, give a guardian without a login a phone login, or add, change or remove one. A reset code appears straight away. Pass it on by phone or Viber. A number can be the login of only one person. If it's already used, the page tells you whose it is.
-- Issue reset code: on a guardian's or student's account, when someone forgot their password or has no email. Staff can't get codes this way.
+- Issue reset code: on a guardian's or student's account, when someone forgot their password or has no email. You check who is asking first (see "Issuing a reset code" above). Codes for staff come from the Admin.
 
 ### Online registration
 
@@ -318,7 +336,7 @@ Each account page shows the ledger lines with Debit, Credit and Balance, and a C
 
 ## Admin
 
-- Users: create staff accounts (staff always use an email address), activate, deactivate, reset passwords, set a temporary password, or issue a reset code for a guardian or student account. Staff can't get reset codes.
+- Users: create staff accounts (staff always use an email address), activate, deactivate, reset passwords, set a temporary password, or issue a reset code for any account except your own, after the identity checks (see "Issuing a reset code" above).
 - Removing an account: the user's panel shows one of two buttons, and asks you to confirm.
   - "Delete (never used)" appears only for an account that never signed in, made no change and has nothing linked to it (no student record, no children or absence notices, no staff attendance, leave, teaching or homeroom). It deletes the account, for one created by mistake.
   - "Erase personal details" appears for every other account. It erases the name, email, phone, address, date of birth and photo on the account, scrambles the password and deactivates it. The account and every record that mentions it are kept, so the history stays. The confirmation says why it can't be deleted.
@@ -338,8 +356,8 @@ Each account page shows the ledger lines with Debit, Credit and Balance, and a C
 | "Checking your browser" when opening the site | Wait a few seconds. It's the host's protection and only appears on the first visit |
 | Locked out after wrong passwords | Wait a few minutes, or ask the office for a reset code |
 | "Student ID ... was already issued" | IDs are never given twice, even for a student who left or was erased. Choose another ID, or find the returning student's old record |
-| "Email isn't set up yet" | Ask the school office for a reset code |
-| A reset code doesn't work | It may be used, older than 24 hours, or cancelled after 5 wrong tries. Ask for a new one |
+| Forgot your password | "Forgot your password?" on the login page, then contact the school office for a reset code |
+| A reset code doesn't work | Check the sign-in you entered (student ID, phone number or staff email). The code may be used, older than 24 hours, replaced by a newer one, or cancelled after 5 wrong tries. Ask for a new one |
 | A teacher can't see a class | The Registrar checks the teacher's assignment for this school year |
 | Marks can't be saved | The term is locked. Ask for a grade change through the VP and Principal |
 | A report card isn't visible to a family | The Principal hasn't released the term yet |
