@@ -89,8 +89,8 @@
 
         <div class="mt-6 pt-5 border-t border-white/10">
             <div class="flex items-center gap-3 mb-4 px-2">
-                @if (auth()->user()?->photo_path)
-                    <img src="{{ Storage::url(auth()->user()->photo_path) }}" alt=""
+                @if ($avatar = auth()->user()?->avatarUrl())
+                    <img src="{{ $avatar }}" alt=""
                          class="w-9 h-9 rounded-full object-cover border border-neutral-600 shrink-0">
                 @else
                     <span class="w-9 h-9 rounded-full bg-gold text-ink font-bold text-xs flex items-center justify-center shrink-0">

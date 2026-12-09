@@ -33,10 +33,10 @@ Source of truth: [YASIS_Academic_and_Fee_Rules.md](YASIS_Academic_and_Fee_Rules.
 | C2. Online registration switch (Setup & Controls, off by default) | Merged, on staging (9 December) | `registration-switch`, PR #83 |
 | C4. Grade 10 Final column = MYUM's DHSC result (L6) | Merged, on staging (10 December) | `dhsc-final-column`, PR #84 |
 | C5. Student IDs never reused; students sign in with their ID | Merged, on staging (10 December) | `student-ids`, PR #85 |
-| C3. Leave year = school year (L18), with a recount of existing balances | Merged, on staging (10 December; switch run, school-year dates to be set by the owner); refusal message follow-up in a PR | `leave-year`, PR #86; `leave-guard-message` |
-| C6. Class placement page (moves within a grade, only before any records) | PR open, awaiting review | `class-placement` |
+| C3. Leave year = school year (L18), with a recount of existing balances | Merged, on staging (10 December; switch run, school-year dates to be set by the owner); refusal message follow-up merged (#87), to staging with the next deploy | `leave-year`, PR #86; `leave-guard-message`, PR #87 |
+| C6. Class placement page (moves within a grade, only before any records) | Merged, to staging with the next deploy | `class-placement`, PR #89 |
 | C8. The school's student list import | Planned | |
-| C9. Student photos (private, bulk upload by ID) | Planned | |
+| C9. Student photos (private, bulk upload by ID) | PR open, awaiting review | `student-photos` |
 
 ## Phase 1: grade levels (merged)
 
@@ -1536,6 +1536,23 @@ From the school's answers of 9 December ([YASIS_School_Answers_3.md](YASIS_Schoo
 - **Audit:** "Moved student to another class" per student, with from and to.
 - **Not built (Future works):** dated moves after records exist.
 - **Tests:** `ClassPlacementTest` (14).
+
+## C9: student photos (branch student-photos)
+
+From the school's answers of 9 December: students may see their own photo; the Registrar uploads one per student, or many from a zip named by student ID.
+
+**Migrations:** one, `2027_04_10_090000_move_student_photos_to_private_disk` (data only, no schema change).
+
+- **Storage:** the private `student_photos` disk (`storage/app/private/student-photos`, no URL, not served by the local file route). Random file names; `pending/` holds a bulk zip between preview and Save, deleted after Save or Cancel, or after an hour.
+- **One photo** (`StudentPhotoService`): JPEG or PNG, checked by content (finfo and the image header must agree), at most 10 MB and 40 megapixels before decoding. Turned upright (EXIF), scaled to fit 600 × 600 (never enlarged or cropped), saved again as JPEG, which drops the camera's metadata (GPS, device). Replacing deletes the old file after the change is committed. On the student's page: Upload / Replace / Remove; Register Student and Edit use the same service (WebP is no longer accepted). Audited: "Uploaded student photo", "Replaced student photo", "Removed student photo".
+- **Who sees it** (`GET /students/{student}/photo`): the same rule as the student's record (`BehaviorAccess::canViewStudent`): the VP, the Principal, the Admin, the Registrar, teachers of the student this school year (homeroom or a teaching assignment), the student, and the student's own guardians. The Treasurer and HR don't. The access check comes first: 403 for anyone else, 404 only when the student has no photo. `Cache-Control: private, max-age=3600`; the URL carries `?v=` from the file name, so a replaced photo is a new URL.
+- **Shown** through `<x-student-photo>`, with the initials when there is no photo: the Registrar's student list, side panel, page and edit form; the guardian's child switcher (every guardian page); the student's dashboard.
+- **Bulk** (Registrar menu, "Student Photos"; `BulkPhotoUpload`): upload a zip, see the preview, then Save or Cancel. Refused whole, nothing saved: not a zip, empty, password-protected, more than 500 files, more than 200 MB unpacked (counted from the bytes read, each file capped at 10 MB + 1 byte), any name with "/" or "\" (folders, `__MACOSX/`), "..", a drive letter or a control character, or another archive inside (by name, or a zip by content). Nothing is unpacked to disk by name. Each file is then saved (one per student ID, matched through the issued-ID registry, case-insensitive), a duplicate (two or more for one student: none used), unmatched, or not used (not .jpg/.jpeg/.png, or not a JPEG or PNG inside). Save checks the stored zip again. Audit: one entry per photo (via "bulk zip") and a summary with the counts.
+- **Moving the old photos:** the migration copies every `public/student-photos/*` file to the private disk under a new name, updates `photo_path` and deletes the public copy (the old URL stops working); a path whose file is missing is cleared. Prints counts only. Rollback copies them back.
+- **Erasure** now clears `photo_path` and deletes the file (it was kept before).
+- **Backups:** `storage/app/private/student-photos` added to the deploy backup and restore steps, plus `storage/app/public/student-photos` before the migration (`staging-deploy.md`).
+- **Student accounts' pictures** (owner's answer, 10 December): a student account has no account picture of its own; it shows the student's private photo (`User::avatarUrl()`: sidebar, Admin's Users list, panel and edit page). The Admin's upload (`users/{user}/photo`, public disk) refuses student accounts and the edit page points to the student's page; "Remove old account photo" stays. The migration takes existing student-account pictures off the public disk: kept as the student's photo when the student has none, otherwise deleted (not restored on rollback). Staff account pictures are unchanged.
+- **Tests:** `StudentPhotoTest` (19); `StudentPhotoAndSearchTest` now expects the private disk.
 
 ## C3: leave year = school year (branch leave-year, PR #86)
 

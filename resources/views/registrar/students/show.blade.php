@@ -2,18 +2,30 @@
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <x-card title="Profile">
             <div class="flex items-center gap-4 mb-4">
-                @if ($student->photo_path)
-                    <img src="{{ Storage::url($student->photo_path) }}" alt="{{ $student->name }}"
-                         class="w-20 h-20 rounded-xl object-cover border border-neutral-200 shrink-0">
-                @else
-                    <span class="w-20 h-20 rounded-xl bg-brand text-white font-bold text-xl flex items-center justify-center shrink-0">
-                        {{ collect(explode(' ', $student->name))->map(fn ($w) => mb_substr($w, 0, 1))->take(2)->implode('') }}
-                    </span>
-                @endif
-                <div>
+                <x-student-photo :student="$student" class="w-20 h-20" rounded="rounded-xl" text="text-xl" :alt="$student->name" />
+                <div class="min-w-0">
                     <p class="font-bold text-lg">{{ $student->name }}</p>
                     <p class="text-sm text-neutral-500">{{ $student->student_id_number }}</p>
                 </div>
+            </div>
+            {{-- C9: one photo, upload or replace (JPEG or PNG, checked by content), or remove. --}}
+            <div class="flex flex-wrap items-center gap-3 mb-4" data-photo-actions>
+                <form method="POST" action="{{ route('registrar.students.photo.update', $student) }}" enctype="multipart/form-data" class="flex flex-wrap items-center gap-2">
+                    @csrf
+                    <label for="photo-file" class="sr-only">Photo file</label>
+                    <input id="photo-file" type="file" name="photo" accept=".jpg,.jpeg,.png,image/jpeg,image/png" required
+                           class="text-sm file:mr-2 file:rounded-lg file:border-0 file:bg-neutral-900 file:text-white file:px-3 file:py-2 file:text-sm file:font-semibold max-w-full">
+                    <button type="submit" class="bg-brand text-white font-semibold rounded-lg px-4 py-2 text-sm min-h-[44px]" data-photo-upload>{{ $student->photo_path ? 'Replace photo' : 'Upload photo' }}</button>
+                </form>
+                @if ($student->photo_path)
+                    <form method="POST" action="{{ route('registrar.students.photo.destroy', $student) }}"
+                          data-confirm="Remove {{ $student->name }}'s photo?" onsubmit="return confirm(this.dataset.confirm);">
+                        @csrf @method('DELETE')
+                        <button type="submit" class="border border-neutral-300 text-neutral-700 font-semibold rounded-lg px-4 py-2 text-sm min-h-[44px]">Remove photo</button>
+                    </form>
+                @endif
+                <p class="w-full text-xs text-neutral-500">JPG or PNG, up to 10 MB. Scaled to fit 600 × 600 pixels. Many at once: <a href="{{ route('registrar.student-photos.bulk') }}" class="underline">Student Photos</a>.</p>
+                @error('photo')<p class="w-full text-sm text-danger" data-photo-error>{{ $message }}</p>@enderror
             </div>
             <dl class="text-sm space-y-2">
                 <div class="flex justify-between"><dt class="text-neutral-500">Department</dt><dd class="font-semibold">{{ $student->department?->name }}</dd></div>

@@ -274,6 +274,9 @@ Route::middleware(['auth', 'role:teacher|vp_academic|principal|admin'])->prefix(
     Route::get('/{lessonPlan}/versions/{version}/download', [LessonPlanController::class, 'download'])->scopeBindings()->name('versions.download');
 });
 
+// C9: a student's photo, for anyone who may see the student (checked in the controller).
+Route::middleware('auth')->get('/students/{student}/photo', [\App\Http\Controllers\StudentPhotoController::class, 'show'])->name('students.photo');
+
 // --- ADMIN ---
 Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/dashboard', [AdminDashboardController::class, 'index'])->name('dashboard');
@@ -391,6 +394,14 @@ Route::middleware(['auth', 'role:registrar'])->prefix('registrar')->name('regist
     Route::post('/accounts/{user}/reset-code', [ResetCodeController::class, 'issue'])->name('accounts.reset-code');
     Route::get('/accounts/{user}/reset-code', [ResetCodeController::class, 'showIssued'])->name('accounts.reset-code.show');
     Route::get('/accounts/{user}/reset-code/check', [ResetCodeController::class, 'check'])->name('accounts.reset-code.check');
+
+    // C9: student photos, one on the profile or many from a zip.
+    Route::post('/students/{student}/photo', [\App\Http\Controllers\StudentPhotoController::class, 'update'])->name('students.photo.update');
+    Route::delete('/students/{student}/photo', [\App\Http\Controllers\StudentPhotoController::class, 'destroy'])->name('students.photo.destroy');
+    Route::get('/student-photos', [\App\Http\Controllers\StudentPhotoController::class, 'bulk'])->name('student-photos.bulk');
+    Route::post('/student-photos/upload', [\App\Http\Controllers\StudentPhotoController::class, 'bulkUpload'])->name('student-photos.upload');
+    Route::post('/student-photos/save', [\App\Http\Controllers\StudentPhotoController::class, 'bulkSave'])->name('student-photos.save');
+    Route::post('/student-photos/cancel', [\App\Http\Controllers\StudentPhotoController::class, 'bulkCancel'])->name('student-photos.cancel');
 
     // C6: class placement, moves between classes of the same grade and year before any records.
     Route::get('/placement', [\App\Http\Controllers\Registrar\ClassPlacementController::class, 'index'])->name('placement.index');

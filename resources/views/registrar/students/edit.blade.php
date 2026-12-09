@@ -7,20 +7,16 @@
                 <div class="w-24 h-24 rounded-xl border border-neutral-200 bg-neutral-50 overflow-hidden shrink-0 flex items-center justify-center">
                     <template x-if="photo"><img :src="photo" alt="" class="w-full h-full object-cover"></template>
                     <template x-if="!photo">
-                        @if ($student->photo_path)
-                            <img src="{{ Storage::url($student->photo_path) }}" alt="{{ $student->name }}" class="w-full h-full object-cover">
-                        @else
-                            <span class="text-[11px] text-neutral-400 text-center px-2 leading-tight">No photo</span>
-                        @endif
+                        <x-student-photo :student="$student" class="w-full h-full" rounded="rounded-none" text="text-xl" :alt="$student->name" />
                     </template>
                 </div>
                 <div>
                     <label class="inline-block cursor-pointer bg-neutral-900 text-white font-semibold rounded-lg px-4 py-2 text-sm">
                         {{ $student->photo_path ? 'Replace photo…' : 'Upload photo…' }}
-                        <input type="file" name="photo" accept=".jpg,.jpeg,.png,.webp" class="sr-only"
+                        <input type="file" name="photo" accept=".jpg,.jpeg,.png,image/jpeg,image/png" class="sr-only"
                                @change="photo = $event.target.files[0] ? URL.createObjectURL($event.target.files[0]) : null">
                     </label>
-                    <p class="text-xs text-neutral-400 mt-1.5">JPG, PNG or WebP · up to 10 MB · cropped to a square.</p>
+                    <p class="text-xs text-neutral-400 mt-1.5">JPG or PNG · up to 10 MB · scaled to fit 600 × 600 pixels.</p>
                 </div>
             </div>
             <div class="col-span-2">

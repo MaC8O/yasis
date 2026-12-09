@@ -114,12 +114,12 @@ class StudentController extends Controller
         ]);
     }
 
-    public function store(Request $request, AuditService $audit, \App\Services\AvatarService $avatars)
+    public function store(Request $request, AuditService $audit, \App\Services\StudentPhotos\StudentPhotoService $photos)
     {
         $data = $request->validate([
             'student_id_number' => ['required', 'string', 'max:30', \App\Support\StudentId::rule()],
             'name' => ['required', 'string', 'max:255'],
-            'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
+            'photo' => ['nullable', 'file', \App\Services\StudentPhotos\PhotoRule::make()],
             'date_of_birth' => ['nullable', 'date'],
             'gender' => ['nullable', 'string', 'max:20'],
             'admission_date' => ['required', 'date'],
@@ -133,14 +133,11 @@ class StudentController extends Controller
             'guardian_phone' => ['nullable', 'string', 'max:30'],
         ]);
 
-        $photoPath = $request->hasFile('photo') ? $avatars->storeSquare($request->file('photo'), 512, 'student-photos') : null;
-
         // Student, any new guardian account, links and the audit entry commit together.
-        $student = DB::transaction(function () use ($data, $request, $audit, $photoPath) {
+        $student = DB::transaction(function () use ($data, $request, $audit) {
             $student = Student::create([
                 'student_id_number' => $data['student_id_number'],
                 'name' => $data['name'],
-                'photo_path' => $photoPath,
                 'date_of_birth' => $data['date_of_birth'] ?? null,
                 'gender' => $data['gender'] ?? null,
                 'admission_date' => $data['admission_date'],
@@ -184,6 +181,10 @@ class StudentController extends Controller
 
             return $student;
         });
+        // C9: the photo (checked by PhotoRule above) on the private disk, after the student exists.
+        if ($request->hasFile('photo')) {
+            $photos->store($request->user(), $student, $request->file('photo')->get(), 'register');
+        }
 
         $note = ($data['guardian_mode'] ?? null) === 'new'
             ? (\App\Support\MailSetup::configured() ? " The guardian's portal invite was e-mailed." : ' '.\App\Support\MailSetup::notSetUpMessage()." Use “Issue reset code” on the guardian's page.")
@@ -236,11 +237,11 @@ class StudentController extends Controller
         ]);
     }
 
-    public function update(Request $request, Student $student, AuditService $audit, \App\Services\AvatarService $avatars)
+    public function update(Request $request, Student $student, AuditService $audit, \App\Services\StudentPhotos\StudentPhotoService $photos)
     {
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
+            'photo' => ['nullable', 'file', \App\Services\StudentPhotos\PhotoRule::make()],
             'date_of_birth' => ['nullable', 'date'],
             'gender' => ['nullable', 'string', 'max:20'],
             'department_id' => ['required', 'exists:departments,id'],
@@ -264,17 +265,13 @@ class StudentController extends Controller
         }
         unset($data['clear_nrc']);
 
-        if ($request->hasFile('photo')) {
-            $old = $student->photo_path;
-            $data['photo_path'] = $avatars->storeSquare($request->file('photo'), 512, 'student-photos');
-            if ($old) {
-                \Illuminate\Support\Facades\Storage::disk('public')->delete($old);
-            }
-        }
         unset($data['photo']);
 
         $student->update($data);
         $audit->log($request->user(), 'Edited student profile', 'Student', $student->id);
+        if ($request->hasFile('photo')) {
+            $photos->store($request->user(), $student, $request->file('photo')->get(), 'profile');
+        }
 
         return redirect()->route('registrar.students.show', $student)->with('status', 'Student profile updated.');
     }

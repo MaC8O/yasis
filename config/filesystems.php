@@ -76,6 +76,19 @@ return [
             'report' => false,
         ],
 
+        // Student photos (C9). Private like lesson plans: no URL, not served by the local file route;
+        // read only through StudentPhotoController::show, which checks who may see the student on
+        // every request. Random file names; pending/ holds a bulk zip between preview and Save
+        // (an hour at most). Back this folder up with the database.
+        'student_photos' => [
+            'driver' => 'local',
+            'root' => storage_path('app/private/student-photos'),
+            'serve' => false,
+            'visibility' => 'private',
+            'throw' => true,
+            'report' => false,
+        ],
+
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),

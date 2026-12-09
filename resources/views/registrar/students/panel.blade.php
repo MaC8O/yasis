@@ -3,7 +3,6 @@
     opened with ?selected= and re-fetched from registrar.students.panel when a row is clicked.
 --}}
 @php
-    $initials = collect(explode(' ', $student->name))->map(fn ($w) => mb_substr($w, 0, 1))->take(2)->implode('');
     $statusColor = $student->enrollment_status === 'Enrolled' ? 'green' : ($student->enrollment_status === 'Graduated' ? 'blue' : 'pink');
     $primary = $student->guardians->firstWhere('pivot.is_primary', true) ?? $student->guardians->first();
     $guardianPhone = $primary?->phone ?? $primary?->user?->phone;
@@ -91,11 +90,7 @@
     {{-- Identity --}}
     <div class="flex items-center gap-4 px-4 py-4 border-b border-neutral-200">
         <a href="{{ route('registrar.students.edit', $student) }}" class="group relative shrink-0 rounded-full" title="Change photo">
-            @if ($student->photo_path)
-                <img src="{{ Storage::url($student->photo_path) }}" alt="" class="w-20 h-20 rounded-full object-cover border border-neutral-200">
-            @else
-                <span class="w-20 h-20 rounded-full bg-neutral-100 border border-neutral-200 text-neutral-500 font-bold text-2xl flex items-center justify-center">{{ $initials }}</span>
-            @endif
+            <x-student-photo :student="$student" class="w-20 h-20" text="text-2xl" />
             <span class="absolute inset-0 rounded-full bg-ink/55 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity">
                 <x-icon name="camera" class="w-5 h-5" />
             </span>

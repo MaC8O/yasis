@@ -11,10 +11,10 @@
                     <div>
                         <label class="inline-block cursor-pointer bg-neutral-900 text-white font-semibold rounded-lg px-4 py-2 text-sm">
                             Upload photo…
-                            <input type="file" name="photo" accept=".jpg,.jpeg,.png,.webp" class="sr-only"
+                            <input type="file" name="photo" accept=".jpg,.jpeg,.png,image/jpeg,image/png" class="sr-only"
                                    @change="photo = $event.target.files[0] ? URL.createObjectURL($event.target.files[0]) : null">
                         </label>
-                        <p class="text-xs text-neutral-400 mt-1.5">JPG, PNG or WebP · up to 10 MB · cropped to a square.</p>
+                        <p class="text-xs text-neutral-400 mt-1.5">JPG or PNG · up to 10 MB · scaled to fit 600 × 600 pixels.</p>
                     </div>
                 </div>
                 <div class="grid grid-cols-2 gap-4">

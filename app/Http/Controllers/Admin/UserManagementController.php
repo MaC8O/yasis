@@ -28,7 +28,7 @@ class UserManagementController extends Controller
 
     public function index(Request $request)
     {
-        $query = User::query()->with(['roles', 'staffProfile']);
+        $query = User::query()->with(['roles', 'staffProfile', 'student']);
 
         if ($search = $request->string('search')->trim()->value()) {
             $query->where(fn ($q) => $q->where('name', 'like', "%{$search}%")
@@ -225,6 +225,14 @@ class UserManagementController extends Controller
 
     public function uploadPhoto(Request $request, User $user, AuditService $audit, \App\Services\AvatarService $avatars)
     {
+        // C9: a student account shows the student's photo, kept private; it is never uploaded here
+        // to the public disk. The Registrar changes it on the student's page.
+        if ($user->isStudentAccount()) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'photo' => "{$user->name} is a student account: it shows the student's photo. The Registrar changes it on the student's page.",
+            ]);
+        }
+
         $request->validate([
             'photo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
         ], [

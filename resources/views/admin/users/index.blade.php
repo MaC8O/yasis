@@ -65,8 +65,8 @@
                                 class="border-b border-neutral-100 last:border-0 cursor-pointer select-none transition-colors">
                                 <td class="py-2 pl-4 pr-2">
                                     <div class="flex items-center gap-2.5">
-                                        @if ($user->photo_path)
-                                            <img src="{{ Storage::url($user->photo_path) }}" alt=""
+                                        @if ($avatar = $user->avatarUrl())
+                                            <img src="{{ $avatar }}" alt=""
                                                 class="w-8 h-8 rounded-full object-cover border border-neutral-200 shrink-0">
                                         @else
                                             <span class="w-8 h-8 rounded-full bg-gold text-neutral-900 font-bold text-[10px] flex items-center justify-center shrink-0">
