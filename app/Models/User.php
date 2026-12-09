@@ -146,6 +146,29 @@ class User extends Authenticatable
         return $this->hasOne(Student::class);
     }
 
+    /** C9: a student account has no picture of its own: it shows the student's private photo. */
+    public function isStudentAccount(): bool
+    {
+        return $this->hasRole('student');
+    }
+
+    /**
+     * The picture for this account, or null for initials. A student account uses the student's
+     * private photo (served with an access check); other accounts keep their account photo.
+     */
+    public function avatarUrl(): ?string
+    {
+        if ($this->isStudentAccount()) {
+            $student = $this->student;
+
+            return $student?->photo_path
+                ? route('students.photo', ['student' => $student, 'v' => substr(sha1($student->photo_path), 0, 12)])
+                : null;
+        }
+
+        return $this->photo_path ? \Illuminate\Support\Facades\Storage::url($this->photo_path) : null;
+    }
+
     public function auditLogs()
     {
         return $this->hasMany(AuditLog::class);

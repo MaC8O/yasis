@@ -154,8 +154,8 @@
     {{-- Identity --}}
     <div class="flex items-center gap-4 px-4 py-4 border-b border-neutral-200">
         <a href="{{ route('admin.users.edit', $u) }}" class="group relative shrink-0 rounded-full" title="Change photo">
-            @if ($u->photo_path)
-                <img src="{{ Storage::url($u->photo_path) }}" alt="" class="w-20 h-20 rounded-full object-cover border border-neutral-200">
+            @if ($avatar = $u->avatarUrl())
+                <img src="{{ $avatar }}" alt="" class="w-20 h-20 rounded-full object-cover border border-neutral-200">
             @else
                 <span class="w-20 h-20 rounded-full bg-neutral-100 border border-neutral-200 text-neutral-500 font-bold text-2xl flex items-center justify-center">{{ $initials }}</span>
             @endif

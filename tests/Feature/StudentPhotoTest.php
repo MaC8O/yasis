@@ -388,6 +388,87 @@ class StudentPhotoTest extends TestCase
         $this->actingAs($this->registrar)->get($location)->assertRedirect('/registrar/student-photos')->assertSessionHasErrors('zip');
     }
 
+    // ── Account pictures of student accounts ────────────────────────────────────────────────
+
+    public function test_the_admin_cannot_upload_an_account_picture_for_a_student_account(): void
+    {
+        $admin = $this->makeAccount('admin', 'a@test.local');
+        $studentUser = $this->makeAccount('student', 'invented.student@example.com');
+        $this->student->update(['user_id' => $studentUser->id]);
+
+        $this->actingAs($admin)->from("/admin/users/{$studentUser->id}/edit")
+            ->post("/admin/users/{$studentUser->id}/photo", ['photo' => UploadedFile::fake()->image('me.jpg', 300, 300)])
+            ->assertRedirect("/admin/users/{$studentUser->id}/edit")->assertSessionHasErrors('photo');
+        $this->assertNull($studentUser->fresh()->photo_path);
+        $this->assertSame([], Storage::disk('public')->allFiles());
+        $this->assertSame(0, AuditLog::where('action', 'Uploaded user photo')->count());
+
+        // The edit page offers no upload for a student account, only the pointer.
+        $this->get("/admin/users/{$studentUser->id}/edit")->assertOk()
+            ->assertSee('data-student-account-photo', false)
+            ->assertDontSee(route('admin.users.photo.upload', $studentUser), false);
+
+        // A staff account still can.
+        $staff = $this->makeStaff('teacher', 'Teacher', 'teacher@test.local')->user;
+        $this->post("/admin/users/{$staff->id}/photo", ['photo' => UploadedFile::fake()->image('me.jpg', 300, 300)])->assertSessionHasNoErrors();
+        $this->assertNotNull($staff->fresh()->photo_path);
+        $this->assertTrue(Storage::disk('public')->exists($staff->fresh()->photo_path));
+    }
+
+    public function test_a_student_account_shows_the_students_private_photo(): void
+    {
+        $admin = $this->makeAccount('admin', 'a@test.local');
+        $studentUser = $this->makeAccount('student', 'invented.student@example.com');
+        $this->student->update(['user_id' => $studentUser->id]);
+        // An old public account picture is ignored, not shown.
+        Storage::disk('public')->put('avatars/old.jpg', self::jpeg());
+        $studentUser->forceFill(['photo_path' => 'avatars/old.jpg'])->save();
+        $this->givePhoto($this->student);
+        $photoUrl = route('students.photo', ['student' => $this->student, 'v' => substr(sha1($this->student->fresh()->photo_path), 0, 12)]);
+
+        $this->assertSame($photoUrl, $studentUser->fresh()->avatarUrl());
+        $this->actingAs($studentUser)->get('/student/dashboard')->assertOk()
+            ->assertSee($photoUrl, false)->assertDontSee('avatars/old.jpg');
+        foreach (['/admin/users', "/admin/users/{$studentUser->id}/panel", "/admin/users/{$studentUser->id}/edit"] as $page) {
+            $this->actingAs($admin)->get($page)->assertOk()->assertSee($photoUrl, false)->assertDontSee('avatars/old.jpg');
+        }
+        // The Admin can still remove the old public picture.
+        $this->delete("/admin/users/{$studentUser->id}/photo");
+        $this->assertNull($studentUser->fresh()->photo_path);
+        $this->assertFalse(Storage::disk('public')->exists('avatars/old.jpg'));
+    }
+
+    public function test_the_migration_takes_student_account_pictures_off_the_public_disk(): void
+    {
+        $withNone = $this->makeAccount('student', 'none@example.com');
+        $this->student->update(['user_id' => $withNone->id]);
+        $other = $this->student('A051', 'Maung Invented Has Photo');
+        $withPhoto = $this->makeAccount('student', 'has@example.com');
+        $other->update(['user_id' => $withPhoto->id]);
+        $this->givePhoto($other);
+        $kept = $other->fresh()->photo_path;
+        $teacher = $this->makeStaff('teacher', 'Teacher', 'teacher@test.local')->user;
+        foreach ([[$withNone, 'avatars/a.jpg'], [$withPhoto, 'avatars/b.jpg'], [$teacher, 'avatars/t.jpg']] as [$user, $path]) {
+            Storage::disk('public')->put($path, self::jpeg());
+            $user->forceFill(['photo_path' => $path])->save();
+        }
+        $migration = require database_path('migrations/2027_04_10_090000_move_student_photos_to_private_disk.php');
+
+        ob_start();
+        $migration->up();
+        $out = ob_get_clean();
+        $this->assertStringContainsString("1 kept as the student's photo, 1 removed", $out);
+        $this->assertNull($withNone->fresh()->photo_path);
+        $this->assertNull($withPhoto->fresh()->photo_path);
+        $adopted = $this->student->fresh()->photo_path;
+        $this->assertMatchesRegularExpression('/^[A-Za-z0-9]{40}\.jpg$/', $adopted);
+        $this->assertTrue(Storage::disk('student_photos')->exists($adopted));
+        $this->assertSame($kept, $other->fresh()->photo_path);
+        // Only the staff picture is left on the public disk.
+        $this->assertSame(['avatars/t.jpg'], Storage::disk('public')->allFiles());
+        $this->assertSame('avatars/t.jpg', $teacher->fresh()->photo_path);
+    }
+
     // ── Moving the old photos, erasure ──────────────────────────────────────────────────────
 
     public function test_the_migration_moves_public_photos_to_private_storage_and_back(): void

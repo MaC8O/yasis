@@ -7,8 +7,8 @@
                 </template>
                 <template x-if="!preview">
                     <div>
-                        @if ($editUser->photo_path)
-                            <img src="{{ Storage::url($editUser->photo_path) }}" alt="{{ $editUser->name }}"
+                        @if ($avatar = $editUser->avatarUrl())
+                            <img src="{{ $avatar }}" alt="{{ $editUser->name }}"
                                 class="w-24 h-24 rounded-full object-cover border border-neutral-200">
                         @else
                             <div class="w-24 h-24 rounded-full bg-gold text-neutral-900 font-bold text-2xl flex items-center justify-center">
@@ -19,6 +19,15 @@
                 </template>
             </div>
             <div class="space-y-3">
+                @error('photo')
+                    <p class="text-sm text-danger" data-photo-error>{{ $message }}</p>
+                @enderror
+                @if ($editUser->isStudentAccount())
+                    {{-- C9: a student account shows the student's private photo; no upload here. --}}
+                    <p class="text-sm text-neutral-600 max-w-prose" data-student-account-photo>
+                        A student account shows the student's photo, which is kept private. The Registrar adds or changes it on the student's page.
+                    </p>
+                @else
                 <form method="POST" action="{{ route('admin.users.photo.upload', $editUser) }}" enctype="multipart/form-data" class="flex flex-wrap gap-3 items-center">
                     @csrf
                     <label class="cursor-pointer border border-neutral-300 rounded-lg px-4 py-2 text-sm font-semibold text-neutral-700 hover:bg-neutral-50">
@@ -29,13 +38,14 @@
                     <span class="text-xs text-neutral-500" x-show="preview" x-cloak>Preview shown — click Upload to save.</span>
                     <button type="submit" class="bg-brand text-white font-semibold rounded-lg px-4 py-2 text-sm hover:bg-brand-dark transition-colors" :disabled="!preview" :class="{ 'opacity-50': !preview }">Upload</button>
                 </form>
+                <p class="text-xs text-neutral-500">JPG, PNG, or WebP · up to 10 MB. Photos are straightened, center-cropped to a square, and resized automatically.</p>
+                @endif
                 @if ($editUser->photo_path)
                     <form method="POST" action="{{ route('admin.users.photo.delete', $editUser) }}">
                         @csrf @method('DELETE')
-                        <button type="submit" class="text-sm font-semibold text-danger hover:underline">Remove photo</button>
+                        <button type="submit" class="text-sm font-semibold text-danger hover:underline">{{ $editUser->isStudentAccount() ? 'Remove old account photo' : 'Remove photo' }}</button>
                     </form>
                 @endif
-                <p class="text-xs text-neutral-500">JPG, PNG, or WebP · up to 10 MB. Photos are straightened, center-cropped to a square, and resized automatically.</p>
             </div>
         </div>
     </x-card>

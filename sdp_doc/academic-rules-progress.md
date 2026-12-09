@@ -1551,8 +1551,8 @@ From the school's answers of 9 December: students may see their own photo; the R
 - **Moving the old photos:** the migration copies every `public/student-photos/*` file to the private disk under a new name, updates `photo_path` and deletes the public copy (the old URL stops working); a path whose file is missing is cleared. Prints counts only. Rollback copies them back.
 - **Erasure** now clears `photo_path` and deletes the file (it was kept before).
 - **Backups:** `storage/app/private/student-photos` added to the deploy backup and restore steps, plus `storage/app/public/student-photos` before the migration (`staging-deploy.md`).
-- **Not changed, a question for the owner:** the Admin's user photo (Users → panel, `users/{user}/photo`) still stores to the public disk and accepts any account, including a student's login. Staff avatars there are a separate feature.
-- **Tests:** `StudentPhotoTest` (16); `StudentPhotoAndSearchTest` now expects the private disk.
+- **Student accounts' pictures** (owner's answer, 10 December): a student account has no account picture of its own; it shows the student's private photo (`User::avatarUrl()`: sidebar, Admin's Users list, panel and edit page). The Admin's upload (`users/{user}/photo`, public disk) refuses student accounts and the edit page points to the student's page; "Remove old account photo" stays. The migration takes existing student-account pictures off the public disk: kept as the student's photo when the student has none, otherwise deleted (not restored on rollback). Staff account pictures are unchanged.
+- **Tests:** `StudentPhotoTest` (19); `StudentPhotoAndSearchTest` now expects the private disk.
 
 ## C3: leave year = school year (branch leave-year, PR #86)
 
