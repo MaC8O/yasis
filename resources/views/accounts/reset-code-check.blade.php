@@ -17,10 +17,6 @@
             </div>
         </div>
 
-        @if ($errors->has('checks'))
-            <div class="mt-4 text-sm text-danger bg-danger-soft border border-danger-line rounded-lg px-3 py-2" data-checks-error>{{ $errors->first('checks') }}</div>
-        @endif
-
         <div class="mt-5 rounded-xl border border-neutral-200 bg-neutral-50 p-4 text-sm" data-on-file>
             <p class="text-xs font-bold uppercase tracking-wider text-neutral-500">On file: ask first, then compare</p>
             @if ($kind === 'guardian')
@@ -45,7 +41,7 @@
 
         <form method="POST" action="{{ $issueUrl }}" class="mt-5" data-checklist>
             @csrf
-            <fieldset>
+            <fieldset @error('checks') aria-invalid="true" data-checks-error @enderror>
                 <legend class="text-sm font-semibold text-ink">Tick each check you have done</legend>
                 <div class="mt-2 space-y-2">
                     @foreach ($checks as $key => $label)
