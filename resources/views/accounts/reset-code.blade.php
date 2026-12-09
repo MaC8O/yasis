@@ -1,8 +1,8 @@
 {{--
-    After "Issue reset code" (Registrar or Admin) the POST redirects here. The code is shown once:
+    After the identity checklist and "Issue reset code" (Registrar or Admin) the POST redirects here. The code is shown once:
     it is taken out of the session as this page is built, only its hash is saved, it is not in the
     audit entry, and the response is sent with Cache-Control: no-store. A reload ($code null) says
-    it was already shown and offers to issue a new one; nothing is issued without that button.
+    it was already shown and offers to issue a new one, through the checklist again.
 --}}
 <x-app-layout title="Reset code issued" subtitle="Read the code to the account holder by phone or Viber." :badge="ucfirst($layoutRole)" :role="$layoutRole">
     <x-card class="max-w-xl">
@@ -22,12 +22,7 @@
                 <p class="mt-1 text-xs">A code is shown only once. Issuing a new one cancels the earlier code.</p>
             </div>
             <div class="mt-6 flex flex-wrap gap-3">
-                <form method="POST" action="{{ $issueUrl }}"
-                      data-confirm="Issue a new reset code for {{ $account->name }}? It cancels the earlier code."
-                      onsubmit="return confirm(this.dataset.confirm);">
-                    @csrf
-                    <button type="submit" class="bg-brand text-white font-semibold rounded-lg px-4 py-2.5 text-sm min-h-[44px]" data-issue-code>Issue a new code</button>
-                </form>
+                <a href="{{ $checkUrl }}" class="inline-flex items-center bg-brand text-white font-semibold rounded-lg px-4 py-2.5 text-sm min-h-[44px]" data-issue-code>Issue a new code</a>
                 <a href="{{ $backUrl }}" class="inline-flex items-center border border-neutral-300 text-neutral-700 font-semibold rounded-lg px-4 py-2.5 text-sm min-h-[44px]">Done</a>
             </div>
         @else
@@ -40,7 +35,7 @@
         <ul class="mt-5 space-y-2 text-sm text-neutral-700 list-disc pl-5">
             <li><span class="font-semibold">This is the only time it is shown.</span> If it is lost, issue a new one; that cancels this code.</li>
             <li>It works once, for {{ \App\Services\ResetCodeService::VALID_HOURS }} hours, and stops after {{ \App\Services\ResetCodeService::MAX_WRONG_TRIES }} wrong tries.</li>
-            <li>{{ $account->name }} goes to <span class="font-semibold">{{ route('password.code') }}</span> (“I have a reset code” on the sign-in page), enters {{ $account->login_phone ? 'their phone number' : 'their e-mail' }} and this code, and chooses a new password.</li>
+            <li>{{ $account->name }} goes to <span class="font-semibold">{{ route('password.code') }}</span> (“Forgot your password?” or “I have a reset code” on the sign-in page), enters their {{ $signIn[0] ?? 'sign-in' }}@if ($signIn) (<span class="font-semibold break-all">{{ $signIn[1] }}</span>)@endif and this code, and chooses a new password.</li>
         </ul>
 
         <div class="mt-6">

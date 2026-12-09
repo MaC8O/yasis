@@ -58,11 +58,24 @@ class LoginAndResetCodeTest extends TestCase
         return Guardian::create(['user_id' => $user->id, 'relationship' => 'Mother', 'phone' => $phone]);
     }
 
+    private static function prefix(User $actor): string
+    {
+        return $actor->hasRole('admin') ? 'admin/users' : 'registrar/accounts';
+    }
+
+    /** POST the issue form, by default with every item of the account's identity checklist ticked. */
+    private function postCode(User $actor, User $account, ?array $checks = null)
+    {
+        return $this->actingAs($actor)->post('/'.self::prefix($actor)."/{$account->id}/reset-code", [
+            'checks' => $checks ?? array_keys(ResetCodeService::checksFor($account)),
+        ]);
+    }
+
     private function issueCode(User $actor, User $account): string
     {
-        $prefix = $actor->hasRole('admin') ? 'admin/users' : 'registrar/accounts';
+        $prefix = self::prefix($actor);
         // Post-redirect-get (QA finding 7): the POST issues and redirects; the page shows the code once.
-        $issued = $this->actingAs($actor)->post("/{$prefix}/{$account->id}/reset-code")->assertRedirect("/{$prefix}/{$account->id}/reset-code");
+        $issued = $this->postCode($actor, $account)->assertRedirect("/{$prefix}/{$account->id}/reset-code");
         $response = $this->get($issued->headers->get('Location'))->assertOk();
         $response->assertHeader('Cache-Control', 'max-age=0, no-store, private');
         $this->assertSame(1, preg_match('/data-reset-code[^>]*>([A-Z0-9]{4}-[A-Z0-9]{4})</', $response->getContent(), $m));
@@ -257,7 +270,7 @@ class LoginAndResetCodeTest extends TestCase
         $key = 'reset_code_issued.'.$guardian->user_id;
         $payloads = fn () => DB::table('sessions')->pluck('payload')->map(fn ($p) => base64_decode($p))->implode("\n");
 
-        $issued = $this->actingAs($this->registrar)->post("/registrar/accounts/{$guardian->user_id}/reset-code");
+        $issued = $this->postCode($this->registrar, $guardian->user);
         $this->assertTrue(session()->has($key));
         $this->assertNotEmpty($payloads());
         $code = $this->get($issued->headers->get('Location'))->assertOk()->assertSee('data-reset-code', false);
@@ -275,7 +288,7 @@ class LoginAndResetCodeTest extends TestCase
         $guardian = $this->phoneGuardian();
         $key = 'reset_code_issued.'.$guardian->user_id;
 
-        $this->actingAs($this->registrar)->post("/registrar/accounts/{$guardian->user_id}/reset-code")->assertRedirect();
+        $this->postCode($this->registrar, $guardian->user)->assertRedirect();
         $this->assertTrue(session()->has($key));
 
         // The redirect is not followed (another page opens instead): the flash value is dropped.
@@ -284,25 +297,110 @@ class LoginAndResetCodeTest extends TestCase
         $this->get("/registrar/accounts/{$guardian->user_id}/reset-code")->assertSee('This code was already shown.');
     }
 
-    public function test_the_code_page_refuses_staff_accounts(): void
+    public function test_the_registrar_is_refused_a_code_for_a_staff_account(): void
     {
         $teacher = $this->makeAccount('teacher', 'teacher@test.local');
-        $this->actingAs($this->admin)->get("/admin/users/{$teacher->id}/reset-code")->assertForbidden();
-        $this->actingAs($this->registrar)->get("/registrar/accounts/{$teacher->id}/reset-code")->assertForbidden();
+        $teacherAndParent = $this->makeAccount(['teacher', 'guardian'], 'teacher.parent@test.local');
+
+        foreach ([$teacher, $teacherAndParent, $this->admin] as $staff) {
+            $this->actingAs($this->registrar)->get("/registrar/accounts/{$staff->id}/reset-code/check")->assertForbidden();
+            $this->postCode($this->registrar, $staff, array_keys(ResetCodeService::CHECKS['staff']))->assertForbidden();
+            $this->actingAs($this->registrar)->get("/registrar/accounts/{$staff->id}/reset-code")->assertForbidden();
+        }
+        $this->assertSame(0, PasswordResetCode::count());
     }
 
-    public function test_no_code_for_staff_accounts_and_none_by_the_registrar_outside_family_accounts(): void
+    public function test_the_admin_issues_a_code_for_a_staff_account_after_the_staff_checklist(): void
     {
-        $teacher = $this->makeAccount('teacher', 'teacher@test.local');
+        $teacher = $this->makeAccount('teacher', 'invented.teacher@example.com');
 
-        $this->actingAs($this->admin)->post("/admin/users/{$teacher->id}/reset-code")->assertForbidden();
-        $this->actingAs($this->registrar)->post("/registrar/accounts/{$teacher->id}/reset-code")->assertForbidden();
-        $this->actingAs($this->admin)->post("/admin/users/{$this->registrar->id}/reset-code")->assertForbidden();
+        $this->actingAs($this->admin)->get("/admin/users/{$teacher->id}/reset-code/check")->assertOk()
+            ->assertSee('I know this person, or I called them back on the phone on file.')
+            ->assertSee('The email they gave matches this account.')
+            ->assertSee('invented.teacher@example.com');
+        $code = $this->issueCode($this->admin, $teacher);
+
+        $entry = AuditLog::where('action', 'Issued reset code')->sole();
+        $this->assertSame($this->admin->id, $entry->user_id);
+        $this->assertSame('staff', $entry->details['account_kind']);
+        $this->assertSame(['known_or_called_back', 'email'], $entry->details['identity_checks']);
+
+        $this->redeem('Invented.Teacher@example.com', $code)->assertRedirect('/login');
+        $this->post('/login', ['email' => 'invented.teacher@example.com', 'password' => 'New-pass123'])->assertRedirect();
+        $this->assertAuthenticatedAs($teacher);
+    }
+
+    public function test_the_admin_is_refused_a_code_for_their_own_account(): void
+    {
+        $this->actingAs($this->admin)->get("/admin/users/{$this->admin->id}/panel")->assertOk()->assertDontSee('data-issue-code', false);
+        $this->actingAs($this->admin)->get("/admin/users/{$this->admin->id}/reset-code/check")
+            ->assertRedirect()->assertSessionHas('warning', fn ($w) => str_contains($w, 'your own account'));
+        $this->postCode($this->admin, $this->admin, array_keys(ResetCodeService::CHECKS['staff']))
+            ->assertRedirect()->assertSessionHas('warning', fn ($w) => str_contains($w, 'your own account'));
         $this->assertSame(0, PasswordResetCode::count());
 
-        // And a staff account can't use one either: no lookup by phone, same wrong-code answer.
+        // Another Admin can.
+        $other = $this->makeAccount('admin', 'other.admin@test.local');
+        $this->issueCode($other, $this->admin);
+        $this->assertSame(1, PasswordResetCode::count());
+    }
+
+    public function test_a_code_is_refused_unless_every_check_is_ticked_on_the_server(): void
+    {
+        $guardian = $this->phoneGuardian();
+        $user = $guardian->user;
+
+        foreach ([[], ['child_name'], ['child_name', 'child_id_and_birth'], ['child_name', 'phone', 'something_else']] as $checks) {
+            $this->actingAs($this->registrar)->get("/registrar/accounts/{$user->id}/reset-code/check")->assertOk();
+            $this->postCode($this->registrar, $user, $checks)
+                ->assertRedirect("/registrar/accounts/{$user->id}/reset-code/check")
+                ->assertSessionHasErrors('checks');
+        }
+        // Without the field at all, and with another kind's checklist.
+        $this->actingAs($this->registrar)->post("/registrar/accounts/{$user->id}/reset-code")->assertSessionHasErrors('checks');
+        $this->postCode($this->registrar, $user, array_keys(ResetCodeService::CHECKS['student']))->assertSessionHasErrors('checks');
+        $this->assertSame(0, PasswordResetCode::count());
+        $this->assertSame(0, AuditLog::where('action', 'like', 'Issued reset code%')->count());
+
+        $this->postCode($this->registrar, $user)->assertRedirect("/registrar/accounts/{$user->id}/reset-code");
+        $this->assertSame(1, PasswordResetCode::count());
+        $this->assertSame(['child_name', 'child_id_and_birth', 'phone'], AuditLog::where('action', 'Issued reset code')->sole()->details['identity_checks']);
+    }
+
+    public function test_the_checklist_shows_what_is_on_file_for_a_guardian(): void
+    {
+        $guardian = $this->phoneGuardian();
+        $child = $this->makeStudent();
+        $child->update(['student_id_number' => 'A777', 'name' => 'Maung Invented Child', 'date_of_birth' => '2012-05-01']);
+        $guardian->students()->attach($child->id, ['is_primary' => true]);
+
+        $page = $this->actingAs($this->registrar)->get("/registrar/accounts/{$guardian->user_id}/reset-code/check")->assertOk()
+            ->assertSee('Maung Invented Child · student ID A777 · born 1 May 2012')
+            ->assertSee('09400111222');
+        $this->assertSame(3, substr_count($page->getContent(), 'name="checks[]"'));
+        $this->assertSame(3, substr_count($page->getContent(), ' required class'));
+    }
+
+    public function test_a_student_with_only_a_student_id_gets_a_code_and_sets_a_password(): void
+    {
+        $user = User::create(['name' => 'Ma Invented Student', 'email' => null, 'password' => Hash::make('Secret-pass1'), 'status' => 'Active']);
+        $user->forceFill(['password_set_at' => now()])->save();
+        $user->assignRole('student');
+        $student = $this->makeStudent($user);
+        $student->update(['student_id_number' => 'A050']);
+
+        $this->actingAs($this->registrar)->get("/registrar/accounts/{$user->id}/reset-code/check")->assertOk()
+            ->assertSee('The student gave their student ID and date of birth, and both match.')
+            ->assertSee('student ID A050');
+        $prefix = self::prefix($this->registrar);
+        $issued = $this->postCode($this->registrar, $user)->assertRedirect("/{$prefix}/{$user->id}/reset-code");
+        $shown = $this->get($issued->headers->get('Location'))->assertOk()->assertSee('their student ID');
+        preg_match('/data-reset-code[^>]*>([A-Z0-9]{4}-[A-Z0-9]{4})</', $shown->getContent(), $m);
         auth()->logout();
-        $this->redeem('teacher@test.local', 'ABCD-EFGH')->assertSessionHasErrors(['code' => ResetCodeService::WRONG]);
+
+        $this->redeem('a050', $m[1])->assertRedirect('/login');
+        $this->post('/login', ['email' => 'A050', 'password' => 'New-pass123'])->assertRedirect();
+        $this->assertAuthenticatedAs($user);
     }
 
     public function test_a_student_account_can_be_given_a_code(): void
@@ -313,11 +411,20 @@ class LoginAndResetCodeTest extends TestCase
         $this->redeem('invented.student@example.com', $code)->assertRedirect('/login');
     }
 
+    public function test_a_record_without_a_sign_in_role_gets_no_code(): void
+    {
+        $record = User::create(['name' => 'Invented Hr Record', 'email' => 'hr.record@test.local', 'password' => Hash::make('x'), 'status' => 'Active']);
+        $this->actingAs($this->admin)->get("/admin/users/{$record->id}/reset-code/check")->assertForbidden();
+        $this->postCode($this->admin, $record, array_keys(ResetCodeService::CHECKS['staff']))->assertForbidden();
+        $this->assertSame(0, PasswordResetCode::count());
+    }
+
     public function test_an_inactive_account_gets_no_code(): void
     {
         $guardian = $this->makeGuardian('invented.inactive@example.com', 'Inactive');
 
-        $this->actingAs($this->registrar)->post("/registrar/accounts/{$guardian->user_id}/reset-code")
+        $this->postCode($this->registrar, $guardian->user)->assertRedirect()->assertSessionHas('warning');
+        $this->actingAs($this->registrar)->get("/registrar/accounts/{$guardian->user_id}/reset-code/check")
             ->assertRedirect()->assertSessionHas('warning');
         $this->assertSame(0, PasswordResetCode::count());
     }
@@ -339,6 +446,9 @@ class LoginAndResetCodeTest extends TestCase
         $this->assertSame('Pending', $user->status);
         $this->assertTrue($user->hasRole('guardian'));
         $this->assertSame(1, AuditLog::where('action', 'Enabled guardian login')->where('entity_id', $guardian->id)->count());
+        // No checklist here; its own audit entry, so it isn't counted as a reset.
+        $this->assertSame(1, AuditLog::where('action', 'Issued reset code at phone-login setup')->where('entity_id', $user->id)->where('user_id', $this->registrar->id)->count());
+        $this->assertSame(0, AuditLog::where('action', 'Issued reset code')->count());
 
         auth()->logout();
         $this->redeem('09 400 222 333', $m[1])->assertRedirect('/login');
@@ -406,8 +516,7 @@ class LoginAndResetCodeTest extends TestCase
 
         $this->actingAs($this->admin)->post("/admin/users/{$created->id}/reset-password")->assertSessionHas('warning');
         auth()->logout();
-        $this->post('/forgot-password', ['email' => 'invented.newmother@example.com'])
-            ->assertSessionHas('warning', fn ($w) => str_contains($w, "Email isn't set up yet"));
+        $this->post('/forgot-password', ['email' => 'invented.newmother@example.com'])->assertRedirect('/forgot-password');
 
         $this->assertSame(0, DB::table('password_reset_tokens')->count());
         $all = implode("\n", $logged);
@@ -417,9 +526,55 @@ class LoginAndResetCodeTest extends TestCase
 
     public function test_forgot_password_says_the_same_for_an_unknown_address(): void
     {
-        $this->get('/forgot-password')->assertSee("Email isn't set up yet", false)->assertSee('I have a reset code');
-        $this->post('/forgot-password', ['email' => 'nobody@example.com'])
-            ->assertSessionHas('warning', fn ($w) => str_contains($w, "Email isn't set up yet"));
+        $this->makeGuardian('invented.known@example.com');
+        $known = $this->post('/forgot-password', ['email' => 'invented.known@example.com']);
+        $unknown = $this->post('/forgot-password', ['email' => 'nobody@example.com']);
+        $known->assertRedirect('/forgot-password')->assertSessionHasNoErrors()->assertSessionMissing('warning')->assertSessionMissing('status');
+        $unknown->assertRedirect('/forgot-password')->assertSessionHasNoErrors()->assertSessionMissing('warning')->assertSessionMissing('status');
+    }
+
+    public function test_without_mail_forgot_password_says_to_contact_the_office_and_shows_the_code_form(): void
+    {
+        $this->assertFalse(MailSetup::configured());
+        $page = $this->get('/forgot-password')->assertOk()
+            ->assertSee('Contact the school office for a reset code.')
+            ->assertSee('data-reset-code-form', false)
+            ->assertSee('Student ID, phone number or staff email')
+            ->assertDontSee('data-email-form', false)
+            ->assertDontSee('Send reset link');
+        // Nothing about e-mail apart from the sign-in label "staff email".
+        $text = str_ireplace('staff email', '', strip_tags($page->getContent()));
+        $this->assertDoesNotMatchRegularExpression('/e-?mail/i', $text);
+
+        $page = $this->get('/forgot-password?lang=my');
+        $page = $this->get('/forgot-password')->assertOk()
+            ->assertSee('ပြန်လည်သတ်မှတ်ရန် ကုဒ်အတွက် ကျောင်းရုံးသို့ ဆက်သွယ်ပါ။')
+            ->assertSee('data-reset-code-form', false)
+            ->assertSee('<html lang="my">', false);
+        $text = str_replace(['ဝန်ထမ်း အီးမေးလ်', 'Help (user manual, in English)'], '', strip_tags($page->getContent()));
+        $this->assertStringNotContainsString('အီးမေးလ်', $text);
+        $this->assertDoesNotMatchRegularExpression('/e-?mail/i', $text);
+    }
+
+    public function test_a_code_entered_on_forgot_password_sets_the_password_and_errors_come_back_there(): void
+    {
+        $guardian = $this->phoneGuardian();
+        $code = $this->issueCode($this->registrar, $guardian->user);
+
+        $this->from('/forgot-password')->redeem('09400111222', 'WRON-GCOD')
+            ->assertRedirect('/forgot-password')->assertSessionHasErrors(['code' => ResetCodeService::WRONG]);
+        $this->get('/forgot-password')->assertSee(ResetCodeService::WRONG, false);
+        $this->from('/forgot-password')->redeem('09400111222', $code)->assertRedirect('/login');
+        $this->assertTrue(Hash::check('New-pass123', $guardian->user->fresh()->password));
+    }
+
+    public function test_with_real_mail_forgot_password_shows_the_email_form_and_the_office(): void
+    {
+        $this->useRealMail();
+        $this->get('/forgot-password')->assertOk()
+            ->assertSee('data-email-form', false)
+            ->assertSee("No email, or can't reach it? Contact the school office for a reset code.")
+            ->assertSee('I have a reset code');
     }
 
     public function test_with_real_mail_forgot_password_still_sends_the_link(): void

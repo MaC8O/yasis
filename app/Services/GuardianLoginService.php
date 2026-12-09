@@ -54,7 +54,7 @@ class GuardianLoginService
             return $user;
         });
 
-        return $this->codes->issue($actor, $user);
+        return $this->codes->issueAtLoginSetup($actor, $user);
     }
 
     /** Add, change or (with null) remove a guardian's phone login. */

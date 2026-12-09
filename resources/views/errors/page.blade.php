@@ -10,7 +10,7 @@
 @php
     $code = (int) ($code ?? 500);
     $request = request();
-    $public = $request->is('apply', 'apply/*', 'reset-code');
+    $public = $request->is('apply', 'apply/*', 'reset-code', 'forgot-password');
 
     $user = null;
     try {

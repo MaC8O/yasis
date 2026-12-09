@@ -106,7 +106,7 @@ class User extends Authenticatable
         return $this->locked_until !== null && $this->locked_until->isFuture();
     }
 
-    /** Roles whose accounts may sign in by phone and receive reset codes (never staff). */
+    /** Roles whose accounts may sign in by phone or student ID (never staff); the Registrar issues their reset codes. */
     public const FAMILY_ROLES = ['guardian', 'student'];
 
     /** A guardian or student account only: no staff role at all. */

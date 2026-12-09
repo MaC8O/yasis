@@ -17,13 +17,12 @@ class ForgotPasswordController extends Controller
 
     public function send(Request $request)
     {
-        $request->validate(['email' => ['required', 'email']]);
-
-        // R3: without real mail no link is created (it would be a working key in laravel.log).
-        // The same answer whether or not the address has an account.
+        // R3: without real mail no link is created (it would be a working key in laravel.log). Back to
+        // the page, which says to contact the office and shows the code form; the same for any address.
         if (! MailSetup::configured()) {
-            return back()->withInput()->with('warning', "Email isn't set up yet, so no reset link was sent. Ask the school office for a reset code, then use “I have a reset code”.");
+            return redirect()->route('password.request');
         }
+        $request->validate(['email' => ['required', 'email']]);
 
         $status = Password::sendResetLink($request->only('email'));
 
