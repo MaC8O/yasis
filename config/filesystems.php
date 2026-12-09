@@ -80,6 +80,17 @@ return [
         // read only through StudentPhotoController::show, which checks who may see the student on
         // every request. Random file names; pending/ holds a bulk zip between preview and Save
         // (an hour at most). Back this folder up with the database.
+        // C8: an uploaded student list waits here between the preview and Import or Cancel (an hour
+        // at most). Real personal data: private, no URL, never copied elsewhere.
+        'student_imports' => [
+            'driver' => 'local',
+            'root' => storage_path('app/private/student-imports'),
+            'serve' => false,
+            'visibility' => 'private',
+            'throw' => true,
+            'report' => false,
+        ],
+
         'student_photos' => [
             'driver' => 'local',
             'root' => storage_path('app/private/student-photos'),

@@ -35,7 +35,7 @@ Source of truth: [YASIS_Academic_and_Fee_Rules.md](YASIS_Academic_and_Fee_Rules.
 | C5. Student IDs never reused; students sign in with their ID | Merged, on staging (10 December) | `student-ids`, PR #85 |
 | C3. Leave year = school year (L18), with a recount of existing balances | Merged, on staging (10 December; switch run, school-year dates to be set by the owner); refusal message follow-up merged (#87), to staging with the next deploy | `leave-year`, PR #86; `leave-guard-message`, PR #87 |
 | C6. Class placement page (moves within a grade, only before any records) | Merged, to staging with the next deploy | `class-placement`, PR #89 |
-| C8. The school's student list import | Planned | |
+| C8. The school's student list import | PR open, awaiting review | `student-list-import` |
 | C9. Student photos (private, bulk upload by ID) | PR open, awaiting review | `student-photos` |
 
 ## Phase 1: grade levels (merged)
@@ -1536,6 +1536,22 @@ From the school's answers of 9 December ([YASIS_School_Answers_3.md](YASIS_Schoo
 - **Audit:** "Moved student to another class" per student, with from and to.
 - **Not built (Future works):** dated moves after records exist.
 - **Tests:** `ClassPlacementTest` (14).
+
+## C8: the school's student list (branch student-list-import)
+
+Decided with the owner on 10 December. The real list (`D:\SDP\isms-local\student-files\Student List.xlsx`) is never committed, uploaded, copied to staging or printed; only its shape was read (one sheet "G. 2", headings in row 2, 14 students, a merged note row, text dates).
+
+**Migrations:** one, `2027_04_20_090000_add_student_list_import_fields`: `students.admission_number`, `students.church`, `guardians.contact_email` (never a sign-in), `guardians.other_phones`, `guardians.contact_to_check` (shown as "Check which parent").
+
+- **Reading** (`StudentListReader`): one sheet per grade, the grade from the sheet name ("G. 2"); headings in row 2 (19, "Last School Attanded" or "Attended", "Email" with or without ":"); a missing, unknown or repeated heading stops that sheet. Blank rows and note rows are skipped. "-" and blanks are empty. Dates d.m.yyyy with or without leading zeros, or Excel dates; an impossible date refuses the row. The Grade column must match the sheet. Religion "SDA(YCC)" becomes Christian, Seventh-day Adventist, church YCC. Names exactly as written (comma included). Nationality/Ethnicity split at the first "/".
+- **IDs** (the C5 register): a duplicate in the file refuses every row with it; never issued = new (saved in its standard upper-case form; a format other than letter + three digits saves with a warning); issued with the same name and date of birth = that student ("updated" while enrolled, "returning" otherwise, back to Enrolled); one of the two = "please check", included only when ticked; neither, or an erased record's ID = refused. Existing records are only filled where empty; every difference is listed (the NRC shown as "hidden"); a student who already has guardians gets no new ones from the list.
+- **Parents:** "Father/Mother" in Parent Name and Occupation. Phones: every number in the cell with its label; "(V)" = Viber; normalised like phone logins (a number repeated in a cell counts once). First number to the father (primary contact), second to the mother, the rest (and any invalid one, as written) in the father's other_phones; the e-mail to the father as contact_email. Each parent with a number or the e-mail is flagged "Check which parent"; the Registrar clears it on the guardian's page ("Checked"). Records only: no sign-in, no invitation.
+- **Siblings:** rows sharing a number (in the file, or with a guardian already in the system) are suggested; a ticked file family shares the first row's parent records, a ticked existing family is linked instead of new parents. Nothing is joined unless ticked.
+- **Class per sheet:** an existing class of the grade in the active year or a planned year (pre-chosen when the active year has exactly one), or a new one there (letter and capacity; department from the grade's latest class). Placement follows Class Placement (#89): a student already in another class of the grade that year moves only with no attendance, marks or SUPW there; another grade refuses the row; the class must have the seats (checked again inside the transaction).
+- **Preview and Import:** upload → preview (nothing written; the file waits on the private `student_imports` disk, an hour at most, tied to the uploader) → "Check again" with the choices, then Import or Cancel. Import re-reads and re-checks everything and runs in one transaction. One audit entry, "Imported student list", with the actor's role and counts only (no names, IDs or phones).
+- **Access:** the Registrar only (as the CSV import). The CSV import is unchanged and links to the new page.
+- **The real file, preview only** (local check DB, nothing written): 14 new, 0 refused, 0 warnings; 69 blank rows and 1 note row skipped; both parents in every row; 25 valid numbers (16 marked Viber; one cell lists a number twice); 10 e-mails; 12 SDA rows with a church; no sibling suggestions.
+- **Tests:** `StudentListImportTest` (21), with the synthetic workbook from `tests/fixtures/StudentListWorkbook.php`.
 
 ## C9: student photos (branch student-photos)
 

@@ -90,6 +90,7 @@ return [
             ['label' => 'Sections', 'route' => 'registrar.sections.index', 'icon' => 'layers'],
             ['label' => 'Class Placement', 'route' => 'registrar.placement.index', 'icon' => 'users'],
             ['label' => 'Student Photos', 'route' => 'registrar.student-photos.bulk', 'icon' => 'camera'],
+            ['label' => 'Student List Import', 'route' => 'registrar.student-list.index', 'icon' => 'upload'],
             ['label' => 'Tracks', 'route' => 'registrar.tracks.index', 'icon' => 'check-square'],
             ['label' => 'Transcripts', 'route' => 'registrar.documents.index', 'icon' => 'document'],
             ['label' => 'Fee Records', 'route' => 'registrar.fees.index', 'icon' => 'money'],

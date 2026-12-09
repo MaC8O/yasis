@@ -31,7 +31,7 @@ No secrets belong in this file or anywhere in the repository: the server login, 
 2. `git pull --ff-only origin main`
 3. `php artisan migrate --pretend --force`: **after the pull**, because the migration files only arrive with it. Read the output: the list must be exactly the new migrations from step 1.2. Stop here if it isn't.
 4. Replace `public/build` with the uploaded one.
-5. Create any new private folder (for example `storage/app/private/applications`, `storage/app/private/student-photos`) with the same mode as `fee-imports` (700). Private disks have no URL.
+5. Create any new private folder (for example `storage/app/private/applications`, `storage/app/private/student-photos`, `storage/app/private/student-imports`) with the same mode as `fee-imports` (700). Private disks have no URL. `student-imports` only holds an uploaded student list for an hour at most, so it needs no backup.
 6. `php artisan migrate --force`; confirm the exit code and the number of migrations in `migrate:status`.
 7. `php artisan optimize:clear`, `php artisan optimize`, `php artisan up`.
 

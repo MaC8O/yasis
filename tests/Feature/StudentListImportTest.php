@@ -1,0 +1,469 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\AcademicYear;
+use App\Models\AttendanceRecord;
+use App\Models\AuditLog;
+use App\Models\Department;
+use App\Models\Enrollment;
+use App\Models\GradeLevel;
+use App\Models\Guardian;
+use App\Models\Section;
+use App\Models\Student;
+use App\Models\Term;
+use App\Models\User;
+use App\Services\StudentList\StudentListImport;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use StudentListWorkbook;
+use Tests\Feature\Concerns\MakesPortalAccounts;
+use Tests\Feature\Concerns\SeedsCoreData;
+use Tests\TestCase;
+
+require_once __DIR__.'/../fixtures/StudentListWorkbook.php';
+
+/**
+ * C8: the school's student list import, against the synthetic workbook (made-up names, IDs and
+ * numbers) in tests/fixtures. Nothing is saved before Import; Import is one transaction.
+ */
+class StudentListImportTest extends TestCase
+{
+    use MakesPortalAccounts;
+    use RefreshDatabase;
+    use SeedsCoreData;
+
+    private User $registrar;
+
+    private Term $term;
+
+    private Department $department;
+
+    private Section $class2a;
+
+    private array $tempFiles = [];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Storage::fake('student_imports');
+        $this->seedRoles();
+        $this->department = $this->seedDepartment('Elementary');
+        $this->term = $this->seedAcademicCalendar();
+        $this->registrar = $this->makeStaff('registrar', 'Registrar')->user;
+        $this->class2a = $this->section('2', 'A', 35);
+    }
+
+    protected function tearDown(): void
+    {
+        foreach ($this->tempFiles as $f) {
+            @unlink($f);
+        }
+        parent::tearDown();
+    }
+
+    private function section(string $grade, string $letter, int $capacity, ?int $yearId = null): Section
+    {
+        $level = GradeLevel::where('code', $grade)->firstOrFail();
+
+        return Section::create(['academic_year_id' => $yearId ?? $this->term->academic_year_id, 'department_id' => $this->department->id,
+            'grade_level_id' => $level->id, 'letter' => $letter, 'name' => Section::buildName($level->name, $letter), 'capacity' => $capacity]);
+    }
+
+    private function workbook(?array $sheets = null, ?array $headings = null): UploadedFile
+    {
+        $path = tempnam(sys_get_temp_dir(), 'list').'.xlsx';
+        $this->tempFiles[] = $path;
+        StudentListWorkbook::write($path, $sheets, $headings);
+
+        return new UploadedFile($path, 'Student List.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true);
+    }
+
+    /** Upload; returns the token. */
+    private function stage(?array $sheets = null, ?array $headings = null): string
+    {
+        $response = $this->actingAs($this->registrar)->post('/registrar/student-list/upload', ['file' => $this->workbook($sheets, $headings)]);
+        $response->assertSessionHasNoErrors();
+        parse_str((string) parse_url($response->headers->get('Location'), PHP_URL_QUERY), $q);
+        $this->assertNotEmpty($q['upload'] ?? null);
+
+        return $q['upload'];
+    }
+
+    private function plan(string $token, array $choices = []): array
+    {
+        return app(StudentListImport::class)->plan($token, $this->registrar, $choices);
+    }
+
+    private function row(array $plan, int $row, int $sheet = 0): array
+    {
+        return collect($plan['sheets'][$sheet]['rows'])->firstWhere('row', $row);
+    }
+
+    private function import(string $token, array $choices = [])
+    {
+        return $this->actingAs($this->registrar)->post('/registrar/student-list/submit', ['upload' => $token, 'do' => 'import'] + $choices);
+    }
+
+    private function sheet(array $rows): array
+    {
+        return ['G. 2' => $rows];
+    }
+
+    // ── Reading ──────────────────────────────────────────────────────────────────────────────
+
+    public function test_the_layout_is_read_and_nothing_is_saved_before_import(): void
+    {
+        $token = $this->stage();
+        $plan = $this->plan($token);
+
+        $this->assertSame([], $plan['blocking']);
+        $this->assertSame(4, $plan['totals']['new']);
+        $this->assertSame(1, $plan['totals']['notes'], 'the merged "Ad = Admission" row is skipped as a note');
+        $this->assertSame(['2018-06-04', '2018-11-14', '2019-02-01', '2018-12-31'],
+            array_map(fn ($r) => $r['student']['date_of_birth'], $plan['sheets'][0]['rows']), 'padded and unpadded dates');
+        $this->assertSame('Naw Invented Second, Lily', $this->row($plan, 5)['student']['name'], 'names exactly as written');
+        $this->assertSame($this->class2a->id, $plan['sheets'][0]['target']['section']->id, 'the only Grade 2 class is chosen until changed');
+
+        $this->get("/registrar/student-list?upload={$token}")->assertOk()
+            ->assertSee('4 new', false)->assertSee('Naw Invented Second, Lily')->assertSee('Grade 2-A');
+        $this->assertSame(0, Student::count());
+        $this->assertSame(0, Guardian::count());
+        $this->assertSame(0, AuditLog::where('action', 'Imported student list')->count());
+    }
+
+    public function test_an_impossible_date_refuses_that_row_only(): void
+    {
+        $sample = StudentListWorkbook::sample();
+        $sample['G. 2'][3]['DOB'] = '31.2.2018';
+        $sample['G. 2'][5]['Ad. Date'] = '4.13.2026';
+        $token = $this->stage($sample);
+        $plan = $this->plan($token);
+
+        $this->assertSame('refused', $this->row($plan, 3)['status']);
+        $this->assertStringContainsString('DOB is not a real date', implode(';', $this->row($plan, 3)['problems']));
+        $this->assertStringContainsString('Ad. Date is not a real date', implode(';', $this->row($plan, 5)['problems']));
+        $this->import($token)->assertSessionHasNoErrors();
+        $this->assertEqualsCanonicalizing(['Q103', 'Q104'], Student::pluck('student_id_number')->all());
+    }
+
+    public function test_an_excel_date_is_read_too(): void
+    {
+        $token = $this->stage($this->sheet([3 => StudentListWorkbook::row(['DOB' => 43255])])); // 4 June 2018
+        $this->assertSame('2018-06-04', $this->row($this->plan($token), 3)['student']['date_of_birth']);
+    }
+
+    public function test_an_unknown_or_missing_heading_stops_the_import(): void
+    {
+        $headings = StudentListWorkbook::HEADINGS;
+        $headings[17] = 'Mobile';
+        $token = $this->stage(null, $headings);
+        $plan = $this->plan($token);
+        $this->assertStringContainsString('Unknown heading "Mobile"', implode(' ', $plan['blocking']));
+        $this->assertStringContainsString('Missing heading(s) in row 2: "Pho.no"', implode(' ', $plan['blocking']));
+        $this->assertFalse($plan['can_import']);
+
+        $this->import($token)->assertSessionHasErrors('file');
+        $this->assertSame(0, Student::count());
+    }
+
+    // ── Saving ───────────────────────────────────────────────────────────────────────────────
+
+    public function test_import_saves_students_and_parents_as_records_with_one_audit_entry(): void
+    {
+        $users = User::count();
+        $token = $this->stage();
+        $this->import($token)->assertRedirect('/registrar/student-list')->assertSessionHas('status');
+
+        $student = Student::where('student_id_number', 'Q101')->sole();
+        $this->assertSame(['Saw Invented Tester', 'Male', '101', 'Myanmar', 'Karen', 'Christian', 'Seventh-day Adventist', 'XYZ', 'O', 'ABC'],
+            [$student->name, $student->gender, $student->admission_number, $student->nationality, $student->ethnicity,
+                $student->religious_background, $student->denomination, $student->church, $student->blood_type, $student->last_school]);
+        $this->assertSame('2026-06-04', $student->admission_date->toDateString());
+        $this->assertTrue(Enrollment::where('student_id', $student->id)->where('section_id', $this->class2a->id)->where('status', 'Active')->exists());
+        $this->assertSame('Buddhist', Student::where('student_id_number', 'Q103')->value('religious_background'));
+        $this->assertSame('Q102', Student::where('name', 'Naw Invented Second, Lily')->value('student_id_number'), 'IDs saved in their standard form');
+
+        // Father first (primary), mother second; first number to the father, second to the mother.
+        $father = $student->guardians()->where('relationship', 'Father')->sole();
+        $mother = $student->guardians()->where('relationship', 'Mother')->sole();
+        $this->assertSame(['U Invented Father', 'Farmer', '09400000101', '09400000101', 'family101@example.com', true, 1],
+            [$father->name, $father->occupation, $father->phone, $father->viber, $father->contact_email, $father->contact_to_check, $father->pivot->is_primary]);
+        $this->assertSame(['Daw Invented Mother', 'Teacher', '09400000102', null, null, true, 0],
+            [$mother->name, $mother->occupation, $mother->phone, $mother->viber, $mother->contact_email, $mother->contact_to_check, $mother->pivot->is_primary]);
+        $this->assertSame('No. 1, Example Road, Example Town', $father->address);
+        $this->assertNull($father->user_id, 'records only, no sign-in');
+        $this->assertSame($users, User::count());
+
+        $audit = AuditLog::where('action', 'Imported student list')->sole();
+        $this->assertSame('registrar', $audit->details['role']);
+        $this->assertSame([4, 0, 0, 8], [$audit->details['new'], $audit->details['returning'], $audit->details['updated'], $audit->details['guardians_created']]);
+        $this->assertStringNotContainsString('Invented', json_encode($audit->details));
+        $this->assertSame([], Storage::disk('student_imports')->allFiles(), 'the upload is deleted after Import');
+    }
+
+    public function test_several_phones_with_viber_labels(): void
+    {
+        $token = $this->stage($this->sheet([
+            3 => StudentListWorkbook::row(['Pho.no' => '09-40000301 (V, Tel)/09-4000302']),
+            5 => StudentListWorkbook::row(['ID' => 'Q105', 'Pho.no' => '09-400000501, 09-400000502 (V), 09-400000503 (V), 12']),
+            7 => StudentListWorkbook::row(['ID' => 'Q106', 'Parent Name' => 'U Invented Only', 'Pho.no' => '09-400000601, 09-400000602 (V)']),
+        ]));
+        $this->import($token)->assertSessionHasNoErrors();
+
+        $one = Student::where('student_id_number', 'Q101')->sole()->guardians;
+        $this->assertSame(['0940000301', '0940000301'], [$one->firstWhere('relationship', 'Father')->phone, $one->firstWhere('relationship', 'Father')->viber]);
+        $this->assertSame(['094000302', null], [$one->firstWhere('relationship', 'Mother')->phone, $one->firstWhere('relationship', 'Mother')->viber]);
+
+        $five = Student::where('student_id_number', 'Q105')->sole()->guardians;
+        $this->assertSame('09400000502', $five->firstWhere('relationship', 'Mother')->viber);
+        $this->assertSame('09400000503 (V), 12', $five->firstWhere('relationship', 'Father')->other_phones);
+
+        // One parent: they get the first number, the rest go to other phones.
+        $six = Student::where('student_id_number', 'Q106')->sole()->guardians->sole();
+        $this->assertSame(['Father', '09400000601', '09400000602 (V)'], [$six->relationship, $six->phone, $six->other_phones]);
+    }
+
+    // ── IDs ──────────────────────────────────────────────────────────────────────────────────
+
+    public function test_a_duplicate_id_in_the_file_refuses_both_rows(): void
+    {
+        $token = $this->stage($this->sheet([
+            3 => StudentListWorkbook::row(),
+            5 => StudentListWorkbook::row(['Name of Students' => 'Naw Invented Copy', 'ID' => 'q101']),
+            7 => StudentListWorkbook::row(['ID' => 'Q103']),
+        ]));
+        $plan = $this->plan($token);
+        foreach ([3, 5] as $r) {
+            $this->assertSame('refused', $this->row($plan, $r)['status']);
+            $this->assertStringContainsString('appears 2 times in the file', implode(';', $this->row($plan, $r)['problems']));
+        }
+        $this->import($token)->assertSessionHasNoErrors();
+        $this->assertSame(['Q103'], Student::pluck('student_id_number')->all());
+    }
+
+    private function existing(array $over = []): Student
+    {
+        return Student::create(array_merge(['student_id_number' => 'Q101', 'name' => 'Saw Invented Tester', 'date_of_birth' => '2018-06-04',
+            'gender' => 'Male', 'department_id' => $this->department->id, 'enrollment_status' => 'Transferred',
+            'admission_date' => '2024-06-01', 'nationality' => 'Thai'], $over));
+    }
+
+    public function test_an_id_already_issued_to_another_student_is_refused(): void
+    {
+        $this->existing(['name' => 'Ma Someone Else', 'date_of_birth' => '2017-01-01']);
+        $token = $this->stage($this->sheet([3 => StudentListWorkbook::row()]));
+        $row = $this->row($this->plan($token), 3);
+
+        $this->assertSame('refused', $row['status']);
+        $this->assertStringContainsString('belongs to another student', implode(';', $row['problems']));
+        $this->import($token)->assertSessionHasErrors('file');
+        $this->assertSame(1, Student::count());
+    }
+
+    public function test_an_erased_records_id_is_never_given_again(): void
+    {
+        $student = $this->existing();
+        app(\App\Services\RetentionService::class)->eraseStudent($student, 'Invented request', $this->makeAccount('admin', 'a@test.local'));
+        $row = $this->row($this->plan($this->stage($this->sheet([3 => StudentListWorkbook::row()]))), 3);
+        $this->assertSame('refused', $row['status']);
+        $this->assertStringContainsString('never given again', implode(';', $row['problems']));
+    }
+
+    public function test_a_returning_student_gets_their_record_back_filled_not_overwritten(): void
+    {
+        $student = $this->existing(['last_school' => null]);
+        $token = $this->stage($this->sheet([3 => StudentListWorkbook::row()]));
+        $row = $this->row($this->plan($token), 3);
+
+        $this->assertSame('returning', $row['status']);
+        $this->assertContains('Nationality: record "Thai", list "Myanmar"', $row['differences']);
+        $this->get("/registrar/student-list?upload={$token}")->assertSee('Nationality: record &quot;Thai&quot;, list &quot;Myanmar&quot;', false);
+
+        $this->import($token)->assertSessionHasNoErrors();
+        $student->refresh();
+        $this->assertSame(1, Student::count());
+        $this->assertSame(['Enrolled', 'Thai', 'ABC'], [$student->enrollment_status, $student->nationality, $student->last_school]);
+        $this->assertTrue(Enrollment::where('student_id', $student->id)->where('section_id', $this->class2a->id)->where('status', 'Active')->exists());
+        $this->assertSame(1, AuditLog::where('action', 'Imported student list')->sole()->details['returning']);
+    }
+
+    public function test_one_of_name_and_birth_date_matching_needs_a_tick(): void
+    {
+        $student = $this->existing(['date_of_birth' => '2018-06-05', 'enrollment_status' => 'Enrolled']);
+        $token = $this->stage($this->sheet([3 => StudentListWorkbook::row(), 5 => StudentListWorkbook::row(['ID' => 'Q103'])]));
+        $row = $this->row($this->plan($token), 3);
+        $this->assertSame('check', $row['status']);
+        $this->assertFalse($row['included']);
+
+        // Not ticked: left out.
+        $this->import($token)->assertSessionHasNoErrors();
+        $this->assertSame(0, Enrollment::where('student_id', $student->id)->count());
+
+        // Ticked: included as the same student, nothing overwritten.
+        $token = $this->stage($this->sheet([3 => StudentListWorkbook::row()]));
+        $this->import($token, ['confirm' => ['0:3']])->assertSessionHasNoErrors();
+        $this->assertSame('2018-06-05', $student->fresh()->date_of_birth->toDateString());
+        $this->assertTrue(Enrollment::where('student_id', $student->id)->where('section_id', $this->class2a->id)->exists());
+        $this->assertSame(1, AuditLog::where('action', 'Imported student list')->latest('id')->first()->details['updated']);
+    }
+
+    public function test_a_non_standard_id_is_saved_with_a_warning(): void
+    {
+        $token = $this->stage($this->sheet([3 => StudentListWorkbook::row(['ID' => 'YAS-2026-0500'])]));
+        $this->assertNotEmpty($this->row($this->plan($token), 3)['warnings']);
+        $this->import($token)->assertSessionHasNoErrors();
+        $this->assertTrue(Student::where('student_id_number', 'YAS-2026-0500')->exists());
+    }
+
+    // ── Siblings ─────────────────────────────────────────────────────────────────────────────
+
+    public function test_a_shared_phone_suggests_siblings_and_only_a_tick_joins_them(): void
+    {
+        $rows = [
+            3 => StudentListWorkbook::row(),
+            5 => StudentListWorkbook::row(['ID' => 'Q102', 'Name of Students' => 'Naw Invented Sibling', 'Pho.no' => '09-400000999, 09 400 000 101 (V)']),
+        ];
+        $token = $this->stage($this->sheet($rows));
+        $family = collect($this->plan($token)['families'])->sole();
+        $this->assertSame(['file', ['0:3', '0:5']], [$family['kind'], $family['rows']]);
+
+        // Not ticked: each gets their own parent records.
+        $this->import($token)->assertSessionHasNoErrors();
+        $this->assertSame(4, Guardian::count());
+
+        // Ticked: the second student shares the first one's parents (other IDs and numbers).
+        $token = $this->stage($this->sheet([
+            3 => StudentListWorkbook::row(['ID' => 'Q201', 'Pho.no' => '09-400000701 (V), 09-400000702']),
+            5 => StudentListWorkbook::row(['ID' => 'Q202', 'Name of Students' => 'Naw Invented Sister', 'Pho.no' => '09-400000702']),
+        ]));
+        $family = collect($this->plan($token)['families'])->sole();
+        $this->import($token, ['families' => [$family['id']]])->assertSessionHasNoErrors();
+        $this->assertSame(6, Guardian::count());
+        $this->assertSame(Student::where('student_id_number', 'Q201')->sole()->guardians->pluck('id')->sort()->values()->all(),
+            Student::where('student_id_number', 'Q202')->sole()->guardians->pluck('id')->sort()->values()->all());
+        $this->assertSame(1, AuditLog::where('action', 'Imported student list')->latest('id')->first()->details['families_linked']);
+    }
+
+    public function test_a_phone_shared_with_a_family_in_the_system_is_suggested(): void
+    {
+        $known = Guardian::create(['name' => 'Daw Invented Known', 'phone' => '+95 9 400 000 102']);
+        $token = $this->stage($this->sheet([3 => StudentListWorkbook::row()]));
+        $family = collect($this->plan($token)['families'])->sole();
+        $this->assertSame(['existing', [$known->id]], [$family['kind'], $family['guardians']]);
+
+        $this->import($token, ['families' => [$family['id']]])->assertSessionHasNoErrors();
+        $this->assertSame([$known->id], Student::sole()->guardians->pluck('id')->all());
+        $this->assertSame(1, Guardian::count());
+    }
+
+    // ── Classes ──────────────────────────────────────────────────────────────────────────────
+
+    public function test_the_target_class_is_chosen_per_sheet_existing_or_new(): void
+    {
+        $class3a = $this->section('3', 'A', 30);
+        $this->section('2', 'B', 30);
+        $planned = AcademicYear::create(['year_label' => '2099-2100', 'is_active' => false, 'starts_on' => '2099-06-01', 'ends_on' => '2100-03-31']);
+        $sheets = ['G. 2' => [3 => StudentListWorkbook::row()], 'G. 3' => [3 => StudentListWorkbook::row(['ID' => 'Q301', 'Grade' => 3])]];
+        $token = $this->stage($sheets);
+
+        // Two Grade 2 classes: nothing chosen yet, so Import waits.
+        $plan = $this->plan($token);
+        $this->assertStringContainsString('choose the class', implode(' ', $plan['blocking']));
+        $this->assertSame($class3a->id, $plan['sheets'][1]['target']['section']->id);
+        $this->assertTrue($plan['years']->contains('id', $planned->id), 'the planned next year is offered');
+
+        $this->import($token, ['sheets' => [0 => ['target' => "new:{$planned->id}", 'letter' => 'c', 'capacity' => 20], 1 => ['target' => "section:{$class3a->id}"]]])
+            ->assertSessionHasNoErrors();
+        $new = Section::where('academic_year_id', $planned->id)->sole();
+        $this->assertSame(['Grade 2-C', 'C', 20], [$new->name, $new->letter, $new->capacity]);
+        $this->assertTrue(Enrollment::where('section_id', $new->id)->whereHas('student', fn ($q) => $q->where('student_id_number', 'Q101'))->exists());
+        $this->assertTrue(Enrollment::where('section_id', $class3a->id)->whereHas('student', fn ($q) => $q->where('student_id_number', 'Q301'))->exists());
+        $this->assertSame(1, AuditLog::where('action', 'Imported student list')->sole()->details['classes_created']);
+    }
+
+    public function test_a_class_without_the_seats_is_refused(): void
+    {
+        $this->class2a->update(['capacity' => 3]);
+        $token = $this->stage();
+        $plan = $this->plan($token);
+        $this->assertStringContainsString('has 3 open seat(s); this list places 4', implode(' ', $plan['blocking']));
+        $this->assertFalse($plan['can_import']);
+
+        $this->import($token)->assertSessionHasErrors('file');
+        $this->assertSame(0, Student::count());
+        $this->assertSame(0, Guardian::count());
+    }
+
+    public function test_placement_follows_the_class_placement_rules(): void
+    {
+        $class2b = $this->section('2', 'B', 30);
+        $class3a = $this->section('3', 'A', 30);
+        $moving = $this->existing(['enrollment_status' => 'Enrolled']);
+        Enrollment::create(['student_id' => $moving->id, 'section_id' => $class2b->id, 'status' => 'Active']);
+        $stuck = $this->existing(['student_id_number' => 'Q103', 'name' => 'Maung Invented Third', 'date_of_birth' => '2019-02-01', 'enrollment_status' => 'Enrolled']);
+        Enrollment::create(['student_id' => $stuck->id, 'section_id' => $class2b->id, 'status' => 'Active']);
+        AttendanceRecord::create(['student_id' => $stuck->id, 'section_id' => $class2b->id, 'term_id' => $this->term->id,
+            'attendance_date' => today(), 'status' => 'Present', 'recorded_by' => $this->registrar->id]);
+        $other = $this->existing(['student_id_number' => 'Q104', 'name' => 'Ma Invented Fourth', 'date_of_birth' => '2018-12-31', 'enrollment_status' => 'Enrolled']);
+        Enrollment::create(['student_id' => $other->id, 'section_id' => $class3a->id, 'status' => 'Active']);
+
+        $token = $this->stage();
+        $plan = $this->plan($token, ['sheets' => [0 => ['target' => "section:{$this->class2a->id}"]]]);
+        $this->assertSame('move', $this->row($plan, 3)['placement']);
+        $this->assertStringContainsString('has attendance in Grade 2-B', implode(';', $this->row($plan, 9)['problems']));
+        $this->assertStringContainsString('another grade', implode(';', $this->row($plan, 12)['problems']));
+
+        $this->import($token, ['sheets' => [0 => ['target' => "section:{$this->class2a->id}"]]])->assertSessionHasNoErrors();
+        $this->assertSame($this->class2a->id, Enrollment::where('student_id', $moving->id)->where('status', 'Active')->sole()->section_id);
+        $this->assertSame($class2b->id, Enrollment::where('student_id', $stuck->id)->sole()->section_id);
+        $this->assertSame($class3a->id, Enrollment::where('student_id', $other->id)->sole()->section_id);
+    }
+
+    // ── Access and the upload ────────────────────────────────────────────────────────────────
+
+    public function test_only_the_registrar_can_import(): void
+    {
+        foreach (['admin', 'principal', 'teacher', 'treasurer'] as $role) {
+            $user = $this->makeAccount($role, "{$role}@test.local");
+            $this->actingAs($user)->get('/registrar/student-list')->assertForbidden();
+            $this->actingAs($user)->post('/registrar/student-list/upload', ['file' => $this->workbook()])->assertForbidden();
+        }
+        $this->assertSame([], Storage::disk('student_imports')->allFiles());
+        $this->actingAs($this->registrar)->get('/registrar/students/import')->assertOk(); // the CSV import is still there
+    }
+
+    public function test_an_upload_belongs_to_its_registrar_and_expires(): void
+    {
+        $token = $this->stage();
+        $other = $this->makeAccount('registrar', 'second.registrar@test.local');
+        $this->actingAs($other)->get("/registrar/student-list?upload={$token}")->assertRedirect('/registrar/student-list')->assertSessionHasErrors('file');
+        $this->actingAs($other)->post('/registrar/student-list/submit', ['upload' => $token, 'do' => 'import'])->assertSessionHasErrors('file');
+        $this->assertSame(0, Student::count());
+
+        foreach (Storage::disk('student_imports')->files('pending') as $f) {
+            touch(Storage::disk('student_imports')->path($f), now()->subMinutes(61)->getTimestamp());
+        }
+        $this->import($token)->assertSessionHasErrors('file');
+        $this->assertSame(0, Student::count());
+    }
+
+    public function test_a_file_that_is_not_a_workbook_is_refused(): void
+    {
+        $this->actingAs($this->registrar)->post('/registrar/student-list/upload', ['file' => UploadedFile::fake()->createWithContent('list.xlsx', 'not a workbook')])
+            ->assertSessionHasErrors('file');
+        $this->assertSame([], Storage::disk('student_imports')->allFiles());
+    }
+
+    public function test_the_registrar_clears_the_check_which_parent_flag(): void
+    {
+        $this->import($this->stage())->assertSessionHasNoErrors();
+        $father = Guardian::where('name', 'U Invented Father')->sole();
+        $this->get("/registrar/guardians/{$father->id}")->assertOk()->assertSee('data-contact-to-check', false)->assertSee('family101@example.com');
+
+        $this->put("/registrar/guardians/{$father->id}", ['name' => $father->name, 'phone' => $father->phone, 'contact_email' => 'family101@example.com', 'contact_checked' => '1'])
+            ->assertSessionHasNoErrors();
+        $this->assertFalse($father->fresh()->contact_to_check);
+    }
+}

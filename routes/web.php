@@ -378,6 +378,11 @@ Route::middleware(['auth', 'role:registrar'])->prefix('registrar')->name('regist
     Route::get('/students/import', [StudentImportController::class, 'index'])->name('students.import');
     Route::post('/students/import', [StudentImportController::class, 'store'])->name('students.import.store');
     Route::get('/students/import/template', [StudentImportController::class, 'template'])->name('students.import.template');
+    // C8: the school's student list (.xlsx), with a preview before anything is saved.
+    Route::get('/student-list', [\App\Http\Controllers\Registrar\StudentListImportController::class, 'index'])->name('student-list.index');
+    Route::post('/student-list/upload', [\App\Http\Controllers\Registrar\StudentListImportController::class, 'upload'])->name('student-list.upload');
+    Route::post('/student-list/submit', [\App\Http\Controllers\Registrar\StudentListImportController::class, 'submit'])->name('student-list.submit');
+    Route::post('/student-list/cancel', [\App\Http\Controllers\Registrar\StudentListImportController::class, 'cancel'])->name('student-list.cancel');
     Route::get('/students/{student}/panel', [StudentController::class, 'panel'])->name('students.panel');
     Route::get('/students/{student}', [StudentController::class, 'show'])->name('students.show');
     Route::get('/students/{student}/edit', [StudentController::class, 'edit'])->name('students.edit');
