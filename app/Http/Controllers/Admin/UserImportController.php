@@ -46,7 +46,7 @@ class UserImportController extends Controller
         $rows = $import->rows;
 
         $staffRoles = $this->provisioning->staffRoles();
-        $validRoles = array_merge($staffRoles, ['guardian', 'student']);
+        $validRoles = $staffRoles;
 
         $created = [];
         $skipped = [];
@@ -71,8 +71,13 @@ class UserImportController extends Controller
                 continue;
             }
 
+            if (in_array($role, ['student', 'guardian'], true)) {
+                $errors[] = "Row {$rowNum}: student and guardian accounts aren't created here. Give the sign-in from the student's or guardian's record (Users → Student and parent sign-ins).";
+
+                continue;
+            }
             if (! in_array($role, $validRoles, true)) {
-                $errors[] = "Row {$rowNum}: role \"{$role}\" is not one of the 9 system roles.";
+                $errors[] = "Row {$rowNum}: role \"{$role}\" is not a staff role (".implode(', ', $validRoles).').';
 
                 continue;
             }

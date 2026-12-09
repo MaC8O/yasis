@@ -287,6 +287,11 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::get('/users/import', [UserImportController::class, 'index'])->name('users.import');
     Route::post('/users/import', [UserImportController::class, 'store'])->name('users.import.store');
     Route::get('/users/import/template', [UserImportController::class, 'template'])->name('users.import.template');
+    // Student and guardian sign-ins come from their record (the Registrar's own actions); no free-typed family accounts.
+    Route::get('/users/family', [\App\Http\Controllers\Admin\FamilySignInController::class, 'index'])->name('users.family');
+    Route::post('/users/family/students/{student}', [\App\Http\Controllers\Admin\FamilySignInController::class, 'storeStudent'])->name('users.family.student');
+    Route::post('/users/family/guardians/{guardian}', [\App\Http\Controllers\Admin\FamilySignInController::class, 'storeGuardian'])->name('users.family.guardian');
+    Route::post('/users/{user}/link-record', [\App\Http\Controllers\Admin\FamilySignInController::class, 'link'])->name('users.family.link');
     Route::get('/users/{user}/panel', [UserManagementController::class, 'panel'])->name('users.panel');
     Route::get('/users/{user}/edit', [UserManagementController::class, 'edit'])->name('users.edit');
     Route::put('/users/{user}', [UserManagementController::class, 'update'])->name('users.update');

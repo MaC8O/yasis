@@ -346,6 +346,12 @@ Each account page shows the ledger lines with Debit, Credit and Balance, and a C
 ## Admin
 
 - Users: create staff accounts (staff always use an email address), activate, deactivate, reset passwords, set a temporary password, or issue a reset code for any account except your own, after the identity checks (see "Issuing a reset code" above).
+- Add User and Bulk Import make staff accounts only. A student or guardian row in an import is refused with a message. An account's role moves between staff roles; a student or guardian account keeps its role, and a staff account can't become one.
+- Student and parent sign-ins (Users → "Student & parent sign-ins"): every student or guardian account belongs to their record. Search by name, student ID or phone, then:
+  - a student: "Create sign-in" (the email is optional). The account is activated with a temporary password shown once; the student signs in with their student ID and chooses a password the first time.
+  - a parent or guardian: "Give a login" with a phone number or an email. A reset code is shown once to read out to them.
+  - no record found: ask the Registrar to register the student first. Records are added by the Registrar.
+- Accounts without a record: student or guardian accounts made before this rule are listed on the same page (and the Users page says how many). Link each one to its record (the student ID, or the guardian number G-…), or deactivate it. Nothing is changed for you.
 - Removing an account: the user's panel shows one of two buttons, and asks you to confirm.
   - "Delete (never used)" appears only for an account that never signed in, made no change and has nothing linked to it (no student record, no children or absence notices, no staff attendance, leave, teaching or homeroom). It deletes the account, for one created by mistake.
   - "Erase personal details" appears for every other account. It erases the name, email, phone, address, date of birth and photo on the account, scrambles the password and deactivates it. The account and every record that mentions it are kept, so the history stays. The confirmation says why it can't be deleted.
