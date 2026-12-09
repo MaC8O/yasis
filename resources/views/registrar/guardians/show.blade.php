@@ -8,8 +8,17 @@
                 <div>
                     <p class="font-bold">{{ $guardian->displayName() }}</p>
                     <p class="text-sm text-neutral-500">G-{{ $guardian->id }} · {{ $guardian->user?->email ?? 'No e-mail' }} · {{ $guardian->phone ?? 'No phone' }}{{ $guardian->viber ? ' · Viber '.$guardian->viber : '' }}</p>
+                    @if ($guardian->contact_email || $guardian->other_phones)
+                        <p class="text-sm text-neutral-500">{{ collect([$guardian->contact_email ? 'Contact e-mail '.$guardian->contact_email : null, $guardian->other_phones ? 'Other phones '.$guardian->other_phones : null])->filter()->implode(' · ') }}</p>
+                    @endif
                 </div>
             </div>
+            @if ($guardian->contact_to_check)
+                {{-- C8: the student list doesn't say which parent a phone number or the e-mail belongs to. --}}
+                <p class="mb-3 rounded-lg bg-tint-yellow text-tint-yellow-ink px-3 py-2 text-sm" data-contact-to-check>
+                    <span class="font-semibold">Check which parent:</span> this phone number{{ $guardian->contact_email ? ' and e-mail' : '' }} came from the school's student list, which doesn't say whose number is whose. Ask the family, correct it below, and tick "Checked".
+                </p>
+            @endif
             @if ($guardian->hasLogin())
                 <x-badge :color="match ($guardian->user->status) { 'Active' => 'green', 'Inactive' => 'pink', default => 'yellow' }">Portal {{ strtolower($guardian->user->status) }}</x-badge>
 
@@ -85,10 +94,24 @@
                     <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-xs font-semibold mb-1 text-neutral-500 uppercase">Viber</label>
                     <input id="{{ $__fid }}" type="text" name="viber" value="{{ old('viber', $guardian->viber) }}" maxlength="30" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm">
                 </div>
+                <div>
+                    <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-xs font-semibold mb-1 text-neutral-500 uppercase">Contact e-mail (not a sign-in)</label>
+                    <input id="{{ $__fid }}" type="email" name="contact_email" value="{{ old('contact_email', $guardian->contact_email) }}" maxlength="255" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm">
+                </div>
+                <div>
+                    <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-xs font-semibold mb-1 text-neutral-500 uppercase">Other phones</label>
+                    <input id="{{ $__fid }}" type="text" name="other_phones" value="{{ old('other_phones', $guardian->other_phones) }}" maxlength="255" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm">
+                </div>
                 <div class="sm:col-span-2">
                     <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-xs font-semibold mb-1 text-neutral-500 uppercase">Address</label>
                     <textarea id="{{ $__fid }}" name="address" rows="2" maxlength="500" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm">{{ old('address', $guardian->address) }}</textarea>
                 </div>
+                @if ($guardian->contact_to_check)
+                    <label class="sm:col-span-2 flex items-center gap-2 text-sm">
+                        <input type="checkbox" name="contact_checked" value="1" class="rounded border-neutral-300" data-contact-checked>
+                        Checked: these contact details belong to this parent
+                    </label>
+                @endif
                 <div class="sm:col-span-2">
                     <button type="submit" class="bg-brand text-white font-semibold rounded-lg px-4 py-2 text-sm hover:bg-brand-dark transition-colors">Save contact</button>
                 </div>

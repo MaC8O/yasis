@@ -103,12 +103,18 @@ class GuardianController extends Controller
             'occupation' => ['nullable', 'string', 'max:100'],
             'viber' => ['nullable', 'string', 'max:30'],
             'address' => ['nullable', 'string', 'max:500'],
+            // C8: from the student list; the flag is cleared only when the Registrar ticks "Checked".
+            'contact_email' => ['nullable', 'email', 'max:255'],
+            'other_phones' => ['nullable', 'string', 'max:255'],
+            'contact_checked' => ['nullable', 'boolean'],
         ]);
 
         DB::transaction(function () use ($guardian, $data, $request, $audit) {
             $guardian->user?->update(['name' => $data['name'], 'email' => ($data['email'] ?? null) ?: null]);
             $guardian->update(['name' => $data['name'], 'relationship' => $data['relationship'] ?? null, 'phone' => $data['phone'] ?? null,
-                'occupation' => $data['occupation'] ?? null, 'viber' => $data['viber'] ?? null, 'address' => $data['address'] ?? null]);
+                'occupation' => $data['occupation'] ?? null, 'viber' => $data['viber'] ?? null, 'address' => $data['address'] ?? null,
+                'contact_email' => $data['contact_email'] ?? null, 'other_phones' => $data['other_phones'] ?? null]
+                + (! empty($data['contact_checked']) ? ['contact_to_check' => false] : []));
             $audit->log($request->user(), 'Updated guardian contact', 'Guardian', $guardian->id);
         });
 

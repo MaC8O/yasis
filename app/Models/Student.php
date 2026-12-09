@@ -9,8 +9,8 @@ class Student extends Model
     protected $fillable = [
         'user_id', 'student_id_number', 'name', 'name_my', 'photo_path',
         'date_of_birth', 'gender', 'nationality', 'ethnicity', 'last_school', 'blood_type',
-        'religious_background', 'denomination', 'baptism_date', 'nrc_number',
-        'admission_date', 'department_id', 'enrollment_status',
+        'religious_background', 'denomination', 'church', 'baptism_date', 'nrc_number',
+        'admission_date', 'admission_number', 'department_id', 'enrollment_status',
     ];
 
     /** Never in arrays, JSON or logs. */

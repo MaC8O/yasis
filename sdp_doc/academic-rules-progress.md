@@ -35,7 +35,7 @@ Source of truth: [YASIS_Academic_and_Fee_Rules.md](YASIS_Academic_and_Fee_Rules.
 | C5. Student IDs never reused; students sign in with their ID | Merged, on staging (10 December) | `student-ids`, PR #85 |
 | C3. Leave year = school year (L18), with a recount of existing balances | Merged, on staging (10 December; switch run, school-year dates to be set by the owner); refusal message follow-up merged (#87), to staging with the next deploy | `leave-year`, PR #86; `leave-guard-message`, PR #87 |
 | C6. Class placement page (moves within a grade, only before any records) | Merged, to staging with the next deploy | `class-placement`, PR #89 |
-| C8. The school's student list import | Planned | |
+| C8. The school's student list import | PR open, awaiting review | `student-list-import` |
 | C9. Student photos (private, bulk upload by ID) | PR open, awaiting review | `student-photos` |
 
 ## Phase 1: grade levels (merged)
@@ -1537,6 +1537,22 @@ From the school's answers of 9 December ([YASIS_School_Answers_3.md](YASIS_Schoo
 - **Not built (Future works):** dated moves after records exist.
 - **Tests:** `ClassPlacementTest` (14).
 
+## C8: the school's student list (branch student-list-import)
+
+Decided with the owner on 10 December. The real list (`D:\SDP\isms-local\student-files\Student List.xlsx`) is never committed, uploaded, copied to staging or printed; only its shape was read (one sheet "G. 2", headings in row 2, 14 students, a merged note row, text dates).
+
+**Migrations:** one, `2027_04_20_090000_add_student_list_import_fields`: `students.admission_number`, `students.church`, `guardians.contact_email` (never a sign-in), `guardians.other_phones`, `guardians.contact_to_check` (shown as "Check which parent").
+
+- **Reading** (`StudentListReader`): one sheet per grade, the grade from the sheet name ("G. 2"); headings in row 2 (19, "Last School Attanded" or "Attended", "Email" with or without ":"); a missing, unknown or repeated heading stops that sheet. Blank rows and note rows are skipped. "-" and blanks are empty. Dates d.m.yyyy with or without leading zeros, or Excel dates; an impossible date refuses the row. The Grade column must match the sheet. Religion "SDA(YCC)" becomes Christian, Seventh-day Adventist, church YCC. Names exactly as written (comma included). Nationality/Ethnicity split at the first "/".
+- **IDs** (the C5 register): a duplicate in the file refuses every row with it; never issued = new (saved in its standard upper-case form; a format other than letter + three digits saves with a warning); issued with the same name and date of birth = that student ("updated" while enrolled, "returning" otherwise, back to Enrolled); one of the two = "please check", included only when ticked; neither, or an erased record's ID = refused. Existing records are only filled where empty; every difference is listed (the NRC shown as "hidden"); a student who already has guardians gets no new ones from the list.
+- **Parents:** "Father/Mother" in Parent Name and Occupation. Phones: every number in the cell with its label; "(V)" = Viber; normalised like phone logins (a number repeated in a cell counts once). First number to the father (primary contact), second to the mother, the rest (and any invalid one, as written) in the father's other_phones; the e-mail to the father as contact_email. Each parent with a number or the e-mail is flagged "Check which parent"; the Registrar clears it on the guardian's page ("Checked"). Records only: no sign-in, no invitation.
+- **Siblings:** rows sharing a number (in the file, or with a guardian already in the system) are suggested; a ticked file family shares the first row's parent records, a ticked existing family is linked instead of new parents. Nothing is joined unless ticked.
+- **Class per sheet:** an existing class of the grade in the active year or a planned year (pre-chosen when the active year has exactly one), or a new one there (letter and capacity; department from the grade's latest class). Placement follows Class Placement (#89): a student already in another class of the grade that year moves only with no attendance, marks or SUPW there; another grade refuses the row; the class must have the seats (checked again inside the transaction).
+- **Preview and Import:** upload → preview (nothing written; the file waits on the private `student_imports` disk, an hour at most, tied to the uploader) → "Check again" with the choices, then Import or Cancel. Import re-reads and re-checks everything and runs in one transaction. One audit entry, "Imported student list", with the actor's role and counts only (no names, IDs or phones).
+- **Access:** the Registrar only (as the CSV import). The CSV import is unchanged and links to the new page.
+- **The real file, preview only** (local check DB, nothing written): 14 new, 0 refused, 0 warnings; 69 blank rows and 1 note row skipped; both parents in every row; 25 valid numbers (16 marked Viber; one cell lists a number twice); 10 e-mails; 12 SDA rows with a church; no sibling suggestions.
+- **Tests:** `StudentListImportTest` (21), with the synthetic workbook from `tests/fixtures/StudentListWorkbook.php`.
+
 ## C9: student photos (branch student-photos)
 
 From the school's answers of 9 December: students may see their own photo; the Registrar uploads one per student, or many from a zip named by student ID.
@@ -1685,7 +1701,7 @@ The school's answers are in [YASIS_School_Answers.md](YASIS_School_Answers.md). 
 - FQ8. Should ISMS hold back report cards when fees are owing, or only warn the Registrar? (Default warn: `report_rules.outstanding_fees_check`, flagged FQ8.)
 - FQ9. Can a student's account code be given to a new student after they leave? (8b-2 handles either answer.)
 
-**Sent on 2 December (the follow-up letter, see below):** Q19 (replaced by L6), Q20 (L7), Q21 (L8), and FQ1-FQ9 (L1-L4, L11-L15). **Answered on 3 December**, see the L table below. **Applied in the results PR:** L3, L5, L7 (Q19 and Q20 cleared). **Online registration (sent 3 December, open):** M6 to M12, defaults in the table above; M10 now reads "a parent or guardian" (owner, 3 December). **New question:** the Myanmar 3.6 spelling (see the R2 section). **Answered on 9 December** ([YASIS_School_Answers_3.md](YASIS_School_Answers_3.md)): L6 (eligibility as built; the Grade 10 Final column becomes MYUM's DHSC result), L18 (the leave year is the school year), T12 (one code per student; the control setting stays empty), double periods (allowed). **Still open:** Q2 (never asked), Q10, L2 (subject attendance, now with double periods) and L17 (payroll) to build, the payroll points in the answers file.
+**Sent on 2 December (the follow-up letter, see below):** Q19 (replaced by L6), Q20 (L7), Q21 (L8), and FQ1-FQ9 (L1-L4, L11-L15). **Answered on 3 December**, see the L table below. **Applied in the results PR:** L3, L5, L7 (Q19 and Q20 cleared). **Online registration (sent 3 December, open):** M6 to M12, defaults in the table above; M10 now reads "a parent or guardian" (owner, 3 December). **New question:** the Myanmar 3.6 spelling (see the R2 section). **Answered on 9 December** ([YASIS_School_Answers_3.md](YASIS_School_Answers_3.md)): L6 (eligibility as built; the Grade 10 Final column becomes MYUM's DHSC result), L18 (the leave year is the school year), T12 (one code per student; the control setting stays empty), double periods (allowed). **Still open:** Q2 (never asked), Q10, L2 (subject attendance, now with double periods) to build. **L17 (payroll) is Future Works** (owner, 10 December): the school's template, salaries seen only by HR, the Treasurer and the staff member, and the Rice Loan removed; recorded in the Future works section of [YASIS_School_Answers_3.md](YASIS_School_Answers_3.md).
 
 ### Question numbers: letter to the school vs rules file
 The letter sent to the school left out Q2 (Nursery), so from Q2 onwards each letter number is one less than the rules file's number. **The rules file's numbers are the ones used in the code, the data (`pending_question`) and this file.**
@@ -1736,7 +1752,7 @@ The follow-up letter sent to the school on 2 December numbers its questions L1 t
 | L14 | FQ8 | Report cards and owing fees | Only warn the Registrar | Round 2: FQ8 cleared (the default stays) |
 | L15 | FQ9 | Account code reuse | No, codes aren't reused | Round 2: name changes only warn by default (`fees.sun_name_change`), the grade tag is ignored, year-ranged links kept |
 | L16 | — (new, for 10a) | The school's fee statement format | Sun's Statement of Account | Round 2: Date, Reference, Description, Debit, Credit (+ Balance), brought forward, "Balance as of" |
-| L17 | — (new) | Salary sheet | A blank monthly payroll report | Later PR (payroll) |
+| L17 | — (new) | Salary sheet | A blank monthly payroll report; salaries seen only by HR, the Treasurer and the staff member; the Rice Loan removed | Future Works (10 December) |
 | L18 | — (new, for 10c) | Leave entitlements and leave year | Five days sick, five days personal; the leave year not answered on 3 December. **9 December:** the school year | Round 2: Annual renamed Personal, 5 and 5. C3 (PR #86): the school year, from its start date to the day before the next school year starts |
 | L19 | — (new) | Logins for non-teaching staff | No logins; HR prints their documents | Confirmed (10c already does it) |
 

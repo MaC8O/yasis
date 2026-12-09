@@ -10,7 +10,10 @@ use Illuminate\Database\Eloquent\Model;
  */
 class Guardian extends Model
 {
-    protected $fillable = ['user_id', 'name', 'relationship', 'phone', 'occupation', 'viber', 'address'];
+    protected $fillable = ['user_id', 'name', 'relationship', 'phone', 'occupation', 'viber', 'address', 'contact_email', 'other_phones', 'contact_to_check'];
+
+    /** C8: contact_to_check is set by the student list import (which parent's phone or e-mail is unknown). */
+    protected $casts = ['contact_to_check' => 'boolean'];
 
     public function user()
     {
