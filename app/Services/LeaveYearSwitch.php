@@ -157,21 +157,11 @@ class LeaveYearSwitch
             $result = $change();
             $after = $this->keys();
 
-            $problems = [];
-            $count = fn ($c) => $c->count().' leave '.($c->count() === 1 ? 'request' : 'requests').' (for example #'.$c->keys()->first().')';
-            $moved = collect($after)->filter(fn ($k, $id) => $k['key'] !== $before[$id]['key']);
-            if ($moved->isNotEmpty()) {
-                $problems[] = $count($moved).' would move to another leave year';
-            }
+            $moved = collect($after)->filter(fn ($k, $id) => $k['key'] !== $before[$id]['key'] && ! ($k['outside'] && ! $before[$id]['outside']));
             $outside = collect($after)->filter(fn ($k, $id) => $k['outside'] && ! $before[$id]['outside']);
-            if ($outside->isNotEmpty()) {
-                $problems[] = $count($outside).' would start before every school year';
-            }
-            foreach ($this->sharedStarts()->except($sharedBefore) as $year => $group) {
-                $problems[] = 'school years '.$group->pluck('label')->implode(' and ')." would both start in {$year}";
-            }
-            if ($problems) {
-                throw new ActionRefused('Not saved: '.implode('; ', $problems).'. Leave days are kept per leave year, so this would separate them from their balance. Change the dates so these stay where they are, or ask HR to cancel and re-enter the requests first.');
+            $shared = $this->sharedStarts()->except($sharedBefore);
+            if ($moved->isNotEmpty() || $outside->isNotEmpty() || $shared->isNotEmpty()) {
+                throw new ActionRefused($this->refusal($moved, $outside, $shared));
             }
 
             return $result;
@@ -179,23 +169,69 @@ class LeaveYearSwitch
     }
 
     /**
+     * The refusal, with what to do next (owner, 10 December 2026). Requests are named by number,
+     * staff number, status and first day (no names: the message can reach the Admin, who isn't HR).
+     * A Pending request can be cancelled by its teacher or rejected by HR and entered again after
+     * the change; an Approved one can't be undone in the app, so the dates have to keep it in place.
+     */
+    private function refusal(\Illuminate\Support\Collection $moved, \Illuminate\Support\Collection $outside, \Illuminate\Support\Collection $shared): string
+    {
+        $list = function (\Illuminate\Support\Collection $c) {
+            $items = $c->take(5)->map(fn ($k, $id) => "#{$id} (staff {$k['staff']}, {$k['status']}, from ".Carbon::parse($k['from'])->format('j M Y').')')->implode(', ');
+
+            return $items.($c->count() > 5 ? ' and '.($c->count() - 5).' more' : '');
+        };
+        $n = fn (\Illuminate\Support\Collection $c) => $c->count().' leave '.($c->count() === 1 ? 'request' : 'requests');
+        $lines = ['Not saved.'];
+        if ($moved->isNotEmpty()) {
+            $lines[] = "This change would move {$n($moved)} into another leave year: {$list($moved)}. Their days are counted in their present leave year's balance.";
+        }
+        if ($outside->isNotEmpty()) {
+            $lines[] = "{$n($outside)} would then start before every school year: {$list($outside)}.";
+        }
+        foreach ($shared as $year => $group) {
+            $lines[] = 'School years '.$group->pluck('label')->implode(' and ')." would both start in {$year}, so they would share one leave year.";
+        }
+
+        $next = [];
+        $affected = $moved->merge($outside);
+        if ($affected->contains(fn ($k) => $k['status'] === 'Pending')) {
+            $next[] = 'a Pending request: the teacher cancels it (or HR rejects it), you save this change, then the leave is requested again, so it counts in its new leave year';
+        }
+        if ($affected->contains(fn ($k) => $k['status'] === 'Approved')) {
+            $next[] = "an Approved request can't be undone in the app: keep the dates so it stays in its leave year (HR can still adjust that year's allocation on Leave Balances)";
+        }
+        if ($outside->isNotEmpty()) {
+            $next[] = 'a request before every school year: keep or add the earlier school year that holds it';
+        }
+        if ($shared->isNotEmpty()) {
+            $next[] = 'give each school year a start date in a different calendar year';
+        }
+        $lines[] = 'What to do next: '.implode('; ', $next).'.';
+
+        return implode(' ', $lines);
+    }
+
+    /**
      * Each counted request's leave year as LeaveYear::of() gives it, and whether it starts before
      * every school year (school leave year only).
      *
-     * @return array<int, array{key: int, outside: bool}>
+     * @return array<int, array{key: int, outside: bool, status: string, staff: ?string, from: string}>
      */
     private function keys(): array
     {
         $school = LeaveYear::mode() === 'school';
 
         return DB::table('leave_requests as r')->join('leave_types as t', 't.id', '=', 'r.leave_type_id')
-            ->whereIn('r.status', array_keys(self::COUNTED))->where('t.name', '!=', 'Unpaid')
-            ->pluck('r.from_date', 'r.id')
-            ->map(function ($from) use ($school) {
-                $date = Carbon::parse($from)->startOfDay();
+            ->leftJoin('staff_profiles as s', 's.id', '=', 'r.staff_id')
+            ->whereIn('r.status', array_keys(self::COUNTED))->where('t.name', '!=', 'Unpaid')->orderBy('r.id')
+            ->get(['r.id', 'r.from_date', 'r.status', 's.staff_id_number'])->keyBy('id')
+            ->map(function ($r) use ($school) {
+                $date = Carbon::parse($r->from_date)->startOfDay();
                 $schoolYear = $school ? LeaveYear::schoolYearOf($date) : null;
 
-                return ['key' => $schoolYear ?? $date->year, 'outside' => $school && $schoolYear === null];
+                return ['key' => $schoolYear ?? $date->year, 'outside' => $school && $schoolYear === null,
+                    'status' => $r->status, 'staff' => $r->staff_id_number, 'from' => $date->toDateString()];
             })->all();
     }
 

@@ -222,8 +222,14 @@ class LeaveYearSwitchTest extends TestCase
         $year = AcademicYear::where('year_label', '2026-2027')->sole();
         $r = $this->request('2026-05-25', 1, 'Pending'); // 2025-2026 now (its first term starts 1 June 2026)
 
-        $this->editYear($year, ['starts_on' => '2026-05-18'])->assertSessionHas('warning', fn ($w) => str_contains($w, "1 leave request (for example #{$r->id}) would move to another leave year"));
+        $this->editYear($year, ['starts_on' => '2026-05-18'])->assertSessionHas('warning', "Not saved. This change would move 1 leave request into another leave year: #{$r->id} (staff T-901, Pending, from 25 May 2026). Their days are counted in their present leave year's balance. What to do next: a Pending request: the teacher cancels it (or HR rejects it), you save this change, then the leave is requested again, so it counts in its new leave year.");
         $this->assertNull($year->fresh()->starts_on);
+        // An Approved one can't be undone in the app: the message says to keep the dates.
+        $approved = $this->request('2026-05-27', 1);
+        $this->editYear($year, ['starts_on' => '2026-05-18'])->assertSessionHas('warning', fn ($w) => str_contains($w, 'move 2 leave requests')
+            && str_contains($w, "#{$approved->id} (staff T-901, Approved, from 27 May 2026)")
+            && str_contains($w, "an Approved request can't be undone in the app: keep the dates so it stays in its leave year"));
+        $approved->update(['status' => 'Rejected']);
         // The term editor too: moving the first term earlier moves the year's start.
         $this->editYear($year, [], ['start_date' => '2026-05-20'])->assertSessionHas('warning');
         $this->assertSame('2026-06-01', $year->terms()->min('start_date'));
@@ -232,7 +238,8 @@ class LeaveYearSwitchTest extends TestCase
         // Deleting the older year would leave the request before every school year.
         $old = AcademicYear::where('year_label', '2025-2026')->sole();
         $this->actingAs($this->admin())->from(route('admin.academic-year.index'))->delete(route('admin.academic-year.destroy', $old))
-            ->assertSessionHas('warning', fn ($w) => str_contains($w, 'would start before every school year'));
+            ->assertSessionHas('warning', fn ($w) => str_contains($w, "1 leave request would then start before every school year: #{$r->id}")
+                && str_contains($w, 'keep or add the earlier school year that holds it') && ! str_contains($w, 'into another leave year'));
         $this->assertNotNull($old->fresh());
 
         // In the calendar leave year the same date change moves nothing, so it is saved.
