@@ -53,6 +53,9 @@ class LeaveEntitlementsTest extends TestCase
         $this->hr = $this->makeStaff('hr_office', 'HR_Office', 'hr@test.local');
         $this->teacher = $this->makeStaff('teacher', 'Teacher', 'teacher@test.local');
         Mail::fake();
+        // Phase 10c's rules, from before L18 was answered: the calendar leave year, not yet confirmed.
+        // C3's migration turns the school year on (LeaveYearSwitchTest).
+        SystemSetting::whereIn('key', [LeaveYear::SETTING, \App\Services\LeaveEntitlementService::LEAVE_YEAR_CONFIRMED, 'leave_year_switch_undo'])->delete();
     }
 
     /** A personnel-only staff record: no role, so no login (L19). */
