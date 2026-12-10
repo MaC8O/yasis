@@ -21,7 +21,9 @@ class StudentListImportController extends Controller
     {
         $token = (string) $request->query('upload', '');
         if ($token === '') {
-            return view('registrar.student-list.index', ['plan' => null, 'token' => null, 'choices' => []]);
+            // REG-4: a list checked earlier and not yet imported or cancelled is offered again.
+            return view('registrar.student-list.index', ['plan' => null, 'token' => null, 'choices' => [],
+                'pending' => $this->import->pendingFor($request->user())]);
         }
 
         $choices = $request->session()->get($this->key($token), []);

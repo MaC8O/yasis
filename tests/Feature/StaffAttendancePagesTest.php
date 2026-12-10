@@ -69,6 +69,39 @@ class StaffAttendancePagesTest extends TestCase
         $this->assertNull(StaffAttendanceSummary::figures(collect([new StaffAttendance(['status' => 'On-Leave'])]))['rate']);
     }
 
+    public function test_only_days_up_to_today_are_counted(): void
+    {
+        // Usability review TCH-5 (owner's decision, 11 December 2026): leave HR approved for later
+        // is shown in the calendar and the list but isn't counted until the day comes.
+        $this->mark($this->teacher, today(), 'Present');
+        $later = today()->addDays(3);
+        $this->mark($this->teacher, $later, 'On-Leave');
+
+        $page = app(StaffAttendanceSummary::class)->page($this->teacher, null);
+        $this->assertSame([8, 2, 2, 2, 14, 83], [$page['figures']['present'], $page['figures']['late'], $page['figures']['absent'], $page['figures']['on_leave'], $page['figures']['recorded'], $page['figures']['rate']]);
+        $this->assertSame(1, $page['upcoming']);
+        $this->assertSame(15, $page['records']->count());
+
+        $html = $this->actingAs($this->teacher->user)->get('/my-attendance')->assertOk()
+            ->assertSee('Only days up to today are counted.')
+            ->assertSee('1 day still to come is in the calendar and the list, not in the figures yet.')
+            ->assertSee('data-still-to-come', false)->getContent();
+        $this->assertSame(15, substr_count($html, 'data-kind="'));
+        $this->assertMatchesRegularExpression('/data-day="'.$later->toDateString().'" data-status="On-Leave"/', $html);
+
+        // HR's page and the Principal's list count the same way.
+        $this->actingAs($this->hr->user)->get(route('hr_office.attendance.staff', $this->teacher))->assertOk()
+            ->assertSee('<span data-rate>83%</span>', false)->assertSee('1 day still to come');
+        $principal = $this->makeStaff('principal', 'Principal', 'principal@test.local');
+        $list = $this->actingAs($principal->user)->get(route('principal.staff-attendance.index'))->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('/data-staff-row="'.$this->teacher->id.'".*?83%.*?<td[^>]*>8<\/td>\s*<td[^>]*>2<\/td>\s*<td[^>]*>2<\/td>\s*<td[^>]*>2<\/td>\s*<td[^>]*>14<\/td>/s', $list);
+
+        // Once the day has come, it counts.
+        $this->travelTo($later);
+        $this->assertSame([3, 15, 0], [app(StaffAttendanceSummary::class)->page($this->teacher, null)['figures']['on_leave'],
+            app(StaffAttendanceSummary::class)->page($this->teacher, null)['figures']['recorded'], app(StaffAttendanceSummary::class)->page($this->teacher, null)['upcoming']]);
+    }
+
     public function test_hr_sees_each_person_with_term_tabs_calendar_and_filter(): void
     {
         $this->actingAs($this->hr->user)->get('/hr_office/attendance')->assertOk()

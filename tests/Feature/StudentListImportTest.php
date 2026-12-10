@@ -466,4 +466,40 @@ class StudentListImportTest extends TestCase
             ->assertSessionHasNoErrors();
         $this->assertFalse($father->fresh()->contact_to_check);
     }
+
+    public function test_a_checked_list_that_is_waiting_is_offered_again_until_imported_discarded_or_expired(): void
+    {
+        // Usability review REG-4 (owner's decision, 11 December 2026).
+        $this->actingAs($this->registrar)->get('/registrar/student-list')->assertOk()->assertDontSee('data-pending-import', false);
+        $token = $this->stage();
+
+        // Leaving the preview and coming back from the menu: the bar names the file and goes back to it.
+        $this->get('/registrar/student-list')->assertOk()
+            ->assertSee('data-pending-import', false)->assertSee('Student List.xlsx')
+            ->assertSee('is waiting: nothing from it is saved yet', false)
+            ->assertSee(route('registrar.student-list.index', ['upload' => $token]), false)
+            ->assertSee('name="upload" value="'.$token.'"', false);
+        $this->get("/registrar/student-list?upload={$token}")->assertOk()->assertDontSee('data-pending-import', false);
+
+        // Another registrar doesn't see it.
+        $other = $this->makeStaff('registrar', 'Registrar', 'registrar2@test.local')->user;
+        $this->actingAs($other)->get('/registrar/student-list')->assertOk()->assertDontSee('data-pending-import', false);
+
+        // Discard removes the file and its name; nothing was saved.
+        $this->actingAs($this->registrar)->post('/registrar/student-list/cancel', ['upload' => $token])->assertSessionHas('status', 'Upload cancelled. Nothing was saved.');
+        $this->assertSame([], Storage::disk('student_imports')->allFiles());
+        $this->get('/registrar/student-list')->assertDontSee('data-pending-import', false);
+        $this->assertSame(0, Student::count());
+
+        // Imported: no bar.
+        $token = $this->stage();
+        $this->import($token)->assertSessionHasNoErrors();
+        $this->get('/registrar/student-list')->assertDontSee('data-pending-import', false);
+        $this->assertSame([], Storage::disk('student_imports')->allFiles());
+
+        // Expired after an hour: no bar.
+        $this->stage();
+        $this->travel(StudentListImport::PENDING_MINUTES + 1)->minutes();
+        $this->get('/registrar/student-list')->assertDontSee('data-pending-import', false);
+    }
 }

@@ -13,6 +13,22 @@
 @endphp
 <x-app-layout title="Student List Import" subtitle="The school's student list (.xlsx), one sheet per grade, with a preview before anything is saved." badge="Registrar" role="registrar">
     <div class="space-y-6">
+        @if (! $plan && ($pending ?? null))
+            {{-- REG-4: the list checked earlier is still waiting; nothing of it is saved. --}}
+            <div class="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-3" role="status" data-pending-import>
+                <p class="text-sm text-neutral-800 flex-1">
+                    <span class="font-semibold">{{ $pending['name'] }}</span> was checked at {{ $pending['uploaded_at']->format('H:i') }} and is waiting: nothing from it is saved yet. It is kept until {{ $pending['expires_at']->format('H:i') }}.
+                </p>
+                <div class="flex flex-wrap gap-2">
+                    <a href="{{ route('registrar.student-list.index', ['upload' => $pending['token']]) }}" class="inline-flex items-center bg-brand text-white font-semibold rounded-lg px-4 text-sm min-h-[44px] hover:bg-brand-dark" data-continue>Continue checking</a>
+                    <form method="POST" action="{{ route('registrar.student-list.cancel') }}" onsubmit="return confirm('Discard {{ addslashes($pending['name']) }}? Nothing from it has been saved.')">
+                        @csrf
+                        <input type="hidden" name="upload" value="{{ $pending['token'] }}">
+                        <button type="submit" class="inline-flex items-center border border-neutral-300 bg-white text-neutral-700 font-semibold rounded-lg px-4 text-sm min-h-[44px] hover:border-danger hover:text-danger" data-discard>Discard</button>
+                    </form>
+                </div>
+            </div>
+        @endif
         @if (! $plan)
             <x-card title="Upload the student list">
                 <ul class="text-sm text-neutral-700 list-disc pl-5 space-y-1">
