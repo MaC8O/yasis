@@ -95,8 +95,18 @@ class GradebookTemplateService
             return $report;
         }
 
-        DB::transaction(function () use ($section, $subjectId, $term, $actor, &$report) {
-            $template = $this->template()->keyBy('key');
+        // Almost every open finds the gradebook already on the template: check without a lock and stop
+        // there. Locking on every open made two teachers opening gradebooks at once deadlock (the load
+        // test on 10 December); only a gradebook that needs converting takes the lock below.
+        $template = $this->template()->keyBy('key');
+        if ($this->alreadyOnTemplate($section->id, $subjectId, $term->id, $template)) {
+            return $report;
+        }
+
+        // Re-checked under the lock: another request may have converted it in the meantime. A deadlock
+        // is retried (up to 3 attempts), each attempt starting from an empty report.
+        DB::transaction(function () use ($section, $subjectId, $term, $actor, $template, &$report) {
+            $report = ['renamed' => [], 'merged' => [], 'moved' => [], 'reweighted' => [], 'archived' => [], 'created' => []];
             $categories = AssessmentCategory::where('section_id', $section->id)->where('subject_id', $subjectId)
                 ->where('term_id', $term->id)->active()->with('assessments')->lockForUpdate()->orderBy('id')->get();
             $targets = $categories->whereNotNull('template_key')->keyBy('template_key');
@@ -177,9 +187,23 @@ class GradebookTemplateService
                     $this->notifyTeachers($section, $subject, $term, $report);
                 }
             }
-        });
+        }, 3);
 
         return $report;
+    }
+
+    /**
+     * True when adopt() would change nothing: no active category off the template, and every template
+     * category present. Read without a lock.
+     *
+     * @param  Collection<string, GradebookTemplateCategory>  $template  keyed by key
+     */
+    private function alreadyOnTemplate(int $sectionId, int $subjectId, int $termId, Collection $template): bool
+    {
+        $keys = AssessmentCategory::where('section_id', $sectionId)->where('subject_id', $subjectId)
+            ->where('term_id', $termId)->active()->pluck('template_key');
+
+        return ! $keys->contains(null) && $template->keys()->diff($keys)->isEmpty();
     }
 
     /**
