@@ -19,7 +19,7 @@ No secrets belong in this file or anywhere in the repository: the server login, 
 2. List what is new: `git diff --name-only --diff-filter=A <staging commit> origin/main -- database/migrations`, and whether `composer.lock` or `package-lock.json` changed.
 3. **Take the backups** into `~/isms-backups/`, with the same timestamp on every name (`<what>_before-deploy_<YYYYMMDD-HHMMSS>`):
    - the database dump: `mysqldump --single-transaction --no-tablespaces … | gzip`, then check it with `gzip -t` and count the `CREATE TABLE` lines;
-   - `storage/app/private/lesson-plans`, `storage/app/private/fee-imports`, `storage/app/private/applications` and `storage/app/private/student-photos`, each as a `.tgz` (a folder that doesn't exist yet gets an empty archive, so the set is always complete);
+   - `storage/app/private/lesson-plans`, `storage/app/private/fee-imports`, `storage/app/private/applications`, `storage/app/private/student-photos` and `storage/app/private/dhsc-results`, each as a `.tgz` (a folder that doesn't exist yet gets an empty archive, so the set is always complete);
    - `storage/app/public/student-photos` as a `.tgz` too, while it exists: the photo migration (`2027_04_10_090000_move_student_photos_to_private_disk`) moves those files into `private/student-photos` and deletes the public copies;
    - the current `public/build`, copied to `public/build-before-deploy-<date>`;
    - checksums of `.env`, `~/isms-app/.htpasswd` and the web root's `.htaccess`, to prove afterwards they are unchanged.
@@ -31,7 +31,7 @@ No secrets belong in this file or anywhere in the repository: the server login, 
 2. `git pull --ff-only origin main`
 3. `php artisan migrate --pretend --force`: **after the pull**, because the migration files only arrive with it. Read the output: the list must be exactly the new migrations from step 1.2. Stop here if it isn't.
 4. Replace `public/build` with the uploaded one.
-5. Create any new private folder (for example `storage/app/private/applications`, `storage/app/private/student-photos`, `storage/app/private/student-imports`) with the same mode as `fee-imports` (700). Private disks have no URL. `student-imports` only holds an uploaded student list for an hour at most, so it needs no backup.
+5. Create any new private folder (for example `storage/app/private/applications`, `storage/app/private/student-photos`, `storage/app/private/student-imports`, `storage/app/private/dhsc-results`) with the same mode as `fee-imports` (700). Private disks have no URL. `student-imports` only holds an uploaded student list for an hour at most, so it needs no backup.
 6. `php artisan migrate --force`; confirm the exit code and the number of migrations in `migrate:status`.
 7. `php artisan optimize:clear`, `php artisan optimize`, `php artisan up`.
 8. `php artisan deploy:record`: records the time and commit for System Settings › System information (it can't run `git` on this host).
@@ -54,7 +54,7 @@ Take the site down first (`php artisan down`), and do this only when told to.
 
 1. `php artisan migrate:rollback --step=<number of migrations deployed>`, then `git checkout -B main <previous commit>`, restore the old `public/build` from `build-before-deploy-<date>`, `optimize:clear`, `optimize`, `up`.
 2. Some migrations refuse to roll back when that would lose data. Example: `2027_02_20_090000_add_login_phone_to_users` refuses once any account has no e-mail (a guardian signing in by phone only). In that case, or if a migration failed halfway, restore the dump instead: `db:wipe --force`, import `isms_before-deploy_<timestamp>.sql.gz`, then the same code, build and cache steps.
-3. Restore `lesson-plans`, `fee-imports`, `applications` and `student-photos` from their `.tgz` files only if files were lost: a rollback of code alone leaves them in place. Rolling back the photo migration copies the photos back to `public/student-photos`; restoring the dump instead needs the `public/student-photos` archive from step 1.3 as well.
+3. Restore `lesson-plans`, `fee-imports`, `applications`, `student-photos` and `dhsc-results` from their `.tgz` files only if files were lost: a rollback of code alone leaves them in place. Rolling back the photo migration copies the photos back to `public/student-photos`; restoring the dump instead needs the `public/student-photos` archive from step 1.3 as well.
 
 ## Log
 

@@ -37,6 +37,7 @@ class DhscResultController extends Controller
             'section' => $section,
             'rows' => $section ? $this->dhsc->overview($section) : collect(),
             'minMark' => $section ? $this->dhsc->minMark($section) : null,
+            'documents' => \App\Models\DhscResultDocument::with('uploadedBy')->where('academic_year_id', $year->id)->latest()->get(),
         ]);
     }
 

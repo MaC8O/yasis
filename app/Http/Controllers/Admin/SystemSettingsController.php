@@ -149,7 +149,7 @@ class SystemSettingsController extends Controller
             [$dbVersion, $dbBytes] = ['unknown', null];
         }
         $folders = [];
-        foreach (['applications' => 'Application documents', 'lesson-plans' => 'Lesson plans', 'student-photos' => 'Student photos', 'fee-imports' => 'Fee imports', 'branding' => 'Logo and icons'] as $dir => $label) {
+        foreach (['applications' => 'Application documents', 'lesson-plans' => 'Lesson plans', 'student-photos' => 'Student photos', 'fee-imports' => 'Fee imports', 'dhsc-results' => 'DHSC results (MYUM documents)', 'branding' => 'Logo and icons'] as $dir => $label) {
             $folders[] = [$label, self::folderBytes(storage_path('app/private/'.$dir))];
         }
 
