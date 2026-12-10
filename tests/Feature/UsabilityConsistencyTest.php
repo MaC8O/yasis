@@ -86,7 +86,7 @@ class UsabilityConsistencyTest extends TestCase
         $admin = $this->makeStaff('admin', 'Admin', 'admin@test.local')->user;
         $this->actingAs($admin)->get('/admin/users')->assertOk()->assertSee('>HR Office</option>', false)->assertDontSee('Hr Office')
             // ADM-2: Data Retention is folded; ALL-1: the details panel comes first on a phone, and is hidden while empty.
-            ->assertSee('data-retention-fold', false)->assertSee('data-user-panel', false)->assertSee('order-first xl:order-none', false);
+            ->assertSee('data-retention-fold', false)->assertSee('data-user-panel', false)->assertSee("chosen && 'order-first'", false);
     }
 
     public function test_no_build_codes_or_developer_notes_in_the_text(): void

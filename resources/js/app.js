@@ -42,6 +42,8 @@ document.querySelectorAll('main .overflow-x-auto, main .table-scroll').forEach(s
  */
 Alpine.data('masterDetail', (initial = null) => ({
     selected: initial,
+    // ALL-1: a record the user chose (a tap, or ?selected= in the address), not the default first row.
+    chosen: new URL(window.location.href).searchParams.has('selected'),
     loading: false,
     // Set once this page starts navigating away. A panel load still in flight is then cancelled
     // and must be ignored — otherwise the double-click that opens the full profile would also
@@ -52,11 +54,18 @@ Alpine.data('masterDetail', (initial = null) => ({
         window.addEventListener('pagehide', () => this.leave());
     },
     async select(id, url) {
-        if (this.leaving || id === this.selected || this.loading) return;
+        if (this.leaving || this.loading) return;
+        if (id === this.selected) {
+            // The record already shown (the default first row): bring its details up on a phone.
+            this.chosen = true;
+            if (window.matchMedia('(max-width: 1279px)').matches) this.$nextTick(() => this.$refs.panel.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+            return;
+        }
         const pageUrl = new URL(window.location.href);
         pageUrl.searchParams.set('selected', id);
 
         this.selected = id;
+        this.chosen = true;
         this.loading = true;
         this.request = new AbortController();
         try {

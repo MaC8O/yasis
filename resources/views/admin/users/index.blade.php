@@ -133,8 +133,8 @@
         </div>
 
         {{-- Detail panel --}}
-        {{-- ALL-1: on a phone the chosen user's details sit above the list (and the tap scrolls to them); the empty panel is not shown there. --}}
-        <div x-ref="panel" class="order-first xl:order-none xl:sticky xl:top-6 scroll-mt-6 transition-opacity" :class="[loading && 'opacity-50 pointer-events-none', selected === null && 'hidden xl:block']" aria-live="polite" data-user-panel>
+        {{-- ALL-1: on a phone, once a user is chosen, their details sit above the list (and the tap scrolls to them). --}}
+        <div x-ref="panel" class="xl:order-none xl:sticky xl:top-6 scroll-mt-6 transition-opacity" :class="[loading && 'opacity-50 pointer-events-none', chosen && 'order-first', selected === null && 'hidden xl:block']" aria-live="polite" data-user-panel>
             @if ($panel)
                 @include('admin.users.panel', $panel)
             @else
