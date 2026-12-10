@@ -2,7 +2,7 @@
     <x-card>
         <p class="text-sm text-neutral-600">
             Promotions, transcript releases, and post-lock grade changes require both the VP Academic and the Principal.
-            The VP signs first, you provide the second key. Every decision is written to the audit log for non-repudiation.
+            The VP signs first, you provide the second key. Every decision is recorded with your name.
         </p>
     </x-card>
 

@@ -114,7 +114,7 @@
                     </div>
                 @endforeach
             </div>
-            <p class="mt-3 text-xs text-neutral-500">Marks in red are below the pass mark. Positions are dense: tied students share a place and the next place follows on (1, 2, 2, 3). A student who fails isn't ranked: the position reads "Fail" (L7). Grade 10 has no pass or fail here: MYUM's DHSC result decides.</p>
+            <p class="mt-3 text-xs text-neutral-500">Marks in red are below the pass mark. Positions are dense: tied students share a place and the next place follows on (1, 2, 2, 3). A student who fails isn't ranked: the position reads "Fail". Grade 10 has no pass or fail here: MYUM's DHSC result decides.</p>
         @endif
     </x-card>
 </x-app-layout>

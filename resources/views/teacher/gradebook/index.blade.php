@@ -1,5 +1,5 @@
 @php $allAssessments = $categories->flatMap->assessments->merge($archivedCategories->flatMap->assessments); @endphp
-<x-app-layout title="Category Gradebook" subtitle="Set up weighted categories and items, enter scores with live results, and add report-card comments — assigned classes only." badge="Teacher · Assigned classes only" role="teacher">
+<x-app-layout title="Gradebook" subtitle="Set up weighted categories and items, enter scores with live results, and add report-card comments — assigned classes only." badge="Teacher · Assigned classes only" role="teacher">
     <x-card>
         <form method="GET" class="grid grid-cols-1 sm:grid-cols-4 gap-4 items-end">
             <div>

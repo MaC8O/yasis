@@ -15,7 +15,7 @@
     ]);
 @endphp
 
-<x-app-layout title="Academic Calendar" subtitle="School events, holidays, exams and term breaks." badge="{{ ucwords(str_replace('_',' ',$role)) }}" :role="$role">
+<x-app-layout title="Academic Calendar" subtitle="School events, holidays, exams and term breaks." badge="{{ \App\Support\RoleName::label($role) }}" :role="$role">
     <div x-data="{
         active: {{ \Illuminate\Support\Js::from(array_keys($typeColors)) }},
         detail: null,

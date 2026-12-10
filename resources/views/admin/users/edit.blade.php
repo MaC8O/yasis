@@ -97,7 +97,7 @@
                 <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Role</label>
                 <select id="{{ $__fid }}" name="role" required class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                     @foreach ($roles as $r)
-                        <option value="{{ $r }}" @selected(old('role', $editUser->roles->first()?->name) === $r)>{{ ucwords(str_replace('_', ' ', $r)) }}</option>
+                        <option value="{{ $r }}" @selected(old('role', $editUser->roles->first()?->name) === $r)>{{ \App\Support\RoleName::label($r) }}</option>
                     @endforeach
                 </select>
             </div>

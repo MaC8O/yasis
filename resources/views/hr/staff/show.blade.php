@@ -8,6 +8,7 @@
                 <div class="flex justify-between"><dt class="text-neutral-500">Email</dt><dd>{{ $staffMember->user->email }}</dd></div>
                 <div class="flex justify-between"><dt class="text-neutral-500">Portal access</dt><dd>{{ $staffMember->role_type === 'Staff' ? 'No (personnel record only)' : 'Yes — '.str_replace('_', ' ', $staffMember->role_type) }}</dd></div>
             </dl>
+            <p class="mt-3 text-xs text-neutral-500" data-who-edits>Name, e-mail and phone are changed by the Admin (User Management). The department is set when the record is created.</p>
             <a href="{{ route('hr_office.attendance.staff', $staffMember) }}" class="inline-flex items-center min-h-11 mt-3 text-sm font-semibold text-brand hover:underline" data-staff-attendance-link>Attendance this school year →</a>
         </x-card>
 

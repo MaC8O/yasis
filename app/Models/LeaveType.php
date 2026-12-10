@@ -19,6 +19,15 @@ class LeaveType extends Model
         return $this->name !== 'Unpaid';
     }
 
+    /** TCH-4: "You have 1 sick-leave day left; this request is 3 days." */
+    public function shortfallMessage(int $left, int $days): string
+    {
+        $left = max(0, $left);
+
+        return 'You have '.$left.' '.mb_strtolower($this->name).'-leave '.($left === 1 ? 'day' : 'days').' left; this request is '
+            .$days.' '.($days === 1 ? 'day' : 'days').'.';
+    }
+
     public function leaveRequests()
     {
         return $this->hasMany(LeaveRequest::class);

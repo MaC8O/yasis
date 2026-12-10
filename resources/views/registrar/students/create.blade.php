@@ -1,4 +1,4 @@
-<x-app-layout title="Register New Student" subtitle="Create student profile, guardian link, and enrollment." badge="Registrar" role="registrar">
+<x-app-layout title="Register Student" subtitle="Create student profile, guardian link, and enrollment." badge="Registrar" role="registrar">
     <form method="POST" action="{{ route('registrar.students.store') }}" enctype="multipart/form-data" x-data="{ guardianMode: @js(old('guardian_mode', 'parents')), photo: null }">
         @csrf
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">

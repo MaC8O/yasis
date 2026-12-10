@@ -19,7 +19,7 @@
                 <select id="{{ $__fid }}" name="role" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                     <option value="">All roles</option>
                     @foreach ($roles as $role)
-                        <option value="{{ $role }}" @selected(($filters['role'] ?? '') === $role)>{{ ucwords(str_replace('_', ' ', $role)) }}</option>
+                        <option value="{{ $role }}" @selected(($filters['role'] ?? '') === $role)>{{ \App\Support\RoleName::label($role) }}</option>
                     @endforeach
                 </select>
             </div>
@@ -86,7 +86,7 @@
                                     </div>
                                 </td>
                                 <td class="py-2 px-2 text-neutral-500">{{ $user->staffProfile?->staff_id_number ?? $user->email ?? ($user->login_phone ? 'phone '.$user->login_phone : '—') }}</td>
-                                <td class="py-2 px-2">{{ ucwords(str_replace('_', ' ', $user->roles->first()?->name ?? '—')) }}</td>
+                                <td class="py-2 px-2">{{ \App\Support\RoleName::label($user->roles->first()?->name ?? '—') }}</td>
                                 <td class="py-2 px-2 whitespace-nowrap">
                                     <span class="inline-flex items-center gap-1.5 text-xs font-medium {{ $user->status === 'Active' ? 'text-success' : ($user->status === 'Pending' ? 'text-warning' : 'text-danger') }}">
                                         <span class="w-2 h-2 rounded-full bg-current" aria-hidden="true"></span>{{ $user->status }}
@@ -133,7 +133,8 @@
         </div>
 
         {{-- Detail panel --}}
-        <div x-ref="panel" class="xl:sticky xl:top-6 scroll-mt-6 transition-opacity" :class="loading && 'opacity-50 pointer-events-none'" aria-live="polite">
+        {{-- ALL-1: on a phone the chosen user's details sit above the list (and the tap scrolls to them); the empty panel is not shown there. --}}
+        <div x-ref="panel" class="order-first xl:order-none xl:sticky xl:top-6 scroll-mt-6 transition-opacity" :class="[loading && 'opacity-50 pointer-events-none', selected === null && 'hidden xl:block']" aria-live="polite" data-user-panel>
             @if ($panel)
                 @include('admin.users.panel', $panel)
             @else

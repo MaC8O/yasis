@@ -28,7 +28,7 @@
 
         {{-- L6, answered by the school on 9 December 2026. --}}
         <div class="rounded-xl border border-info-line bg-info-soft px-4 py-3 text-sm text-ink" role="note" data-l6>
-            <p><span class="font-semibold">Eligible to sit the DHSC:</span> at least {{ $minMark }} in every counted subject's year mark (the average of its four term marks), as the school decided (L6). Nothing is blocked by it.</p>
+            <p><span class="font-semibold">Eligible to sit the DHSC:</span> at least {{ $minMark }} in every counted subject's year mark (the average of its four term marks), as the school decided. Nothing is blocked by it.</p>
             <p class="mt-1">The Grade 10 report card's Final column shows MYUM's DHSC result entered here: the mark per subject, and the total and class in the G.P.A row. It is blank until the result is entered.</p>
         </div>
 

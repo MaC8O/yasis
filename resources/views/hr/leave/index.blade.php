@@ -53,7 +53,7 @@
                                     <p class="font-semibold">{{ $req->staff->user->name }}</p>
                                     <p class="text-xs text-neutral-500">{{ $req->from_date->format('j M') }} – {{ $req->to_date->format('j M') }} · {{ $req->days }} day(s) · applied {{ $req->created_at->format('j M') }}</p>
                                 </div>
-                                <x-badge color="blue">{{ $req->leaveType->name }} Leave</x-badge>
+                                <x-badge color="blue">{{ $req->leaveType->name }} leave</x-badge>
                             </div>
                             <p class="text-sm text-neutral-600 mt-2">
                                 {{ $req->reason ?? 'No reason given' }}
@@ -61,6 +61,16 @@
                                     <span class="text-neutral-400">· entered by HR on behalf</span>
                                 @endif
                             </p>
+                            @if ($tab === 'Pending')
+                                @php $bal = $requestBalances[$req->id] ?? null; @endphp
+                                <p class="text-sm mt-1 {{ $bal && $bal->allocated - $bal->used - $bal->pending < 0 ? 'text-danger' : 'text-neutral-700' }}" data-request-balance>
+                                    @if ($bal)
+                                        {{ $req->leaveType->name }} leave: {{ $bal->allocated - $bal->used - ($bal->pending - $req->days) }} of {{ $bal->allocated }} {{ Str::plural('day', $bal->allocated) }} left; this request is {{ $req->days }} {{ Str::plural('day', $req->days) }}.
+                                    @else
+                                        No {{ mb_strtolower($req->leaveType->name) }} leave balance for this leave year.
+                                    @endif
+                                </p>
+                            @endif
                             @if ($tab === 'Pending')
                                 <div class="flex gap-3 mt-3">
                                     <form method="POST" action="{{ route('hr_office.leave.approve', $req) }}">

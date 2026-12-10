@@ -58,7 +58,7 @@ class TeacherLeaveRequestController extends Controller
             $balance = $this->entitlements->balance($teacher->id, $leaveType, LeaveYear::of($data['from_date']));
 
             if ($balance->allocated - $balance->used - $balance->pending < $days) {
-                throw ValidationException::withMessages(['from_date' => "Insufficient {$leaveType->name} balance for {$days} day(s)."]);
+                throw ValidationException::withMessages(['from_date' => $leaveType->shortfallMessage($balance->allocated - $balance->used - $balance->pending, $days)]);
             }
 
             $balance->increment('pending', $days);
@@ -101,7 +101,7 @@ class TeacherLeaveRequestController extends Controller
             // The days asked for now, in the new start date's year, beside what this request already holds there.
             $already = $newYear === $oldYear ? $leaveRequest->days : 0;
             if ($newDays > $already && ($new->allocated - $new->used - $new->pending) < $newDays - $already) {
-                throw ValidationException::withMessages(['from_date' => 'Insufficient balance for the extended range.']);
+                throw ValidationException::withMessages(['from_date' => $leaveRequest->leaveType->shortfallMessage($new->allocated - $new->used - $new->pending + $already, $newDays)]);
             }
             $old->decrement('pending', $leaveRequest->days);
             $new->refresh()->increment('pending', $newDays);

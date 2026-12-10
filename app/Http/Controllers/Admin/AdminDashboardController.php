@@ -7,6 +7,7 @@ use App\Models\AcademicYear;
 use App\Models\AuditLog;
 use App\Models\User;
 use App\Support\BackupStatus;
+use App\Support\RoleName;
 use Spatie\Permission\Models\Role;
 
 class AdminDashboardController extends Controller
@@ -27,7 +28,7 @@ class AdminDashboardController extends Controller
             'recentActivity' => AuditLog::with('user')->latest('created_at')->take(8)->get(),
             'loginTrend' => $this->loginTrend(),
             'usersByRole' => Role::withCount('users')->orderByDesc('users_count')->get()
-                ->map(fn ($role) => ['label' => ucwords(str_replace('_', ' ', $role->name)), 'value' => $role->users_count]),
+                ->map(fn ($role) => ['label' => RoleName::label($role->name), 'value' => $role->users_count]),
             'accountStatus' => $this->accountStatusSegments(),
             'activityByCategory' => $this->activityByCategory(),
         ]);

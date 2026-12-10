@@ -128,7 +128,7 @@
             </div>
 
             <button type="submit" class="mt-4 bg-brand text-white font-semibold rounded-lg px-6 py-3 text-sm hover:bg-brand-dark transition-colors">Save Attendance</button>
-            <p class="text-xs text-neutral-400 mt-2">Every save is written to the audit log for non-repudiation.</p>
+            <p class="text-xs text-neutral-400 mt-2">Every save is recorded with your name.</p>
         </x-card>
     </form>
 </x-app-layout>

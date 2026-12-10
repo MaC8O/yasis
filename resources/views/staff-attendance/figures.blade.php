@@ -23,6 +23,12 @@
     @endforeach
 </nav>
 
+@if (($figures['recorded'] ?? 0) === 0)
+    {{-- TCH-5: say why everything is empty. --}}
+    <p class="rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-3 text-sm text-neutral-700" data-attendance-empty>
+        {{ ($own ?? false) ? 'HR hasn\'t recorded your attendance' : 'HR hasn\'t recorded any attendance' }} for {{ $term ? $term->name : 'this school year' }} yet.
+    </p>
+@endif
 <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4" data-staff-figures>
     <x-stat-tile label="Attendance rate" color="blue"><span data-rate>{{ $figures['rate'] !== null ? $figures['rate'].'%' : '—' }}</span></x-stat-tile>
     <x-stat-tile label="Present" color="green">{{ $figures['present'] }}</x-stat-tile>

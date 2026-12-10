@@ -10,7 +10,7 @@
                     @if ($type->name === 'Unpaid')
                         <p class="text-xs text-neutral-500 mt-1">No cap</p>
                     @else
-                        <p class="text-xs text-neutral-500 mt-1">{{ $balance->allocated - $balance->used - $balance->pending }} remaining
+                        <p class="text-xs text-neutral-500 mt-1">{{ $balance->allocated - $balance->used - $balance->pending }} of {{ $balance->allocated }} days left
                             @if ($balance->pending > 0) · {{ $balance->pending }} reserved @endif
                         </p>
                     @endif
@@ -27,7 +27,7 @@
                     <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-xs font-semibold text-neutral-500 mb-1">LEAVE TYPE</label>
                     <select id="{{ $__fid }}" name="leave_type_id" required class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                         @foreach ($leaveTypes as $type)
-                            <option value="{{ $type->id }}">{{ $type->name }} Leave</option>
+                            <option value="{{ $type->id }}">{{ $type->name }} leave</option>
                         @endforeach
                     </select>
                 </div>
@@ -56,7 +56,7 @@
                     <div x-data="{ editing: false }">
                         <div class="flex items-center justify-between">
                             <div>
-                                <p class="font-semibold text-sm">{{ $req->leaveType->name }} Leave</p>
+                                <p class="font-semibold text-sm">{{ $req->leaveType->name }} leave</p>
                                 <p class="text-xs text-neutral-500">{{ $req->from_date->format('j M') }} – {{ $req->to_date->format('j M') }} · {{ $req->days }} day(s) · applied {{ $req->created_at->format('j M') }}</p>
                             </div>
                             <x-badge :color="$req->status === 'Approved' ? 'green' : ($req->status === 'Rejected' ? 'pink' : ($req->status === 'Cancelled' ? 'blue' : 'yellow'))">

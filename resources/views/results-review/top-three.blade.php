@@ -12,7 +12,7 @@
             </div>
             <noscript><button type="submit" class="bg-brand text-white font-semibold rounded-lg px-4 py-2 text-sm min-h-[44px]">Show</button></noscript>
         </form>
-        <p class="mt-3 text-xs text-neutral-500" data-ties-note>Positions are dense (the school's answer to Q13): tied students share a place, and everyone tied is shown, as the school confirmed.</p>
+        <p class="mt-3 text-xs text-neutral-500" data-ties-note>Tied students share a place and the next place follows on (1, 2, 2, 3). Everyone tied is shown.</p>
     </x-card>
 
     <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">

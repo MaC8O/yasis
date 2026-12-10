@@ -14,7 +14,7 @@
     $reopen = old('_form');
     $levelNames = $gradeLevels->pluck('name', 'id');
 @endphp
-<x-app-layout title="Class Sections" subtitle="Classes per school year: a grade level and a letter (Grade 10-A). Create, edit and archive them, assign homeroom and subject teachers, and place students — Registrar-owned." badge="Registrar" role="registrar">
+<x-app-layout title="Classes" subtitle="Classes per school year: a grade level and a letter (Grade 10-A). Create, edit and archive them, assign homeroom and subject teachers, and place students — Registrar-owned." badge="Registrar" role="registrar">
     <div x-data="sectionDrawer(@js($sectionData), @js($reopen), @js(old()), @js($levelNames), @js($departmentsByLevel))" @keydown.escape.window="close()" class="space-y-6">
 
         @if (session('archiveOffer') && ($offer = \App\Models\Section::find(session('archiveOffer'))) && ! $offer->isArchived())

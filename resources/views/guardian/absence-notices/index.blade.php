@@ -1,4 +1,4 @@
-<x-app-layout title="Notify School of Absence" subtitle="Let the school know in advance when your child will be away." badge="Guardian · Read + Notify" role="guardian">
+<x-app-layout title="Notify Absence" subtitle="Let the school know in advance when your child will be away." badge="Guardian · Read + Notify" role="guardian">
     <x-child-switcher :children="$children" :child="$child" route="guardian.absence-notices.index" />
 
     <x-card>

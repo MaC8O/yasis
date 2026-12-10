@@ -11,7 +11,7 @@
                     <div class="py-3">
                         <dt class="text-neutral-500">{{ $label }}</dt>
                         <dd class="font-semibold">{{ is_array($options) ? ($options[$rule->value] ?? $rule->value) : (in_array($options, ['text', 'count'], true) ? $rule->value : $rule->value.'%') }}
-                            @if ($rule->pending_question)<span class="ml-1 rounded-full bg-tint-yellow text-tint-yellow-ink px-2.5 py-0.5 text-xs font-semibold">Needs confirmation from the school ({{ $rule->pending_question }})</span>@endif
+                            @if ($rule->pending_question)<span class="ml-1 rounded-full bg-tint-yellow text-tint-yellow-ink px-2.5 py-0.5 text-xs font-semibold" title="Question {{ $rule->pending_question }} in the rules file">Needs confirmation from the school</span>@endif
                         </dd>
                     </div>
                 @endforeach
@@ -37,7 +37,7 @@
                             <input id="rule-{{ $rule->key }}" name="values[{{ $rule->key }}]" type="number" min="1" max="100" value="{{ old('values.'.$rule->key, $rule->value) }}" class="w-32 rounded-lg border border-neutral-200 bg-white px-3 py-2.5 text-sm">
                         @endif
                         @if ($rule->pending_question)
-                            <p class="mt-2 text-xs"><span class="rounded-full bg-tint-yellow text-tint-yellow-ink px-2.5 py-0.5 font-semibold">Needs confirmation from the school ({{ $rule->pending_question }})</span></p>
+                            <p class="mt-2 text-xs"><span class="rounded-full bg-tint-yellow text-tint-yellow-ink px-2.5 py-0.5 font-semibold" title="Question {{ $rule->pending_question }} in the rules file">Needs confirmation from the school</span></p>
                             <label class="mt-2 flex items-center gap-2 text-sm min-h-[44px]">
                                 <input type="checkbox" name="confirmed[]" value="{{ $rule->key }}" class="rounded border-neutral-300 text-brand">
                                 Confirmed by the school (clears the {{ $rule->pending_question }} flag)
@@ -52,9 +52,9 @@
 
     <x-card title="Fixed by the school's card">
         <ul class="list-disc pl-5 text-sm text-neutral-600 space-y-1">
-            <li>The "Final" column is the whole year: each subject's year mark, the year's result and position (Q3). For Grade 10 it is MYUM's DHSC result: the mark per subject, the total and class in the G.P.A row, no position (L6).</li>
-            <li>The "G.P.A" row holds the average (KG1 to Grade 10) or the GPA (Grades 11-12), labelled on the card (Q12). Grade 10's class comes from MYUM's DHSC result, entered on DHSC Results (L5).</li>
-            <li>Tied students share a position and the next follows on (1, 2, 2, 3; Q13). A student who fails isn't ranked and the position reads "Fail" (L7); this is set per grading scheme.</li>
+            <li>The "Final" column is the whole year: each subject's year mark, the year's result and position. For Grade 10 it is MYUM's DHSC result: the mark per subject, the total and class in the G.P.A row, no position.</li>
+            <li>The "G.P.A" row holds the average (KG1 to Grade 10) or the GPA (Grades 11-12), labelled on the card. Grade 10's class comes from MYUM's DHSC result, entered on DHSC Results.</li>
+            <li>Tied students share a position and the next follows on (1, 2, 2, 3). A student who fails isn't ranked and the position reads "Fail"; this is set per grading scheme.</li>
         </ul>
     </x-card>
 </x-app-layout>

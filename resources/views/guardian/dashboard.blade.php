@@ -53,7 +53,7 @@
         <p class="mt-3 text-sm text-neutral-600" data-dashboard-days-absent>{{ $attendance['days_absent'] }} {{ Str::plural('day', $attendance['days_absent']) }} absent so far, counted as on the report card (an excused day is an absence; 3 lates are one).</p>
     </x-card>
 
-    <x-card title="Notify School of Absence" subtitle="Let the school know in advance when your child will be away.">
+    <x-card title="Notify Absence" subtitle="Let the school know in advance when your child will be away.">
         <a href="{{ route('guardian.absence-notices.index', ['child' => $child->id]) }}" class="inline-block bg-brand text-white font-semibold rounded-lg px-5 py-2.5 text-sm hover:bg-brand-dark transition-colors">Notify Absence</a>
     </x-card>
 </x-app-layout>

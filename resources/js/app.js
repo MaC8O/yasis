@@ -14,6 +14,27 @@ document.querySelectorAll('main table:not(.rt)').forEach((table) => {
 });
 
 /*
+ * Usability review ALL-1: a table that is wider than its box says so ("Scroll sideways for more
+ * columns →") until it has been scrolled to the end. One mechanism for every sideways-scrolling
+ * table; teacher attendance keeps its own hint (data-attendance-scroller).
+ */
+const scrollHint = (box) => {
+    if (box.hasAttribute('data-attendance-scroller') || box.dataset.hinted || !box.querySelector('table')) return;
+    box.dataset.hinted = '1';
+    const hint = document.createElement('p');
+    hint.className = 'mb-1 px-1 text-xs font-semibold text-neutral-500';
+    hint.setAttribute('data-wide-table-hint', '');
+    hint.textContent = 'Scroll sideways for more columns →';
+    hint.hidden = true;
+    box.before(hint);
+    const check = () => { hint.hidden = box.scrollLeft + box.clientWidth >= box.scrollWidth - 4; };
+    box.addEventListener('scroll', check, { passive: true });
+    window.addEventListener('resize', check);
+    check();
+};
+document.querySelectorAll('main .overflow-x-auto, main .table-scroll').forEach(scrollHint);
+
+/*
  * Master-detail list (User Management, Student Records): a single click on a row swaps the
  * detail panel in place and records ?selected= in the URL, so a panel action that redirects
  * back() returns to the same record; a double click opens the record's full profile.
