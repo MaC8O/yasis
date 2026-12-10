@@ -253,6 +253,17 @@ Route::middleware(['auth', 'role:registrar|vp_academic|principal'])->group(funct
 // L5, L6: Grade 10's DHSC result from MYUM. The Registrar enters it; the VP and the Principal see it.
 Route::middleware(['auth', 'role:registrar|vp_academic|principal'])->group(function () {
     Route::get('/dhsc-results', [DhscResultController::class, 'index'])->name('dhsc-results.index');
+    // PR B: the results from a file (template, preview, save) and MYUM's official document. Before {section}/{student}.
+    Route::middleware('role:registrar')->group(function () {
+        Route::get('/dhsc-results/upload', [\App\Http\Controllers\DhscUploadController::class, 'index'])->name('dhsc-results.upload');
+        Route::get('/dhsc-results/upload/template', [\App\Http\Controllers\DhscUploadController::class, 'template'])->name('dhsc-results.template');
+        Route::post('/dhsc-results/upload', [\App\Http\Controllers\DhscUploadController::class, 'store'])->name('dhsc-results.upload.store');
+        Route::post('/dhsc-results/upload/save', [\App\Http\Controllers\DhscUploadController::class, 'save'])->name('dhsc-results.upload.save');
+        Route::post('/dhsc-results/upload/cancel', [\App\Http\Controllers\DhscUploadController::class, 'cancel'])->name('dhsc-results.upload.cancel');
+        Route::post('/dhsc-results/documents', [\App\Http\Controllers\DhscUploadController::class, 'attach'])->name('dhsc-results.documents.store');
+        Route::delete('/dhsc-results/documents/{document}', [\App\Http\Controllers\DhscUploadController::class, 'remove'])->name('dhsc-results.documents.destroy');
+    });
+    Route::get('/dhsc-results/documents/{document}', [\App\Http\Controllers\DhscUploadController::class, 'download'])->name('dhsc-results.documents.show');
     Route::get('/dhsc-results/{section}/{student}', [DhscResultController::class, 'edit'])->middleware('role:registrar')->name('dhsc-results.edit');
     Route::put('/dhsc-results/{section}/{student}', [DhscResultController::class, 'update'])->middleware('role:registrar')->name('dhsc-results.update');
 });

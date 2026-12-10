@@ -91,6 +91,18 @@ return [
             'report' => false,
         ],
 
+        // DHSC results (PR B): an uploaded results template waits in pending/ between the preview
+        // and Save or Cancel (an hour at most); MYUM's official result documents are kept in
+        // documents/{year}/, read only through DhscUploadController. Back this folder up with the database.
+        'dhsc_results' => [
+            'driver' => 'local',
+            'root' => storage_path('app/private/dhsc-results'),
+            'serve' => false,
+            'visibility' => 'private',
+            'throw' => true,
+            'report' => false,
+        ],
+
         'student_photos' => [
             'driver' => 'local',
             'root' => storage_path('app/private/student-photos'),

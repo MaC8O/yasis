@@ -14,6 +14,7 @@ use App\Models\StudentTrack;
 use App\Models\SubjectOffering;
 use App\Models\User;
 use App\Services\Results\SchemeRules;
+use App\Services\Results\StudentResultData;
 use Brick\Math\BigDecimal;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -51,7 +52,7 @@ class DhscResultService
      * One row per student of the class: the year result (marks, average, eligibility) and the DHSC
      * result, if entered.
      *
-     * @return Collection<int, array{student: Student, year: ?\App\Services\Results\StudentResultData, eligibility: string, eligible: ?bool, dhsc: ?DhscResult, subjects: Collection}>
+     * @return Collection<int, array{student: Student, year: ?StudentResultData, eligibility: string, eligible: ?bool, dhsc: ?DhscResult, subjects: Collection}>
      */
     public function overview(Section $section): Collection
     {
@@ -114,6 +115,47 @@ class DhscResultService
      */
     public function save(Section $section, Student $student, array $marks, ?string $classLabel, ?string $reason, User $actor): DhscResult
     {
+        $c = $this->compute($section, $student, $marks, $classLabel, $reason);
+        [$scheme, $rows, $class, $label, $passed, $reason] = [$c['scheme'], $c['rows'], $c['class'], $c['label'], $c['passed'], $c['reason']];
+
+        return DB::transaction(function () use ($section, $student, $scheme, $rows, $class, $label, $passed, $reason, $actor) {
+            $existing = DhscResult::with('subjects')->where('student_id', $student->id)
+                ->where('academic_year_id', $section->academic_year_id)->lockForUpdate()->first();
+            $before = $existing ? $this->describe($existing) : null;
+
+            $result = $existing ?? new DhscResult(['student_id' => $student->id, 'academic_year_id' => $section->academic_year_id, 'entered_by' => $actor->id]);
+            $result->fill([
+                'section_id' => $section->id, 'grading_scheme_id' => $scheme->id, 'total_points' => $class['value'],
+                'calculated_class' => $class['label'], 'class_label' => $label, 'passed' => $passed,
+                'class_reason' => $reason === null ? null : mb_substr($reason, 0, 500),
+            ] + ($existing ? ['updated_by' => $actor->id] : []))->save();
+            $result->subjects()->delete();
+            foreach ($rows as $row) {
+                DhscResultSubject::create(['dhsc_result_id' => $result->id] + $row);
+            }
+            $result->load('subjects');
+            $after = $this->describe($result);
+
+            if ($before === $after) {
+                throw new ActionRefused('Nothing was changed.');
+            }
+            $this->audit->log($actor, $existing ? 'Changed DHSC result' : 'Entered DHSC result', 'Student', $student->id, [
+                'student' => $student->name, 'section' => $section->name, 'school_year_id' => $section->academic_year_id,
+            ] + ($before ? ['from' => $before] : []) + ['to' => $after]);
+
+            return $result;
+        });
+    }
+
+    /**
+     * The result the marks give, without saving anything: the subjects' letters and points, the
+     * total and class (or the hand-set class with its reason). Refuses (ActionRefused) what save()
+     * refuses. Used by save() and by the upload's preview, so the two can't disagree.
+     *
+     * @return array{scheme: GradingScheme, rows: list<array>, class: array, label: string, passed: bool, reason: ?string}
+     */
+    public function compute(Section $section, Student $student, array $marks, ?string $classLabel, ?string $reason): array
+    {
         if (! $this->isDhscSection($section)) {
             throw new ActionRefused("{$section->name} has no DHSC result: only Grade 10 sits MYUM's examination.");
         }
@@ -168,33 +210,23 @@ class DhscResultService
             $passed = ! $band['is_fail'];
         }
 
-        return DB::transaction(function () use ($section, $student, $scheme, $rows, $class, $label, $passed, $reason, $actor) {
-            $existing = DhscResult::with('subjects')->where('student_id', $student->id)
-                ->where('academic_year_id', $section->academic_year_id)->lockForUpdate()->first();
-            $before = $existing ? $this->describe($existing) : null;
+        return ['scheme' => $scheme, 'rows' => $rows, 'class' => $class, 'label' => $label, 'passed' => $passed, 'reason' => $reason];
+    }
 
-            $result = $existing ?? new DhscResult(['student_id' => $student->id, 'academic_year_id' => $section->academic_year_id, 'entered_by' => $actor->id]);
-            $result->fill([
-                'section_id' => $section->id, 'grading_scheme_id' => $scheme->id, 'total_points' => $class['value'],
-                'calculated_class' => $class['label'], 'class_label' => $label, 'passed' => $passed,
-                'class_reason' => $reason === null ? null : mb_substr($reason, 0, 500),
-            ] + ($existing ? ['updated_by' => $actor->id] : []))->save();
-            $result->subjects()->delete();
-            foreach ($rows as $row) {
-                DhscResultSubject::create(['dhsc_result_id' => $result->id] + $row);
-            }
-            $result->load('subjects');
-            $after = $this->describe($result);
+    /** What the audit log would keep of a computed result: compared with a saved one to tell a change. */
+    public function describeComputed(array $c): array
+    {
+        $result = new DhscResult(['total_points' => $c['class']['value'], 'calculated_class' => $c['class']['label'],
+            'class_label' => $c['label'], 'passed' => $c['passed'], 'class_reason' => $c['reason'] === null ? null : mb_substr($c['reason'], 0, 500)]);
+        $result->setRelation('subjects', collect($c['rows'])->map(fn ($row) => new DhscResultSubject($row)));
 
-            if ($before === $after) {
-                throw new ActionRefused('Nothing was changed.');
-            }
-            $this->audit->log($actor, $existing ? 'Changed DHSC result' : 'Entered DHSC result', 'Student', $student->id, [
-                'student' => $student->name, 'section' => $section->name, 'school_year_id' => $section->academic_year_id,
-            ] + ($before ? ['from' => $before] : []) + ['to' => $after]);
+        return $this->describe($result);
+    }
 
-            return $result;
-        });
+    /** What the audit log keeps of a saved result. */
+    public function describeSaved(DhscResult $r): array
+    {
+        return $this->describe($r->loadMissing('subjects'));
     }
 
     /** What the audit log keeps of a result. */

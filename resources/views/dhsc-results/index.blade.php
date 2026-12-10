@@ -19,6 +19,13 @@
             </form>
         </x-card>
 
+        @if ($canEdit)
+            <div class="flex flex-wrap items-center gap-3" data-dhsc-upload-link>
+                <a href="{{ route('dhsc-results.upload') }}" class="bg-brand text-white font-semibold rounded-lg px-4 py-2.5 text-sm min-h-11 inline-flex items-center">Upload results from a file</a>
+                <span class="text-sm text-neutral-500">The whole year's Grade 10 results at once, from the template ISMS makes. One student at a time: "Enter DHSC result" below.</span>
+            </div>
+        @endif
+
         {{-- L6, answered by the school on 9 December 2026. --}}
         <div class="rounded-xl border border-info-line bg-info-soft px-4 py-3 text-sm text-ink" role="note" data-l6>
             <p><span class="font-semibold">Eligible to sit the DHSC:</span> at least {{ $minMark }} in every counted subject's year mark (the average of its four term marks), as the school decided (L6). Nothing is blocked by it.</p>
@@ -92,4 +99,36 @@
             @endif
         </x-card>
     @endif
+
+    {{-- PR B: MYUM's official result document, kept for reference. --}}
+    <x-card title="MYUM's result documents" :subtitle="'The official DHSC result as MYUM sent it, for '.$year->year_label.'. For reference: the marks used by ISMS are the ones entered above.'" data-dhsc-documents>
+        @forelse ($documents as $doc)
+            <div class="flex flex-wrap items-center justify-between gap-3 py-2 border-b border-neutral-100 last:border-0 text-sm">
+                <div>
+                    <a href="{{ route('dhsc-results.documents.show', $doc) }}" class="font-semibold text-brand hover:underline">{{ $doc->original_name }}</a>
+                    <p class="text-xs text-neutral-500">{{ strtoupper(\App\Services\Dhsc\DhscDocuments::TYPES[$doc->mime] ?? '') }} · {{ $doc->sizeText() }} · attached by {{ $doc->uploadedBy?->name ?? '—' }} on {{ $doc->created_at->format('j M Y') }}</p>
+                </div>
+                @if ($canEdit)
+                    <form method="POST" action="{{ route('dhsc-results.documents.destroy', $doc) }}" onsubmit="return confirm('Remove this document? The marks entered are not changed.')">
+                        @csrf @method('DELETE')
+                        <button type="submit" class="text-sm font-semibold text-danger min-h-11">Remove</button>
+                    </form>
+                @endif
+            </div>
+        @empty
+            <p class="text-sm text-neutral-400">No document attached for {{ $year->year_label }}.</p>
+        @endforelse
+        @if ($canEdit)
+            <form method="POST" action="{{ route('dhsc-results.documents.store') }}" enctype="multipart/form-data" class="mt-4 flex flex-wrap items-end gap-3">
+                @csrf
+                <div>
+                    <label for="dhsc-document" class="block text-sm font-semibold mb-1">Attach MYUM's document</label>
+                    <input id="dhsc-document" type="file" name="document" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" required class="text-sm">
+                    <p class="text-xs text-neutral-400 mt-1">PDF, JPG or PNG, at most 10 MB. Kept privately: only the Registrar, the VP and the Principal can open it.</p>
+                    @error('document')<p class="text-danger text-xs mt-1">{{ $message }}</p>@enderror
+                </div>
+                <button type="submit" class="bg-neutral-900 text-white font-semibold rounded-lg px-4 py-2 text-sm min-h-11">Attach</button>
+            </form>
+        @endif
+    </x-card>
 </x-app-layout>
