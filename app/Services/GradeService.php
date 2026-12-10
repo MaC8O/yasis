@@ -69,13 +69,11 @@ class GradeService
     public function categoryBreakdown(Section $section, Term $term, Student $student): array
     {
         $breakdown = [];
-        $attendanceRow = null;
-        foreach ($this->scores($section, $term) as $subjectId => $categories) {
+        $attendance = null; // filled in by scores() when there is an Attendance category, so it isn't worked out twice
+        foreach ($this->scores($section, $term, null, $attendance) as $subjectId => $categories) {
             foreach ($categories as $category) {
                 $score = $category['students'][$student->id] ?? null;
-                if ($category['kind'] === 'attendance') {
-                    $attendanceRow ??= $this->attendance->forSectionTerm($section, $term)['students'][$student->id] ?? null;
-                }
+                $attendanceRow = $attendance['students'][$student->id] ?? null;
                 $breakdown[$subjectId][] = [
                     'name' => $category['name'],
                     'weight' => (string) $category['weight'],
@@ -117,7 +115,7 @@ class GradeService
      *
      * @return array<int, list<array{name: string, weight: string, kind: string, students: array<int, BigDecimal>}>> subject id => categories
      */
-    private function scores(Section $section, Term $term, ?array $attendanceRules = null): array
+    private function scores(Section $section, Term $term, ?array $attendanceRules = null, ?array &$attendance = null): array
     {
         $categories = AssessmentCategory::where('section_id', $section->id)->where('term_id', $term->id)
             ->active()->with('activeAssessments.grades')->orderBy('id')->get();

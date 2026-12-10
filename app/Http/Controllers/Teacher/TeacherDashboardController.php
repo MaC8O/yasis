@@ -14,6 +14,7 @@ use App\Models\Student;
 use App\Services\GradebookTemplateService;
 use App\Services\TeacherScope;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class TeacherDashboardController extends Controller
 {
@@ -60,13 +61,15 @@ class TeacherDashboardController extends Controller
 
         // §3.6 dashboard spec: flag students in my sections whose 3 most recent
         // recorded days are all Absent (consecutive-absence early warning).
-        $recentBySection = AttendanceRecord::whereIn('section_id', $allSections->pluck('id'))
-            ->orderByDesc('attendance_date')
-            ->get()
-            ->groupBy('student_id');
-
-        $consecutiveAbsentIds = $recentBySection
-            ->filter(fn ($records) => $records->count() >= 3 && $records->take(3)->every(fn ($r) => $r->status === 'Absent'))
+        // Only each student's 3 newest records are read; loading the whole year took about 500 ms
+        // for a teacher with 5 classes (load test, 10 December).
+        $newest = AttendanceRecord::query()->toBase()
+            ->select(['student_id', 'status'])
+            ->selectRaw('ROW_NUMBER() OVER (PARTITION BY student_id ORDER BY attendance_date DESC, id DESC) AS newest')
+            ->whereIn('section_id', $allSections->pluck('id'));
+        $consecutiveAbsentIds = DB::query()->fromSub($newest, 'newest_records')->where('newest', '<=', 3)->get()
+            ->groupBy('student_id')
+            ->filter(fn ($records) => $records->count() === 3 && $records->every(fn ($r) => $r->status === 'Absent'))
             ->keys();
         $consecutiveAbsentees = Student::whereIn('id', $consecutiveAbsentIds)->get();
 

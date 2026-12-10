@@ -44,7 +44,8 @@ class FamilyAttendanceService
                 $figures['excused'] += $row['excused'];
                 $figures['counted'] += $row['counted'];
                 $figures['late_absences'] += $row['late_absences'];
-                $figures['days_absent'] += $this->cards->termDaysAbsent($student, $section, $term) ?? AttendanceScoreService::daysAbsent($row);
+                // A locked term reads the stored figure; otherwise the row above is used, not worked out again.
+                $figures['days_absent'] += $this->cards->termDaysAbsent($student, $section, $term, $row) ?? AttendanceScoreService::daysAbsent($row);
             }
         }
         $figures['recorded'] = $figures['present'] + $figures['late'] + $figures['absent'] + $figures['excused'];

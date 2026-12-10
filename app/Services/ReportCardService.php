@@ -201,12 +201,13 @@ class ReportCardService
      * A term's "Days absent" exactly as the report card prints it: the frozen figure once the term
      * is locked, otherwise worked out from the records. Used by the family pages so they agree.
      */
-    public function termDaysAbsent(Student $student, Section $section, Term $term): ?int
+    public function termDaysAbsent(Student $student, Section $section, Term $term, ?array $attendanceRow = null): ?int
     {
-        return $this->daysAbsent($student, $section, $term, \App\Models\ResultFreeze::active()->where('term_id', $term->id)->latest('id')->value('id'));
+        return $this->daysAbsent($student, $section, $term, \App\Models\ResultFreeze::active()->where('term_id', $term->id)->latest('id')->value('id'), $attendanceRow);
     }
 
-    private function daysAbsent(Student $student, $section, Term $term, ?int $freezeId): ?int
+    /** @param  array|null  $attendanceRow  the student's row from AttendanceScoreService, when the caller has it already */
+    private function daysAbsent(Student $student, $section, Term $term, ?int $freezeId, ?array $attendanceRow = null): ?int
     {
         if ($freezeId) {
             $stored = StudentResult::where('result_freeze_id', $freezeId)->where('student_id', $student->id)
@@ -215,7 +216,7 @@ class ReportCardService
                 return (int) $stored;
             }
         }
-        $row = $this->attendance->forSectionTerm($section, $term)['students'][$student->id] ?? null;
+        $row = $attendanceRow ?? $this->attendance->forSectionTerm($section, $term)['students'][$student->id] ?? null;
 
         return $row ? AttendanceScoreService::daysAbsent($row) : null;
     }
