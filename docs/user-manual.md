@@ -133,6 +133,7 @@ After signing in, the dashboard lists your children. If you have more than one c
 - Each term's report card appears once the Principal releases the term's results. It shows each subject's marks for First, Second, Third and Final (the Final column is the whole-year result), the G.P.A or average, position in class, the number in class and days absent. For Grade 10 the Final column is the DHSC result from MYUM: the mark per subject, and the DHSC total and class in the G.P.A row, with no position. It stays blank until the school enters the result.
 - A student who fails shows "Fail" instead of a position. If SUPW is still Incomplete at the end of the year, the card says promotion is held until it is complete.
 - Press "I acknowledge this report" after reading each report card. This replaces the signature on the paper card.
+- The dashboard and Grades open on the latest term whose results are released (before any release, the term in progress). The Grade snapshot names the term it shows. Choose another term on Grades.
 
 ### Attendance
 
@@ -164,7 +165,7 @@ Behaviour notices, school announcements and other messages appear under notifica
 
 Sign in with your student ID and the temporary password the Registrar gives you; you choose your own password the first time (see "Signing in" above). Students see the same information as their guardians, for themselves only:
 
-- Grades and report cards, once released, with marks per subject, the average or GPA, and position.
+- Grades and report cards, once released, with marks per subject, the average or GPA, and position. The dashboard and Grades open on the latest released term.
 - Attendance, with absent, late and excused days, the 80% rule, a calendar and a filter for absent or late days.
 - Fees: the schedule for your grade and your fee statement for each year, with a PDF.
 - Behaviour reports and notices about you. These are shown before any review, so you know what was reported.
@@ -178,7 +179,7 @@ Your Dashboard and My Classes show only this school year's classes: your homeroo
 
 ### Attendance
 
-Homeroom teachers take the class's daily attendance: Present, Absent, Late or Excused. The school's rules are applied automatically:
+Homeroom teachers take the class's daily attendance: Present, Absent, Late or Excused. Each student has four buttons with those names (on a phone, one card per student). "All present" sets everyone to Present except students marked Excused (an absence notice from the family, or a day already saved as Excused); change anyone who is absent or late, then Save Attendance. The school's rules are applied automatically:
 
 - Three late arrivals count as one absence.
 - An excused absence still counts as an absence.
@@ -200,7 +201,7 @@ Each class and subject has a gradebook with the school's five categories and wei
 
 1. Open the gradebook for your class and subject.
 2. Add items inside a category, for example "Quiz 1, out of 20".
-3. Enter each student's marks and save. A category's score is the marks earned divided by the marks possible.
+3. Enter each student's marks and save. A category's score is the marks earned divided by the marks possible. A mark above the item's maximum turns red with "over 20" (for an item out of 20), the row's result shows "Over max" instead of a figure, and the save is refused until it is corrected.
 
 The Attendance column fills itself in and is read-only. Once the Principal locks a term, its marks are frozen. A change after that needs a grade change request, approved by the VP and the Principal.
 
@@ -213,6 +214,7 @@ SUPW has no marks. Choose Pass or Incomplete for each student. When an Incomplet
 ### Homeroom teachers: report cards
 
 - Personality traits (Creative Thinking, Character, Discipline, Social, Responsibility, rated A, B or C) are entered once a year, in the final term, and printed on the final report card.
+- Report-card comments: type each student's comment on the gradebook page and press Save comments once for the whole class. Empty boxes are skipped.
 - Confirm your class's report cards for each term after checking them. The Principal releases them to families after that.
 
 ### Lesson plans and leave
@@ -234,6 +236,7 @@ SUPW has no marks. Choose Pass or Incomplete for each student. When an Incomplet
   - Rows that share a phone number are suggested as siblings. Tick a suggestion to give them the same parent records; nothing is joined otherwise.
   - Press "Check again" after changing a class, a tick or a family; Import checks everything again and saves all or nothing.
 - Many photos at once (Student Photos): put the photos in one zip, each named by the student's ID (A050.jpg; small or capital letters don't matter). Zip the photo files themselves, not a folder, and don't put a zip inside the zip. At most 500 files and 200 MB. "Check the zip" shows what will happen before anything is saved: the photos that will be saved (and whether they replace one), duplicates (two photos for one student: neither is used), files with no matching student, and files that aren't JPG or PNG photos. Then Save or Cancel.
+- Placing students who have no class yet: on Class Placement, "Not yet placed" lists this year's active students without a class (the Sections page shows how many, with a link). Tick them, choose a class and Place. The class must be of the student's department (a Middle School student can't go into a Pre-School class), have the seats and not be archived. On Register Student, the class list shows only the chosen department's classes.
 - Class Placement: move students between classes of the same grade, for example from Grade 9-A to Grade 9-B. Choose the school year and grade; the page shows each class with its count. Tick the students (or "select all"), choose "Move selected to" and Move. A student can be moved only while nothing is recorded for them in their class this year: no attendance, marks, results or SUPW. Such a student's box is off and the reason is shown beside them. If one student in your selection can't move, nobody is moved and the page says why. A move can't go to another grade or year, or to a full class.
 - Teacher Assignment: assign a teacher to each class and subject. Only subjects in that grade's curriculum can be chosen. Changing the teacher ends the old assignment today and starts the new one. The old teacher keeps read-only access to what they entered.
 - Each assignment has one of two buttons:
@@ -315,7 +318,9 @@ While online registration is on: on an application under review, sign the Princi
 
 ### Oversight
 
-Read-only views of rules (grading schemes, report card rules, fee schedule), Results Review, Top three, DHSC results, fees and staff leave, and the dashboard charts. You can see the private student fields that only you and the Registrar see.
+Read-only views of rules (grading schemes, report card rules, fee schedule), Results Review, Top three, DHSC results, fees and staff leave, and the dashboard charts.
+
+Staff Attendance (in the menu): every current staff member with the attendance rate, present, late, absent, on leave and days recorded, for this year or a term. Click a name for that person's calendar and recorded days. It is read-only, and HR's remarks are not shown. You can see the private student fields that only you and the Registrar see.
 
 ## Treasurer
 
@@ -331,7 +336,9 @@ For each school year: the yearly fee, tuition and its four instalments with due 
 2. In ISMS, upload it. ISMS checks that every running balance and the report total add up, and refuses a file that doesn't. Nothing is saved until you press Import on the summary.
 3. Read the summary: accounts and lines found, matched and unmatched accounts, warnings (dates far from their period, opening balances that changed, renamed accounts) and the Student Control balance.
 4. On Ledger Review, link unmatched account codes to students (suggestions are offered, but nothing is linked automatically), check unclassified lines, and look at warnings.
-5. Publish the import. Families then see the new statement. An unpublished import changes nothing for them, and an import can be reverted.
+5. Publish the import from the "Publish this import" card at the top of Ledger Review. Families then see the new statement. An unpublished import changes nothing for them, and an import can be reverted.
+
+If the new listing no longer has some lines that an earlier import brought in, Ledger Review says how many, on how many accounts, and their total, and lists them under "Lines missing from the latest file". They stay in ISMS, but families' statements follow Sun's listing, so the statements leave them out. Check each one against Sun. If Sun is right without them, tick "I've checked these lines" and publish; the check is recorded in the audit log. If Sun's listing is wrong or incomplete, print it again instead. On the Import page, such an import shows "Check and publish on Ledger Review" instead of Publish.
 
 Two settings on Ledger Review: the Student Control account code (currently not set, waiting for the school's answer) and what to do when an account's printed name changes (warn, by default).
 
@@ -368,7 +375,7 @@ Each account page shows the ledger lines with Debit, Credit and Balance, and a C
   - "Delete (never used)" appears only for an account that never signed in, made no change and has nothing linked to it (no student record, no children or absence notices, no staff attendance, leave, teaching or homeroom). It deletes the account, for one created by mistake.
   - "Erase personal details" appears for every other account. It erases the name, email, phone, address, date of birth and photo on the account, scrambles the password and deactivates it. The account and every record that mentions it are kept, so the history stays. The confirmation says why it can't be deleted.
   - To only stop someone signing in, use Deactivate instead. You can't delete or erase your own account.
-- School years: create a year, add its four terms, and activate it. Only one year is active. A year the Registrar created as "planned" from registration waits here until you add its terms and activate it.
+- School years: create a year, add its four terms, and activate it. The name is two years with a hyphen, the second one after the first (2027-2028), and the start date must be in the first of them. Only one school year can start in a calendar year. Only one year is active. A year the Registrar created as "planned" from registration waits here until you add its terms and activate it.
 - Activating the next school year ("Set as active") first shows a preview of what happens to accounts. Student accounts whose student has no enrolment in the new year, and guardian accounts with no child enrolled in it, are deactivated: never deleted, and listed under Archived accounts. Left alone: any account with a staff role (for example a teacher who is also a parent), erased accounts, accounts already inactive, students admitted but not yet placed in a class (and their guardians), and guardians with no linked child. Going back to an earlier year changes no account.
 - The preview compares the new year's enrolments with the year before. If the new year has fewer than half, it warns "Enrolment may not be finished" with both numbers: finish promotions and class lists first, or tick the box to confirm. If the numbers change between the preview and your click, nothing happens and you are asked to check again. One audit entry records the switch, the accounts and the numbers.
 - A school year's start and end dates: under Edit, "School year starts on" and "School year ends on". Both are optional: without a start date the year starts with its first term. They must hold the year's terms, start in the year the name starts with (2026-2027 starts in 2026) and not overlap another year. The leave year follows these dates, so a change that would move an existing leave request into another leave year isn't saved.

@@ -2,7 +2,7 @@
     A staff member's attendance (PR D): the same layout as the student and guardian page. A tab for
     the school year and one per term that has started, a summary, a month calendar, the recorded
     days with a filter. $page from StaffAttendanceSummary::page(), $tabRoute(?termId) the tab's
-    address.
+    address. $hideRemarks (the Principal's read-only view): HR's remarks are left out, not blanked.
 --}}
 @php
     $figures = $page['figures'];
@@ -10,6 +10,7 @@
     $period = $term?->name ?? ($page['year']?->year_label ?? 'This school year');
     $statusColor = ['Present' => 'bg-[#2E8B57] text-white', 'Tardy' => 'bg-[#E5C04B] text-ink', 'On-Leave' => 'bg-[#2E5AAC] text-white', 'Absent' => 'bg-[#B0392B] text-white'];
     $kinds = ['Present' => 'present', 'Tardy' => 'late', 'Absent' => 'absent', 'On-Leave' => 'leave'];
+    $hideRemarks = $hideRemarks ?? false;
 @endphp
 
 <nav aria-label="Attendance period" class="flex flex-wrap gap-2" data-attendance-tabs>
@@ -49,7 +50,7 @@
                 <tr class="text-left text-neutral-500 border-b border-neutral-200">
                     <th class="py-2 pr-3 font-semibold">Date</th>
                     <th class="py-2 pr-3 font-semibold">Status</th>
-                    <th class="py-2 font-semibold">Remark</th>
+                    @unless ($hideRemarks)<th class="py-2 font-semibold">Remark</th>@endunless
                 </tr>
             </thead>
             <tbody>
@@ -58,10 +59,10 @@
                     <tr class="kind-{{ $kind }} border-b border-neutral-100 last:border-0 align-top" x-show="show === 'all' || show === '{{ $kind }}'" data-kind="{{ $kind }}">
                         <td class="py-2 pr-3 whitespace-nowrap">{{ $record->attendance_date->format('j M Y') }}</td>
                         <td class="py-2 pr-3"><x-badge :color="$record->status === 'Present' ? 'green' : ($record->status === 'Absent' ? 'pink' : ($record->status === 'On-Leave' ? 'blue' : 'yellow'))">{{ $record->status === 'On-Leave' ? 'On leave' : \App\Support\AttendanceStatus::label($record->status) }}</x-badge></td>
-                        <td class="py-2 text-neutral-500 break-words">{{ $record->remark ?? '—' }}</td>
+                        @unless ($hideRemarks)<td class="py-2 text-neutral-500 break-words">{{ $record->remark ?? '—' }}</td>@endunless
                     </tr>
                 @empty
-                    <tr><td colspan="3" class="py-4 text-neutral-400">No attendance recorded {{ $term ? 'in '.$term->name : 'this school year' }} yet.</td></tr>
+                    <tr><td colspan="{{ $hideRemarks ? 2 : 3 }}" class="py-4 text-neutral-400">No attendance recorded {{ $term ? 'in '.$term->name : 'this school year' }} yet.</td></tr>
                 @endforelse
             </tbody>
         </table>

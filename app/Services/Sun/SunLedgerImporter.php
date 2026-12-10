@@ -374,9 +374,20 @@ class SunLedgerImporter
 
     // --- Publish and revert ---------------------------------------------------------------------------
 
-    public function publish(SunImportBatch $batch, bool $publish, User $user): void
+    /**
+     * Lines of this import's year and account range that the latest listing no longer has. They
+     * stay in the ISMS (marked), but family statements are built from Sun's listing without them,
+     * so publishing needs the Treasurer to say they checked them (usability review TRE-1).
+     */
+    public static function missingLines(SunImportBatch $batch)
     {
-        DB::transaction(function () use ($batch, $publish, $user) {
+        return SunLedgerLine::current()->where('fiscal_year', $batch->fiscal_year)->where('missing_from_latest', true)
+            ->whereBetween('sun_account_code', [$batch->account_code_from, $batch->account_code_to]);
+    }
+
+    public function publish(SunImportBatch $batch, bool $publish, User $user, bool $checkedMissing = false): void
+    {
+        DB::transaction(function () use ($batch, $publish, $user, $checkedMissing) {
             $batch = SunImportBatch::lockForUpdate()->findOrFail($batch->id);
             if ($batch->isReverted()) {
                 throw new ActionRefused('This import was reverted.');
@@ -390,11 +401,19 @@ class SunLedgerImporter
                 if ($newer) {
                     throw new ActionRefused("Import #{$newer} is newer for {$batch->yearLabel()}. Publish that one instead.");
                 }
+                $missing = self::missingLines($batch)->count();
+                if ($missing > 0 && ! $checkedMissing) {
+                    throw new ActionRefused("{$missing} ".($missing === 1 ? 'line is' : 'lines are')." no longer in Sun's listing for {$batch->yearLabel()}. Families' statements leave them out. Check them on Ledger Review and tick \"I've checked these\" to publish.");
+                }
+                if ($missing > 0) {
+                    $this->audit->log($user, 'Checked lines missing from the Sun listing', 'SunImportBatch', $batch->id,
+                        ['school_year' => $batch->yearLabel(), 'lines' => $missing]);
+                }
                 $this->statements->buildForBatch($batch);
             }
             $batch->update($publish ? ['published_at' => now(), 'published_by' => $user->id] : ['published_at' => null, 'published_by' => null]);
             $this->audit->log($user, $publish ? 'Published Sun ledger import' : 'Unpublished Sun ledger import', 'SunImportBatch', $batch->id,
-                ['school_year' => $batch->yearLabel()]);
+                array_filter(['school_year' => $batch->yearLabel(), 'missing_lines_checked' => $publish ? ($missing ?: null) : null]));
         });
     }
 

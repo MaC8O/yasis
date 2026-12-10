@@ -7,12 +7,14 @@ use App\Models\AcademicYear;
 use App\Models\Enrollment;
 use App\Models\GradeLevel;
 use App\Models\Section;
+use App\Models\Student;
 use App\Services\ClassPlacementService;
 use Illuminate\Http\Request;
 
 /**
  * Class placement (C6): one grade of one school year at a time, its classes with their counts, and
- * the students in them with whether each can still move. Moves go through ClassPlacementService.
+ * the students in them with whether each can still move. Students with no class yet this year are
+ * placed here too (usability review REG-2). Both go through ClassPlacementService.
  */
 class ClassPlacementController extends Controller
 {
@@ -50,6 +52,17 @@ class ClassPlacementController extends Controller
             $blockers += $this->placement->blockersIn($rows->first()->section, $rows->pluck('student_id'));
         }
 
+        // Students with no class yet in this (active) year, whatever grade is chosen (REG-2): the
+        // list shows each one's department; the classes offered are this grade's.
+        $unplaced = $year?->is_active
+            ? Student::currentlyEnrolled()->with('department')
+                ->whereDoesntHave('enrollments', fn ($q) => $q->where('status', 'Active')
+                    ->whereHas('section', fn ($s) => $s->where('academic_year_id', $year->id)))
+                ->when($search !== '', fn ($q) => $q->where(fn ($w) => $w->where('name', 'like', "%{$search}%")->orWhere('student_id_number', 'like', "%{$search}%")))
+                ->orderBy('name')->get()
+            : collect();
+        $sections->loadMissing('department');
+
         return view('registrar.placement.index', [
             'years' => $years,
             'year' => $year,
@@ -60,7 +73,29 @@ class ClassPlacementController extends Controller
             'search' => $search,
             'enrollments' => $enrollments,
             'blockers' => $blockers,
+            'unplaced' => $unplaced,
         ]);
+    }
+
+    /** Place students who have no class yet this year (REG-2), with ClassPlacementService::place()'s checks. */
+    public function place(Request $request)
+    {
+        $data = $request->validate([
+            'student_ids' => ['required', 'array', 'min:1'],
+            'student_ids.*' => ['integer', 'distinct'],
+            'section_id' => ['required', 'integer', 'exists:sections,id'],
+        ], [
+            'student_ids.required' => 'Select at least one student to place.',
+            'section_id.required' => 'Choose the class to place them in.',
+        ]);
+        $section = Section::with('academicYear')->findOrFail($data['section_id']);
+        if (! $section->academicYear?->is_active) {
+            return back()->withErrors(['student_ids' => "{$section->name} is not a class of the active school year."]);
+        }
+
+        $placed = $this->placement->place($request->user(), $data['student_ids'], $section);
+
+        return back()->with('status', "{$placed} student(s) placed in {$section->name}.");
     }
 
     public function move(Request $request)

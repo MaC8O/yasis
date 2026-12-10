@@ -48,6 +48,7 @@ return [
             ['label' => 'DHSC Results', 'route' => 'dhsc-results.index', 'icon' => 'clipboard'],
             ['label' => 'Admissions', 'route' => 'admissions.applications.index', 'icon' => 'user-plus'],
             ['label' => 'Attendance Check', 'route' => 'report-cards.attendance', 'icon' => 'clipboard'],
+            ['label' => 'Staff Attendance', 'route' => 'principal.staff-attendance.index', 'icon' => 'users'],
             ['label' => 'Board Reports', 'route' => 'principal.board-reports.index', 'icon' => 'chart'],
             ['label' => 'Fee Records', 'route' => 'principal.fees.index', 'icon' => 'money'],
             ['label' => 'Fee Schedule', 'route' => 'principal.fee-schedule.index', 'icon' => 'list'],

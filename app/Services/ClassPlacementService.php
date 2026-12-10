@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Exceptions\AccountChangeRefused;
 use App\Models\Enrollment;
 use App\Models\Section;
+use App\Models\Student;
 use App\Models\User;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -75,6 +76,87 @@ class ClassPlacementService
         $words = array_map(fn ($k) => self::BLOCKERS[$k], $kinds);
 
         return count($words) > 1 ? implode(', ', array_slice($words, 0, -1)).' and '.end($words) : ($words[0] ?? '');
+    }
+
+    /**
+     * Place students who have no class yet in that school year into $section (usability review
+     * REG-1/REG-2: Class Placement, the old Sections form, and Register Student all come here or
+     * to refusalFor()). Each must be an active student without an Active enrolment in the
+     * section's year, of the section's department when both are set; the section must have the
+     * seats. All or nothing. Enrollment::create keeps the year-start reactivation hook working.
+     *
+     * @param  array<int>  $studentIds
+     * @return int how many placed
+     */
+    public function place(User $actor, array $studentIds, Section $section): int
+    {
+        $studentIds = array_values(array_unique(array_map('intval', $studentIds)));
+        if ($studentIds === []) {
+            throw ValidationException::withMessages(['student_ids' => 'Select at least one student to place.']);
+        }
+
+        return DB::transaction(function () use ($actor, $studentIds, $section) {
+            $section = Section::with('department')->whereKey($section->id)->lockForUpdate()->firstOrFail();
+            if ($section->isArchived()) {
+                throw ValidationException::withMessages(['student_ids' => "{$section->name} is archived. Restore it before placing students."]);
+            }
+
+            $students = Student::with('department')->whereIn('id', $studentIds)->get()->keyBy('id');
+            $problems = [];
+            foreach ($studentIds as $id) {
+                $student = $students->get($id);
+                if (! $student) {
+                    $problems[] = 'A selected student no longer exists. Refresh the page and try again.';
+                } elseif ($problem = $this->refusalFor($student, $section)) {
+                    $problems[] = $problem;
+                }
+            }
+
+            $placed = Enrollment::with('student')->whereIn('student_id', $studentIds)->where('status', 'Active')
+                ->whereHas('section', fn ($q) => $q->where('academic_year_id', $section->academic_year_id))->get();
+            foreach ($placed as $row) {
+                $problems[] = "{$row->student->name} is already placed in a class this school year. Use Move on Class Placement instead.";
+            }
+
+            $earlier = Enrollment::with('student')->where('section_id', $section->id)->whereIn('student_id', $studentIds)->where('status', '!=', 'Active')->get();
+            foreach ($earlier as $row) {
+                $problems[] = "{$row->student->name} has an earlier {$row->status} enrolment in {$section->name}, so can't be placed there again.";
+            }
+
+            $openSeats = $section->capacity - Enrollment::where('section_id', $section->id)->where('status', 'Active')->count();
+            if ($problems === [] && count($studentIds) > $openSeats) {
+                $problems[] = "Section {$section->name} has only {$openSeats} open seat(s) left.";
+            }
+            if ($problems !== []) {
+                throw ValidationException::withMessages(['student_ids' => array_values(array_unique($problems))]);
+            }
+
+            foreach ($studentIds as $id) {
+                $enrollment = Enrollment::create(['student_id' => $id, 'section_id' => $section->id, 'status' => 'Active']);
+                $this->audit->log($actor, 'Enrolled student into section', 'Enrollment', $enrollment->id);
+            }
+
+            return count($studentIds);
+        });
+    }
+
+    /**
+     * Why this student can't go into this class, or null. An inactive student never; a student of
+     * one department never into another department's class (only when both are set).
+     */
+    public function refusalFor(Student $student, Section $section): ?string
+    {
+        if ($student->enrollment_status !== 'Enrolled') {
+            return "{$student->name} is not an active student and cannot be placed.";
+        }
+        if ($student->department_id && $section->department_id && (int) $student->department_id !== (int) $section->department_id) {
+            $theirs = $student->department?->name ?? 'another department';
+            $class = $section->department?->name ?? 'another department';
+
+            return "{$student->name} is in {$theirs}; {$section->name} is a {$class} class. Choose a {$theirs} class, or change the student's department first.";
+        }
+
+        return null;
     }
 
     /**

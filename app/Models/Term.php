@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
 
 class Term extends Model
 {
@@ -11,6 +12,20 @@ class Term extends Model
     protected function casts(): array
     {
         return ['start_date' => 'date', 'end_date' => 'date', 'is_locked' => 'boolean', 'results_released' => 'boolean'];
+    }
+
+    /**
+     * The term a family page opens on (usability review, item 1): the one asked for in the address,
+     * else the latest term whose results are released, else the term in progress, else the last.
+     *
+     * @param  Collection<int, Term>  $terms  the active year's terms, by sequence
+     */
+    public static function familyDefault($terms, ?int $requested = null): ?self
+    {
+        return ($requested ? $terms->firstWhere('id', $requested) : null)
+            ?? $terms->where('results_released', true)->sortBy('sequence')->last()
+            ?? $terms->first(fn (Term $t) => $t->start_date->lte(today()) && $t->end_date->gte(today()))
+            ?? $terms->last();
     }
 
     public function academicYear()

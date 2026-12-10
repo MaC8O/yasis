@@ -6,17 +6,15 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Registrar\SectionRequest;
 use App\Models\AcademicYear;
 use App\Models\Department;
-use App\Models\Enrollment;
 use App\Models\GradeLevel;
 use App\Models\Section;
 use App\Models\StaffProfile;
 use App\Models\Student;
 use App\Models\SubjectOffering;
-use App\Services\AuditService;
+use App\Services\ClassPlacementService;
 use App\Services\SectionService;
 use App\Services\TeachingAssignmentService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class SectionController extends Controller
@@ -58,17 +56,12 @@ class SectionController extends Controller
             return [$section->id => ['assigned' => $expected->whereIn('id', $assigned)->count(), 'expected' => $expected->count()]];
         });
 
-        $activeSections = Section::active()->where('academic_year_id', $activeYear?->id)->orderByGradeLevel()->with('enrollments')->get();
-
-        // Active students not yet placed in any section of the active year (§7.5 "place students").
-        $unplacedStudents = Student::currentlyEnrolled()
+        // Placing students is on Class Placement now (usability review REG-2); this page links there.
+        $unplacedCount = $activeYear ? Student::currentlyEnrolled()
             ->whereDoesntHave('enrollments', function ($q) use ($activeYear) {
                 $q->where('status', 'Active')
-                    ->whereHas('section', fn ($s) => $s->where('academic_year_id', $activeYear?->id));
-            })
-            ->with('department')
-            ->orderBy('name')
-            ->get();
+                    ->whereHas('section', fn ($s) => $s->where('academic_year_id', $activeYear->id));
+            })->count() : 0;
 
         $teachers = StaffProfile::where('role_type', 'Teacher')->whereIn('status', ['Active', 'Probation'])
             ->with('user')->get()->sortBy('user.name')->values();
@@ -79,8 +72,7 @@ class SectionController extends Controller
             'sections' => $sections,
             'grouped' => $sections->groupBy(fn ($s) => $s->department?->name ?? 'No department'),
             'coverage' => $coverage,
-            'activeSections' => $activeSections,
-            'unplacedStudents' => $unplacedStudents,
+            'unplacedCount' => $unplacedCount,
             'departments' => Department::academic()->orderBy('name')->get(),
             'gradeLevels' => GradeLevel::active()->ordered()->get(),
             'academicYears' => AcademicYear::orderByDesc('year_label')->get(),
@@ -196,62 +188,18 @@ class SectionController extends Controller
     }
 
     /**
-     * §7.5 place students: enroll one or more students into a section of the
-     * active academic year. A student holds at most one active enrollment per
-     * year, and the section's capacity is respected.
+     * §7.5 place students into a section (the older address; Class Placement is the page that
+     * uses it now). The checks are ClassPlacementService::place(): active students, not placed
+     * this year, the section's department, the seats.
      */
-    public function enroll(Request $request, Section $section, AuditService $audit)
+    public function enroll(Request $request, Section $section, ClassPlacementService $placement)
     {
         $data = $request->validate([
             'student_ids' => ['required', 'array', 'min:1'],
             'student_ids.*' => ['required', 'distinct', 'exists:students,id'],
         ]);
 
-        if ($section->isArchived()) {
-            return back()->withErrors(['student_ids' => "{$section->name} is archived. Restore it before placing students."]);
-        }
-
-        $students = Student::whereIn('id', $data['student_ids'])->get();
-
-        if ($inactive = $students->firstWhere('enrollment_status', '!=', 'Enrolled')) {
-            return back()->withErrors([
-                'student_ids' => "{$inactive->name} is not an active student and cannot be placed.",
-            ]);
-        }
-
-        $alreadyPlaced = Enrollment::whereIn('student_id', $data['student_ids'])
-            ->where('status', 'Active')
-            ->whereHas('section', fn ($q) => $q->where('academic_year_id', $section->academic_year_id))
-            ->with('student')
-            ->first();
-
-        if ($alreadyPlaced) {
-            $student = $alreadyPlaced->student;
-
-            return back()->withErrors([
-                'student_ids' => "{$student->name} is already placed in a section for this academic year.",
-            ]);
-        }
-
-        $openSeats = $section->capacity - $section->enrollments()->where('status', 'Active')->count();
-        if (count($data['student_ids']) > $openSeats) {
-            return back()->withErrors([
-                'student_ids' => "Section {$section->name} has only {$openSeats} open seat(s) left.",
-            ]);
-        }
-
-        DB::transaction(function () use ($data, $section, $request, $audit) {
-            foreach ($data['student_ids'] as $studentId) {
-                $enrollment = Enrollment::create([
-                    'student_id' => $studentId,
-                    'section_id' => $section->id,
-                    'status' => 'Active',
-                ]);
-                $audit->log($request->user(), 'Enrolled student into section', 'Enrollment', $enrollment->id);
-            }
-        });
-
-        $count = count($data['student_ids']);
+        $count = $placement->place($request->user(), $data['student_ids'], $section);
 
         return back()->with('status', "{$count} student(s) placed into {$section->name}.");
     }

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AcademicYear;
 use App\Models\Announcement;
 use App\Models\TeachingAssignment;
+use App\Models\Term;
 use App\Services\FamilyAttendanceService;
 use App\Services\ResultService;
 use Illuminate\Http\Request;
@@ -22,7 +23,8 @@ class StudentDashboardController extends Controller
         $sectionIds = $student->currentSectionIds();
 
         $activeYear = AcademicYear::where('is_active', true)->first();
-        $currentTerm = $activeYear?->terms()->where('start_date', '<=', today())->where('end_date', '>=', today())->first();
+        // Item 1 of the usability review: the latest term with released results, as the Grades page opens on.
+        $currentTerm = Term::familyDefault($activeYear?->terms()->orderBy('sequence')->get() ?? collect(), $request->integer('term') ?: null);
 
         $assignments = TeachingAssignment::current()->whereIn('section_id', $sectionIds)->with('subject')->get();
         // The same figures as the grades page and the report card.
@@ -36,6 +38,7 @@ class StudentDashboardController extends Controller
             ->latest('published_at')->take(5)->get();
 
         return view('student.dashboard', [
+            'term' => $currentTerm,
             'student' => $student,
             'attendance' => $attendance,
             'attendanceRate' => $attendance['rate'],

@@ -27,29 +27,30 @@
 
     <x-card title="Scholarship record">
         <div class="overflow-x-auto">
-            <table class="w-full text-sm" data-scholarship>
+            {{-- Usability review PAR-5: on a phone, smaller text and padding so the four term columns fit in 358 px. --}}
+            <table class="w-full text-xs sm:text-sm" data-scholarship>
                 <thead>
                     <tr class="text-left border-b border-neutral-200 text-neutral-500">
-                        <th class="py-2 pr-3 font-semibold">MAX. MARKS (100)</th>
-                        @if ($card['hasHours']) <th class="py-2 px-2 font-semibold text-center">HRS</th> @endif
+                        <th class="py-2 pr-2 sm:pr-3 font-semibold">MAX. MARKS (100)</th>
+                        @if ($card['hasHours']) <th class="py-2 px-1 sm:px-2 font-semibold text-center">HRS</th> @endif
                         @foreach ($cols as $seq => $c)
-                            <th class="py-2 px-2 font-semibold text-center">{{ $labels[$seq] ?? $c['term']->name }}@if ($c['shown'] && ! $c['frozen'])<span class="block text-[10px] font-normal text-warning">provisional</span>@endif</th>
+                            <th class="py-2 px-1 sm:px-2 font-semibold text-center">{{ $labels[$seq] ?? $c['term']->name }}@if ($c['shown'] && ! $c['frozen'])<span class="block text-[10px] font-normal text-warning">provisional</span>@endif</th>
                         @endforeach
                     </tr>
                 </thead>
                 <tbody>
                     @foreach ($card['subjects'] as $row)
                         <tr class="border-b border-neutral-100">
-                            <td class="py-1.5 pr-3 font-medium">{{ $row['label'] }}</td>
-                            @if ($card['hasHours']) <td class="py-1.5 px-2 text-center">{{ $row['hours'] }}</td> @endif
-                            @foreach ($row['cells'] as $cell) <td class="py-1.5 px-2 text-center">{{ $cell }}</td> @endforeach
+                            <td class="py-1.5 pr-2 sm:pr-3 font-medium break-words">{{ $row['label'] }}</td>
+                            @if ($card['hasHours']) <td class="py-1.5 px-1 sm:px-2 text-center">{{ $row['hours'] }}</td> @endif
+                            @foreach ($row['cells'] as $cell) <td class="py-1.5 px-1 sm:px-2 text-center">{{ $cell }}</td> @endforeach
                         </tr>
                     @endforeach
                     @foreach ([[$card['gpaLabel'], 'gpaRow'], ['POSITION', 'positionRow'], ['TOTAL NUMBER IN CLASS', 'totalRow'], ['DAYS ABSENT*', 'daysAbsentRow']] as [$label, $key])
                         <tr class="border-b border-neutral-100 bg-neutral-50 font-semibold" data-row="{{ $key }}">
-                            <td class="py-1.5 pr-3">{{ $label }}</td>
+                            <td class="py-1.5 pr-2 sm:pr-3">{{ $label }}</td>
                             @if ($card['hasHours']) <td></td> @endif
-                            @foreach ($card[$key] as $cell) <td class="py-1.5 px-2 text-center">{{ $cell }}</td> @endforeach
+                            @foreach ($card[$key] as $cell) <td class="py-1.5 px-1 sm:px-2 text-center">{{ $cell }}</td> @endforeach
                         </tr>
                     @endforeach
                 </tbody>

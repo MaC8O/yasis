@@ -51,23 +51,27 @@
             </x-card>
 
             <x-card title="Enrollment Setup" subtitle="Assign academic placement.">
-                <div class="grid grid-cols-2 gap-4">
+                <div class="grid grid-cols-2 gap-4" x-data="{ dept: '{{ old('department_id', $departments->first()?->id) }}' }">
                     <div>
                         <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Department</label>
-                        <select id="{{ $__fid }}" name="department_id" required class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                        <select id="{{ $__fid }}" name="department_id" required x-model="dept" @change="if ($refs.section.selectedOptions[0]?.dataset.department && $refs.section.selectedOptions[0].dataset.department !== dept) $refs.section.value = ''"
+                            class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                             @foreach ($departments as $department)
-                                <option value="{{ $department->id }}">{{ $department->name }}</option>
+                                <option value="{{ $department->id }}" @selected((string) old('department_id') === (string) $department->id)>{{ $department->name }}</option>
                             @endforeach
                         </select>
                     </div>
                     <div>
                         <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Section (active year)</label>
-                        <select id="{{ $__fid }}" name="section_id" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                        {{-- Usability review REG-1: only the chosen department's classes (the server checks too). --}}
+                        <select id="{{ $__fid }}" name="section_id" x-ref="section" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm" data-register-section>
                             <option value="">Assign later</option>
                             @foreach ($sections as $section)
-                                <option value="{{ $section->id }}">{{ $section->name }} ({{ $section->department->name }})</option>
+                                <option value="{{ $section->id }}" data-department="{{ $section->department_id }}" x-show="dept === '{{ $section->department_id }}'" :disabled="dept !== '{{ $section->department_id }}'"
+                                    @selected((string) old('section_id') === (string) $section->id)>{{ $section->name }}</option>
                             @endforeach
                         </select>
+                        <p class="mt-1 text-xs text-neutral-500">Classes of the department chosen on the left.</p>
                     </div>
                 </div>
             </x-card>

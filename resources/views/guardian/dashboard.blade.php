@@ -3,14 +3,14 @@
 
     <div class="grid grid-cols-2 sm:grid-cols-3 gap-4">
         <x-stat-tile label="Attendance rate" :href="route('guardian.attendance.index', ['child' => $child->id])" color="blue">{{ $attendanceRate !== null ? $attendanceRate.'%' : '—' }}</x-stat-tile>
-        <x-stat-tile :label="'Latest '.(($report?->resultLabel() ?? 'Result') === 'GPA' ? 'GPA' : mb_strtolower($report?->resultLabel() ?? 'result'))" :href="route('guardian.grades.index', ['child' => $child->id])" color="green">{{ $report?->resultDisplay() ?? '—' }}</x-stat-tile>
+        <x-stat-tile :label="'Latest '.(($report?->resultLabel() ?? 'Result') === 'GPA' ? 'GPA' : mb_strtolower($report?->resultLabel() ?? 'result'))" :href="route('guardian.grades.index', ['child' => $child->id, 'term' => $term?->id])" color="green">{{ $report?->resultDisplay() ?? '—' }}</x-stat-tile>
         <x-stat-tile label="Fee status" :href="route('guardian.fees.index', ['child' => $child->id])" color="yellow">{{ $feeStatus }}</x-stat-tile>
     </div>
 
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         @foreach ([
             [route('guardian.attendance.index', ['child' => $child->id]), 'Attendance', 'clipboard'],
-            [route('guardian.grades.index', ['child' => $child->id]), 'Grades & Reports', 'book'],
+            [route('guardian.grades.index', ['child' => $child->id, 'term' => $term?->id]), 'Grades & Reports', 'book'],
             [route('guardian.fees.index', ['child' => $child->id]), 'Fees', 'money'],
             [route('guardian.notices.index'), 'Notices', 'bell'],
         ] as [$href, $label, $icon])
@@ -24,7 +24,7 @@
         @endforeach
     </div>
 
-    <x-card title="Grade snapshot" :subtitle="$report ? $report->statusNote() : 'No term is in progress today.'">
+    <x-card :title="'Grade snapshot'.($term ? ' · '.$term->name : '')" :subtitle="$report ? $report->statusNote() : 'No results for this school year yet.'">
         <table class="rt w-full text-sm">
             <thead>
                 <tr class="text-left text-neutral-500 border-b border-neutral-200">
@@ -45,7 +45,7 @@
                 @endforelse
             </tbody>
         </table>
-        <a href="{{ route('guardian.grades.index', ['child' => $child->id]) }}" class="inline-block mt-4 bg-brand text-white font-semibold rounded-lg px-5 py-2.5 text-sm hover:bg-brand-dark transition-colors">Open grades &amp; reports</a>
+        <a href="{{ route('guardian.grades.index', ['child' => $child->id, 'term' => $term?->id]) }}" class="inline-block mt-4 bg-brand text-white font-semibold rounded-lg px-5 py-2.5 text-sm hover:bg-brand-dark transition-colors">Open grades &amp; reports</a>
     </x-card>
 
     <x-card :title="$child->name.'’s attendance, '.($attendance['year']?->year_label ?? 'this year')" subtitle="Every school day recorded this year, by status.">

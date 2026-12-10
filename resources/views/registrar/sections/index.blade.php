@@ -167,45 +167,16 @@
             </x-card>
         @endforelse
 
-        <x-card title="Place students" subtitle="Active students not yet placed in a section for the active academic year.">
-            @error('student_ids')
-                <div class="mb-4 rounded-lg border border-danger-line bg-danger-line/50 px-4 py-3 text-sm text-danger">{{ $message }}</div>
-            @enderror
-            @error('student_ids.*')
-                <div class="mb-4 rounded-lg border border-danger-line bg-danger-line/50 px-4 py-3 text-sm text-danger">{{ $message }}</div>
-            @enderror
-
-            @if ($unplacedStudents->isEmpty())
-                <p class="text-sm text-neutral-400">Every active student is placed in a section for this academic year.</p>
-            @elseif ($activeSections->isEmpty())
-                <p class="text-sm text-neutral-400">Create a section before placing students.</p>
-            @else
-                <form method="POST" action="#" x-data="{ section: '{{ $activeSections->first()->id }}' }"
-                      x-bind:action="'{{ url('registrar/sections') }}/' + section + '/enroll'"
-                      class="space-y-4">
-                    @csrf
-                    <div class="sm:w-72">
-                        <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Section</label>
-                        <select id="{{ $__fid }}" x-model="section" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
-                            @foreach ($activeSections as $section)
-                                <option value="{{ $section->id }}">
-                                    {{ $section->name }} ({{ $section->enrollments->where('status', 'Active')->count() }}/{{ $section->capacity }})
-                                </option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-64 overflow-y-auto border border-neutral-100 rounded-lg p-3">
-                        @foreach ($unplacedStudents as $student)
-                            <label class="flex items-center gap-2 text-sm py-1.5 px-2 rounded hover:bg-neutral-50 cursor-pointer min-h-[44px]">
-                                <input type="checkbox" name="student_ids[]" value="{{ $student->id }}" class="rounded border-neutral-300 text-brand">
-                                <span class="font-semibold">{{ $student->name }}</span>
-                                <span class="text-neutral-400 text-xs">{{ $student->student_id_number }} · {{ $student->department?->name }}</span>
-                            </label>
-                        @endforeach
-                    </div>
-                    <button type="submit" class="w-full sm:w-auto bg-brand text-white font-semibold rounded-lg px-5 py-2.5 text-sm min-h-[44px] hover:bg-brand-dark transition-colors">Place selected students</button>
-                </form>
-            @endif
+        <x-card title="Place students" data-place-link>
+            <p class="text-sm text-neutral-600">
+                @if ($unplacedCount > 0)
+                    {{ $unplacedCount }} active {{ Str::plural('student', $unplacedCount) }} not yet placed in a class this school year.
+                @else
+                    Every active student is placed in a class this school year.
+                @endif
+                Placing students and moving them between classes are both on
+                <a href="{{ route('registrar.placement.index') }}" class="font-semibold text-brand hover:underline">Class Placement</a>.
+            </p>
         </x-card>
 
         <x-card title="Ownership">

@@ -189,6 +189,29 @@ class FamilyResultsTest extends TestCase
         $this->assertContains(['MYANMAR', '66'], $this->pdfSubjects($pdf));
     }
 
+    public function test_family_pages_open_on_the_latest_term_with_released_results(): void
+    {
+        // Usability review item 1: First term is over and released; Second is in progress with no marks yet.
+        [$first, $second] = [$this->terms[0], $this->terms[1]];
+        $first->update(['start_date' => today()->subWeeks(12), 'end_date' => today()->subWeeks(3)]);
+        $second->update(['start_date' => today()->subWeeks(3)->addDay(), 'end_date' => today()->addWeeks(6)]);
+
+        $this->actingAs($this->studentUser)->get('/student/dashboard')->assertOk()
+            ->assertSee('Grade snapshot · First')->assertSeeInOrder(['Term GPA', '3.04'])
+            ->assertSee(route('student.grades.index', ['term' => $first->id]), false);
+        $this->actingAs($this->guardianUser)->get('/guardian/dashboard')->assertOk()
+            ->assertSee('Grade snapshot · First')->assertSeeInOrder(['Latest GPA', '3.04'])
+            ->assertSee(route('guardian.grades.index', ['child' => $this->student->id, 'term' => $first->id]));
+        $this->actingAs($this->studentUser)->get('/student/grades')->assertOk()->assertSee('Provisional: First is not locked yet');
+        $this->actingAs($this->guardianUser)->get("/guardian/grades?child={$this->student->id}")->assertOk()->assertSee('Provisional: First is not locked yet');
+
+        // A term in the address wins; with nothing released, the term in progress is shown.
+        $this->actingAs($this->studentUser)->get("/student/dashboard?term={$second->id}")->assertOk()->assertSee('Grade snapshot · Second');
+        $first->update(['results_released' => false]);
+        $this->actingAs($this->guardianUser)->get('/guardian/dashboard')->assertOk()->assertSee('Grade snapshot · Second');
+        $this->actingAs($this->studentUser)->get('/student/grades')->assertOk()->assertSee('Provisional: Second is not locked yet');
+    }
+
     public function test_grade_10_shows_the_average_with_no_points_or_class(): void
     {
         $ten = $this->levelSection('Grade 10-A', '10');

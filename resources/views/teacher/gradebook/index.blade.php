@@ -337,6 +337,14 @@
                     const n = parseFloat(v);
                     return isNaN(n) ? null : n;
                 },
+                // Usability review TCH-2: a score above the item's maximum is marked and gives no live result.
+                over(aid, sid) {
+                    const v = this.num(aid, sid);
+                    for (const cat of this.meta.categories) for (const a of (cat.assessments || [])) if (a.id === aid) return v !== null && v > a.max;
+                    return false;
+                },
+                catOver(cat, sid) { return (cat.assessments || []).some(a => this.over(a.id, sid)); },
+                rowOver(sid) { return this.meta.categories.some(c => this.catOver(c, sid)); },
                 catPct(cat, sid) {
                     if (cat.rule === 'attendance') return cat.att?.[sid] ?? null;
                     let sum = 0, n = 0, earned = 0, possible = 0;
@@ -439,11 +447,16 @@
                                                     name="scores[{{ $assessment->id }}][{{ $student->id }}]"
                                                     x-model="scores[{{ $assessment->id }}][{{ $student->id }}]"
                                                     placeholder="—" @if ($readonly) readonly @endif
-                                                    class="w-16 rounded-lg border border-neutral-200 bg-neutral-50 px-2 py-1.5 text-xs text-center focus:border-brand focus:ring-1 focus:ring-brand @if ($readonly) opacity-60 @endif">
+                                                    aria-label="{{ $assessment->name }} for {{ $student->name }}, out of {{ rtrim(rtrim(number_format($assessment->max_score, 2), '0'), '.') }}"
+                                                    :aria-invalid="over({{ $assessment->id }}, {{ $student->id }}) ? 'true' : 'false'"
+                                                    :class="over({{ $assessment->id }}, {{ $student->id }}) ? 'border-danger bg-danger-soft text-danger font-semibold' : 'border-neutral-200 bg-neutral-50'"
+                                                    class="w-16 rounded-lg border px-2 py-1.5 text-xs text-center focus:border-brand focus:ring-1 focus:ring-brand @error('scores.'.$assessment->id.'.'.$student->id) border-danger bg-danger-soft text-danger @enderror @if ($readonly) opacity-60 @endif">
+                                                <span x-show="over({{ $assessment->id }}, {{ $student->id }})" x-cloak class="block text-[11px] font-semibold text-danger whitespace-nowrap" data-over-max>over {{ rtrim(rtrim(number_format($assessment->max_score, 2), '0'), '.') }}</span>
                                             </td>
                                         @endforeach
                                         <td class="py-1.5 px-2 border-b border-l border-neutral-100 text-center font-medium text-neutral-600 bg-neutral-50/50"
-                                            x-text="fmt(catPct(meta.categories[{{ $ci }}], {{ $student->id }}))"></td>
+                                            :class="catOver(meta.categories[{{ $ci }}], {{ $student->id }}) ? 'text-danger' : ''"
+                                            x-text="catOver(meta.categories[{{ $ci }}], {{ $student->id }}) ? 'Check' : fmt(catPct(meta.categories[{{ $ci }}], {{ $student->id }}))"></td>
                                     @endforeach
                                     <td class="py-1.5 px-3 border-b border-l border-neutral-100 text-right font-bold bg-success-soft/50 whitespace-nowrap" data-result="{{ $student->id }}">
                                         @if ($frozenRows !== null)
@@ -451,8 +464,9 @@
                                             <span>{{ $frozen?->roundedMark ?? '—' }}</span>
                                             @if ($frozen?->bandLabel) <span class="text-neutral-400 font-medium">({{ $frozen->bandLabel }})</span> @endif
                                         @else
-                                            <span x-text="printed({{ $student->id }}) !== null ? printed({{ $student->id }}) : fmt(finalPct({{ $student->id }}))" :title="'Exact: ' + fmt(finalPct({{ $student->id }}))"></span>
-                                            <span class="text-neutral-400 font-medium" x-text="letterFor({{ $student->id }}) ? '(' + letterFor({{ $student->id }}) + ')' : ''"></span>
+                                            <span x-show="rowOver({{ $student->id }})" x-cloak class="text-danger" data-result-over>Over max</span>
+                                            <span x-show="! rowOver({{ $student->id }})" x-text="printed({{ $student->id }}) !== null ? printed({{ $student->id }}) : fmt(finalPct({{ $student->id }}))" :title="'Exact: ' + fmt(finalPct({{ $student->id }}))"></span>
+                                            <span x-show="! rowOver({{ $student->id }})" class="text-neutral-400 font-medium" x-text="letterFor({{ $student->id }}) ? '(' + letterFor({{ $student->id }}) + ')' : ''"></span>
                                         @endif
                                     </td>
                                 </tr>
@@ -474,20 +488,28 @@
     </form>
 
     @if ($isHomeroom)
+        {{-- Usability review TCH-2: one save for the whole class's comments. --}}
         <x-card title="Report-card comment — homeroom" subtitle="Added by the homeroom teacher; appears on the student's term report card.">
-            @foreach ($roster as $student)
-                <form method="POST" action="{{ route('teacher.gradebook.comments.store') }}" class="flex gap-3 items-end mb-3">
-                    @csrf
-                    <input type="hidden" name="student_id" value="{{ $student->id }}">
-                    <input type="hidden" name="term_id" value="{{ $term?->id }}">
-                    <div class="flex-1">
-                        <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-xs font-semibold text-neutral-500 mb-1">{{ $student->name }}</label>
-                        <input id="{{ $__fid }}" type="text" name="comment" value="{{ $comments[$student->id]->comment ?? '' }}" placeholder="Consistent effort this term..."
-                            class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+            <form method="POST" action="{{ route('teacher.gradebook.comments.store-all') }}" data-comments-form>
+                @csrf
+                <input type="hidden" name="term_id" value="{{ $term?->id }}">
+                <div class="space-y-3">
+                    @foreach ($roster as $student)
+                        <div>
+                            <label for="comment-{{ $student->id }}" class="block text-xs font-semibold text-neutral-500 mb-1">{{ $student->name }}</label>
+                            <input id="comment-{{ $student->id }}" type="text" name="comments[{{ $student->id }}]" maxlength="500"
+                                value="{{ old('comments.'.$student->id, $comments[$student->id]->comment ?? '') }}" placeholder="Consistent effort this term..." @if ($readonly) readonly @endif
+                                class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm @error('comments.'.$student->id) border-danger @enderror">
+                        </div>
+                    @endforeach
+                </div>
+                @unless ($readonly)
+                    <div class="flex flex-wrap items-center gap-3 mt-4">
+                        <button type="submit" class="bg-brand text-white font-semibold rounded-lg px-6 py-3 text-sm hover:bg-brand-dark transition-colors">Save comments</button>
+                        <span class="text-xs text-neutral-400">Saves every comment at once. Empty boxes are skipped.</span>
                     </div>
-                    <button type="submit" class="bg-brand text-white font-semibold rounded-lg px-4 py-2.5 text-sm hover:bg-brand-dark transition-colors">Save comment</button>
-                </form>
-            @endforeach
+                @endunless
+            </form>
         </x-card>
     @endif
 </x-app-layout>

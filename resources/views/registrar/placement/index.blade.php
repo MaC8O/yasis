@@ -3,8 +3,10 @@
     students with a box each. A student with attendance, marks, results or SUPW in their class this
     year can't move: the box is off and the reason is shown. "Select all" ticks every student who can
     move (in the current filter). The server checks everything again (ClassPlacementService::move).
+    Above that, students with no class yet this year (usability review REG-2), placed into one of
+    this grade's classes; ClassPlacementService::place() refuses another department's class.
 --}}
-<x-app-layout title="Class Placement" subtitle="Move students between classes of the same grade, before anything is recorded for them in their class." badge="Registrar" role="registrar">
+<x-app-layout title="Class Placement" subtitle="Place students who have no class yet, and move students between classes of the same grade before anything is recorded for them." badge="Registrar" role="registrar">
     <div class="space-y-6">
         <x-card>
             <form method="GET" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end" data-placement-filters>
@@ -56,6 +58,45 @@
                 </div>
             @endif
         </x-card>
+
+        @if ($year?->is_active)
+            <x-card :title="'Not yet placed ('.$unplaced->count().')'" subtitle="Active students with no class this school year. Choose a class of the grade above, tick the students and press Place." data-unplaced>
+                @if ($unplaced->isEmpty())
+                    <p class="text-sm text-neutral-600" data-all-placed>{{ $search !== '' ? 'No unplaced student matches “'.$search.'”.' : 'Every active student has a class this school year.' }}</p>
+                @elseif ($sections->isEmpty())
+                    <p class="text-sm text-neutral-600">{{ $grade?->name ?? 'This grade' }} has no class this year. Create one on Sections first.</p>
+                @else
+                    <form method="POST" action="{{ route('registrar.placement.place') }}" x-data="{ picked: [] }" class="space-y-4" data-place-form>
+                        @csrf
+                        <div class="flex flex-col sm:flex-row gap-3 sm:items-end">
+                            <div>
+                                <label for="p-place-target" class="block text-sm font-semibold mb-1">Place selected in</label>
+                                <select id="p-place-target" name="section_id" required class="w-full sm:w-72 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm min-h-[44px]">
+                                    <option value="">Choose a class…</option>
+                                    @foreach ($sections as $s)
+                                        <option value="{{ $s->id }}" @selected(old('section_id') == $s->id)>{{ $s->name }}{{ $s->department ? ' · '.$s->department->name : '' }} ({{ $s->capacity - $s->active_count }} open)</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <button type="submit" class="bg-brand text-white font-semibold rounded-lg px-5 py-2.5 text-sm min-h-[44px] hover:bg-brand-dark disabled:opacity-50" :disabled="picked.length === 0" data-place>Place</button>
+                            <p class="text-sm text-neutral-600 sm:pb-3"><span x-text="picked.length">0</span> selected</p>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-80 overflow-y-auto rounded-lg border border-neutral-100 p-2">
+                            @foreach ($unplaced as $student)
+                                <label class="flex items-center gap-3 rounded-lg px-2 py-2 min-h-[44px] hover:bg-neutral-50 cursor-pointer" data-unplaced-student="{{ $student->id }}">
+                                    <input type="checkbox" name="student_ids[]" value="{{ $student->id }}" x-model="picked" class="w-4 h-4 accent-brand">
+                                    <span class="min-w-0">
+                                        <span class="block text-sm font-semibold text-ink">{{ $student->name }}</span>
+                                        <span class="block text-xs text-neutral-500">{{ $student->student_id_number ?: 'No ID' }} · {{ $student->department?->name ?? 'No department' }}</span>
+                                    </span>
+                                </label>
+                            @endforeach
+                        </div>
+                        <p class="text-xs text-neutral-500">A student can only go into a class of their own department. To place a student in another grade, choose that grade at the top first.</p>
+                    </form>
+                @endif
+            </x-card>
+        @endif
 
         @if (! $grade)
             <x-card><p class="text-sm text-neutral-600">There are no classes with a grade level in this school year yet. Create them on Sections.</p></x-card>
