@@ -39,6 +39,11 @@
             @if ($count === 0)
                 <p class="text-sm text-neutral-500">None.</p>
             @else
+                {{-- ADM-3: counts by kind first; the names in a fold. --}}
+                @php $byKind = $archive->countBy('kind'); @endphp
+                <p class="text-sm" data-archive-counts>{{ $byKind->map(fn ($n, $kind) => $n.' '.Str::plural($kind, $n))->implode(', ') }}.</p>
+                <details class="mt-2" data-archive-list @if ($count <= 10) open @endif>
+                    <summary class="cursor-pointer inline-flex items-center min-h-[44px] text-sm font-semibold text-brand">Show the {{ $count }} {{ Str::plural('account', $count) }}</summary>
                 <table class="w-full text-sm">
                     <thead>
                         <tr class="text-left text-neutral-500 border-b border-neutral-200">
@@ -58,6 +63,7 @@
                         @endforeach
                     </tbody>
                 </table>
+                </details>
             @endif
         </x-card>
 

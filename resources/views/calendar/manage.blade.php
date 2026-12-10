@@ -47,11 +47,11 @@
             <div class="flex flex-wrap items-center justify-between gap-4">
                 <div class="flex items-center gap-2">
                     <a href="{{ route($ctx['role'].'.calendar.index', ['year' => $prev->year, 'month' => $prev->month]) }}"
-                       class="w-9 h-9 flex items-center justify-center rounded-lg border border-neutral-200 text-neutral-500 hover:bg-neutral-50 hover:text-neutral-800" aria-label="Previous month">
+                       class="w-11 h-11 flex items-center justify-center rounded-lg border border-neutral-200 text-neutral-500 hover:bg-neutral-50 hover:text-neutral-800" aria-label="Previous month">
                         <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
                     </a>
                     <a href="{{ route($ctx['role'].'.calendar.index', ['year' => $next->year, 'month' => $next->month]) }}"
-                       class="w-9 h-9 flex items-center justify-center rounded-lg border border-neutral-200 text-neutral-500 hover:bg-neutral-50 hover:text-neutral-800" aria-label="Next month">
+                       class="w-11 h-11 flex items-center justify-center rounded-lg border border-neutral-200 text-neutral-500 hover:bg-neutral-50 hover:text-neutral-800" aria-label="Next month">
                         <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
                     </a>
                     <div class="ml-1">
@@ -73,7 +73,7 @@
                 @foreach ($typeColors as $type => $color)
                     <button type="button" @click="toggle('{{ $type }}')"
                             :class="shown('{{ $type }}') ? '' : 'opacity-40'"
-                            class="inline-flex items-center gap-1.5 rounded-full border border-neutral-200 px-3 py-1 text-xs font-medium hover:border-neutral-300">
+                            class="inline-flex items-center gap-1.5 rounded-full border border-neutral-200 px-3 py-1 min-h-[44px] text-xs font-medium hover:border-neutral-300">
                         <span class="w-2.5 h-2.5 rounded-full" style="background: {{ $color }}"></span>
                         {{ $type }}
                         <span class="text-neutral-400 tabular-nums">{{ $typeCounts[$type] ?? 0 }}</span>
@@ -145,7 +145,7 @@
                                 <div class="flex items-center justify-between px-0.5">
                                     <span class="text-xs font-semibold {{ $isToday ? 'bg-brand text-white rounded-full w-6 h-6 flex items-center justify-center' : ($isWeekend ? 'text-neutral-400' : 'text-neutral-500') }}">{{ $day }}</span>
                                     <button type="button" @click="openCreate('{{ $cursor->copy()->day($day)->toDateString() }}')"
-                                            class="opacity-0 group-hover:opacity-100 w-5 h-5 flex items-center justify-center rounded text-neutral-300 hover:text-brand hover:bg-brand/10" aria-label="Add event on this day">
+                                            class="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 w-11 h-11 sm:w-6 sm:h-6 flex items-center justify-center rounded text-neutral-300 hover:text-brand hover:bg-brand/10" aria-label="Add event on this day">
                                         <svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
                                     </button>
                                 </div>
@@ -154,7 +154,7 @@
                                         @php $c = $typeColors[$event->event_type] ?? '#6b7280'; $pendingChip = $event->status === 'Pending'; @endphp
                                         <button type="button" x-show="shown('{{ $event->event_type }}')" x-cloak
                                             @click="openEdit({{ $payload($event) }})"
-                                            class="flex items-center gap-1.5 text-left text-[11px] leading-tight pl-1.5 pr-1 py-1 rounded-md hover:shadow-sm transition-shadow {{ $pendingChip ? 'border border-dashed' : 'border-l-[3px] border-solid' }}"
+                                            class="flex items-center gap-1.5 text-left text-[11px] leading-tight pl-1.5 pr-1 py-1 min-h-[44px] sm:min-h-0 rounded-md hover:shadow-sm transition-shadow {{ $pendingChip ? 'border border-dashed' : 'border-l-[3px] border-solid' }}"
                                             style="background: {{ $c }}14; border-color: {{ $c }};{{ $pendingChip ? '' : ' border-left-width:3px;' }}"
                                             title="{{ $event->title }} · {{ $event->event_type }}{{ $pendingChip ? ' · Pending approval' : '' }}">
                                             <span class="truncate font-medium text-neutral-700">{{ $event->title }}</span>

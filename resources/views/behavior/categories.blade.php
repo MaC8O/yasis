@@ -36,7 +36,7 @@
                             <input type="hidden" name="is_active" value="0">
                             <input type="checkbox" name="is_active" value="1" class="w-5 h-5 rounded border-neutral-300" @checked($category->is_active)> In use
                         </label>
-                        <button type="submit" class="bg-white border border-neutral-300 font-semibold rounded-lg px-4 py-2 text-sm hover:border-brand">Save</button>
+                        <button type="submit" class="bg-white border border-neutral-300 font-semibold rounded-lg px-4 py-2 min-h-[44px] text-sm hover:border-brand">Save</button>
                     </form>
                 </li>
             @endforeach

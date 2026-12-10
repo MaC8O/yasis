@@ -102,7 +102,7 @@
                                               data-confirm="Activate {{ $user->name }} now? A temporary password will be shown once, on the next page. They must change it at first sign-in."
                                               onsubmit="return confirm(this.dataset.confirm);">
                                             @csrf
-                                            <button type="submit" class="text-xs font-semibold text-brand hover:underline">Activate</button>
+                                            <button type="submit" class="tap text-xs font-semibold text-brand hover:underline">Activate</button>
                                         </form>
                                     @endif
                                     @if (in_array($user->status, ['Active', 'Pending'], true) && $user->id !== auth()->id())
@@ -110,14 +110,14 @@
                                               data-confirm="Deactivate {{ $user->name }}? They will no longer be able to sign in. The account is kept and can be reactivated."
                                               onsubmit="return confirm(this.dataset.confirm);">
                                             @csrf
-                                            <button type="submit" class="text-xs font-semibold text-danger hover:underline">Deactivate</button>
+                                            <button type="submit" class="tap text-xs font-semibold text-danger hover:underline">Deactivate</button>
                                         </form>
                                     @elseif ($user->status === 'Inactive' && $blocker)
                                         <span class="text-xs text-neutral-500" title="{{ $blocker === 'Erased account' ? 'Erased under a data-erasure request; it cannot be reactivated.' : 'An HR staff record without portal access. Edit the account to set a role and real e-mail first.' }}">{{ $blocker }}</span>
                                     @elseif ($user->status === 'Inactive')
                                         <form method="POST" action="{{ route('admin.users.reactivate', $user) }}">
                                             @csrf
-                                            <button type="submit" class="text-xs font-semibold text-brand hover:underline">Reactivate</button>
+                                            <button type="submit" class="tap text-xs font-semibold text-brand hover:underline">Reactivate</button>
                                         </form>
                                     @endif
                                 </td>
@@ -146,6 +146,9 @@
     </div>
 
 
+    {{-- ADM-2: an irreversible tool, folded at the end of the page (moving it to its own page is in Future Works). --}}
+    <details class="group" data-retention-fold @if ($errors->hasAny(['subject_type', 'identifier', 'reason'])) open @endif>
+        <summary class="cursor-pointer inline-flex items-center min-h-[44px] px-1 text-sm font-semibold text-danger">Data Retention: erase a student's or guardian's personal data</summary>
     <x-card title="Data Retention" subtitle="Action an erasure/retention request against a named student or guardian. PII is scrubbed and portal access revoked — history is retained anonymized, never hard-deleted. Every action is audited.">
         <form method="POST" action="{{ route('admin.retention-actions.store') }}" x-data="{ type: '{{ old('subject_type', 'student') }}' }"
               onsubmit="return confirm('Erase this record? PII will be scrubbed and portal access revoked. This cannot be undone.');"
@@ -173,4 +176,5 @@
             <button type="submit" class="bg-danger text-white font-semibold rounded-lg px-5 py-2.5 text-sm hover:bg-danger-dark transition-colors">Erase record</button>
         </form>
     </x-card>
+    </details>
 </x-app-layout>

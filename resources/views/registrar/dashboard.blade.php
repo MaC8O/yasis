@@ -46,22 +46,22 @@
                     <tr class="border-b border-neutral-100">
                         <td class="py-2.5">Students missing guardian</td>
                         <td class="py-2.5">{{ $missingGuardian }}</td>
-                        <td class="py-2.5"><a href="{{ route('registrar.students.index') }}" class="text-xs font-semibold text-brand hover:underline">Review</a></td>
+                        <td class="py-2.5"><a href="{{ route('registrar.students.index') }}" class="tap text-xs font-semibold text-brand hover:underline">Review</a></td>
                     </tr>
                     <tr class="border-b border-neutral-100">
                         <td class="py-2.5">Document requests queued</td>
                         <td class="py-2.5">{{ $documentsQueue }}</td>
-                        <td class="py-2.5"><a href="{{ route('registrar.documents.index') }}" class="text-xs font-semibold text-brand hover:underline">Prepare</a></td>
+                        <td class="py-2.5"><a href="{{ route('registrar.documents.index') }}" class="tap text-xs font-semibold text-brand hover:underline">Prepare</a></td>
                     </tr>
                     <tr class="border-b border-neutral-100">
                         <td class="py-2.5">Promotion batches pending co-approval</td>
                         <td class="py-2.5">{{ $pendingPromotions }}</td>
-                        <td class="py-2.5"><a href="{{ route('registrar.promotions.index') }}" class="text-xs font-semibold text-brand hover:underline">View</a></td>
+                        <td class="py-2.5"><a href="{{ route('registrar.promotions.index') }}" class="tap text-xs font-semibold text-brand hover:underline">View</a></td>
                     </tr>
                     <tr>
                         <td class="py-2.5">Absence classifications needing correction</td>
                         <td class="py-2.5">{{ $needsCorrection }}</td>
-                        <td class="py-2.5"><a href="{{ route('registrar.attendance-corrections.index') }}" class="text-xs font-semibold text-brand hover:underline">Correct</a></td>
+                        <td class="py-2.5"><a href="{{ route('registrar.attendance-corrections.index') }}" class="tap text-xs font-semibold text-brand hover:underline">Correct</a></td>
                     </tr>
                 </tbody>
             </table>

@@ -27,11 +27,11 @@
             <div class="flex flex-wrap items-center justify-between gap-4">
                 <div class="flex items-center gap-2">
                     <a href="{{ route('calendar.index', ['year' => $prev->year, 'month' => $prev->month]) }}"
-                       class="w-9 h-9 flex items-center justify-center rounded-lg border border-neutral-200 text-neutral-500 hover:bg-neutral-50 hover:text-neutral-800" aria-label="Previous month">
+                       class="w-11 h-11 flex items-center justify-center rounded-lg border border-neutral-200 text-neutral-500 hover:bg-neutral-50 hover:text-neutral-800" aria-label="Previous month">
                         <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
                     </a>
                     <a href="{{ route('calendar.index', ['year' => $next->year, 'month' => $next->month]) }}"
-                       class="w-9 h-9 flex items-center justify-center rounded-lg border border-neutral-200 text-neutral-500 hover:bg-neutral-50 hover:text-neutral-800" aria-label="Next month">
+                       class="w-11 h-11 flex items-center justify-center rounded-lg border border-neutral-200 text-neutral-500 hover:bg-neutral-50 hover:text-neutral-800" aria-label="Next month">
                         <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
                     </a>
                     <div class="ml-1">
@@ -48,7 +48,7 @@
                 @foreach ($typeColors as $type => $color)
                     <button type="button" @click="toggle('{{ $type }}')"
                             :class="shown('{{ $type }}') ? '' : 'opacity-40'"
-                            class="inline-flex items-center gap-1.5 rounded-full border border-neutral-200 px-3 py-1 text-xs font-medium hover:border-neutral-300">
+                            class="inline-flex items-center gap-1.5 rounded-full border border-neutral-200 px-3 py-1 min-h-[44px] text-xs font-medium hover:border-neutral-300">
                         <span class="w-2.5 h-2.5 rounded-full" style="background: {{ $color }}"></span>
                         {{ $type }}
                         <span class="text-neutral-400 tabular-nums">{{ $typeCounts[$type] ?? 0 }}</span>
@@ -82,7 +82,7 @@
                                         @php $c = $typeColors[$event->event_type] ?? '#6b7280'; @endphp
                                         <button type="button" x-show="shown('{{ $event->event_type }}')" x-cloak
                                             @click="view({{ $payload($event) }})"
-                                            class="flex items-center gap-1.5 text-left text-[11px] leading-tight pl-1.5 pr-1 py-1 rounded-md hover:shadow-sm transition-shadow"
+                                            class="flex items-center gap-1.5 text-left text-[11px] leading-tight pl-1.5 pr-1 py-1 min-h-[44px] sm:min-h-0 rounded-md hover:shadow-sm transition-shadow"
                                             style="background: {{ $c }}14; border-left: 3px solid {{ $c }};"
                                             title="{{ $event->title }} · {{ $event->event_type }}">
                                             <span class="truncate font-medium text-neutral-700">{{ $event->title }}</span>

@@ -19,7 +19,10 @@ class HrDashboardController extends Controller
         // HR-1: decisions in the current leave year (the school year, or the calendar year), by the leave's first day.
         $leaveYear = LeaveYear::current();
         ['start' => $from, 'end' => $to] = LeaveYear::range($leaveYear);
-        $inYear = fn ($q) => $from ? $q->whereBetween('from_date', [$from->toDateString(), $to->toDateString()]) : $q->whereRaw('1 = 0');
+        // A year whose end isn't known yet (no next school year) runs on from its start.
+        $inYear = fn ($q) => $from
+            ? $q->where('from_date', '>=', $from->toDateString())->when($to, fn ($q) => $q->where('from_date', '<=', $to->toDateString()))
+            : $q->whereRaw('1 = 0');
 
         return view('hr.dashboard', [
             'totalStaff' => $totalStaff,

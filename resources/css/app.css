@@ -199,3 +199,18 @@
 .manual table { display: block; overflow-x: auto; border-collapse: collapse; font-size: .9rem; max-width: 100%; }
 .manual th, .manual td { border: 1px solid #e5e7eb; padding: .4rem .6rem; text-align: left; vertical-align: top; }
 .manual th { background: #f9fafb; font-weight: 600; }
+
+/*
+ * Usability review ALL-6: small text links and buttons in tables and lists get a 44 px hit area on
+ * touch screens (padding, not bigger text). Add class "tap" to the element.
+ */
+@media (pointer: coarse), (max-width: 639px) {
+    .tap {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 44px;
+        min-width: 44px;
+        padding-inline: 0.25rem;
+    }
+}

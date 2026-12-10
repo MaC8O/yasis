@@ -62,7 +62,7 @@
                             @endif
                         </td>
                         <td class="py-2.5 text-right">
-                            <a href="{{ route('registrar.guardians.show', $guardian) }}" class="text-xs font-semibold text-brand hover:underline">Manage</a>
+                            <a href="{{ route('registrar.guardians.show', $guardian) }}" class="tap text-xs font-semibold text-brand hover:underline">Manage</a>
                         </td>
                     </tr>
                 @empty
