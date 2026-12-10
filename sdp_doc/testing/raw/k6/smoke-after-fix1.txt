@@ -1,0 +1,66 @@
+
+
+  █ THRESHOLDS 
+
+    http_req_duration{kind:page}
+    ✗ 'p(95)<2000' p(95)=6.14s
+
+    http_req_failed
+    ✗ 'rate<0.01' rate=1.05%
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 146    2.003439/s
+    checks_succeeded...: 98.63% 144 out of 146
+    checks_failed......: 1.36%  2 out of 146
+
+    ✓ signed in
+    ✓ teacher dashboard 200
+    ✓ parent dashboard 200
+    ✗ teacher gradebook 200
+      ↳  90% — ✓ 10 / ✗ 1
+    ✓ parent results 200
+    ✓ marks saved
+    ✓ admin dashboard 200
+    ✓ teacher attendance 200
+    ✓ registrar dashboard 200
+    ✓ admin audit log 200
+    ✓ parent attendance 200
+    ✓ attendance saved
+    ✗ parent fees 200
+      ↳  87% — ✓ 7 / ✗ 1
+    ✓ registrar student search 200
+    ✓ student dashboard 200
+    ✓ admin users 200
+    ✓ registrar student page 200
+    ✓ parent fee statement 200
+    ✓ student results 200
+    ✓ registrar guardians 200
+    ✓ parent notices 200
+    ✓ student attendance 200
+
+    CUSTOM
+    challenge_page.................: 0.00%  0 out of 113
+    lost_session...................: 0.00%  0 out of 113
+
+    HTTP
+    http_req_duration..............: avg=1.9s   min=25.98ms med=965.47ms p(90)=5.37s  p(95)=6.06s  p(99)=7.18s  max=9.41s 
+      { expected_response:true }...: avg=1.89s  min=25.98ms med=943.74ms p(90)=5.39s  p(95)=6.08s  p(99)=7.19s  max=9.41s 
+      { kind:page }................: avg=2.11s  min=25.98ms med=1.23s    p(90)=5.35s  p(95)=6.14s  p(99)=7.14s  max=7.55s 
+    http_req_failed................: 1.05%  2 out of 190
+    http_reqs......................: 190    2.607215/s
+
+    EXECUTION
+    iteration_duration.............: avg=18.71s min=4.84s   med=17.06s   p(90)=31.99s p(95)=34.37s p(99)=37.57s max=38.72s
+    iterations.....................: 30     0.411666/s
+    vus............................: 1      min=0        max=11
+    vus_max........................: 11     min=11       max=11
+
+    NETWORK
+    data_received..................: 14 MB  192 kB/s
+    data_sent......................: 185 kB 2.5 kB/s
+
+
+
+time="2026-12-10T12:35:34+07:00" level=error msg="thresholds on metrics 'http_req_duration{kind:page}, http_req_failed' have been crossed"
