@@ -177,4 +177,35 @@ class AdminUserFeaturesTest extends TestCase
         $this->assertCount(1, $results['skipped']);
         $this->assertCount(3, $results['errors']);
     }
+
+    public function test_a_school_year_name_must_be_two_consecutive_years_and_one_year_per_calendar_year(): void
+    {
+        // Usability review ADM-1: "2027/2028" was accepted beside "2027-2028".
+        $this->seedRoles();
+        $admin = $this->makeStaff('admin', 'Admin', 'admin@test.local');
+        $term = $this->seedAcademicCalendar();
+        $current = AcademicYear::findOrFail($term->academic_year_id);
+        $next = now()->year + 1;
+        $message = 'Write the school year as two years with a hyphen, the second one after the first, for example 2027-2028.';
+        $store = fn (string $label, string $start) => $this->actingAs($admin->user)->from(route('admin.academic-year.index'))
+            ->post(route('admin.academic-year.store'), ['year_label' => $label, 'start_date' => $start]);
+
+        $store("{$next}/".($next + 1), "{$next}-06-01")->assertSessionHasErrors(['year_label' => $message]);
+        $store("{$next}-".($next + 2), "{$next}-06-01")->assertSessionHasErrors(['year_label' => $message]);
+        $store("{$next}-".($next + 1), ($next - 1).'-06-01')->assertSessionHasErrors(['start_date' => "{$next}-".($next + 1)." must start in {$next}."]);
+        $this->assertSame(1, AcademicYear::count());
+
+        // A second year starting in the same calendar year is refused plainly.
+        $store("{$next}-".($next + 1), "{$next}-06-01")->assertSessionHasNoErrors();
+        $this->assertSame(2, AcademicYear::count());
+        AcademicYear::where('year_label', "{$next}-".($next + 1))->sole()->update(['year_label' => 'Temp']);
+        $store("{$next}-".($next + 1), "{$next}-09-01")->assertSessionHasErrors(['year_label' => "A school year starting in {$next} already exists: Temp. Edit or delete it instead of adding another."]);
+        $this->assertSame(2, AcademicYear::count());
+
+        // Editing keeps the same rule for the name.
+        $this->actingAs($admin->user)->from(route('admin.academic-year.index'))->put(route('admin.academic-year.update', $current), [
+            'year_label' => now()->year.'/'.($next), 'terms' => [],
+        ])->assertSessionHasErrors(['year_label' => $message]);
+        $this->assertSame(now()->year.'-'.$next, $current->fresh()->year_label);
+    }
 }

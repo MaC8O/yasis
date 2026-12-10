@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Enrollment;
 use App\Models\Grade;
 use App\Models\Guardian;
 use App\Models\Section;
@@ -210,6 +211,25 @@ class FamilyResultsTest extends TestCase
         $first->update(['results_released' => false]);
         $this->actingAs($this->guardianUser)->get('/guardian/dashboard')->assertOk()->assertSee('Grade snapshot · Second');
         $this->actingAs($this->studentUser)->get('/student/grades')->assertOk()->assertSee('Provisional: Second is not locked yet');
+    }
+
+    public function test_the_selected_childs_initials_show_on_the_dark_chip_and_the_report_card_fits_a_phone(): void
+    {
+        // Usability review PAR-3: the selected chip is dark green, so its initials are dark on white.
+        $sibling = Student::create(['student_id_number' => 'S-SIB', 'name' => 'Naw Invented Sibling', 'department_id' => $this->student->department_id,
+            'enrollment_status' => 'Enrolled', 'admission_date' => now()->subYear()]);
+        Enrollment::create(['student_id' => $sibling->id, 'section_id' => $this->section->id, 'status' => 'Active']);
+        $this->guardianUser->guardian->students()->attach($sibling->id, ['is_primary' => false]);
+
+        $html = $this->actingAs($this->guardianUser)->get("/guardian/dashboard?child={$this->student->id}")->assertOk()->getContent();
+        $chip = fn (Student $s) => preg_match('/href="[^"]*child='.$s->id.'"[^>]*>\s*<span aria-hidden="true" data-student-initials\s+class="([^"]*)"/', $html, $m) ? $m[1] : null;
+        $this->assertStringContainsString('bg-white text-brand', $chip($this->student));
+        $this->assertStringContainsString('bg-brand/10 text-brand', $chip($sibling));
+
+        // PAR-5: the on-screen card uses smaller text and padding on a phone. The PDF is a separate view
+        // (its cells are pinned by the test above) and is unchanged.
+        $card = $this->actingAs($this->guardianUser)->get("/guardian/report-cards/{$this->terms[0]->id}?child={$this->student->id}")->assertOk();
+        $card->assertSee('<table class="w-full text-xs sm:text-sm" data-scholarship>', false)->assertSee('py-1.5 px-1 sm:px-2', false);
     }
 
     public function test_grade_10_shows_the_average_with_no_points_or_class(): void
