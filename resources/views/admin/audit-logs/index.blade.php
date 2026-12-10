@@ -40,7 +40,7 @@
                         <th class="py-2 font-semibold">Category</th>
                         <th class="py-2 font-semibold">User</th>
                         <th class="py-2 font-semibold">Role</th>
-                        <th class="py-2 font-semibold">IP</th>
+                        <th class="py-2 font-semibold">IP and device</th>
                         <th class="py-2 font-semibold">Action</th>
                         <th class="py-2 font-semibold">Entity</th>
                     </tr>
@@ -66,7 +66,12 @@
                             </td>
                             <td class="py-2.5">{{ $log->user?->name ?? '—' }}</td>
                             <td class="py-2.5 text-neutral-500">{{ ucwords(str_replace('_', ' ', $log->role)) }}</td>
-                            <td class="py-2.5 text-neutral-500 whitespace-nowrap font-mono text-xs">{{ $log->ip_address ?? '—' }}</td>
+                            <td class="py-2.5 text-neutral-500 whitespace-nowrap text-xs">
+                                <span class="font-mono">{{ $log->ip_address ?? '—' }}</span>
+                                @if ($log->device)
+                                    <span class="block text-neutral-400" data-device>{{ $log->device }}</span>
+                                @endif
+                            </td>
                             <td class="py-2.5">
                                 {{ $log->action }}
                                 @if (! empty($log->details['changes']))

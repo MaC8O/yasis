@@ -39,7 +39,7 @@ class AuditLogController extends Controller
 
         return response()->streamDownload(function () use ($request) {
             $out = fopen('php://output', 'w');
-            fputcsv($out, ['When', 'Category', 'User', 'Role', 'IP', 'Action', 'Entity', 'Entity ID', 'Details']);
+            fputcsv($out, ['When', 'Category', 'User', 'Role', 'IP', 'Device', 'Action', 'Entity', 'Entity ID', 'Details']);
 
             $this->filteredQuery($request)->with('user')->chunk(500, function ($logs) use ($out) {
                 foreach ($logs as $log) {
@@ -49,6 +49,7 @@ class AuditLogController extends Controller
                         $log->user?->name ?? '',
                         $log->role,
                         $log->ip_address ?? '',
+                        $log->device ?? '',
                         $log->action,
                         $log->entity_type,
                         $log->entity_id,
@@ -70,7 +71,8 @@ class AuditLogController extends Controller
                 $q->whereHas('user', fn ($u) => $u->where('name', 'like', "%{$search}%"))
                     ->orWhere('action', 'like', "%{$search}%")
                     ->orWhere('entity_type', 'like', "%{$search}%")
-                    ->orWhere('ip_address', 'like', "%{$search}%");
+                    ->orWhere('ip_address', 'like', "%{$search}%")
+                    ->orWhere('device', 'like', "%{$search}%");
             });
         }
 
