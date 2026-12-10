@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Registrar;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Registrar\StoreStudentLoginRequest;
 use App\Http\Requests\Registrar\TransferStudentRequest;
+use App\Models\AcademicYear;
 use App\Models\AttendanceRecord;
 use App\Models\Department;
 use App\Models\DocumentRequest;
@@ -15,9 +16,20 @@ use App\Models\Student;
 use App\Models\StudentExitRequest;
 use App\Services\AuditService;
 use App\Services\Behavior\StudentExitRequestService;
+use App\Services\FamilyAttendanceService;
+use App\Services\GuardianLoginService;
+use App\Services\ResetCodeService;
+use App\Services\StudentParents;
+use App\Services\StudentPhotos\PhotoRule;
+use App\Services\StudentPhotos\StudentPhotoService;
+use App\Services\UserAccountService;
 use App\Services\UserProvisioningService;
+use App\Support\PerPage;
+use App\Support\StudentForm;
+use App\Support\StudentId;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class StudentController extends Controller
 {
@@ -25,7 +37,7 @@ class StudentController extends Controller
 
     public function index(Request $request, AuditService $audit)
     {
-        $activeYear = \App\Models\AcademicYear::where('is_active', true)->first();
+        $activeYear = AcademicYear::where('is_active', true)->first();
 
         $query = Student::query()->with(['department', 'guardians.user', 'enrollments.section.academicYear']);
 
@@ -55,13 +67,13 @@ class StudentController extends Controller
 
         return view('registrar.students.index', [
             'panel' => $selected ? $this->panelData($selected) : null,
-            'students' => $query->orderBy('name')->paginate(\App\Support\PerPage::resolve($request))->withQueryString(),
+            'students' => $query->orderBy('name')->paginate(PerPage::resolve($request))->withQueryString(),
             'departments' => Department::academic()->orderBy('name')->get(),
             'sections' => Section::whereHas('academicYear', fn ($q) => $q->where('is_active', true))->orderByRaw('LENGTH(name), name')->get(),
             'filters' => $request->only(['search', 'department', 'section']),
             // QA finding 6: a class in another year (a planned one, most often) is shown with its year.
             'activeYearId' => $activeYear?->id,
-            'plannedYearIds' => \App\Models\AcademicYear::planned()->pluck('id')->all(),
+            'plannedYearIds' => AcademicYear::planned()->pluck('id')->all(),
             'stats' => [
                 'active' => Student::currentlyEnrolled()->count(),
                 'newThisYear' => Student::where('enrollment_status', 'Enrolled')->whereYear('admission_date', now()->year)->count(),
@@ -99,7 +111,7 @@ class StudentController extends Controller
             'currentEnrollment' => $student->enrollments->firstWhere('status', 'Active'),
             'attendance' => $attendance,
             // The rate and days absent with the school's rules, as on the report card and the family pages.
-            'attendanceFigures' => app(\App\Services\FamilyAttendanceService::class)->forStudent($student),
+            'attendanceFigures' => app(FamilyAttendanceService::class)->forStudent($student),
             'attendanceTotal' => $attendance->sum(),
         ];
     }
@@ -114,59 +126,48 @@ class StudentController extends Controller
         ]);
     }
 
-    public function store(Request $request, AuditService $audit, \App\Services\StudentPhotos\StudentPhotoService $photos)
+    /**
+     * Register Student: what the school's student list holds (#91), with the import's checks, and
+     * refusing what the import would only warn about. Parents are records without a sign-in, as
+     * the import makes them; one of them can be given a sign-in (a reset code, as on the
+     * guardian's page). The student, the parents, the links, the class and the sign-in are saved
+     * together, or nothing is.
+     */
+    public function store(Request $request, AuditService $audit, StudentPhotoService $photos,
+        StudentParents $parents, GuardianLoginService $logins)
     {
         $data = $request->validate([
-            'student_id_number' => ['required', 'string', 'max:30', \App\Support\StudentId::rule()],
-            'name' => ['required', 'string', 'max:255'],
-            'photo' => ['nullable', 'file', \App\Services\StudentPhotos\PhotoRule::make()],
-            'date_of_birth' => ['nullable', 'date'],
-            'gender' => ['nullable', 'string', 'max:20'],
-            'admission_date' => ['required', 'date'],
+            'student_id_number' => ['required', 'string', 'max:30', StudentId::rule()],
+            'photo' => ['nullable', 'file', PhotoRule::make()],
             'department_id' => ['required', 'exists:departments,id'],
             'section_id' => ['nullable', 'exists:sections,id'],
-            'guardian_mode' => ['required', 'in:existing,new,none'],
+            'guardian_mode' => ['required', 'in:parents,existing,none'],
             'guardian_id' => ['nullable', 'required_if:guardian_mode,existing', 'exists:guardians,id'],
-            'guardian_name' => ['nullable', 'required_if:guardian_mode,new', 'string', 'max:255'],
-            'guardian_email' => ['nullable', 'required_if:guardian_mode,new', 'email', 'unique:users,email'],
-            'guardian_relationship' => ['nullable', 'string', 'max:50'],
-            'guardian_phone' => ['nullable', 'string', 'max:30'],
-        ]);
+        ] + StudentForm::studentRules()
+            // The parents' part only counts when the parents are being entered (the page doesn't send it otherwise).
+            + ($request->input('guardian_mode') === 'parents' ? StudentForm::parentRules() + StudentForm::signInRules() : []),
+            StudentForm::messages(), StudentForm::attributes());
 
-        // Student, any new guardian account, links and the audit entry commit together.
-        $student = DB::transaction(function () use ($data, $request, $audit) {
-            $student = Student::create([
+        $withParents = $data['guardian_mode'] === 'parents';
+        if ($withParents && ($errors = StudentForm::crossChecks($data, true))) {
+            throw ValidationException::withMessages($errors);
+        }
+        $signInFor = $withParents && filled($data['login_for'] ?? null) ? $data['login_for'] : null;
+
+        // Student, parents, links, class, sign-in and the audit entry commit together.
+        [$student, $code, $signInGuardian] = DB::transaction(function () use ($data, $request, $audit, $parents, $logins, $withParents, $signInFor) {
+            $fields = array_intersect_key($data, StudentForm::studentRules());
+            $student = Student::create(array_filter($fields, fn ($v) => $v !== null && $v !== '') + [
                 'student_id_number' => $data['student_id_number'],
-                'name' => $data['name'],
-                'date_of_birth' => $data['date_of_birth'] ?? null,
-                'gender' => $data['gender'] ?? null,
-                'admission_date' => $data['admission_date'],
                 'department_id' => $data['department_id'],
                 'enrollment_status' => 'Enrolled',
             ]);
 
+            $created = [];
             if ($data['guardian_mode'] === 'existing') {
-                $guardian = Guardian::findOrFail($data['guardian_id']);
-            } elseif ($data['guardian_mode'] === 'new') {
-                // Same provisioning path as the dedicated guardian screen: a Pending account
-                // with a portal setup invite (audit is covered by the student's own log line).
-                $guardianUser = $this->provisioning->provisionAccount(
-                    ['name' => $data['guardian_name'], 'email' => $data['guardian_email']],
-                    'guardian',
-                    $request->user(),
-                    auditAction: null,
-                );
-                $guardian = Guardian::create([
-                    'user_id' => $guardianUser->id,
-                    'relationship' => $data['guardian_relationship'] ?? null,
-                    'phone' => $data['guardian_phone'] ?? null,
-                ]);
-            } else {
-                $guardian = null;
-            }
-
-            if ($guardian) {
-                $student->guardians()->attach($guardian->id, ['is_primary' => true]);
+                $student->guardians()->attach(Guardian::findOrFail($data['guardian_id'])->id, ['is_primary' => true]);
+            } elseif ($withParents) {
+                $created = $parents->create($student, $data);
             }
 
             if (! empty($data['section_id'])) {
@@ -177,21 +178,43 @@ class StudentController extends Controller
                 ]);
             }
 
-            $audit->log($request->user(), 'Registered student', 'Student', $student->id);
+            $audit->log($request->user(), 'Registered student', 'Student', $student->id, array_filter([
+                'parents' => count($created) ?: null, 'sign_in_for' => $signInFor,
+            ]) ?: null);
 
-            return $student;
+            $code = null;
+            $guardian = $signInFor ? $created[$signInFor] : null;
+            if ($guardian) {
+                $code = $logins->enable($request->user(), $guardian, $data['login_phone'] ?? null, $data['login_email'] ?? null);
+            }
+
+            return [$student, $code, $guardian];
         });
         // C9: the photo (checked by PhotoRule above) on the private disk, after the student exists.
         if ($request->hasFile('photo')) {
             $photos->store($request->user(), $student, $request->file('photo')->get(), 'register');
         }
 
-        $note = ($data['guardian_mode'] ?? null) === 'new'
-            ? (\App\Support\MailSetup::configured() ? " The guardian's portal invite was e-mailed." : ' '.\App\Support\MailSetup::notSetUpMessage()." Use “Issue reset code” on the guardian's page.")
-            : '';
+        if ($code !== null) {
+            // The parent's reset code, shown once, as "Give a login" on the guardian's page does.
+            $account = $signInGuardian->fresh('user')->user;
+            session()->flash('status', "{$student->name} registered ({$student->student_id_number}).");
 
-        return redirect()->route('registrar.students.index')->with('status', "{$student->name} registered ({$student->student_id_number}).".$note)
-            ->with('warning', \App\Support\StudentId::formatWarning($student->student_id_number));
+            return response()
+                ->view('accounts.reset-code', [
+                    'account' => $account,
+                    'code' => $code,
+                    'signIn' => app(ResetCodeService::class)->signInFor($account),
+                    'layoutRole' => 'registrar',
+                    'backUrl' => route('registrar.students.show', $student),
+                    'checkUrl' => route('registrar.accounts.reset-code.check', $account),
+                ])
+                ->header('Cache-Control', 'no-store, private, max-age=0')
+                ->header('Pragma', 'no-cache');
+        }
+
+        return redirect()->route('registrar.students.index')->with('status', "{$student->name} registered ({$student->student_id_number}).")
+            ->with('warning', StudentId::formatWarning($student->student_id_number));
     }
 
     public function show(Request $request, Student $student, AuditService $audit)
@@ -210,7 +233,7 @@ class StudentController extends Controller
      * temporary password, shown on this response only (as Activate does: not flashed, no-store).
      * The student signs in with their student ID and must choose a password the first time.
      */
-    public function storeLogin(StoreStudentLoginRequest $request, Student $student, \App\Services\UserAccountService $accounts)
+    public function storeLogin(StoreStudentLoginRequest $request, Student $student, UserAccountService $accounts)
     {
         [$user, $temporary] = DB::transaction(function () use ($request, $student, $accounts) {
             $user = $this->provisioning->provisionStudentLogin($student, $request->validated('email'), $request->user());
@@ -229,33 +252,42 @@ class StudentController extends Controller
             ->header('Pragma', 'no-cache');
     }
 
-    public function edit(Student $student)
+    public function edit(Student $student, StudentParents $parents)
     {
+        $linked = $parents->linked($student);
+
         return view('registrar.students.edit', [
             'student' => $student,
             'departments' => Department::academic()->orderBy('name')->get(),
+            'linked' => $linked,
+            'otherGuardians' => $parents->others($student, $linked),
+            'parentValues' => $parents->formValues($student, $linked),
         ]);
     }
 
-    public function update(Request $request, Student $student, AuditService $audit, \App\Services\StudentPhotos\StudentPhotoService $photos)
+    /**
+     * Edit Student: the same fields and checks as Register Student. With the parents' part of the
+     * form (parents_form), the father and mother records are changed too, or a missing one added.
+     */
+    public function update(Request $request, Student $student, AuditService $audit, StudentPhotoService $photos,
+        StudentParents $parents)
     {
+        $withParents = $request->boolean('parents_form');
+        $onRecord = $withParents ? array_keys(array_filter($parents->linked($student))) : [];
+        $rules = StudentForm::studentRules();
+        // Older pages and scripts that don't send the admission date keep the saved one.
+        array_unshift($rules['admission_date'], 'sometimes');
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'photo' => ['nullable', 'file', \App\Services\StudentPhotos\PhotoRule::make()],
-            'date_of_birth' => ['nullable', 'date'],
-            'gender' => ['nullable', 'string', 'max:20'],
+            'photo' => ['nullable', 'file', PhotoRule::make()],
             'department_id' => ['required', 'exists:departments,id'],
             'name_my' => ['nullable', 'string', 'max:255'],
-            'nationality' => ['nullable', 'string', 'max:60'],
-            'last_school' => ['nullable', 'string', 'max:255'],
-            'ethnicity' => ['nullable', 'string', 'max:60'],
-            'blood_type' => ['nullable', \Illuminate\Validation\Rule::in(\App\Support\Admissions\ApplicationForm::BLOOD_TYPES)],
-            'religious_background' => ['nullable', 'string', 'max:60'],
-            'denomination' => ['nullable', 'string', 'max:60'],
-            'baptism_date' => ['nullable', 'date', 'before_or_equal:today'],
-            'nrc_number' => ['nullable', 'string', 'max:40'],
             'clear_nrc' => ['nullable', 'boolean'],
-        ]);
+        ] + $rules + ($withParents ? StudentForm::parentRules($onRecord) : []), StudentForm::messages(), StudentForm::attributes());
+        if ($withParents && ($errors = StudentForm::crossChecks($data, false))) {
+            throw ValidationException::withMessages($errors);
+        }
+        $parentData = $withParents ? array_intersect_key($data, array_flip(['father', 'mother', 'address', 'contact_email', 'other_phones', 'contact_checked'])) + ['father' => [], 'mother' => []] : null;
+        $data = array_intersect_key($data, ['department_id' => 1, 'name_my' => 1, 'clear_nrc' => 1, 'photo' => 1] + StudentForm::studentRules());
 
         // The NRC is never shown in full: an empty box keeps it, the tick removes it.
         if ($request->boolean('clear_nrc')) {
@@ -267,8 +299,13 @@ class StudentController extends Controller
 
         unset($data['photo']);
 
-        $student->update($data);
-        $audit->log($request->user(), 'Edited student profile', 'Student', $student->id);
+        DB::transaction(function () use ($student, $data, $parentData, $parents, $request, $audit) {
+            $student->update($data);
+            $audit->log($request->user(), 'Edited student profile', 'Student', $student->id);
+            if ($parentData !== null) {
+                $parents->update($student, $parentData, $request->user());
+            }
+        });
         if ($request->hasFile('photo')) {
             $photos->store($request->user(), $student, $request->file('photo')->get(), 'profile');
         }

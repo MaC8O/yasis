@@ -1,5 +1,5 @@
 <x-app-layout title="Register New Student" subtitle="Create student profile, guardian link, and enrollment." badge="Registrar" role="registrar">
-    <form method="POST" action="{{ route('registrar.students.store') }}" enctype="multipart/form-data" x-data="{ guardianMode: 'existing', photo: null }">
+    <form method="POST" action="{{ route('registrar.students.store') }}" enctype="multipart/form-data" x-data="{ guardianMode: @js(old('guardian_mode', 'parents')), photo: null }">
         @csrf
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <x-card title="Student Profile" subtitle="Basic personal details.">
@@ -17,76 +17,37 @@
                         <p class="text-xs text-neutral-400 mt-1.5">JPG or PNG · up to 10 MB · scaled to fit 600 × 600 pixels.</p>
                     </div>
                 </div>
-                <div class="grid grid-cols-2 gap-4">
-                    <div>
-                        <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Student ID</label>
-                        <input id="{{ $__fid }}" type="text" name="student_id_number" value="{{ old('student_id_number') }}" required placeholder="YAS-2026-0001"
-                            class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
-                    </div>
-                    <div>
-                        <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Admission date</label>
-                        <input id="{{ $__fid }}" type="date" name="admission_date" value="{{ old('admission_date', now()->toDateString()) }}" required
-                            class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
-                    </div>
-                    <div class="col-span-2">
-                        <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Full name</label>
-                        <input id="{{ $__fid }}" type="text" name="name" value="{{ old('name') }}" required placeholder="e.g. Saw Htoo Aung"
-                            class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
-                    </div>
-                    <div>
-                        <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Birth date</label>
-                        <input id="{{ $__fid }}" type="date" name="date_of_birth" value="{{ old('date_of_birth') }}"
-                            class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
-                    </div>
-                    <div>
-                        <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Gender</label>
-                        <select id="{{ $__fid }}" name="gender" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
-                            <option value="Male">Male</option>
-                            <option value="Female">Female</option>
-                        </select>
-                    </div>
+                <div class="mb-4">
+                    <label for="student-id" class="block text-sm font-semibold mb-1">Student ID</label>
+                    <input id="student-id" type="text" name="student_id_number" value="{{ old('student_id_number') }}" required placeholder="YAS-2026-0001"
+                        class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                    @error('student_id_number')<p class="text-danger text-xs mt-1">{{ $message }}</p>@enderror
                 </div>
+                @include('registrar.students.partials.student-fields')
             </x-card>
 
-            <x-card title="Guardian & Contact" subtitle="Link a guardian to the record.">
-                <div class="flex gap-4 mb-4 text-sm font-semibold">
-                    <label class="flex items-center gap-1.5"><input type="radio" name="guardian_mode" value="existing" x-model="guardianMode" checked> Existing guardian</label>
-                    <label class="flex items-center gap-1.5"><input type="radio" name="guardian_mode" value="new" x-model="guardianMode"> New guardian</label>
+            <x-card title="Parents & Contact" subtitle="As on the school's student list: father, mother, phones, address." class="lg:row-span-2">
+                <div class="flex flex-wrap gap-4 mb-4 text-sm font-semibold">
+                    <label class="flex items-center gap-1.5"><input type="radio" name="guardian_mode" value="parents" x-model="guardianMode"> Enter the parents</label>
+                    <label class="flex items-center gap-1.5"><input type="radio" name="guardian_mode" value="existing" x-model="guardianMode"> Existing guardian (brother or sister)</label>
                     <label class="flex items-center gap-1.5"><input type="radio" name="guardian_mode" value="none" x-model="guardianMode"> Link later</label>
                 </div>
 
-                <div x-show="guardianMode === 'existing'">
-                    <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Guardian</label>
-                    <select id="{{ $__fid }}" name="guardian_id" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                <div x-show="guardianMode === 'existing'" x-cloak>
+                    <label for="guardian-id" class="block text-sm font-semibold mb-1">Guardian</label>
+                    <select id="guardian-id" name="guardian_id" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                         <option value="">Select guardian</option>
                         @foreach ($guardians as $guardian)
-                            <option value="{{ $guardian->id }}">{{ $guardian->displayName() }} ({{ $guardian->user?->email ?? $guardian->phone ?? 'no login' }})</option>
+                            <option value="{{ $guardian->id }}" @selected((string) old('guardian_id') === (string) $guardian->id)>{{ $guardian->displayName() }} ({{ $guardian->user?->email ?? $guardian->phone ?? 'no login' }})</option>
                         @endforeach
                     </select>
+                    @error('guardian_id')<p class="text-danger text-xs mt-1">{{ $message }}</p>@enderror
                 </div>
 
-                <div x-show="guardianMode === 'new'" class="grid grid-cols-2 gap-4">
-                    <div class="col-span-2">
-                        <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Guardian name</label>
-                        <input id="{{ $__fid }}" type="text" name="guardian_name" value="{{ old('guardian_name') }}"
-                            class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
-                    </div>
-                    <div>
-                        <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Relationship</label>
-                        <input id="{{ $__fid }}" type="text" name="guardian_relationship" value="{{ old('guardian_relationship') }}" placeholder="Mother"
-                            class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
-                    </div>
-                    <div>
-                        <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Phone</label>
-                        <input id="{{ $__fid }}" type="text" name="guardian_phone" value="{{ old('guardian_phone') }}"
-                            class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
-                    </div>
-                    <div class="col-span-2">
-                        <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Email</label>
-                        <input id="{{ $__fid }}" type="email" name="guardian_email" value="{{ old('guardian_email') }}"
-                            class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
-                    </div>
-                </div>
+                {{-- Disabled (so not sent) unless the parents are being entered. --}}
+                <fieldset x-show="guardianMode === 'parents'" :disabled="guardianMode !== 'parents'">
+                    @include('registrar.students.partials.parents', ['values' => [], 'withSignIn' => true])
+                </fieldset>
             </x-card>
 
             <x-card title="Enrollment Setup" subtitle="Assign academic placement.">
