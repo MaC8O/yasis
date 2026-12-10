@@ -29,10 +29,15 @@ class MarkAverages
      */
     public function byDepartment(AcademicYear $year): array
     {
-        return $this->marks($year)
-            ->join('students', 'students.id', '=', 'grades.student_id')
+        // Each student's marks are added up first, then the students by department: the same
+        // average as over all the marks, without the database reading every student's older marks.
+        $perStudent = $this->marks($year)->groupBy('grades.student_id')
+            ->selectRaw('grades.student_id AS student_id, COUNT(*) AS marks, SUM('.$this->percentage().') AS total');
+
+        return DB::query()->fromSub($perStudent, 'per_student')
+            ->join('students', 'students.id', '=', 'per_student.student_id')
             ->groupBy('students.department_id')
-            ->selectRaw('students.department_id AS department_id, COUNT(*) AS marks, '.$this->average().' AS average')
+            ->selectRaw('students.department_id AS department_id, SUM(per_student.marks) AS marks, SUM(per_student.total) / SUM(per_student.marks) AS average')
             ->get()
             ->mapWithKeys(fn ($row) => [(int) $row->department_id => ['average' => round((float) $row->average, 1), 'marks' => (int) $row->marks]])
             ->all();
@@ -49,6 +54,12 @@ class MarkAverages
 
     private function average(): string
     {
-        return 'AVG(CASE WHEN assessments.max_score > 0 THEN CAST(grades.score AS DOUBLE) / assessments.max_score * 100 ELSE 0 END)';
+        return 'AVG('.$this->percentage().')';
+    }
+
+    /** A mark as a percentage of its item's maximum; an item without a maximum counts as 0. */
+    private function percentage(): string
+    {
+        return 'CASE WHEN assessments.max_score > 0 THEN CAST(grades.score AS DOUBLE) / assessments.max_score * 100 ELSE 0 END';
     }
 }
