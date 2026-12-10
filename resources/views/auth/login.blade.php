@@ -1,8 +1,10 @@
 <x-layouts.guest title="Sign in — ISMS">
     <div class="flex items-center gap-3 mb-6">
-        <span class="w-11 h-11 rounded-xl bg-gold text-ink font-extrabold text-xl flex items-center justify-center shrink-0" aria-hidden="true">Y</span>
+        <x-school-logo size="w-11 h-11" />
         <div>
-            <p class="font-bold text-neutral-900 leading-tight">Yangon Adventist Seminary</p>
+            @php $school = \App\Support\SchoolProfile::current(); @endphp
+            <p class="font-bold text-neutral-900 leading-tight">{{ $school->nameEn() }}</p>
+            @if ($school->nameMy())<p class="text-sm text-neutral-700 leading-tight" lang="my">{{ $school->nameMy() }}</p>@endif
             <p class="text-sm text-neutral-500 leading-tight">Integrated School Management System</p>
         </div>
     </div>

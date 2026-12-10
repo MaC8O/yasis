@@ -9,6 +9,10 @@
 --}}
 @php
     $code = (int) ($code ?? 500);
+    // 500: the school's name from the defaults, not the database (the logo is read from disk).
+    if ($code === 500) {
+        \App\Support\SchoolProfile::useDefaults();
+    }
     $request = request();
     $public = $request->is('apply', 'apply/*', 'reset-code', 'forgot-password');
 
@@ -78,7 +82,7 @@
 @else
     <x-layouts.guest :title="$title.' — YASIS'" :public-language="$public">
         <div class="text-center space-y-3" data-error-page="{{ $code }}">
-            <span class="mx-auto w-12 h-12 rounded-xl bg-gold text-ink font-extrabold text-xl flex items-center justify-center" aria-hidden="true">Y</span>
+            <x-school-logo size="mx-auto w-12 h-12" />
             <p class="text-sm font-semibold text-neutral-500">{{ __('errors.code', ['code' => $code]) }}</p>
             <h1 class="text-2xl font-bold text-ink">{{ $title }}</h1>
             <p class="text-neutral-600">{{ $body }}</p>

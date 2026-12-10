@@ -124,6 +124,10 @@ Route::middleware('guest')->group(function () {
 });
 Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->name('logout');
 
+// The school logo and the icons made from it (System Settings), for every page, signed in or not.
+Route::get('/branding/{file}', [\App\Http\Controllers\BrandingController::class, 'show'])->where('file', '[a-z0-9-]+\.png')->name('branding.file');
+Route::get('/favicon.ico', [\App\Http\Controllers\BrandingController::class, 'favicon'])->name('branding.favicon');
+
 // --- ONLINE REGISTRATION (public, no account) --- the application form, its receipt and the
 // status page. Rate-limited per IP; the submit also has a request size limit and a honeypot.
 // R4: every page in English or Myanmar (SetPublicLocale, ?lang=my), staff pages stay in English.
@@ -358,7 +362,9 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
 
     Route::get('/settings', [SystemSettingsController::class, 'index'])->name('settings.index');
     Route::post('/settings', [SystemSettingsController::class, 'update'])->name('settings.update');
-    Route::post('/settings/test-smtp', [SystemSettingsController::class, 'testSmtp'])->name('settings.test-smtp');
+    Route::post('/settings/logo', [SystemSettingsController::class, 'uploadLogo'])->name('settings.logo');
+    Route::delete('/settings/logo', [SystemSettingsController::class, 'removeLogo'])->name('settings.logo.remove');
+    Route::post('/settings/verify-chain', [SystemSettingsController::class, 'verifyChain'])->name('settings.verify-chain');
 
     Route::get('/backup', [BackupController::class, 'index'])->name('backup.index');
     // The stored Sun ledger files (private, Sun file section 0): the Admin may download them too.

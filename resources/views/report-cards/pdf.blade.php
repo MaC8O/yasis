@@ -75,10 +75,12 @@
         <td>
             <div class="band"></div>
             <div class="cover">
+                @php $school = \App\Support\SchoolProfile::current(); @endphp
+                <img src="{{ \App\Services\SchoolLogo::dataUri() }}" alt="" style="height: 64px; margin-bottom: 6px;">
                 <div class="title">STUDENT'S PROGRESS REPORT</div>
-                <div class="school">YANGON ADVENTIST SEMINARY INTERNATIONAL SCHOOL</div>
-                <div>34 Natmauk Lane (1), Bahan</div>
-                <div>Phone: 95-787666619</div>
+                <div class="school">{{ mb_strtoupper($school->nameEn()) }}</div>
+                @if ($school->address() !== '')<div>{{ $school->address() }}</div>@endif
+                @if ($school->phone() !== '')<div>Phone: {{ $school->phone() }}</div>@endif
                 <div class="fields">
                     STUDENT'S NAME: <strong>{{ $card['student']->name }}</strong><br>
                     GRADE: <strong>{{ $card['gradeName'] }}</strong><br>

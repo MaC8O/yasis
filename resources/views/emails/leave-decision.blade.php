@@ -12,6 +12,6 @@
         ({{ $leaveRequest->days }} day(s)) has been <strong>{{ strtolower($leaveRequest->status) }}</strong>
         by {{ $leaveRequest->decidedBy->user->name ?? 'HR Office' }}.
     </p>
-    <p>— Yangon Adventist Seminary, Integrated School Management System</p>
+    <p>— {{ \App\Support\SchoolProfile::current()->nameEn() }}, Integrated School Management System</p>
 </body>
 </html>

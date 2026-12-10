@@ -2,6 +2,7 @@
 
 namespace App\Notifications;
 
+use App\Support\SchoolProfile;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
@@ -26,7 +27,7 @@ class ApplicationReceivedNotice extends Notification
     public function toMail(object $notifiable): MailMessage
     {
         return (new MailMessage)
-            ->subject("Application {$this->reference} received — Yangon Adventist Seminary")
+            ->subject("Application {$this->reference} received — ".SchoolProfile::current()->nameEn())
             ->line("Thank you. The school has received your application for {$this->yearLabel}.")
             ->line("Your reference number is {$this->reference}. Please keep it.")
             ->action('Check the status', $this->statusUrl)

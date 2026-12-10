@@ -34,6 +34,8 @@ No secrets belong in this file or anywhere in the repository: the server login, 
 5. Create any new private folder (for example `storage/app/private/applications`, `storage/app/private/student-photos`, `storage/app/private/student-imports`) with the same mode as `fee-imports` (700). Private disks have no URL. `student-imports` only holds an uploaded student list for an hour at most, so it needs no backup.
 6. `php artisan migrate --force`; confirm the exit code and the number of migrations in `migrate:status`.
 7. `php artisan optimize:clear`, `php artisan optimize`, `php artisan up`.
+8. `php artisan deploy:record`: records the time and commit for System Settings › System information (it can't run `git` on this host).
+9. Only once, with the deploy that adds the app-served icons: delete the empty `favicon.ico` from the isms web root (`domains/morgan-dev.site/public_html/isms/favicon.ico`), so `/favicon.ico` reaches the app. Nothing else in the web root changes.
 
 `vendor/` is only rebuilt when `composer.lock` changed: the host disables `proc_open` and friends, so `composer install` doesn't work there. Build it locally (`--no-dev --optimize-autoloader --no-scripts`), upload it as a tarball with relative paths, then run `php artisan package:discover` on the server.
 
@@ -42,6 +44,7 @@ No secrets belong in this file or anywhere in the repository: the server login, 
 - **Data checks** for what the deploy was meant to change, with `php artisan tinker` (for example the settings or rules a migration sets). Write them down in the PR for the deploy.
 - **Mail:** `MailSetup::configured()` is false until the owner adds the SMTP settings. Admin → Mail Test says "Email isn't set up yet", and "Forgot password" says the same and creates no token.
 - **Smoke test** with the credential files in `D:\SDP\isms-local` (never print them): every role signs in and its pages load, plus the pages the deploy added. A headless Playwright script is the quickest way. Note that the host puts a short "Checking your browser" page in front of the first request from a new browser: wait it out before judging a page.
+- System Settings › System information shows the new commit and this deploy's time, and Backups shows this deploy's dump.
 - `storage/logs/laravel.log` is empty or missing.
 - The checksums from step 1.3 still match (`sha256sum -c`).
 

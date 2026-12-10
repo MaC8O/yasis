@@ -3,7 +3,6 @@
 // "I have a reset code" in Myanmar. A draft for the school to proofread.
 return [
     'page_title' => 'ပြန်လည်သတ်မှတ်ရန် ကုဒ် ရှိပါသည် — ISMS',
-    'school' => 'Yangon Adventist Seminary',
     'system' => 'Integrated School Management System',
     'title' => 'ပြန်လည်သတ်မှတ်ရန် ကုဒ် ရှိပါသည်',
     'intro' => 'ကျောင်းရုံးမှ စာလုံး ၈ လုံးပါ ကုဒ်ကို ဖုန်း သို့မဟုတ် Viber ဖြင့် ပေးပါမည်။ ထိုကုဒ်ကို သင်၏ ကျောင်းသားအမှတ်၊ ဖုန်းနံပါတ် သို့မဟုတ် ဝန်ထမ်း အီးမေးလ်နှင့်အတူ ရိုက်ထည့်ပြီး စကားဝှက်အသစ် ရွေးပါ။',
