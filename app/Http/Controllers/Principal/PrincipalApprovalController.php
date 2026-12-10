@@ -49,11 +49,12 @@ class PrincipalApprovalController extends Controller
                 'applied_at' => now(),
             ]);
 
-            $audit->log($request->user(), 'Principal co-approved and applied grade change', 'GradeChangeRequest', $gradeChangeRequest->id);
-
             // A locked term's stored results are re-frozen for that section, with the freeze's own rules.
             $category = $gradeChangeRequest->assessment->category;
             $freezes->refreezeSection($category->section, $category->term, $request->user(), "Grade change #{$gradeChangeRequest->id} applied");
+
+            // Last, so the audit chain's turn isn't held during the recalculation above.
+            $audit->log($request->user(), 'Principal co-approved and applied grade change', 'GradeChangeRequest', $gradeChangeRequest->id);
         });
 
         return back()->with('status', 'Grade change approved and applied.');
