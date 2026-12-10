@@ -1,4 +1,5 @@
 <x-app-layout title="Student Records" subtitle="Search, filter, and manage active student profiles." badge="Registrar" role="registrar">
+    <a href="{{ route('archived-accounts.index') }}" class="text-sm font-semibold text-brand hover:underline" data-archived-accounts-link>Archived accounts (deactivated at the start of a school year) →</a>
     <x-card>
         <form method="GET" class="space-y-4">
             <div class="grid grid-cols-1 sm:grid-cols-4 gap-4 items-end">

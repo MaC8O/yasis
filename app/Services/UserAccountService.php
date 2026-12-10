@@ -202,6 +202,8 @@ class UserAccountService
                 $details['setup_link_sent'] = $this->sendSetupLinkAfterCommit($user);
             }
 
+            // PR E: reactivated by hand, so a later re-enrolment leaves the account alone.
+            YearStartAccounts::closeByHand($user);
             $this->audit->log($actor, 'Reactivated user', 'User', $user->id, $details);
 
             return $user;

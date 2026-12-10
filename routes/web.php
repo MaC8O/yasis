@@ -236,6 +236,10 @@ Route::middleware(['auth', 'role:vp_academic|principal|admin|registrar|teacher']
 // Report cards (§7.1): homeroom teachers for their own classes (ratings, confirmation), the Registrar,
 // VP and Principal for every class. The attendance check (§8) is for the VP and Principal.
 // Phase 10c: leave defaults, the leave year and the low-balance number: HR and the Admin.
+// PR E: accounts the school-year switch deactivated (Admin and Registrar, read-only).
+Route::middleware(['auth', 'role:admin|registrar'])
+    ->get('/archived-accounts', [\App\Http\Controllers\ArchivedAccountController::class, 'index'])->name('archived-accounts.index');
+
 // PR D (portal walkthrough): every staff role's own attendance, as HR recorded it, read-only.
 Route::middleware(['auth', 'role:admin|principal|vp_academic|registrar|teacher|treasurer|hr_office'])
     ->get('/my-attendance', [\App\Http\Controllers\MyAttendanceController::class, 'index'])->name('my-attendance');
@@ -335,6 +339,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
 
     Route::get('/academic-year', [AcademicYearController::class, 'index'])->name('academic-year.index');
     Route::post('/academic-year', [AcademicYearController::class, 'store'])->name('academic-year.store');
+    Route::get('/academic-year/{academicYear}/activate', [AcademicYearController::class, 'activatePreview'])->name('academic-year.activate.preview');
     Route::post('/academic-year/{academicYear}/activate', [AcademicYearController::class, 'activate'])->name('academic-year.activate');
     Route::put('/academic-year/{academicYear}', [AcademicYearController::class, 'update'])->name('academic-year.update');
     Route::delete('/academic-year/{academicYear}', [AcademicYearController::class, 'destroy'])->name('academic-year.destroy');

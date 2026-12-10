@@ -7,6 +7,7 @@ use App\Models\AcademicYear;
 use App\Models\Term;
 use App\Services\AuditService;
 use App\Services\LeaveYearSwitch;
+use App\Services\YearStartAccounts;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
@@ -56,14 +57,31 @@ class AcademicYearController extends Controller
         return redirect()->route('admin.academic-year.index')->with('status', "Academic year {$year->year_label} created with 4 terms.");
     }
 
-    public function activate(Request $request, AcademicYear $academicYear, AuditService $audit)
+    /**
+     * PR E: before a year becomes the active one, a preview of the accounts it deactivates (student
+     * accounts with no enrolment in it, guardian accounts with no child enrolled in it), the
+     * accounts left alone, and the enrolment check against the year before.
+     */
+    public function activatePreview(AcademicYear $academicYear, YearStartAccounts $accounts)
     {
-        AcademicYear::where('is_active', true)->update(['is_active' => false]);
-        $academicYear->update(['is_active' => true]);
+        if ($academicYear->is_active) {
+            return redirect()->route('admin.academic-year.index')->with('status', "{$academicYear->year_label} is already the active academic year.");
+        }
 
-        $audit->log($request->user(), 'Activated academic year', 'AcademicYear', $academicYear->id);
+        return view('admin.academic-year.activate', ['plan' => $accounts->plan($academicYear)]);
+    }
 
-        return back()->with('status', "{$academicYear->year_label} is now the active academic year.");
+    public function activate(Request $request, AcademicYear $academicYear, YearStartAccounts $accounts)
+    {
+        $data = $request->validate(['expected' => ['required', 'integer', 'min:0'], 'confirm_low_enrolment' => ['nullable', 'boolean']]);
+        $result = $accounts->activate($request->user(), $academicYear, (int) $data['expected'], $request->boolean('confirm_low_enrolment'));
+
+        $message = "{$academicYear->year_label} is now the active academic year.";
+        if ($result['archived'] > 0) {
+            $message .= " {$result['archived']} student and guardian account(s) with nothing in this year were deactivated and listed under Archived accounts; re-enrolling a student brings them back.";
+        }
+
+        return redirect()->route('admin.academic-year.index')->with('status', $message);
     }
 
     /**
