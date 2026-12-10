@@ -110,8 +110,8 @@ Route::redirect('/hr', '/hr_office/dashboard');
 
 // --- AUTHENTICATION ---
 Route::middleware('guest')->group(function () {
-    Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
-    Route::post('/login', [AuthController::class, 'login']);
+    Route::get('/login', [AuthController::class, 'showLogin'])->middleware(SetPublicLocale::class)->name('login');
+    Route::post('/login', [AuthController::class, 'login'])->middleware(SetPublicLocale::class);
 
     // In English or Myanmar like "I have a reset code" (reset codes, 10 December 2026).
     Route::get('/forgot-password', [ForgotPasswordController::class, 'show'])->middleware(SetPublicLocale::class)->name('password.request');

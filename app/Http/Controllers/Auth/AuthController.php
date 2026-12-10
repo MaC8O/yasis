@@ -14,8 +14,6 @@ use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
 {
-    protected const GENERIC_ERROR = 'These credentials do not match our records.';
-
     public function showLogin()
     {
         if (Auth::check()) {
@@ -31,7 +29,7 @@ class AuthController extends Controller
         $credentials = $request->validate([
             'email' => ['required', 'string', 'max:255'],
             'password' => ['required'],
-        ], ['email.required' => 'Enter your e-mail address, phone number or student ID.']);
+        ], ['email.required' => __('login.errors.required')], __('login.attributes'));
         $identifier = trim($credentials['email']);
 
         // Per-IP defence-in-depth against password-spraying: reject before touching the
@@ -43,8 +41,7 @@ class AuthController extends Controller
 
         if ($user && $user->isLocked()) {
             throw ValidationException::withMessages([
-                'email' => 'This account is temporarily locked after too many failed sign-in attempts. Try again in '
-                    .now()->diffInMinutes($user->locked_until).' minute(s), or contact the Admin office.',
+                'email' => __('login.errors.locked', ['minutes' => (int) ceil(now()->diffInMinutes($user->locked_until))]),
             ]);
         }
 
@@ -59,7 +56,7 @@ class AuthController extends Controller
             RateLimiter::hit(LoginLookup::throttleKey('login-id', $identifier), SecurityPolicy::lockoutMinutes() * 60);
             $this->registerFailedAttempt($user, $audit);
 
-            throw ValidationException::withMessages(['email' => self::GENERIC_ERROR]);
+            throw ValidationException::withMessages(['email' => __('login.errors.failed')]);
         }
 
         $user = Auth::user();
@@ -68,7 +65,7 @@ class AuthController extends Controller
             Auth::logout();
 
             throw ValidationException::withMessages([
-                'email' => 'This account is not active. Please contact the Admin office.',
+                'email' => __('login.errors.inactive'),
             ]);
         }
 
@@ -109,10 +106,10 @@ class AuthController extends Controller
         }
 
         $seconds = RateLimiter::availableIn($key);
-        $wait = $seconds >= 60 ? ceil($seconds / 60).' minute(s)' : $seconds.' second(s)';
+        $wait = $seconds >= 60 ? __('login.minutes', ['n' => (int) ceil($seconds / 60)]) : __('login.seconds', ['n' => $seconds]);
 
         throw ValidationException::withMessages([
-            'email' => "Too many failed sign-in attempts from this network. Try again in {$wait}.",
+            'email' => __('login.errors.network', ['wait' => $wait]),
         ]);
     }
 
@@ -125,8 +122,7 @@ class AuthController extends Controller
         }
 
         throw ValidationException::withMessages([
-            'email' => 'Too many failed sign-in attempts for this e-mail, phone number or student ID. Try again in '
-                .max(1, (int) ceil(RateLimiter::availableIn($key) / 60)).' minute(s), or contact the Admin office.',
+            'email' => __('login.errors.identifier', ['minutes' => max(1, (int) ceil(RateLimiter::availableIn($key) / 60))]),
         ]);
     }
 
