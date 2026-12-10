@@ -30,7 +30,7 @@ return [
         'page_title' => 'အွန်လိုင်း ကျောင်းအပ်ခြင်း — Yangon Adventist Seminary',
         'title' => 'အွန်လိုင်းဖြင့် ကျောင်းအပ်၍ မရနိုင်သေးပါ',
         'body' => 'ယခုအချိန်တွင် ကျောင်းသည် အွန်လိုင်းဖြင့် လျှောက်လွှာ လက်မခံသေးပါ။ ကျောင်းအပ်ရန် ကျောင်းရုံးသို့ ဆက်သွယ်ပါ။',
-        'contact' => 'ကျောင်းရုံး: 34, Natmauk Lane (1) Bahan, Yangon 11201 · ဖုန်း 09 787 6666 19 · info@yasis.education',
+        'contact_label' => 'ကျောင်းရုံး:',
     ],
 
     'page_title' => 'ကျောင်းလျှောက်လွှာပုံစံ — Yangon Adventist Seminary',

@@ -29,7 +29,7 @@ return [
         'page_title' => 'Online registration — Yangon Adventist Seminary',
         'title' => 'Online registration is not available',
         'body' => 'The school is not taking applications online at the moment. Please contact the school office to register a student.',
-        'contact' => 'School office: 34, Natmauk Lane (1) Bahan, Yangon 11201 · Phone 09 787 6666 19 · info@yasis.education',
+        'contact_label' => 'School office:',
     ],
 
     'page_title' => 'Application Form — Yangon Adventist Seminary',

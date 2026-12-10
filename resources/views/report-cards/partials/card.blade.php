@@ -8,8 +8,9 @@
 <div class="space-y-4" data-report-card="{{ $card['layout'] }}">
     <div class="rounded-2xl border-2 {{ $accent }} px-5 py-4">
         <p class="text-xs font-semibold uppercase tracking-wide">Student's progress report · {{ $card['layoutTitle'] }}</p>
-        <p class="mt-1 text-lg font-bold text-ink">YANGON ADVENTIST SEMINARY INTERNATIONAL SCHOOL</p>
-        <p class="text-sm text-neutral-600">34 Natmauk Lane (1), Bahan · Phone: 95-787666619</p>
+        @php $school = \App\Support\SchoolProfile::current(); @endphp
+        <p class="mt-1 text-lg font-bold text-ink">{{ mb_strtoupper($school->nameEn()) }}</p>
+        <p class="text-sm text-neutral-600">{{ $school->contactLine() }}</p>
         <dl class="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1 text-sm text-ink">
             <div><dt class="inline font-semibold">Student's name:</dt> <dd class="inline">{{ $card['student']->name }}</dd></div>
             <div><dt class="inline font-semibold">Grade:</dt> <dd class="inline">{{ $card['gradeName'] }}</dd></div>
