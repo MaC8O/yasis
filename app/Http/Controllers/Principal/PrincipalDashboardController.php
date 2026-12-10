@@ -41,9 +41,9 @@ class PrincipalDashboardController extends Controller
 
         // §2.2: the Principal reads fees as leadership: the published statements of the latest
         // financial year, the same figures families see.
-        $feeRows = $fees->publishedRows();
-        $feeDistribution = $fees->distribution($feeRows);
-        $feeTotals = $fees->totals($feeRows);
+        $feeSummary = $fees->publishedSummary();
+        $feeDistribution = $feeSummary['distribution'];
+        $feeTotals = $feeSummary['totals'];
 
         $pendingApprovals = PromotionBatch::where('status', 'VP_Approved')->count()
             + DocumentRequest::where('type', 'Transcript')->where('status', 'Approved')->count()
@@ -76,7 +76,7 @@ class PrincipalDashboardController extends Controller
             'attendanceRate' => $attendanceRate,
             'academicAverage' => $academicAverage,
             'feeOwingCount' => $feeDistribution['Owing'],
-            'feeStudents' => $feeRows->count(),
+            'feeStudents' => $feeSummary['students'],
             'outstandingTotal' => $feeTotals['owing'],
             'creditTotal' => $feeTotals['credit'],
             'pendingApprovals' => $pendingApprovals,

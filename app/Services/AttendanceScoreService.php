@@ -34,6 +34,14 @@ class AttendanceScoreService
     private const SCALE = 10;
 
     /**
+     * Counts loaded for many classes at once (preload()), used by the per-class calls until
+     * forgetPreloaded(): term ids key => section id => ['rows' => counts, 'enrolled' => student ids].
+     *
+     * @var array<string, array<int, array{rows: \Illuminate\Support\Collection, enrolled: \Illuminate\Support\Collection}>>
+     */
+    private array $preloaded = [];
+
+    /**
      * The rules in force now.
      *
      * @return array{excused: string, lates_per_absence: int, excused_in_days_absent: bool}
@@ -63,10 +71,57 @@ class AttendanceScoreService
      */
     public function forSectionYearTo(Section $section, Term $term, ?array $rules = null): array
     {
-        $termIds = Term::where('academic_year_id', $term->academic_year_id)->where('sequence', '<=', $term->sequence)->pluck('id')->all();
-
-        return $this->forSectionTerms($section, $termIds, $rules);
+        return $this->forSectionTerms($section, self::yearToDateTermIds($term), $rules);
     }
+
+    /** The term ids up to and including $term in its school year: the year-to-date period. */
+    public static function yearToDateTermIds(Term $term): array
+    {
+        return Term::where('academic_year_id', $term->academic_year_id)->where('sequence', '<=', $term->sequence)->pluck('id')->all();
+    }
+
+    /**
+     * Count the attendance of many classes in one query, for the per-class calls that follow (the
+     * Principal's and VP's flag counts ask for every class: 80 queries took about 1.5 s on 1,100
+     * students, load test 10 December). The figures are the same; only the reading is shared.
+     * Call forgetPreloaded() when done, so nothing is kept past the work that needed it.
+     *
+     * @param  \Illuminate\Support\Collection<int, Section>  $sections
+     * @param  list<int>  $termIds
+     */
+    public function preload(\Illuminate\Support\Collection $sections, array $termIds): void
+    {
+        $sectionIds = $sections->pluck('id')->all();
+        $rows = AttendanceRecord::whereIn('section_id', $sectionIds)->whereIn('term_id', $termIds)->toBase()
+            ->select('section_id', 'student_id')
+            ->selectRaw(self::COUNTS)
+            ->groupByRaw('section_id, student_id WITH ROLLUP')->get()
+            ->whereNotNull('section_id')->groupBy('section_id');
+        $enrolled = Enrollment::whereIn('section_id', $sectionIds)->where('status', '!=', 'Withdrawn')->orderBy('id')
+            ->toBase()->get(['section_id', 'student_id'])->groupBy('section_id');
+
+        foreach ($sectionIds as $id) {
+            $this->preloaded[self::termKey($termIds)][$id] = [
+                'rows' => $rows->get($id, collect())->values(),
+                'enrolled' => $enrolled->get($id, collect())->pluck('student_id')->values(),
+            ];
+        }
+    }
+
+    public function forgetPreloaded(): void
+    {
+        $this->preloaded = [];
+    }
+
+    private static function termKey(array $termIds): string
+    {
+        sort($termIds);
+
+        return implode(',', $termIds);
+    }
+
+    /** Each student's days by status and the dates they have a record on (see forSectionTerms). */
+    private const COUNTS = "SUM(status = 'Present') AS present, SUM(status = 'Tardy') AS tardy, SUM(status = 'Absent') AS absent, SUM(status = 'Excused') AS excused, COUNT(DISTINCT attendance_date) AS days";
 
     /** @param  list<int>  $termIds */
     private function forSectionTerms(Section $section, array $termIds, ?array $rules): array
@@ -80,16 +135,16 @@ class AttendanceScoreService
         // flag counts (80 class calculations) take about 2 s on 1,100 students (load test, 10 December).
         // One query: WITH ROLLUP adds a total row (student_id NULL) whose distinct dates are the
         // class's school days.
-        $rows = AttendanceRecord::where('section_id', $section->id)->whereIn('term_id', $termIds)->toBase()
+        $preloaded = $this->preloaded[self::termKey($termIds)][$section->id] ?? null;
+        $rows = $preloaded['rows'] ?? AttendanceRecord::where('section_id', $section->id)->whereIn('term_id', $termIds)->toBase()
             ->select('student_id')
-            ->selectRaw("SUM(status = 'Present') AS present, SUM(status = 'Tardy') AS tardy, SUM(status = 'Absent') AS absent, SUM(status = 'Excused') AS excused")
-            ->selectRaw('COUNT(DISTINCT attendance_date) AS days')
+            ->selectRaw(self::COUNTS)
             ->groupByRaw('student_id WITH ROLLUP')->get();
         $schoolDays = (int) ($rows->firstWhere('student_id', null)->days ?? 0);
         $byStudent = $rows->whereNotNull('student_id')->keyBy('student_id')->sortKeys();
 
         // The class list first, then anyone else with a record here (a pupil who has left), by id.
-        $roster = Enrollment::where('section_id', $section->id)->where('status', '!=', 'Withdrawn')->pluck('student_id')
+        $roster = ($preloaded['enrolled'] ?? Enrollment::where('section_id', $section->id)->where('status', '!=', 'Withdrawn')->pluck('student_id'))
             ->merge($byStudent->keys())->unique();
 
         $students = [];
