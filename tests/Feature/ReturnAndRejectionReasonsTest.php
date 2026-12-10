@@ -102,5 +102,14 @@ class ReturnAndRejectionReasonsTest extends TestCase
         $this->assertStringContainsString('Reason: Two teachers of the department are already away that day (invented).', (new LeaveDecisionMail($first))->render());
         $second->refresh()->load(['staff.user', 'leaveType', 'decidedBy.user']);
         $this->assertStringNotContainsString('Reason:', (new LeaveDecisionMail($second))->render());
+
+        // Staff without a login can't see it: HR is told to pass it on.
+        $driver = $this->makeStaff('teacher', 'Teacher', 'driver@test.local');
+        $driver->user->update(['name' => 'Invented Driver']);
+        $driver->user->syncRoles([]);
+        LeaveRequest::create(['staff_id' => $driver->id, 'leave_type_id' => $personal->id, 'from_date' => today()->addDays(9), 'to_date' => today()->addDays(9),
+            'days' => 1, 'status' => 'Pending', 'submitted_by' => $hr->id]);
+        $this->actingAs($hr->user)->get('/hr_office/leave')->assertOk()
+            ->assertSee('Reason (optional, kept with the request; Invented Driver has no login, so tell them yourself)');
     }
 }

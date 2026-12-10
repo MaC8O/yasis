@@ -23,7 +23,7 @@ class HrLeaveManagementController extends Controller
     public function index(Request $request)
     {
         $tab = $request->string('tab')->value() ?: 'Pending';
-        $requests = LeaveRequest::where('status', $tab)->with(['staff.user', 'leaveType', 'submittedBy.user'])->latest('created_at')->get();
+        $requests = LeaveRequest::where('status', $tab)->with(['staff.user.roles', 'leaveType', 'submittedBy.user'])->latest('created_at')->get();
 
         // HR-2: each waiting request shows the balance of its own leave type and leave year.
         $requestBalances = $tab === 'Pending' ? $requests->mapWithKeys(fn (LeaveRequest $r) => [$r->id => LeaveBalance::where([

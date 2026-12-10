@@ -85,7 +85,7 @@
                                         <summary class="tap inline-flex items-center cursor-pointer list-none border border-danger-line text-danger font-semibold rounded-lg px-4 py-2 text-sm hover:bg-danger-soft transition-colors">Reject…</summary>
                                         <form method="POST" action="{{ route('hr_office.leave.reject', $req) }}" class="mt-2 space-y-2 sm:w-80">
                                             @csrf
-                                            <label for="reject-leave-{{ $req->id }}" class="block text-xs font-semibold text-neutral-700">Reason (optional, shown to {{ $req->staff->user->name ?? 'the staff member' }})</label>
+                                            <label for="reject-leave-{{ $req->id }}" class="block text-xs font-semibold text-neutral-700">@if ($req->staff->user?->hasPortalAccess())Reason (optional, shown to {{ $req->staff->user->name }})@else Reason (optional, kept with the request; {{ $req->staff->user->name ?? 'this staff member' }} has no login, so tell them yourself)@endif</label>
                                             <textarea id="reject-leave-{{ $req->id }}" name="reason" rows="2" maxlength="500" class="w-full rounded-lg border border-neutral-200 px-3 py-2 text-sm"></textarea>
                                             <button type="submit" class="tap border border-danger-line text-danger font-semibold rounded-lg px-4 py-2 text-sm hover:bg-danger-soft transition-colors">Reject</button>
                                         </form>

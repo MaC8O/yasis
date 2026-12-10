@@ -9,7 +9,7 @@
     <x-card title="Promotion batches — VP approved, awaiting your co-sign">
         <div class="space-y-4">
             @forelse ($promotionBatches as $batch)
-                <div class="flex items-center justify-between border-b border-neutral-100 last:border-0 pb-4">
+                <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 border-b border-neutral-100 last:border-0 pb-4">
                     <div>
                         <p class="font-semibold text-sm">{{ $batch->fromSection->name }} — {{ $batch->items->count() }} students</p>
                         <p class="text-xs text-neutral-500">
@@ -20,10 +20,10 @@
                     <div class="flex flex-wrap items-start gap-3">
                         <form method="POST" action="{{ route('principal.approvals.promotions.approve', $batch) }}">
                             @csrf
-                            <button type="submit" class="bg-brand text-white font-semibold rounded-lg px-4 py-2 text-sm hover:bg-brand-dark transition-colors">Co-approve</button>
+                            <button type="submit" class="tap bg-brand text-white font-semibold rounded-lg px-4 py-2 text-sm hover:bg-brand-dark transition-colors">Co-approve</button>
                         </form>
                         {{-- LEAD-4 / HR-2: an optional reason, shown to the person affected and kept in the audit entry. --}}
-                        <details class="w-full sm:w-auto" data-reason-fold>
+                        <details data-reason-fold>
                             <summary class="tap inline-flex items-center cursor-pointer list-none border border-neutral-300 text-neutral-700 font-semibold rounded-lg px-4 py-2 text-sm hover:bg-neutral-50 transition-colors">Return…</summary>
                             <form method="POST" action="{{ route('principal.approvals.promotions.reject', $batch) }}" class="mt-2 space-y-2 sm:w-80">
                                 @csrf
@@ -43,7 +43,7 @@
     <x-card title="Transcript releases — VP approved, awaiting your co-sign">
         <div class="space-y-4">
             @forelse ($transcripts as $doc)
-                <div class="flex items-center justify-between border-b border-neutral-100 last:border-0 pb-4">
+                <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 border-b border-neutral-100 last:border-0 pb-4">
                     <div>
                         <p class="font-semibold text-sm">{{ $doc->student->name }}</p>
                         <p class="text-xs text-neutral-500">
@@ -53,10 +53,10 @@
                     <div class="flex flex-wrap items-start gap-3">
                         <form method="POST" action="{{ route('principal.approvals.transcripts.approve', $doc) }}">
                             @csrf
-                            <button type="submit" class="bg-brand text-white font-semibold rounded-lg px-4 py-2 text-sm hover:bg-brand-dark transition-colors">Co-approve</button>
+                            <button type="submit" class="tap bg-brand text-white font-semibold rounded-lg px-4 py-2 text-sm hover:bg-brand-dark transition-colors">Co-approve</button>
                         </form>
                         {{-- LEAD-4 / HR-2: an optional reason, shown to the person affected and kept in the audit entry. --}}
-                        <details class="w-full sm:w-auto" data-reason-fold>
+                        <details data-reason-fold>
                             <summary class="tap inline-flex items-center cursor-pointer list-none border border-neutral-300 text-neutral-700 font-semibold rounded-lg px-4 py-2 text-sm hover:bg-neutral-50 transition-colors">Return…</summary>
                             <form method="POST" action="{{ route('principal.approvals.transcripts.reject', $doc) }}" class="mt-2 space-y-2 sm:w-80">
                                 @csrf
