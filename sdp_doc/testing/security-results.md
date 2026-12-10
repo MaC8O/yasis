@@ -30,7 +30,7 @@ The static files under `/build/` are served by the web server directly, not by t
 These alerts are expected and stay as they are:
 
 - **CSP `script-src 'unsafe-inline' 'unsafe-eval'` and `style-src 'unsafe-inline'`** (ZAP Medium). Alpine.js, which runs the interactive parts of the pages, evaluates its directive expressions with the `Function` constructor, which needs `'unsafe-eval'`. The views also use inline scripts and inline handlers (`onsubmit="return confirm(…)"`, `onchange="this.form.submit()"`) and inline styles, which need `'unsafe-inline'`. Removing them would mean moving every handler out of the views and switching to Alpine's CSP build; `SecurityHeaders.php` records this. The policy still limits everything to the site's own origin, blocks plugins (`object-src 'none'`), and locks `base-uri`, `form-action` and `frame-ancestors` to the site. Output is escaped by Blade, which is the main protection against XSS.
-- **The `XSRF-TOKEN` cookie is readable by JavaScript** (ZAP "Cookie No HttpOnly Flag", Low). That is its purpose: Laravel sets it so scripts can send the CSRF token back in a header. It is not the session cookie: the session cookie (`*_session`) is `HttpOnly`, `Secure` and `SameSite=Lax`. The token is useless to another site, which can't read cookies of this one.
+- **The `XSRF-TOKEN` cookie is readable by JavaScript** (ZAP "Cookie No HttpOnly Flag", Low). That is its purpose: Laravel sets it so scripts can send the CSRF token back in a header. It is not the session cookie: the session cookie (`yasis-isms-session`) is `HttpOnly`, `Secure` and `SameSite=Lax` (checked on staging). The token is useless to another site, which can't read cookies of this one.
 
 ## Other alerts, reviewed
 
