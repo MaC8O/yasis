@@ -7,14 +7,14 @@
         </div>
     </div>
     <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <x-stat-tile :label="'Term '.(($report?->resultLabel() ?? 'Result') === 'GPA' ? 'GPA' : mb_strtolower($report?->resultLabel() ?? 'result'))" :href="route('student.grades.index')" color="blue">{{ $report?->resultDisplay() ?? '—' }}</x-stat-tile>
+        <x-stat-tile :label="'Term '.(($report?->resultLabel() ?? 'Result') === 'GPA' ? 'GPA' : mb_strtolower($report?->resultLabel() ?? 'result'))" :href="route('student.grades.index', ['term' => $term?->id])" color="blue">{{ $report?->resultDisplay() ?? '—' }}</x-stat-tile>
         <x-stat-tile label="Attendance rate" :href="route('student.attendance.index')" color="green">{{ $attendanceRate !== null ? $attendanceRate.'%' : '—' }}</x-stat-tile>
         <x-stat-tile label="My classes" :href="route('student.schedule.index')" color="blue">{{ $classesCount }}</x-stat-tile>
         <x-stat-tile label="New notices" :href="route('student.notices.index')">{{ $notices->count() }}</x-stat-tile>
     </div>
 
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <x-card title="Grade snapshot" :subtitle="$report ? $report->statusNote() : 'No term is in progress today.'">
+        <x-card :title="'Grade snapshot'.($term ? ' · '.$term->name : '')" :subtitle="$report ? $report->statusNote() : 'No results for this school year yet.'">
             <table class="rt w-full text-sm">
                 <thead>
                     <tr class="text-left text-neutral-500 border-b border-neutral-200">
@@ -35,7 +35,7 @@
                     @endforelse
                 </tbody>
             </table>
-            <a href="{{ route('student.grades.index') }}" class="inline-block mt-4 bg-brand text-white font-semibold rounded-lg px-5 py-2.5 text-sm hover:bg-brand-dark transition-colors">Open grades</a>
+            <a href="{{ route('student.grades.index', ['term' => $term?->id]) }}" class="inline-block mt-4 bg-brand text-white font-semibold rounded-lg px-5 py-2.5 text-sm hover:bg-brand-dark transition-colors">Open grades</a>
         </x-card>
 
         <x-card title="Notice board" subtitle="School notices visible to students.">

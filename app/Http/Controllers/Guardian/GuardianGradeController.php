@@ -31,7 +31,7 @@ class GuardianGradeController extends Controller
 
         $activeYear = AcademicYear::where('is_active', true)->first();
         $terms = $activeYear?->terms()->orderBy('sequence')->get() ?? collect();
-        $term = $terms->firstWhere('id', $request->integer('term')) ?? $terms->where('start_date', '<=', today())->where('end_date', '>=', today())->first() ?? $terms->last();
+        $term = Term::familyDefault($terms, $request->integer('term') ?: null);
         $report = $term ? $results->studentTerm($child, $term) : null;
 
         return view('guardian.grades.index', [

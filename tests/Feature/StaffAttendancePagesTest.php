@@ -120,6 +120,32 @@ class StaffAttendancePagesTest extends TestCase
         $this->actingAs($bare)->get('/my-attendance')->assertOk()->assertSee('data-no-staff-record', false);
     }
 
+    public function test_the_principal_sees_everyone_read_only_without_hr_remarks(): void
+    {
+        // Usability review: a list with the period's figures, and each person's page without HR's remarks.
+        $principal = $this->makeStaff('principal', 'Principal', 'principal@test.local');
+        $list = $this->actingAs($principal->user)->get(route('principal.staff-attendance.index', ['term' => $this->terms[0]->id]))->assertOk()
+            ->assertSee('Staff, First')->assertSee(route('principal.staff-attendance.show', ['staffProfile' => $this->teacher, 'term' => $this->terms[0]->id]));
+        $this->assertMatchesRegularExpression('/data-staff-row="'.$this->teacher->id.'".*?89%.*?<td[^>]*>6<\/td>\s*<td[^>]*>2<\/td>\s*<td[^>]*>1<\/td>\s*<td[^>]*>2<\/td>\s*<td[^>]*>11<\/td>/s', $list->getContent());
+        $this->actingAs($principal->user)->get(route('principal.staff-attendance.index'))->assertOk()->assertSee('82%');
+        $this->actingAs($principal->user)->get(route('principal.dashboard'))->assertSee(route('principal.staff-attendance.index'));
+
+        $page = $this->actingAs($principal->user)->get(route('principal.staff-attendance.show', ['staffProfile' => $this->teacher, 'term' => $this->terms[0]->id]))->assertOk()
+            ->assertSee('<span data-rate>89%</span>', false)->assertSee('data-attendance-calendar', false)
+            ->assertDontSee('Invented reason')->assertDontSee('>Remark</th>', false)
+            ->assertDontSee(route('hr_office.staff.show', $this->teacher));
+        $this->assertSame(11, substr_count($page->getContent(), 'data-kind="'));
+        // HR still sees the remark.
+        $this->actingAs($this->hr->user)->get(route('hr_office.attendance.staff', ['staffProfile' => $this->teacher, 'term' => $this->terms[0]->id]))->assertSee('Invented reason');
+
+        // The Vice Principal and a teacher are refused.
+        $vp = $this->makeStaff('vp_academic', 'VP_Academic', 'vp@test.local');
+        foreach ([$vp->user, $this->teacher->user] as $user) {
+            $this->actingAs($user)->get(route('principal.staff-attendance.index'))->assertForbidden();
+            $this->actingAs($user)->get(route('principal.staff-attendance.show', $this->hr))->assertForbidden();
+        }
+    }
+
     public function test_others_are_refused(): void
     {
         // Only HR sees another person's attendance.

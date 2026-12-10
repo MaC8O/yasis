@@ -36,7 +36,9 @@ class SunFamilyStatements
                 ->whereBetween('code', [$batch->account_code_from, $batch->account_code_to]))->get();
         $ids = $balances->pluck('sun_account_id');
         $students = $this->links->forYear($fy, $ids);
-        $lines = SunLedgerLine::current()->where('fiscal_year', $fy)->whereIn('sun_account_id', $ids)
+        // Lines the latest listing no longer has are left out: the statement follows Sun's listing,
+        // whose closing balances these are (usability review TRE-1; publishing asks the Treasurer to check them).
+        $lines = SunLedgerLine::current()->where('fiscal_year', $fy)->whereIn('sun_account_id', $ids)->where('missing_from_latest', false)
             ->orderBy('period')->orderBy('id')->get()->groupBy('sun_account_id');
 
         foreach ($balances as $balance) {

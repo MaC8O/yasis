@@ -50,6 +50,7 @@ use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\Principal\BoardReportController;
 use App\Http\Controllers\Principal\GovernanceController;
 use App\Http\Controllers\Principal\PrincipalApprovalController;
+use App\Http\Controllers\Principal\PrincipalStaffAttendanceController;
 use App\Http\Controllers\Principal\PrincipalDashboardController;
 use App\Http\Controllers\Principal\PrincipalRegistrationController;
 use App\Http\Controllers\Registrar\AccountStatusController as RegistrarAccountStatusController;
@@ -442,6 +443,8 @@ Route::middleware(['auth', 'role:registrar'])->prefix('registrar')->name('regist
     // C6: class placement, moves between classes of the same grade and year before any records.
     Route::get('/placement', [\App\Http\Controllers\Registrar\ClassPlacementController::class, 'index'])->name('placement.index');
     Route::post('/placement/move', [\App\Http\Controllers\Registrar\ClassPlacementController::class, 'move'])->name('placement.move');
+    // Usability review REG-2: students with no class yet are placed here too (department checked).
+    Route::post('/placement/place', [\App\Http\Controllers\Registrar\ClassPlacementController::class, 'place'])->name('placement.place');
 
     Route::get('/guardians', [GuardianController::class, 'index'])->name('guardians.index');
     Route::post('/guardians', [GuardianController::class, 'store'])->name('guardians.store');
@@ -530,6 +533,7 @@ Route::middleware(['auth', 'role:teacher'])->prefix('teacher')->name('teacher.')
     Route::post('/gradebook/assessments/{assessment}/scores-import', [TeacherGradebookController::class, 'importScores'])->name('gradebook.assessments.scores-import');
     Route::post('/gradebook/scores', [TeacherGradebookController::class, 'saveScores'])->name('gradebook.scores.store');
     Route::post('/gradebook/comments', [TeacherGradebookController::class, 'saveComment'])->name('gradebook.comments.store');
+    Route::post('/gradebook/comments/all', [TeacherGradebookController::class, 'saveComments'])->name('gradebook.comments.store-all');
     Route::put('/gradebook/words', [TeacherGradebookController::class, 'saveWords'])->name('gradebook.words.save');
     Route::post('/gradebook/change-requests', [GradeChangeRequestController::class, 'store'])->name('gradebook.change-requests.store');
     Route::post('/gradebook/change-requests/{gradeChangeRequest}/cancel', [GradeChangeRequestController::class, 'cancel'])->name('gradebook.change-requests.cancel');
@@ -638,6 +642,10 @@ Route::middleware(['auth', 'role:principal'])->prefix('principal')->name('princi
     Route::post('/approvals/transcripts/{documentRequest}/reject', [PrincipalApprovalController::class, 'rejectTranscript'])->name('approvals.transcripts.reject');
     Route::post('/approvals/grade-changes/{gradeChangeRequest}/approve', [PrincipalApprovalController::class, 'approveGradeChange'])->name('approvals.grade-changes.approve');
     Route::post('/approvals/grade-changes/{gradeChangeRequest}/reject', [PrincipalApprovalController::class, 'rejectGradeChange'])->name('approvals.grade-changes.reject');
+
+    // Usability review: staff attendance, read-only, without HR's remarks.
+    Route::get('/staff-attendance', [PrincipalStaffAttendanceController::class, 'index'])->name('staff-attendance.index');
+    Route::get('/staff-attendance/{staffProfile}', [PrincipalStaffAttendanceController::class, 'show'])->name('staff-attendance.show');
 
     Route::get('/board-reports', [BoardReportController::class, 'index'])->name('board-reports.index');
     Route::get('/board-reports/enrollment.pdf', [BoardReportController::class, 'enrollmentPdf'])->name('board-reports.enrollment-pdf');

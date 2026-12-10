@@ -721,4 +721,41 @@ class TeacherGradebookController extends Controller
 
         return back()->with('status', 'Comment saved.');
     }
+
+    /**
+     * Every homeroom student's comment in one save (usability review TCH-2). Blank boxes are skipped;
+     * every other comment must be for a homeroom student of this school year, or nothing is saved.
+     */
+    public function saveComments(Request $request, AuditService $audit)
+    {
+        $data = $request->validate([
+            'term_id' => ['required', 'exists:terms,id'],
+            'comments' => ['required', 'array'],
+            'comments.*' => ['nullable', 'string', 'max:500'],
+        ], ['comments.*.max' => 'A comment can be at most 500 characters.']);
+
+        $this->assertTermUnlocked(Term::find($data['term_id']));
+        $teacher = $request->user()->staffProfile;
+
+        $written = collect($data['comments'])->map(fn ($c) => trim((string) $c))->filter(fn ($c) => $c !== '');
+        $homeroomIds = \App\Models\Enrollment::where('status', 'Active')
+            ->whereIn('section_id', app(TeacherScope::class)->homerooms($teacher)->pluck('id'))
+            ->whereIn('student_id', $written->keys())->pluck('student_id')->map(fn ($id) => (int) $id);
+        abort_if($written->keys()->map(fn ($id) => (int) $id)->diff($homeroomIds)->isNotEmpty(), 403, 'Only the homeroom teacher can write these students\' report-card comments.');
+
+        $changed = 0;
+        \Illuminate\Support\Facades\DB::transaction(function () use ($written, $data, $teacher, $request, $audit, &$changed) {
+            $existing = ReportCardComment::where('term_id', $data['term_id'])->whereIn('student_id', $written->keys())->get()->keyBy('student_id');
+            foreach ($written as $studentId => $text) {
+                if ($existing->get($studentId)?->comment === $text) {
+                    continue;
+                }
+                $comment = ReportCardComment::updateOrCreate(['student_id' => $studentId, 'term_id' => $data['term_id']], ['staff_id' => $teacher->id, 'comment' => $text]);
+                $audit->log($request->user(), 'Saved report-card comment', 'ReportCardComment', $comment->id);
+                $changed++;
+            }
+        });
+
+        return back()->with('status', $changed === 0 ? 'No comments changed.' : "{$changed} ".str('comment')->plural($changed).' saved.');
+    }
 }

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\AuditLog;
 use App\Models\StaffProfile;
 use App\Models\Student;
 use App\Models\SunAccountBalance;
@@ -193,5 +194,40 @@ class SunFamilyStatementsTest extends TestCase
 
         $teacher = $this->makeStaff('teacher', 'Teacher', 'teacher@test.local');
         $this->actingAs($teacher->user)->get('/principal/fees')->assertForbidden();
+    }
+
+    public function test_lines_missing_from_a_new_listing_need_a_tick_to_publish_and_are_left_out_of_statements(): void
+    {
+        // Usability review TRE-1: Sun's new listing no longer has Saw's correction line.
+        $this->publishedLedger();
+        $without = (new ListingWriter(2021, 30))
+            ->account('1000286000', 'Saw Example Student', '25000.00', [
+                [9, '52500.00', 'Charging tuition fee for Dec 2020'], [9, '-10500.00', 'Providing 20% edu allow on tuition fee for Dec 2020'],
+                [10, '-42000.00', 'Payment monthly fee for Dec 2020', 'CR'],
+            ])
+            ->account('1000286100', 'Naw Example Girl', '0.00', [[1, '300000.00', 'Charging for 2020-2021 yearly fees'], [2, '-350000.00', 'Payment yearly fee', 'CR']])
+            ->render();
+        $newer = $this->importListing($without);
+        $this->assertSame(1, SunLedgerImporter::missingLines($newer)->count());
+
+        // Ledger Review offers Publish with the tick; Ledger Import sends the Treasurer there.
+        $this->actingAs($this->treasurer->user)->get('/treasurer/ledger/review?year=2021')->assertOk()
+            ->assertSee('data-review-publish', false)->assertSee('data-missing-summary', false)
+            ->assertSee('1 line on 1 account is no longer in Sun', false)->assertSee('name="checked_missing"', false);
+        $this->get('/treasurer/ledger')->assertOk()->assertSee('Check and publish on Ledger Review');
+
+        // Without the tick: refused, with what to do; families still see the older statement.
+        $this->post("/treasurer/ledger/{$newer->id}/publish")
+            ->assertSessionHas('warning', '1 line is no longer in Sun\'s listing for 2020-2021. Families\' statements leave them out. Check them on Ledger Review and tick "I\'ve checked these" to publish.');
+        $this->assertFalse($newer->fresh()->isPublished());
+
+        // With the tick: published, the statement follows Sun's listing and adds up, and the check is audited.
+        $this->post("/treasurer/ledger/{$newer->id}/publish", ['checked_missing' => 1])->assertSessionHas('status', 'Import published.');
+        $statement = SunFamilyStatement::where('batch_id', $newer->id)->where('student_id', $this->saw->id)->sole();
+        $this->assertSame('25000.00', (string) $statement->closing_balance);
+        $this->assertNotContains('Internal correction of a posting error', collect($statement->content['lines'])->pluck('memo')->all());
+        $this->assertTrue(SunLedgerLine::where('memo', 'Internal correction of a posting error')->sole()->missing_from_latest); // kept in the ISMS
+        $this->assertSame(['school_year' => '2020-2021', 'lines' => 1],
+            AuditLog::where('action', 'Checked lines missing from the Sun listing')->sole()->details);
     }
 }

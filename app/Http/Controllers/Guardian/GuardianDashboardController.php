@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Guardian;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Guardian\Concerns\ResolvesChild;
 use App\Models\AcademicYear;
+use App\Models\Term;
 use App\Services\FamilyAttendanceService;
 use App\Services\ResultService;
 use App\Services\Sun\SunFamilyStatements;
@@ -23,7 +24,8 @@ class GuardianDashboardController extends Controller
         $attendance = $family->forStudent($child);
 
         $activeYear = AcademicYear::where('is_active', true)->first();
-        $currentTerm = $activeYear?->terms()->where('start_date', '<=', today())->where('end_date', '>=', today())->first();
+        // Item 1 of the usability review: the latest term with released results, as the Grades page opens on.
+        $currentTerm = Term::familyDefault($activeYear?->terms()->orderBy('sequence')->get() ?? collect(), $request->integer('term') ?: null);
 
         // The same figures as the grades page and the report card.
         $report = $currentTerm ? $results->studentTerm($child, $currentTerm) : null;
@@ -33,6 +35,7 @@ class GuardianDashboardController extends Controller
         $latestFees = $statements->forStudent($child)->first();
 
         return view('guardian.dashboard', [
+            'term' => $currentTerm,
             'children' => $children,
             'child' => $child,
             'attendance' => $attendance,

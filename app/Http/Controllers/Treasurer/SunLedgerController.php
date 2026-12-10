@@ -70,7 +70,7 @@ class SunLedgerController extends Controller
 
     public function publish(Request $request, SunImportBatch $batch, SunLedgerImporter $importer)
     {
-        $importer->publish($batch, $request->routeIs('*.unpublish') === false, $request->user());
+        $importer->publish($batch, $request->routeIs('*.unpublish') === false, $request->user(), $request->boolean('checked_missing'));
 
         return back()->with('status', $batch->fresh()->isPublished() ? 'Import published.' : 'Import unpublished.');
     }
@@ -123,6 +123,10 @@ class SunLedgerController extends Controller
                 'suspect' => $lines()->where('date_suspect', true)->limit(self::LIST_LIMIT)->get(),
                 'suspectCount' => SunLedgerLine::current()->where('fiscal_year', $fy)->where('date_suspect', true)->count(),
                 'missing' => $lines()->where('missing_from_latest', true)->limit(self::LIST_LIMIT)->get(),
+                'missingCount' => SunLedgerLine::current()->where('fiscal_year', $fy)->where('missing_from_latest', true)->count(),
+                // TRE-1: publish from here, after checking the lines the latest listing no longer has.
+                'latest' => $latest,
+                'latestMissing' => $latest ? SunLedgerImporter::missingLines($latest)->selectRaw('count(*) as n, count(distinct sun_account_id) as accounts, coalesce(sum(amount), 0) as total')->first() : null,
                 'changed' => SunLedgerLine::current()->whereIn('id', $latest?->warnings['changed_line_ids'] ?? [])->with('account')->get(),
                 'openingDiffers' => $thisYear->filter(fn ($b) => isset($previous[$b->sun_account_id]) && (string) $previous[$b->sun_account_id]->closing_balance !== (string) $b->opening_balance)
                     ->map(fn ($b) => ['balance' => $b, 'previous_closing' => (string) $previous[$b->sun_account_id]->closing_balance])->values(),

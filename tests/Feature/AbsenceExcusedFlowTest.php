@@ -70,6 +70,10 @@ class AbsenceExcusedFlowTest extends TestCase
             ->get("/teacher/attendance?section={$section->id}&date=".today()->toDateString());
         $attendancePage->assertOk();
         $attendancePage->assertSee('Excused notice on file');
+        // Usability review TCH-1: labelled buttons (one group per student), the Excused default checked, and "All present" that skips it.
+        $attendancePage->assertSee('data-all-present', false)->assertSee('role="radiogroup" aria-label="Attendance for '.$student->name.'"', false)
+            ->assertSee("if (! row.querySelector('input[value=Excused]:checked'))", false);
+        $this->assertMatchesRegularExpression('/value="Excused" checked[^>]*aria-label="Attendance for '.preg_quote($student->name, '/').': Excused"/', $attendancePage->getContent());
 
         // Teacher saves attendance, accepting the Excused default.
         $noticeId = \App\Models\AbsenceNotice::where('student_id', $student->id)->first()->id;

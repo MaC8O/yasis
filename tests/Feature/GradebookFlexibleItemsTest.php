@@ -7,6 +7,7 @@ use App\Models\AssessmentCategory;
 use App\Models\AuditLog;
 use App\Models\Enrollment;
 use App\Models\Grade;
+use App\Models\ReportCardComment;
 use App\Models\Section;
 use App\Models\StaffProfile;
 use App\Models\Student;
@@ -230,5 +231,42 @@ class GradebookFlexibleItemsTest extends TestCase
             ->assertSee('Expand all')->assertSee('Group work')
             ->assertSee('scored 1/3')
             ->assertSee(route('teacher.gradebook.assessments.scores', $quiz), false);
+    }
+
+    public function test_the_grid_marks_a_score_over_the_maximum_instead_of_showing_a_result(): void
+    {
+        // Usability review TCH-2: the server refuses (tested above); the page marks the cell and holds back the result.
+        $quiz = Assessment::create(['category_id' => $this->quizzes->id, 'name' => 'Quiz 1', 'max_score' => 20]);
+        $page = $this->asTeacher()->get("/teacher/gradebook?term={$this->term->id}")->assertOk();
+        $page->assertSee('data-over-max', false)->assertSee('over 20')->assertSee('data-result-over', false)->assertSee('Over max')
+            ->assertSee(':aria-invalid="over('.$quiz->id.', '.$this->students[0]->id.')', false)
+            ->assertSee('aria-label="Quiz 1 for Aye Min, out of 20"', false);
+
+        $this->asTeacher()->from("/teacher/gradebook?term={$this->term->id}")->post('/teacher/gradebook/scores', ['section_id' => $this->section->id,
+            'subject_id' => $this->subject->id, 'term_id' => $this->term->id, 'scores' => [$quiz->id => [$this->students[0]->id => 30]]])
+            ->assertSessionHasErrors(["scores.{$quiz->id}.{$this->students[0]->id}" => 'A score of 30 is above the maximum of 20 for Quiz 1.']);
+    }
+
+    public function test_the_homeroom_teacher_saves_every_comment_at_once_skipping_blanks(): void
+    {
+        [$a, $b, $c] = $this->students;
+        ReportCardComment::create(['student_id' => $c->id, 'term_id' => $this->term->id, 'staff_id' => $this->teacher->id, 'comment' => 'Kept as it was.']);
+        $this->asTeacher()->get("/teacher/gradebook?term={$this->term->id}")->assertOk()
+            ->assertSee('data-comments-form', false)->assertSee('name="comments['.$a->id.']"', false)->assertSee('Save comments');
+
+        $this->asTeacher()->post('/teacher/gradebook/comments/all', ['term_id' => $this->term->id,
+            'comments' => [$a->id => 'Works hard.', $b->id => '  ', $c->id => 'Kept as it was.']])->assertSessionHas('status', '1 comment saved.');
+        $this->assertSame(['Works hard.', null, 'Kept as it was.'], array_map(fn ($s) => ReportCardComment::where('student_id', $s->id)->value('comment'), [$a, $b, $c]));
+        $this->assertSame(1, AuditLog::where('action', 'Saved report-card comment')->count());
+
+        // A student outside the homeroom refuses the whole save; so does another teacher, and a locked term.
+        $outsider = Student::create(['student_id_number' => 'S-998', 'name' => 'Not In Class', 'date_of_birth' => now()->subYears(14), 'gender' => 'M',
+            'department_id' => $this->section->department_id, 'enrollment_status' => 'Enrolled', 'admission_date' => now()->subYear()]);
+        $this->asTeacher()->post('/teacher/gradebook/comments/all', ['term_id' => $this->term->id, 'comments' => [$b->id => 'New.', $outsider->id => 'Sneaky.']])->assertForbidden();
+        $this->actingAs($this->otherTeacher->user)->post('/teacher/gradebook/comments/all', ['term_id' => $this->term->id, 'comments' => [$b->id => 'New.']])->assertForbidden();
+        $this->assertNull(ReportCardComment::where('student_id', $b->id)->first());
+        $this->term->update(['is_locked' => true]);
+        $this->asTeacher()->post('/teacher/gradebook/comments/all', ['term_id' => $this->term->id, 'comments' => [$b->id => 'New.']]);
+        $this->assertNull(ReportCardComment::where('student_id', $b->id)->first());
     }
 }

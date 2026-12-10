@@ -7,6 +7,7 @@ use App\Models\Assessment;
 use App\Models\AssessmentCategory;
 use App\Models\AttendanceRecord;
 use App\Models\AuditLog;
+use App\Models\Department;
 use App\Models\Enrollment;
 use App\Models\GradeLevel;
 use App\Models\Section;
@@ -305,5 +306,73 @@ class ClassPlacementTest extends TestCase
     public function test_the_menu_links_the_page(): void
     {
         $this->actingAs($this->registrar->user)->get('/registrar/placement')->assertOk()->assertSee(route('registrar.placement.index'));
+    }
+
+    /** An active student with no class this year (REG-2). */
+    private function unplaced(string $name, ?int $departmentId = null): Student
+    {
+        return Student::create(['student_id_number' => 'U'.fake()->unique()->numberBetween(100, 999), 'name' => $name,
+            'date_of_birth' => now()->subYears(14), 'gender' => 'F', 'department_id' => $departmentId ?? $this->departmentId,
+            'enrollment_status' => 'Enrolled', 'admission_date' => now()->subYear()]);
+    }
+
+    public function test_class_placement_lists_and_places_students_with_no_class_even_in_a_one_class_grade(): void
+    {
+        $new = $this->unplaced('Ma Invented Newcomer');
+        $this->student('Ma Invented Placed', $this->tenA);
+
+        $this->actingAs($this->registrar->user)->get('/registrar/placement?grade='.$this->tenA->grade_level_id)->assertOk()
+            ->assertSee('Not yet placed (1)')->assertSee('data-unplaced-student="'.$new->id.'"', false)
+            ->assertSee('Choose a class…')->assertSee('has one class this year', false);
+
+        $this->from('/registrar/placement')->post('/registrar/placement/place', ['student_ids' => [$new->id], 'section_id' => $this->tenA->id])
+            ->assertRedirect('/registrar/placement')->assertSessionHas('status', '1 student(s) placed in Grade 10-A.');
+        $this->assertTrue(Enrollment::where('student_id', $new->id)->where('section_id', $this->tenA->id)->where('status', 'Active')->exists());
+        $this->assertSame(1, AuditLog::where('action', 'Enrolled student into section')->count());
+
+        // Placed students leave the list, and a second placement is refused.
+        $this->get('/registrar/placement?grade='.$this->tenA->grade_level_id)->assertSee('Not yet placed (0)')->assertSee('data-all-placed', false);
+        $this->from('/registrar/placement')->post('/registrar/placement/place', ['student_ids' => [$new->id], 'section_id' => $this->nineA->id])
+            ->assertSessionHasErrors('student_ids');
+    }
+
+    public function test_a_class_of_another_department_is_refused_on_class_placement_and_on_the_old_sections_address(): void
+    {
+        // The review found a Middle School student placed in Kindergarten 1-A (REG-1).
+        $preSchool = Department::create(['name' => 'Pre-School', 'level' => 'Primary']);
+        $kg = Section::create(['academic_year_id' => $this->term->academic_year_id, 'department_id' => $preSchool->id,
+            'grade_level_id' => GradeLevel::where('code', 'KG1')->value('id') ?? $this->nine->id, 'letter' => 'K', 'name' => 'Kindergarten 1-A', 'capacity' => 30]);
+        $older = $this->unplaced('Ma Invented Older');
+
+        $this->actingAs($this->registrar->user)->from('/registrar/placement')
+            ->post('/registrar/placement/place', ['student_ids' => [$older->id], 'section_id' => $kg->id])
+            ->assertSessionHasErrors(['student_ids' => 'Ma Invented Older is in High School; Kindergarten 1-A is a Pre-School class. Choose a High School class, or change the student\'s department first.']);
+        $this->from('/registrar/sections')->post("/registrar/sections/{$kg->id}/enroll", ['student_ids' => [$older->id]])
+            ->assertSessionHasErrors('student_ids');
+        $this->assertFalse(Enrollment::where('student_id', $older->id)->exists());
+
+    }
+
+    public function test_register_student_refuses_a_class_of_another_department(): void
+    {
+        $preSchool = Department::create(['name' => 'Pre-School', 'level' => 'Primary']);
+        $form = fn (Section $section) => ['student_id_number' => 'R'.fake()->unique()->numberBetween(100, 999), 'name' => 'Ma Invented Form',
+            'admission_date' => now()->toDateString(), 'department_id' => $preSchool->id, 'guardian_mode' => 'none', 'section_id' => $section->id];
+
+        $this->actingAs($this->registrar->user)->post('/registrar/students', $form($this->nineA))
+            ->assertSessionHasErrors(['section_id' => 'Grade 9-A is a High School class; the student is in Pre-School. Choose a Pre-School class or Assign later.']);
+        $this->assertFalse(Student::where('name', 'Ma Invented Form')->exists());
+
+        // The page offers each class with its department, for the form to filter.
+        $this->get('/registrar/students/create')->assertOk()
+            ->assertSee('data-department="'.$this->departmentId.'"', false);
+    }
+
+    public function test_the_sections_page_links_to_class_placement_instead_of_its_own_form(): void
+    {
+        $this->unplaced('Ma Invented Waiting');
+        $this->actingAs($this->registrar->user)->get('/registrar/sections')->assertOk()
+            ->assertSee('1 active student not yet placed', false)->assertSee(route('registrar.placement.index'))
+            ->assertDontSee('Place selected students');
     }
 }

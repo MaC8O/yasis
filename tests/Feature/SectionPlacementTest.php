@@ -156,11 +156,12 @@ class SectionPlacementTest extends TestCase
         Enrollment::create(['student_id' => $placed->id, 'section_id' => $section->id, 'status' => 'Active']);
         $this->makeStudent($department->id, 'Htoo', 'Paw');
 
+        // Usability review REG-2: the count and a link here; the list itself is on Class Placement.
         $this->actingAs($registrar->user)->get('/registrar/sections')
             ->assertOk()
             ->assertSee('Place students')
-            ->assertSee('Htoo Paw')
-            ->assertDontSee('Aye Min');
+            ->assertSee('1 active student not yet placed', false)
+            ->assertSee(route('registrar.placement.index'));
     }
 
     public function test_only_the_registrar_can_place_students(): void

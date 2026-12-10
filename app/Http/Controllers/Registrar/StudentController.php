@@ -121,7 +121,7 @@ class StudentController extends Controller
         return view('registrar.students.create', [
             'departments' => Department::academic()->orderBy('name')->get(),
             // Natural order so grades read 1,2,…,12 (not the alphabetical 1,10,11,12,2,…) and every grade up to 12 is visible.
-            'sections' => Section::with('department')->whereHas('academicYear', fn ($q) => $q->where('is_active', true))->orderByRaw('LENGTH(name), name')->get(),
+            'sections' => Section::active()->with('department')->whereHas('academicYear', fn ($q) => $q->where('is_active', true))->orderByRaw('LENGTH(name), name')->get(),
             'guardians' => Guardian::with('user')->get(),
         ]);
     }
@@ -147,6 +147,18 @@ class StudentController extends Controller
             // The parents' part only counts when the parents are being entered (the page doesn't send it otherwise).
             + ($request->input('guardian_mode') === 'parents' ? StudentForm::parentRules() + StudentForm::signInRules() : []),
             StudentForm::messages(), StudentForm::attributes());
+
+        // Usability review REG-1: the class must be one of the active year's, of the chosen department.
+        if (! empty($data['section_id'])) {
+            $section = Section::with(['academicYear', 'department'])->find($data['section_id']);
+            if (! $section->academicYear?->is_active || $section->isArchived()) {
+                throw ValidationException::withMessages(['section_id' => "{$section->name} is not an open class of the active school year."]);
+            }
+            if ($section->department_id && (int) $section->department_id !== (int) $data['department_id']) {
+                $chosen = Department::find($data['department_id'])?->name;
+                throw ValidationException::withMessages(['section_id' => "{$section->name} is a {$section->department?->name} class; the student is in {$chosen}. Choose a {$chosen} class or Assign later."]);
+            }
+        }
 
         $withParents = $data['guardian_mode'] === 'parents';
         if ($withParents && ($errors = StudentForm::crossChecks($data, true))) {

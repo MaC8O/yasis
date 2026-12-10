@@ -24,9 +24,21 @@ class AcademicYearController extends Controller
     public function store(Request $request, AuditService $audit, LeaveYearSwitch $leaveYear)
     {
         $data = $request->validate([
-            'year_label' => ['required', 'string', 'max:20', 'unique:academic_years,year_label'],
+            'year_label' => ['required', 'string', 'max:20', self::labelRule(), 'unique:academic_years,year_label'],
             'start_date' => ['required', 'date'],
-        ]);
+        ], self::LABEL_MESSAGES);
+
+        // Usability review ADM-1: the name and the start date agree, and no other year starts in the
+        // same calendar year (say so plainly, before the leave-year guard's wording).
+        $firstYear = (int) substr($data['year_label'], 0, 4);
+        if (Carbon::parse($data['start_date'])->year !== $firstYear) {
+            throw ValidationException::withMessages(['start_date' => "{$data['year_label']} must start in {$firstYear}."]);
+        }
+        $sameStart = AcademicYear::with('terms')->get()->first(fn (AcademicYear $y) => str_starts_with($y->year_label, (string) $firstYear)
+            || ($y->starts_on?->year ?? Carbon::parse($y->terms->min('start_date') ?? '1900-01-01')->year) === $firstYear);
+        if ($sameStart) {
+            throw ValidationException::withMessages(['year_label' => "A school year starting in {$firstYear} already exists: {$sameStart->year_label}. Edit or delete it instead of adding another."]);
+        }
 
         // C3: a new year's first term can start a new leave year, so it goes through the leave guard.
         $year = $leaveYear->guard(function () use ($data) {
@@ -92,14 +104,14 @@ class AcademicYearController extends Controller
     public function update(Request $request, AcademicYear $academicYear, AuditService $audit, LeaveYearSwitch $leaveYear)
     {
         $data = $request->validate([
-            'year_label' => ['required', 'string', 'max:20', "unique:academic_years,year_label,{$academicYear->id}"],
+            'year_label' => ['required', 'string', 'max:20', self::labelRule(), "unique:academic_years,year_label,{$academicYear->id}"],
             'starts_on' => ['nullable', 'date'],
             'ends_on' => ['nullable', 'date'],
             'terms' => ['array'],
             'terms.*.id' => ['required', 'exists:terms,id'],
             'terms.*.start_date' => ['required', 'date'],
             'terms.*.end_date' => ['required', 'date', 'after:terms.*.start_date'],
-        ], [], ['starts_on' => 'start date', 'ends_on' => 'end date']);
+        ], [], ['starts_on' => 'start date', 'ends_on' => 'end date'], self::LABEL_MESSAGES);
 
         $before = ['starts_on' => $academicYear->starts_on?->toDateString(), 'ends_on' => $academicYear->ends_on?->toDateString()];
         $leaveYear->guard(function () use ($academicYear, $data) {
@@ -116,6 +128,18 @@ class AcademicYearController extends Controller
         $audit->log($request->user(), 'Edited academic year', 'AcademicYear', $academicYear->id, $changes ? ['dates' => $changes] : null);
 
         return redirect()->route('admin.academic-year.index')->with('status', "{$academicYear->year_label} updated.");
+    }
+
+    private const LABEL_MESSAGES = ['year_label.regex' => 'Write the school year as two years with a hyphen, the second one after the first, for example 2027-2028.'];
+
+    /** ADM-1: "2027-2028": four digits, a hyphen, the next year. */
+    private static function labelRule(): \Closure
+    {
+        return function (string $attribute, mixed $value, \Closure $fail) {
+            if (! is_string($value) || ! preg_match('/^(\d{4})-(\d{4})$/', $value, $m) || (int) $m[2] !== (int) $m[1] + 1) {
+                $fail(self::LABEL_MESSAGES['year_label.regex']);
+            }
+        };
     }
 
     /** C3: the school year's own dates must hold its terms, match its name and not overlap another year. */

@@ -8,6 +8,36 @@
             <p>No account is treated as Student Control until you enter its code in Ledger settings below. 1000285005 was Student Control in the 2019-2021 ledgers, but in 2026-2027 it is a Grade 1 student.</p>
         </div>
     @endif
+    {{-- Usability review TRE-1: publish from here, where the import lands, after checking the lines the listing no longer has. --}}
+    @if (isset($latest) && $latest && ! $latest->isReverted())
+        <x-card :title="$latest->isPublished() ? 'Published' : 'Publish this import'" data-review-publish>
+            <p class="text-sm text-neutral-600">
+                Import #{{ $latest->id }}, {{ $latest->source_file }}, {{ $latest->yearLabel() }}.
+                @if ($latest->isPublished())
+                    Families see it since {{ $latest->published_at->format('j M Y') }}.
+                @else
+                    Families don't see it yet. Match the accounts and check the lists below, then publish.
+                @endif
+            </p>
+            @unless ($latest->isPublished())
+                <form method="POST" action="{{ route('treasurer.ledger.publish', $latest) }}" class="mt-4 space-y-3" data-publish-form>
+                    @csrf
+                    @if (($latestMissing?->n ?? 0) > 0)
+                        <div class="rounded-lg border border-warning-line bg-warning-soft px-4 py-3 text-sm text-warning" data-missing-summary>
+                            <p class="font-semibold">{{ $latestMissing->n }} {{ Str::plural('line', $latestMissing->n) }} on {{ $latestMissing->accounts }} {{ Str::plural('account', $latestMissing->accounts) }} {{ $latestMissing->n == 1 ? 'is' : 'are' }} no longer in Sun's listing (total {{ LedgerFormat::money($latestMissing->total) }}).</p>
+                            <p class="mt-1">They are listed under "Lines missing from the latest file" below and stay in the ISMS. Families' statements follow Sun's listing, so they leave these lines out. If Sun's listing is wrong or incomplete, print it again instead of publishing.</p>
+                            <label class="mt-2 flex items-start gap-2 min-h-[44px] cursor-pointer text-ink">
+                                <input type="checkbox" name="checked_missing" value="1" required class="mt-1 w-4 h-4 accent-brand" data-checked-missing>
+                                <span>I've checked these lines: Sun's listing is right without them.</span>
+                            </label>
+                        </div>
+                    @endif
+                    <button type="submit" class="bg-brand text-white font-semibold rounded-lg px-5 py-2.5 text-sm min-h-[44px] hover:bg-brand-dark">Publish to families</button>
+                </form>
+            @endunless
+        </x-card>
+    @endif
+
     <x-card title="Ledger settings" subtitle="How the import treats the Student Control account and accounts printed under a new name. Changes apply from the next import.">
         <form method="POST" action="{{ route('treasurer.ledger.settings') }}" class="grid gap-4 md:grid-cols-2 text-sm" data-ledger-settings>
             @csrf
@@ -169,8 +199,8 @@
             @include('treasurer.ledger.partials.lines', ['lines' => $suspect, 'total' => $suspectCount, 'fy' => $fy, 'empty' => 'No suspect dates.'])
         </x-card>
 
-        <x-card :title="'Lines missing from the latest file ('.$missing->count().')'" subtitle="In the ISMS but not in the latest listing for this year. Kept, not deleted: something was changed in Sun.">
-            @include('treasurer.ledger.partials.lines', ['lines' => $missing, 'total' => $missing->count(), 'fy' => $fy, 'empty' => 'None.'])
+        <x-card :title="'Lines missing from the latest file ('.$missingCount.')'" subtitle="In the ISMS but not in the latest listing for this year. Kept, not deleted, and left out of families' statements: check each one against Sun before publishing." data-missing-lines>
+            @include('treasurer.ledger.partials.lines', ['lines' => $missing, 'total' => $missingCount, 'fy' => $fy, 'empty' => 'None.'])
         </x-card>
 
         <x-card :title="'Amounts changed by the latest import ('.$changed->count().')'">
