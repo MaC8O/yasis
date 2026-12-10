@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Principal;
 use App\Exceptions\ActionRefused;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Principal\LockTermLateRequest;
+use App\Http\Requests\Principal\LockTermRequest;
 use App\Http\Requests\Principal\UpdateGovernanceRequest;
 use App\Models\AcademicYear;
 use App\Models\GradeLevel;
@@ -77,14 +78,8 @@ class GovernanceController extends Controller
             throw new ActionRefused("{$currentTerm->name} results can't be released yet: the Registrar hasn't reviewed these classes: {$unreviewedNames}.");
         }
 
-        DB::transaction(function () use ($request, $audit, $freezes, $reports, $currentTerm) {
-            // Locking freezes the term's results; unlocking lifts the freeze. Only a change does anything.
-            if ($currentTerm && $request->boolean('grade_lock') !== $currentTerm->is_locked) {
-                $request->boolean('grade_lock')
-                    ? $freezes->lock($currentTerm, $request->user(), $request->input('relock_rules'), $request->input('relock_reason'))
-                    : $freezes->unlock($currentTerm, $request->user());
-                $currentTerm->refresh();
-            }
+        DB::transaction(function () use ($request, $audit, $reports, $currentTerm) {
+            // Locking and unlocking have their own section (usability review LEAD-1); this form never locks.
             if ($currentTerm) {
                 // Releasing the term's results is the Principal's sign-off on every report card (§7.1).
                 $reports->setPrincipalRelease($currentTerm, $request->boolean('results_released'), $request->user());
@@ -186,5 +181,41 @@ class GovernanceController extends Controller
         });
 
         return back()->with('status', "{$term->name} is locked and its results are frozen from today's marks.");
+    }
+
+    /**
+     * Usability review LEAD-1: the current term is locked from its own section, after a confirmation.
+     * Locking before the term has ended needs a reason (LockTermRequest), as a late lock does.
+     */
+    public function lockTerm(LockTermRequest $request, Term $term, ResultFreezeService $freezes, AuditService $audit)
+    {
+        if ($term->id !== $this->currentTerm()?->id) {
+            throw new ActionRefused("{$term->name} isn't the term to lock now. An earlier term that ended without a lock is locked under Academic calendar.");
+        }
+        if ($term->is_locked) {
+            throw new ActionRefused("{$term->name} is already locked.");
+        }
+
+        $early = $term->end_date->gte(today());
+        DB::transaction(function () use ($request, $term, $freezes, $audit, $early) {
+            $freezes->lock($term, $request->user(), $request->validated('relock_rules'), $request->validated('relock_reason'));
+            if ($early) {
+                $audit->log($request->user(), 'Locked term before it ended', 'Term', $term->id, [
+                    'term' => $term->name, 'ends' => $term->end_date->toDateString(), 'reason' => $request->validated('reason'),
+                ]);
+            }
+        });
+
+        return back()->with('status', "{$term->name} is locked and its results are frozen.");
+    }
+
+    public function unlockTerm(Request $request, Term $term, ResultFreezeService $freezes)
+    {
+        if ($term->id !== $this->currentTerm()?->id || ! $term->is_locked) {
+            throw new ActionRefused("{$term->name} isn't the locked current term.");
+        }
+        $freezes->unlock($term, $request->user());
+
+        return back()->with('status', "{$term->name} is unlocked: its results are calculated live again until it is locked.");
     }
 }

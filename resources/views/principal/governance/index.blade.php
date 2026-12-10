@@ -1,6 +1,84 @@
 <x-app-layout title="Setup & Controls" subtitle="Governance controls are Principal-owned. Technical settings are Admin-managed and shown here for reference." badge="Governance" role="principal">
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div class="space-y-6">
+        {{-- Usability review LEAD-1: locking the term is its own decision, with a confirmation, not one tickbox among the controls. --}}
+        @if ($currentTerm)
+            @php
+                $early = $currentTerm->end_date->gte(today());
+                $byClass = collect($emptyCategories)->groupBy('section')->map(fn ($rows) => [
+                    'subjects' => $rows->count(),
+                    'exams' => $rows->filter(fn ($r) => collect($r['categories'])->contains(fn ($c) => str_contains(mb_strtolower($c), 'exam')))->count(),
+                ]);
+            @endphp
+            <x-card :title="($currentTerm->is_locked ? 'Unlock ' : 'Lock ').$currentTerm->name" :subtitle="$currentTerm->name.' runs '.$currentTerm->start_date->format('j M Y').' to '.$currentTerm->end_date->format('j M Y').'.'" data-term-lock>
+                @if ($currentTerm->is_locked)
+                    @if ($activeFreeze)
+                        <p class="text-sm text-neutral-600">Locked. Results frozen {{ $activeFreeze->frozen_at->format('j M Y, H:i') }}: report cards and past-term views read these stored results. Unlocking lifts the freeze (it is kept) and the term is calculated live again.</p>
+                    @else
+                        <p class="text-sm text-warning">Locked before frozen results existed: run the freeze-locked-terms command so this term's results are stored.</p>
+                    @endif
+                    <form method="POST" action="{{ route('principal.governance.unlock-term', $currentTerm) }}" class="mt-4"
+                        onsubmit="return confirm('Unlock {{ $currentTerm->name }}? Teachers can change its marks again until you lock it.')">
+                        @csrf
+                        <button type="submit" class="border border-neutral-300 text-neutral-800 font-semibold rounded-lg px-5 py-2.5 text-sm min-h-[44px] hover:bg-neutral-50">Unlock {{ $currentTerm->name }}</button>
+                    </form>
+                @else
+                    <form method="POST" action="{{ route('principal.governance.lock-term', $currentTerm) }}" class="space-y-3"
+                        onsubmit="return confirm('{{ $early ? $currentTerm->name.' ends '.$currentTerm->end_date->format('j M Y').'. Lock it now?' : 'Lock '.$currentTerm->name.' now?' }} Its marks are frozen and teachers can no longer change them.')">
+                        @csrf
+                        <p class="text-sm text-neutral-600">Lock the term when its marks are complete. Locking freezes the results; teachers can no longer change marks or attendance for it.</p>
+                        @if ($early)
+                            <div data-early-lock>
+                                <label for="lock-reason" class="block text-sm font-semibold mb-1">{{ $currentTerm->name }} hasn't ended yet. Why lock it now? (required)</label>
+                                <textarea id="lock-reason" name="reason" rows="2" maxlength="1000" required class="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm">{{ old('reason') }}</textarea>
+                            </div>
+                        @endif
+                        @if ($emptyCategories)
+                            <div class="rounded-xl border border-warning-line bg-warning-soft p-3 text-sm text-warning" data-empty-categories>
+                                <p class="font-semibold">{{ count($emptyCategories) }} {{ count($emptyCategories) === 1 ? 'gradebook has' : 'gradebooks have' }} an empty category, in {{ $byClass->count() }} {{ Str::plural('class', $byClass->count()) }}</p>
+                                <p class="mt-0.5 text-xs">A subject with no Examinations items gets no final mark, so its students have no overall result. Other empty categories are left out of the weighting.</p>
+                                <ul class="mt-2 list-disc pl-5 text-xs space-y-0.5" data-empty-by-class>
+                                    @foreach ($byClass as $class => $row)
+                                        <li>{{ $class }}: {{ $row['subjects'] }} {{ Str::plural('subject', $row['subjects']) }}@if ($row['exams']), {{ $row['exams'] }} with no Examinations item @endif</li>
+                                    @endforeach
+                                </ul>
+                                <details class="mt-2 text-xs">
+                                    <summary class="cursor-pointer font-semibold min-h-[44px] flex items-center">Every subject</summary>
+                                    <ul class="list-disc pl-5 space-y-0.5">
+                                        @foreach ($emptyCategories as $row)
+                                            <li>{{ $row['section'] }} · {{ $row['subject'] }}: {{ implode(', ', $row['categories']) }}</li>
+                                        @endforeach
+                                    </ul>
+                                </details>
+                                <label class="mt-2 flex items-center gap-2 text-sm min-h-[44px]">
+                                    <input type="checkbox" name="acknowledge_empty_categories" value="1" class="w-5 h-5">
+                                    Lock anyway
+                                </label>
+                            </div>
+                        @endif
+                        @if ($previousFreeze)
+                            <fieldset class="rounded-xl border border-neutral-200 bg-neutral-50 p-3 space-y-2" x-data="{ rules: '{{ old('relock_rules', 'previous_freeze') }}' }">
+                                <legend class="px-1 text-xs font-semibold text-neutral-600">{{ $currentTerm->name }} was locked before. When you lock it again:</legend>
+                                <label class="flex items-start gap-2 text-sm min-h-[44px]">
+                                    <input type="radio" name="relock_rules" value="previous_freeze" x-model="rules" class="mt-1">
+                                    <span>Use the rules the term was locked with <span class="block text-xs text-neutral-500">The marks are recalculated from today's grades; bands and rounding stay as they were at {{ $previousFreeze->frozen_at->format('j M Y') }}.</span></span>
+                                </label>
+                                <label class="flex items-start gap-2 text-sm min-h-[44px]">
+                                    <input type="radio" name="relock_rules" value="current" x-model="rules" class="mt-1">
+                                    <span>Recalculate with the current rules <span class="block text-xs text-neutral-500">For example after the school changes a grading rule. The audit log keeps the rules before and after.</span></span>
+                                </label>
+                                <div x-show="rules === 'current'" x-cloak>
+                                    <label for="relock-reason" class="block text-xs font-semibold mb-1">Why (required)</label>
+                                    <textarea id="relock-reason" name="relock_reason" rows="2" maxlength="1000" class="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm">{{ old('relock_reason') }}</textarea>
+                                </div>
+                            </fieldset>
+                        @endif
+                        <button type="submit" class="bg-brand text-white font-semibold rounded-lg px-6 py-3 text-sm min-h-[44px] hover:bg-brand-dark" data-lock-term>Lock {{ $currentTerm->name }}</button>
+                    </form>
+                @endif
+            </x-card>
+        @endif
+
         <x-card title="Governance controls" subtitle="Principal-owned decisions that gate academic workflows.">
             <form method="POST" action="{{ route('principal.governance.update') }}" class="space-y-4">
                 @csrf @method('PUT')
@@ -12,51 +90,6 @@
                     </span>
                     <input type="checkbox" name="promotion_window_open" value="1" @checked($settings['promotion_window_open'] === '1') class="w-5 h-5">
                 </label>
-
-                <label class="flex items-center justify-between">
-                    <span>
-                        <span class="block font-semibold text-sm">Grade lock — current term</span>
-                        <span class="block text-xs text-neutral-500">{{ $currentTerm?->name ?? 'No active term' }} · freeze grades once finalised.</span>
-                    </span>
-                    <input type="checkbox" name="grade_lock" value="1" @checked($currentTerm?->is_locked) class="w-5 h-5">
-                </label>
-                @if ($emptyCategories)
-                    <div class="-mt-1 rounded-xl border border-warning-line bg-warning-soft p-3 text-sm text-warning" data-empty-categories>
-                        <p class="font-semibold">Before you lock {{ $currentTerm->name }}: {{ count($emptyCategories) }} {{ count($emptyCategories) === 1 ? 'gradebook has' : 'gradebooks have' }} an empty category</p>
-                        <p class="mt-0.5 text-xs">A subject with no Examinations items gets no final mark, so its students have no overall result. Other empty categories are left out of the weighting.</p>
-                        <ul class="mt-2 max-h-48 overflow-y-auto list-disc pl-5 text-xs space-y-0.5">
-                            @foreach ($emptyCategories as $row)
-                                <li>{{ $row['section'] }} · {{ $row['subject'] }}: {{ implode(', ', $row['categories']) }}</li>
-                            @endforeach
-                        </ul>
-                        <label class="mt-2 flex items-center gap-2 text-sm min-h-[44px]">
-                            <input type="hidden" name="acknowledge_empty_categories" value="0">
-                            <input type="checkbox" name="acknowledge_empty_categories" value="1" class="w-5 h-5">
-                            Lock anyway
-                        </label>
-                    </div>
-                @endif
-                @if ($currentTerm?->is_locked && $activeFreeze)
-                    <p class="-mt-2 text-xs text-neutral-500">Results frozen {{ $activeFreeze->frozen_at->format('j M Y, H:i') }}: report cards and past-term views read these stored results. Unlocking lifts the freeze (it is kept) and the term is calculated live again.</p>
-                @elseif ($currentTerm?->is_locked)
-                    <p class="-mt-2 text-xs text-warning">Locked before frozen results existed: run the freeze-locked-terms command so this term's results are stored.</p>
-                @elseif ($previousFreeze)
-                    <fieldset class="-mt-1 rounded-xl border border-neutral-200 bg-neutral-50 p-3 space-y-2" x-data="{ rules: '{{ old('relock_rules', 'previous_freeze') }}' }">
-                        <legend class="px-1 text-xs font-semibold text-neutral-600">{{ $currentTerm->name }} was locked before. When you lock it again:</legend>
-                        <label class="flex items-start gap-2 text-sm min-h-[44px]">
-                            <input type="radio" name="relock_rules" value="previous_freeze" x-model="rules" class="mt-1">
-                            <span>Use the rules the term was locked with <span class="block text-xs text-neutral-500">The marks are recalculated from today's grades; bands and rounding stay as they were at {{ $previousFreeze->frozen_at->format('j M Y') }}.</span></span>
-                        </label>
-                        <label class="flex items-start gap-2 text-sm min-h-[44px]">
-                            <input type="radio" name="relock_rules" value="current" x-model="rules" class="mt-1">
-                            <span>Recalculate with the current rules <span class="block text-xs text-neutral-500">For example after the school answers Q10. The audit log keeps the rules before and after.</span></span>
-                        </label>
-                        <div x-show="rules === 'current'" x-cloak>
-                            <label for="relock-reason" class="block text-xs font-semibold mb-1">Why (required)</label>
-                            <textarea id="relock-reason" name="relock_reason" rows="2" maxlength="1000" class="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm">{{ old('relock_reason') }}</textarea>
-                        </div>
-                    </fieldset>
-                @endif
 
                 <label class="flex items-center justify-between">
                     <span>

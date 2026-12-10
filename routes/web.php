@@ -662,6 +662,8 @@ Route::middleware(['auth', 'role:principal'])->prefix('principal')->name('princi
     Route::put('/governance', [GovernanceController::class, 'update'])->name('governance.update');
     Route::put('/governance/online-registration', [GovernanceController::class, 'onlineRegistration'])->name('governance.online-registration');
     Route::post('/governance/terms/{term}/lock-late', [GovernanceController::class, 'lockLate'])->name('governance.lock-late');
+    Route::post('/governance/terms/{term}/lock', [GovernanceController::class, 'lockTerm'])->name('governance.lock-term');
+    Route::post('/governance/terms/{term}/unlock', [GovernanceController::class, 'unlockTerm'])->name('governance.unlock-term');
 
     Route::get('/registration/create', [PrincipalRegistrationController::class, 'create'])->name('registration.create');
     Route::post('/registration', [PrincipalRegistrationController::class, 'store'])->name('registration.store');

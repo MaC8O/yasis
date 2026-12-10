@@ -87,6 +87,19 @@ class ResultFreezeTest extends TestCase
         app(GradingSchemeService::class)->saveBands(GradingScheme::where('code', 'KG_9')->sole(), 'result', ['decimals' => 0, 'bands' => $bands], $this->admin->user);
     }
 
+    /** Usability review LEAD-1: the current term is locked from its own section; before it ends, with a reason. */
+    private function lockTerm(array $fields = [])
+    {
+        return $this->actingAs($this->principal->user)->post("/principal/governance/terms/{$this->terms[0]->id}/lock", array_merge([
+            'acknowledge_empty_categories' => '1', 'reason' => 'Every mark is in (invented reason).',
+        ], $fields));
+    }
+
+    private function unlockTerm()
+    {
+        return $this->actingAs($this->principal->user)->post("/principal/governance/terms/{$this->terms[0]->id}/unlock");
+    }
+
     private function governance(array $fields)
     {
         return $this->actingAs($this->principal->user)->put('/principal/governance', array_merge([
@@ -143,17 +156,17 @@ class ResultFreezeTest extends TestCase
 
     public function test_the_principal_can_relock_with_the_current_rules_with_a_written_reason(): void
     {
-        $this->governance(['grade_lock' => '1'])->assertSessionHasNoErrors();
+        $this->lockTerm()->assertSessionHasNoErrors();
         $this->assertSame('First', $this->stored($this->first)->classLabel);
         $this->raiseFirstClass();
-        $this->governance(['grade_lock' => '0'])->assertSessionHasNoErrors();
+        $this->unlockTerm()->assertSessionHasNoErrors();
 
         // The option needs a reason.
-        $this->governance(['grade_lock' => '1', 'relock_rules' => 'current', 'relock_reason' => ''])
+        $this->lockTerm(['relock_rules' => 'current', 'relock_reason' => ''])
             ->assertSessionHasErrors('relock_reason');
         $this->assertFalse($this->terms[0]->fresh()->is_locked);
 
-        $this->governance(['grade_lock' => '1', 'relock_rules' => 'current', 'relock_reason' => 'The school answered Q10: First starts at 82.'])
+        $this->lockTerm(['relock_rules' => 'current', 'relock_reason' => 'The school answered Q10: First starts at 82.'])
             ->assertSessionHasNoErrors();
 
         $this->assertSame('Second', $this->stored($this->first)->classLabel);
@@ -253,16 +266,38 @@ class ResultFreezeTest extends TestCase
         $this->assertSame(1, ResultFreeze::count());
     }
 
-    public function test_the_governance_lock_toggle_freezes_and_unfreezes(): void
+    public function test_the_term_is_locked_from_its_own_section_with_a_reason_before_it_ends(): void
     {
+        // Usability review LEAD-1: "Save controls" no longer locks or unlocks, whatever it sends.
         $this->governance(['grade_lock' => '1'])->assertSessionHasNoErrors();
-        $this->assertSame(1, ResultFreeze::whereNull('lifted_at')->count());
+        $this->assertFalse($this->terms[0]->fresh()->is_locked);
+        $this->assertSame(0, ResultFreeze::count());
 
-        // Saving the other controls again does not freeze a second time.
-        $this->governance(['grade_lock' => '1'])->assertSessionHasNoErrors();
+        // First hasn't ended: a reason is required, and it is audited.
+        $this->lockTerm(['reason' => ''])->assertSessionHasErrors(['reason' => 'First ends on '.$this->terms[0]->end_date->format('j M Y').'. Say why it is being locked before it ends.']);
+        $this->assertFalse($this->terms[0]->fresh()->is_locked);
+        $this->lockTerm()->assertSessionHas('status', 'First is locked and its results are frozen.');
+        $this->assertSame(1, ResultFreeze::whereNull('lifted_at')->count());
+        $this->assertSame('Every mark is in (invented reason).', AuditLog::where('action', 'Locked term before it ended')->sole()->details['reason']);
+
+        // Locking again is refused; saving the controls doesn't unlock.
+        $this->lockTerm()->assertSessionHas('warning', 'First is already locked.');
+        $this->governance(['grade_lock' => '0'])->assertSessionHasNoErrors();
+        $this->assertTrue($this->terms[0]->fresh()->is_locked);
         $this->assertSame(1, ResultFreeze::count());
 
-        $this->governance(['grade_lock' => '0'])->assertSessionHasNoErrors();
+        $this->unlockTerm()->assertSessionHas('status');
         $this->assertSame(0, ResultFreeze::whereNull('lifted_at')->count());
+
+        // Another term is not locked here (an ended one uses the late lock).
+        $this->actingAs($this->principal->user)->post("/principal/governance/terms/{$this->terms[1]->id}/lock", ['reason' => 'x', 'acknowledge_empty_categories' => '1'])
+            ->assertSessionHas('warning');
+        $this->assertFalse($this->terms[1]->fresh()->is_locked);
+
+        // The page: its own section with a confirmation, no lock tickbox among the controls.
+        $this->actingAs($this->principal->user)->get('/principal/governance')->assertOk()
+            ->assertSee('data-term-lock', false)->assertSee('Lock First')->assertSee('data-early-lock', false)
+            ->assertSee('ends '.$this->terms[0]->end_date->format('j M Y').'. Lock it now?', false)
+            ->assertDontSee('name="grade_lock"', false);
     }
 }
