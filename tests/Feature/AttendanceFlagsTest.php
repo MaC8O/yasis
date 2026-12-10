@@ -166,6 +166,31 @@ class AttendanceFlagsTest extends TestCase
         $this->assertSame('2', $card['daysAbsentRow'][1]);
     }
 
+    public function test_the_family_pages_read_a_locked_terms_stored_days_absent_and_work_an_open_term_out_once(): void
+    {
+        $pupil = $this->pupil('Invented Family', $this->section);
+        $this->setMarks($pupil, $this->section, $this->terms[0], array_fill_keys(['MORAL', 'MYAN', 'ENG', 'MATH', 'SCI', 'SOCST', 'COMP', 'PE', 'MUSIC'], 70));
+        $this->attend($pupil, 2, 8); // 2 days absent
+        $family = app(\App\Services\FamilyAttendanceService::class);
+
+        // Open term: worked out from the records, and the class's records are read once, not twice.
+        $reads = 0;
+        \Illuminate\Support\Facades\DB::listen(function ($query) use (&$reads) {
+            if (str_contains($query->sql, 'from `attendance_records` where `section_id`')) {
+                $reads++;
+            }
+        });
+        $this->assertSame(2, $family->forStudent($pupil)['days_absent']);
+        $this->assertSame(1, $reads);
+
+        // Locked: the stored figure stays even when the records are edited afterwards.
+        $principal = $this->makeStaff('principal', 'Principal', 'principal@test.local');
+        app(ResultFreezeService::class)->lock($this->terms[0], $principal->user);
+        AttendanceRecord::where('student_id', $pupil->id)->where('status', 'Present')->limit(4)->update(['status' => 'Absent']);
+        $this->assertSame(6, app(\App\Services\AttendanceScoreService::class)->forSectionTerm($this->section, $this->terms[0])['students'][$pupil->id]['days_absent']);
+        $this->assertSame(2, $family->forStudent($pupil)['days_absent']);
+    }
+
     public function test_the_seed_attendance_puts_only_the_named_students_over_the_limits(): void
     {
         $sections = collect();
