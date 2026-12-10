@@ -280,4 +280,25 @@ class UsabilityConsistencyTest extends TestCase
         $this->assertStringContainsString('Scroll sideways for more columns', $js);
         $this->assertStringContainsString("hasAttribute('data-attendance-scroller')", $js);
     }
+
+    public function test_layout_only_findings_are_in_their_views(): void
+    {
+        $view = fn (string $name) => file_get_contents(base_path("resources/views/{$name}.blade.php"));
+
+        // REG-6: the preview shows the ID as saved. REG-7: one eligibility line, reasons on a tap, a subject key.
+        $this->assertStringContainsString("(\$row['id'] ?? null) ?: (\$row['id_written'] ?? '—')", $view('registrar/student-list/index'));
+        $this->assertStringContainsString("@include('dhsc-results.partials.eligibility'", $view('dhsc-results/index'));
+        $this->assertStringContainsString('data-subject-key', $view('dhsc-results/index'));
+        $this->assertStringContainsString('<details>', $view('dhsc-results/partials/eligibility'));
+
+        // TRE-2: settings at the end, folded. TRE-3: the category is a badge with Change. TRE-4: names beside codes.
+        $review = $view('treasurer/ledger/review');
+        $this->assertGreaterThan(strpos($review, "'Accounts to match ("), strpos($review, 'data-ledger-settings-fold'));
+        $this->assertStringContainsString('data-line-category', $view('treasurer/ledger/account'));
+        $this->assertStringContainsString('data-account-name', $view('treasurer/ledger/partials/lines'));
+
+        // ADM-3: counts by kind first, the names in a fold.
+        $this->assertStringContainsString('data-archive-counts', $view('admin/academic-year/activate'));
+        $this->assertStringContainsString('data-archive-list', $view('admin/academic-year/activate'));
+    }
 }
