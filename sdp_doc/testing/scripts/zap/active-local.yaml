@@ -1,0 +1,54 @@
+# ZAP Automation Framework plan: spider, then an ACTIVE scan (attacks). Local copy only, never staging.
+# Same placeholders as baseline.yaml. Logout is excluded; the data is restored from the snapshot afterwards.
+env:
+  contexts:
+    - name: isms-local
+      urls: ["__TARGET__"]
+      includePaths: ["__TARGET__.*"]
+      excludePaths:
+        - ".*/logout.*"
+        - ".*/up$"
+        - ".*\\.(png|jpg|jpeg|gif|svg|woff2?|ico)$"
+  parameters:
+    failOnError: true
+    progressToStdout: true
+jobs:
+  - type: replacer
+    rules:
+      - description: "Signed-in session"
+        url: ".*"
+        matchType: req_header
+        matchString: Cookie
+        replacementString: "__COOKIE__"
+  - type: passiveScan-config
+    parameters:
+      maxAlertsPerRule: 10
+      scanOnlyInScope: true
+  - type: spider
+    parameters:
+      context: isms-local
+      url: "__TARGET__/__START__"
+      maxDuration: __MINUTES__
+      maxDepth: 5
+      maxChildren: 20
+      threadCount: 4
+      acceptCookies: false
+  - type: passiveScan-wait
+    parameters:
+      maxDuration: 10
+  - type: activeScan
+    parameters:
+      context: isms-local
+      maxScanDurationInMins: __ACTIVE_MINUTES__
+      maxRuleDurationInMins: 5
+      threadPerHost: 4
+  - type: report
+    parameters:
+      template: traditional-json
+      reportDir: "__REPORT_DIR__"
+      reportFile: "__REPORT_NAME__"
+  - type: report
+    parameters:
+      template: traditional-md
+      reportDir: "__REPORT_DIR__"
+      reportFile: "__REPORT_NAME__"

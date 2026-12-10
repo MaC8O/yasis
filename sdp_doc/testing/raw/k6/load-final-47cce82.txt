@@ -1,0 +1,213 @@
+time="2026-12-10T15:07:25+07:00" level=info msg="lockout check: account attempt 1 -> wrong password" source=console
+time="2026-12-10T15:07:27+07:00" level=info msg="lockout check: account attempt 2 -> wrong password" source=console
+time="2026-12-10T15:07:28+07:00" level=info msg="lockout check: account attempt 3 -> wrong password" source=console
+time="2026-12-10T15:07:30+07:00" level=info msg="lockout check: account attempt 4 -> wrong password" source=console
+time="2026-12-10T15:07:31+07:00" level=info msg="lockout check: account attempt 5 -> wrong password" source=console
+time="2026-12-10T15:07:31+07:00" level=info msg="lockout check: account attempt 6 -> account locked" source=console
+time="2026-12-10T15:07:36+07:00" level=info msg="lockout check: unknown name 1 -> wrong password" source=console
+time="2026-12-10T15:07:37+07:00" level=info msg="lockout check: unknown name 2 -> wrong password" source=console
+time="2026-12-10T15:07:37+07:00" level=info msg="lockout check: unknown name 3 -> wrong password" source=console
+time="2026-12-10T15:07:37+07:00" level=info msg="lockout check: unknown name 4 -> wrong password" source=console
+time="2026-12-10T15:07:39+07:00" level=info msg="lockout check: unknown name 5 -> wrong password" source=console
+time="2026-12-10T15:07:39+07:00" level=info msg="lockout check: unknown name 6 -> wrong password" source=console
+time="2026-12-10T15:07:40+07:00" level=info msg="lockout check: unknown name 7 -> wrong password" source=console
+time="2026-12-10T15:07:41+07:00" level=info msg="lockout check: unknown name 8 -> wrong password" source=console
+time="2026-12-10T15:07:43+07:00" level=info msg="lockout check: unknown name 9 -> wrong password" source=console
+time="2026-12-10T15:07:44+07:00" level=info msg="lockout check: unknown name 10 -> wrong password" source=console
+time="2026-12-10T15:07:44+07:00" level=info msg="lockout check: unknown name 11 -> wrong password" source=console
+time="2026-12-10T15:07:47+07:00" level=info msg="lockout check: unknown name 12 -> wrong password" source=console
+time="2026-12-10T15:07:48+07:00" level=info msg="lockout check: unknown name 13 -> wrong password" source=console
+time="2026-12-10T15:07:48+07:00" level=info msg="lockout check: unknown name 14 -> wrong password" source=console
+time="2026-12-10T15:07:49+07:00" level=info msg="lockout check: unknown name 15 -> wrong password" source=console
+time="2026-12-10T15:07:49+07:00" level=info msg="lockout check: unknown name 16 -> ip throttled" source=console
+time="2026-12-10T15:07:49+07:00" level=info msg="lockout check: unknown name 17 -> ip throttled" source=console
+time="2026-12-10T15:07:54+07:00" level=info msg="lockout check: unknown name 18 -> ip throttled" source=console
+time="2026-12-10T15:07:54+07:00" level=info msg="lockout check: unknown name 19 -> ip throttled" source=console
+time="2026-12-10T15:07:55+07:00" level=info msg="lockout check: unknown name 20 -> ip throttled" source=console
+time="2026-12-10T15:11:38+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/teacher/gradebook?section=2&subject=8&term=4\": request timeout"
+time="2026-12-10T15:11:43+07:00" level=warning msg="Request Failed" error="Post \"http://127.0.0.1:8081/login\": request timeout"
+time="2026-12-10T15:11:44+07:00" level=warning msg="Request Failed" error="Post \"http://127.0.0.1:8081/teacher/attendance\": request timeout"
+time="2026-12-10T15:11:54+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/student/attendance\": request timeout"
+time="2026-12-10T15:11:58+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/registrar/guardians\": request timeout"
+time="2026-12-10T15:11:58+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/student/dashboard\": request timeout"
+time="2026-12-10T15:13:06+07:00" level=warning msg="Request Failed" error="Post \"http://127.0.0.1:8081/teacher/gradebook/scores\": request timeout"
+time="2026-12-10T15:13:11+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/registrar/guardians\": request timeout"
+time="2026-12-10T15:13:13+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/teacher/gradebook?section=23&subject=5&term=4\": request timeout"
+time="2026-12-10T15:13:22+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/guardian/attendance?child=88\": request timeout"
+time="2026-12-10T15:13:23+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/registrar/students/496\": request timeout"
+time="2026-12-10T15:13:39+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/teacher/dashboard\": request timeout"
+time="2026-12-10T15:13:56+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/guardian/grades?child=120&term=3\": request timeout"
+time="2026-12-10T15:15:02+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/teacher/attendance?section=21\": request timeout"
+time="2026-12-10T15:15:02+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/guardian/fees?child=344\": request timeout"
+time="2026-12-10T15:15:04+07:00" level=warning msg="Request Failed" error="Post \"http://127.0.0.1:8081/student/dashboard\": request timeout"
+time="2026-12-10T15:15:04+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/student/grades?term=3\": request timeout"
+time="2026-12-10T15:15:07+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/teacher/dashboard\": request timeout"
+time="2026-12-10T15:15:07+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/guardian/notices\": request timeout"
+time="2026-12-10T15:15:09+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/guardian/notices\": request timeout"
+time="2026-12-10T15:15:12+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/guardian/attendance?child=347\": request timeout"
+time="2026-12-10T15:15:13+07:00" level=warning msg="Request Failed" error="Post \"http://127.0.0.1:8081/teacher/gradebook?section=20&subject=5&term=4\": request timeout"
+time="2026-12-10T15:15:16+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/login\": request timeout"
+time="2026-12-10T15:15:16+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/teacher/attendance?section=1\": request timeout"
+time="2026-12-10T15:15:18+07:00" level=warning msg="Request Failed" error="Post \"http://127.0.0.1:8081/login\": request timeout"
+time="2026-12-10T15:15:20+07:00" level=warning msg="Request Failed" error="Post \"http://127.0.0.1:8081/teacher/gradebook?section=28&subject=8&term=4\": request timeout"
+time="2026-12-10T15:15:22+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/student/grades?term=3\": request timeout"
+time="2026-12-10T15:15:22+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/teacher/gradebook?section=19&subject=4&term=4\": request timeout"
+time="2026-12-10T15:15:27+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/guardian/fees?child=336\": request timeout"
+time="2026-12-10T15:15:31+07:00" level=warning msg="Request Failed" error="Post \"http://127.0.0.1:8081/teacher/gradebook?section=2&subject=11&term=4\": request timeout"
+time="2026-12-10T15:15:31+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/admin/users\": request timeout"
+time="2026-12-10T15:15:32+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/teacher/attendance?section=39\": request timeout"
+time="2026-12-10T15:15:33+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/guardian/attendance?child=89\": request timeout"
+time="2026-12-10T15:15:33+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/teacher/dashboard\": request timeout"
+time="2026-12-10T15:15:33+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/teacher/gradebook?section=30&subject=1&term=4\": request timeout"
+time="2026-12-10T15:15:33+07:00" level=warning msg="Request Failed" error="Post \"http://127.0.0.1:8081/teacher/gradebook/scores\": request timeout"
+time="2026-12-10T15:15:35+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/student/grades?term=3\": request timeout"
+time="2026-12-10T15:15:47+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/teacher/attendance?section=1\": request timeout"
+time="2026-12-10T15:15:50+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/guardian/fees?child=375\": request timeout"
+time="2026-12-10T15:15:54+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/teacher/attendance?section=14\": request timeout"
+time="2026-12-10T15:15:57+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/principal/dashboard\": request timeout"
+time="2026-12-10T15:15:58+07:00" level=warning msg="Request Failed" error="Post \"http://127.0.0.1:8081/login\": request timeout"
+time="2026-12-10T15:16:04+07:00" level=warning msg="Request Failed" error="Post \"http://127.0.0.1:8081/teacher/gradebook/scores\": request timeout"
+time="2026-12-10T15:16:05+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/teacher/attendance\": request timeout"
+time="2026-12-10T15:16:07+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/student/attendance\": request timeout"
+time="2026-12-10T15:16:12+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/teacher/attendance?section=18\": request timeout"
+time="2026-12-10T15:16:12+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/teacher/gradebook?section=30&subject=8&term=4\": request timeout"
+time="2026-12-10T15:16:15+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/registrar/students?search=Naw\": request timeout"
+time="2026-12-10T15:16:19+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/student/attendance\": request timeout"
+time="2026-12-10T15:16:19+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/teacher/dashboard\": request timeout"
+time="2026-12-10T15:16:19+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/guardian/fees?child=319\": request timeout"
+time="2026-12-10T15:16:21+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/guardian/dashboard?child=368\": request timeout"
+time="2026-12-10T15:16:21+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/registrar/dashboard\": request timeout"
+time="2026-12-10T15:16:22+07:00" level=warning msg="Request Failed" error="Post \"http://127.0.0.1:8081/teacher/attendance\": request timeout"
+time="2026-12-10T15:16:26+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/guardian/dashboard?child=256\": request timeout"
+time="2026-12-10T15:16:27+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/guardian/fees?child=315\": request timeout"
+time="2026-12-10T15:16:32+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/guardian/dashboard?child=351\": request timeout"
+time="2026-12-10T15:16:37+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/teacher/dashboard\": request timeout"
+time="2026-12-10T15:16:37+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/student/dashboard\": request timeout"
+time="2026-12-10T15:16:39+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/teacher/dashboard\": request timeout"
+time="2026-12-10T15:16:40+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/teacher/attendance?section=7\": request timeout"
+time="2026-12-10T15:16:50+07:00" level=warning msg="Request Failed" error="Post \"http://127.0.0.1:8081/teacher/gradebook/scores\": request timeout"
+time="2026-12-10T15:16:57+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/teacher/attendance\": request timeout"
+time="2026-12-10T15:16:58+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/guardian/attendance?child=212\": request timeout"
+time="2026-12-10T15:16:58+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/guardian/attendance?child=158\": request timeout"
+time="2026-12-10T15:17:00+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/teacher/gradebook?section=29&subject=8&term=4\": request timeout"
+time="2026-12-10T15:17:02+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/registrar/guardians\": request timeout"
+time="2026-12-10T15:17:03+07:00" level=warning msg="Request Failed" error="Post \"http://127.0.0.1:8081/teacher/attendance\": request timeout"
+time="2026-12-10T15:17:04+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/principal/dashboard\": request timeout"
+time="2026-12-10T15:17:04+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/guardian/dashboard?child=294\": request timeout"
+time="2026-12-10T15:17:09+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/teacher/dashboard\": request timeout"
+time="2026-12-10T15:17:10+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/teacher/attendance\": request timeout"
+time="2026-12-10T15:17:14+07:00" level=warning msg="Request Failed" error="Post \"http://127.0.0.1:8081/teacher/gradebook/scores\": request timeout"
+time="2026-12-10T15:17:18+07:00" level=warning msg="Request Failed" error="Post \"http://127.0.0.1:8081/teacher/gradebook?section=30&subject=9&term=4\": request timeout"
+time="2026-12-10T15:17:20+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/guardian/notices\": request timeout"
+time="2026-12-10T15:17:26+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/guardian/notices\": request timeout"
+time="2026-12-10T15:17:30+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/guardian/grades?child=256&term=3\": request timeout"
+time="2026-12-10T15:17:30+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/student/dashboard\": request timeout"
+time="2026-12-10T15:17:48+07:00" level=warning msg="Request Failed" error="Post \"http://127.0.0.1:8081/teacher/gradebook/scores\": request timeout"
+time="2026-12-10T15:17:53+07:00" level=warning msg="Request Failed" error="Post \"http://127.0.0.1:8081/teacher/gradebook?section=25&subject=4&term=4\": request timeout"
+time="2026-12-10T15:17:55+07:00" level=warning msg="Request Failed" error="Post \"http://127.0.0.1:8081/teacher/gradebook/scores\": request timeout"
+time="2026-12-10T15:18:01+07:00" level=warning msg="Request Failed" error="Post \"http://127.0.0.1:8081/teacher/gradebook/scores\": request timeout"
+time="2026-12-10T15:18:02+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/guardian/dashboard?child=87\": request timeout"
+time="2026-12-10T15:18:03+07:00" level=warning msg="Request Failed" error="Post \"http://127.0.0.1:8081/teacher/gradebook/scores\": request timeout"
+time="2026-12-10T15:18:03+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/guardian/attendance?child=359\": request timeout"
+time="2026-12-10T15:18:03+07:00" level=warning msg="Request Failed" error="Post \"http://127.0.0.1:8081/teacher/gradebook/scores\": request timeout"
+time="2026-12-10T15:18:06+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/guardian/fees?child=110\": request timeout"
+time="2026-12-10T15:18:06+07:00" level=warning msg="Request Failed" error="Post \"http://127.0.0.1:8081/teacher/attendance?section=38\": request timeout"
+time="2026-12-10T15:18:07+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/student/grades?term=3\": request timeout"
+time="2026-12-10T15:18:07+07:00" level=warning msg="Request Failed" error="Post \"http://127.0.0.1:8081/teacher/attendance\": request timeout"
+time="2026-12-10T15:18:09+07:00" level=warning msg="Request Failed" error="Post \"http://127.0.0.1:8081/teacher/gradebook/scores\": EOF"
+time="2026-12-10T15:18:15+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/guardian/grades?child=120&term=3\": request timeout"
+time="2026-12-10T15:18:15+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/teacher/dashboard\": request timeout"
+time="2026-12-10T15:18:16+07:00" level=warning msg="Request Failed" error="Post \"http://127.0.0.1:8081/teacher/attendance?section=31\": request timeout"
+time="2026-12-10T15:18:16+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/teacher/gradebook?section=3&subject=2&term=4\": request timeout"
+time="2026-12-10T15:18:26+07:00" level=warning msg="Request Failed" error="Post \"http://127.0.0.1:8081/teacher/attendance?section=24\": request timeout"
+time="2026-12-10T15:18:30+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/teacher/attendance?section=10\": request timeout"
+time="2026-12-10T15:18:31+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/guardian/grades?child=95&term=3\": request timeout"
+time="2026-12-10T15:18:34+07:00" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8081/teacher/gradebook?section=35&subject=9&term=4\": request timeout"
+
+
+  █ THRESHOLDS 
+
+    http_req_duration{kind:page}
+    ✗ 'p(95)<2000' p(95)=21.39s
+
+    http_req_failed
+    ✓ 'rate<0.01' rate=0.79%
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 12427  8.175656/s
+    checks_succeeded...: 99.05% 12309 out of 12427
+    checks_failed......: 0.94%  118 out of 12427
+
+    ✗ signed in
+      ↳  97% — ✓ 200 / ✗ 6
+    ✗ teacher dashboard 200
+      ↳  99% — ✓ 1024 / ✗ 8
+    ✗ parent dashboard 200
+      ↳  99% — ✓ 813 / ✗ 5
+    ✗ parent results 200
+      ↳  99% — ✓ 813 / ✗ 4
+    ✗ teacher gradebook 200
+      ↳  98% — ✓ 1018 / ✗ 12
+    ✗ parent attendance 200
+      ↳  99% — ✓ 807 / ✗ 6
+    ✗ marks saved
+      ↳  97% — ✓ 991 / ✗ 30
+    ✗ teacher attendance 200
+      ↳  98% — ✓ 1000 / ✗ 11
+    ✗ parent fees 200
+      ↳  99% — ✓ 801 / ✗ 6
+    ✗ attendance saved
+      ↳  98% — ✓ 684 / ✗ 7
+    ✓ parent fee statement 200
+    ✗ parent notices 200
+      ↳  99% — ✓ 777 / ✗ 4
+    ✗ registrar dashboard 200
+      ↳  99% — ✓ 335 / ✗ 1
+    ✗ student dashboard 200
+      ↳  99% — ✓ 396 / ✗ 3
+    ✓ admin dashboard 200
+    ✗ registrar student search 200
+      ↳  99% — ✓ 334 / ✗ 1
+    ✓ admin audit log 200
+    ✗ student results 200
+      ↳  98% — ✓ 395 / ✗ 4
+    ✗ student attendance 200
+      ↳  99% — ✓ 396 / ✗ 3
+    ✗ registrar student page 200
+      ↳  99% — ✓ 333 / ✗ 1
+    ✗ admin users 200
+      ↳  98% — ✓ 67 / ✗ 1
+    ✗ registrar guardians 200
+      ↳  99% — ✓ 326 / ✗ 3
+    ✗ principal dashboard 200
+      ↳  98% — ✓ 172 / ✗ 2
+    ✓ vp_academic dashboard 200
+
+    CUSTOM
+    challenge_page.................: 0.00%  0 out of 10509
+    lockout_events.................: 26     0.017105/s
+    login_failed...................: 6      0.003947/s
+    lost_session...................: 0.00%  0 out of 10509
+
+    HTTP
+    http_req_duration..............: avg=4.36s  min=2.01ms  med=1.36s  p(90)=11.06s p(95)=19.68s p(99)=49s    max=1m0s  
+      { expected_response:true }...: avg=4s     min=20.42ms med=1.35s  p(90)=10.44s p(95)=17.68s p(99)=39.27s max=59.65s
+      { kind:page }................: avg=4.83s  min=20.42ms med=1.63s  p(90)=12.27s p(95)=21.39s p(99)=49.7s  max=1m0s  
+    http_req_failed................: 0.79%  116 out of 14616
+    http_reqs......................: 14616  9.615788/s
+
+    EXECUTION
+    iteration_duration.............: avg=45.05s min=5.53s   med=37.42s p(90)=1m23s  p(95)=1m40s  p(99)=2m10s  max=3m18s 
+    iterations.....................: 2807   1.84671/s
+    vus............................: 3      min=0            max=200
+    vus_max........................: 200    min=144          max=200
+
+    NETWORK
+    data_received..................: 1.2 GB 769 kB/s
+    data_sent......................: 15 MB  9.5 kB/s
+
+
+
+time="2026-12-10T15:19:12+07:00" level=error msg="thresholds on metrics 'http_req_duration{kind:page}' have been crossed"
