@@ -6,7 +6,7 @@
     $part1 = [
         $row('1.1 Name (English)', $a->student_name),
         $row('1.2 Name (Myanmar)', $a->student_name_my),
-        $row('1.3 Date of birth', $a->date_of_birth->format('j F Y')),
+        $row('1.3 Date of birth', $a->date_of_birth->format('j M Y')),
         $row('1.4 Nationality', $a->nationality),
         $row('1.5 Gender', $a->gender),
         $row('1.6 New or returning', ApplicationForm::APPLICANT_TYPES[$a->applicant_type] ?? $a->applicant_type),
@@ -19,11 +19,11 @@
         $row('1.7 Blood type', $a->blood_type ?: '—'),
         $row('1.9 Religion/Church', $a->religion ?: '—'),
         $row('Denomination', $a->denomination ?: '—'),
-        $row('1.10 Date of baptism', $a->baptism_date?->format('j F Y') ?? '—'),
+        $row('1.10 Date of baptism', $a->baptism_date?->format('j M Y') ?? '—'),
         $row('NRC number', $a->nrc_number ?: '—'),
     ];
 @endphp
-<x-app-layout :title="$a->reference.' · '.$a->student_name" :subtitle="$a->period->academicYear->year_label.' · sent '.$a->submitted_at->format('j F Y, g:i A').' · '.$a->status" :badge="ucfirst(str_replace('_', ' ', $role))" :role="$role">
+<x-app-layout :title="$a->reference.' · '.$a->student_name" :subtitle="$a->period->academicYear->year_label.' · sent '.$a->submitted_at->format('j M Y, H:i').' · '.$a->status" :badge="ucfirst(str_replace('_', ' ', $role))" :role="$role">
     <a href="{{ route('admissions.applications.index', ['period' => $a->admission_period_id]) }}" class="text-sm font-semibold text-brand">← Applications</a>
 
     {{-- Where the application stands, and the next step for this user (R2). --}}
@@ -111,9 +111,9 @@
         <ul class="list-disc list-inside text-sm space-y-1">
             @foreach ($a->agreement_texts['student'] as $s)<li><span class="font-semibold">{{ $s['code'] }}</span> {{ ApplicationForm::emphasis($s['en']) }}</li>@endforeach
         </ul>
-        <p class="text-sm mt-2">Signed by the student: <span class="font-semibold">{{ $a->student_signature_name }}</span>, {{ $a->student_signed_at->format('j F Y, g:i A') }}.</p>
+        <p class="text-sm mt-2">Signed by the student: <span class="font-semibold">{{ $a->student_signature_name }}</span>, {{ $a->student_signed_at->format('j M Y, H:i') }}.</p>
         <p class="text-sm mt-3">{{ ApplicationForm::emphasis($a->agreement_texts['parent']['en']) }}</p>
-        <p class="text-sm mt-2">Signed by the parent or guardian: <span class="font-semibold">{{ $a->parent_signature_name }}</span>, {{ $a->parent_signed_at->format('j F Y, g:i A') }}.</p>
+        <p class="text-sm mt-2">Signed by the parent or guardian: <span class="font-semibold">{{ $a->parent_signature_name }}</span>, {{ $a->parent_signed_at->format('j M Y, H:i') }}.</p>
     </x-card>
 
     <x-card title="Part V. Office use" subtitle="Each box is signed in ISMS by its office. The Registrar signs Chaplain & Disciplinary and Transportation on their behalf, with the name of the person who signed on paper.">
@@ -126,7 +126,7 @@
                         @if ($s)
                             <span class="text-sm"><span class="text-success font-bold">✓</span>
                                 @if ($s->signed_for_name){{ $s->signed_for_name }} <span class="text-neutral-500">(entered by {{ $s->signer?->name }})</span>@else{{ $s->signer?->name }}@endif
-                                <span class="text-neutral-500">· {{ $s->signed_at->format('j M Y, g:i A') }}</span>
+                                <span class="text-neutral-500">· {{ $s->signed_at->format('j M Y, H:i') }}</span>
                                 @if ($s->note)<span class="block text-neutral-600">{{ $s->note }}</span>@endif</span>
                         @else
                             <span class="text-sm text-neutral-400">Not signed</span>
@@ -187,7 +187,7 @@
     <x-card title="History">
         <ul class="text-sm space-y-1" data-events>
             @foreach ($a->events as $e)
-                <li>{{ $e->created_at->format('j M Y, g:i A') }} · {{ $e->from_status && $e->from_status !== $e->to_status ? $e->from_status.' → ' : '' }}{{ $e->to_status }} · {{ $e->actor ? $e->actor->name.' ('.str_replace('_', ' ', $e->actor_role).')' : 'the applicant' }}{{ $e->note ? ' · '.$e->note : '' }}</li>
+                <li>{{ $e->created_at->format('j M Y, H:i') }} · {{ $e->from_status && $e->from_status !== $e->to_status ? $e->from_status.' → ' : '' }}{{ $e->to_status }} · {{ $e->actor ? $e->actor->name.' ('.str_replace('_', ' ', $e->actor_role).')' : 'the applicant' }}{{ $e->note ? ' · '.$e->note : '' }}</li>
             @endforeach
         </ul>
     </x-card>

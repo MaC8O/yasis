@@ -51,7 +51,7 @@
                             <div class="flex items-center justify-between">
                                 <div>
                                     <p class="font-semibold">{{ $req->staff->user->name }}</p>
-                                    <p class="text-xs text-neutral-500">{{ $req->from_date->format('d M') }} – {{ $req->to_date->format('d M') }} · {{ $req->days }} day(s) · applied {{ $req->created_at->format('d M') }}</p>
+                                    <p class="text-xs text-neutral-500">{{ $req->from_date->format('j M') }} – {{ $req->to_date->format('j M') }} · {{ $req->days }} day(s) · applied {{ $req->created_at->format('j M') }}</p>
                                 </div>
                                 <x-badge color="blue">{{ $req->leaveType->name }} Leave</x-badge>
                             </div>

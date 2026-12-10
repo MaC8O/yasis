@@ -94,7 +94,7 @@ class LeaveYear
             return null;
         }
 
-        return $end ? $start->format('j F Y').' to '.$end->format('j F Y') : 'from '.$start->format('j F Y');
+        return $end ? $start->format('j M Y').' to '.$end->format('j M Y') : 'from '.$start->format('j M Y');
     }
 
     /** For the leave pages: "2026-2027 (1 June 2026 to 31 May 2027)" in the school leave year, "2026" in the calendar one. */

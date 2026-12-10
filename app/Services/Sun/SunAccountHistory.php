@@ -277,7 +277,7 @@ class SunAccountHistory
             in_array($field, ['is_restricted', 'allocated', 'missing_from_latest'], true) => $value ? 'yes' : 'no',
             $field === 'removed_at' => $value ? 'yes' : 'no',
             $field === 'period_month' => $value ? Carbon::parse($value)->format('M Y') : '—',
-            $field === 'txn_date' => $value ? Carbon::parse($value)->format('d/m/Y') : '—',
+            $field === 'txn_date' => $value ? Carbon::parse($value)->format('j M Y') : '—',
             default => ($value === null || $value === '') ? '—' : (string) $value,
         };
     }

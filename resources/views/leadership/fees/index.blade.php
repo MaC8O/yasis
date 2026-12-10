@@ -1,9 +1,9 @@
 @use('App\Support\LedgerFormat')
 <x-app-layout title="Fee Records" :subtitle="'Each student\'s balance'.($yearLabel ? ' for '.$yearLabel : '').', from the statements the Treasurer has published. The same figures families see. Read-only.'" badge="Read-only" :role="$role">
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <x-stat-tile label="Owed to the school" color="yellow" :hint="$distribution['Owing'].' '.Str::plural('student', $distribution['Owing'])">{{ number_format($totals['owing']) }}</x-stat-tile>
+        <x-stat-tile label="Owed to the school" color="yellow" :hint="$distribution['Owing'].' '.Str::plural('student', $distribution['Owing'])">{{ number_format($totals['owing']) }} Ks</x-stat-tile>
         <x-stat-tile label="Settled" color="green" hint="balance 0">{{ $distribution['Settled'] }}</x-stat-tile>
-        <x-stat-tile label="In credit" color="blue" :hint="number_format($totals['credit']).' paid in advance or overpaid'">{{ $distribution['In credit'] }}</x-stat-tile>
+        <x-stat-tile label="In credit" color="blue" :hint="number_format($totals['credit']).' Ks paid in advance or overpaid'">{{ $distribution['In credit'] }}</x-stat-tile>
         <x-stat-tile label="Financial year" color="pink">{{ $yearLabel ?? '—' }}</x-stat-tile>
     </div>
 
@@ -12,7 +12,7 @@
             <p class="text-sm text-neutral-400">Nothing published yet.</p>
         @else
             <x-chart.bar-list
-                :items="$byDepartment->map(fn ($d) => ['label' => $d->name, 'value' => $d->owing_total, 'display' => number_format($d->owing_total).' · '.$d->owing.' owing'])"
+                :items="$byDepartment->map(fn ($d) => ['label' => $d->name, 'value' => $d->owing_total, 'display' => number_format($d->owing_total).' Ks · '.$d->owing.' owing'])"
                 color="#B0392B" label-width="w-32" />
         @endif
     </x-card>
@@ -43,7 +43,7 @@
                             <span class="block text-xs text-neutral-500 tabular-nums">{{ $row->student->student_id_number }}{{ $row->section ? ' · '.$row->section->name : '' }}</span>
                         </span>
                         <span class="text-right">
-                            <span class="block font-bold tabular-nums">{{ LedgerFormat::money($row->closing) }}</span>
+                            <span class="block font-bold tabular-nums">{{ LedgerFormat::family($row->closing) }}</span>
                             <span class="block text-xs font-semibold {{ ['Owing' => 'text-danger', 'Settled' => 'text-success', 'In credit' => 'text-brand'][$row->status] }}">{{ $row->status }}</span>
                         </span>
                     </a>

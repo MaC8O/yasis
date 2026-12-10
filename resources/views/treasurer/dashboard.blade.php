@@ -41,7 +41,7 @@
                             <span class="block text-xs text-warning" data-control-not-set>The Student Control code isn't set, so this is from the last import. Set it on <a href="{{ route('treasurer.ledger.review') }}" class="underline">Ledger Review</a>.</span>
                         @endunless
                     </span>
-                    <span class="font-bold tabular-nums">{{ $control !== null ? LedgerFormat::money($control) : '—' }}</span>
+                    <span class="font-bold tabular-nums">{{ $control !== null ? LedgerFormat::ks($control) : '—' }}</span>
                 </li>
             </ul>
         </x-card>

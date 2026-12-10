@@ -439,7 +439,7 @@ class SunLedgerImporter
                 })->orderByDesc('batch_id')->value('batch_id');
             if ($versions->isNotEmpty() && $newer) {
                 $n = SunImportBatch::find($newer);
-                throw new ActionRefused("A newer import changed the same lines: #{$n->id}, {$n->source_file}, imported {$n->created_at->format('j M Y H:i')}. Revert that one first.");
+                throw new ActionRefused("A newer import changed the same lines: #{$n->id}, {$n->source_file}, imported {$n->created_at->format('j M Y, H:i')}. Revert that one first.");
             }
 
             $now = now();

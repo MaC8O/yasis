@@ -21,7 +21,7 @@
                     <li class="py-3 flex flex-col sm:flex-row sm:items-center gap-3" data-period="{{ $p->id }}">
                         <div class="flex-1 min-w-0">
                             <p class="font-semibold">{{ $p->academicYear->year_label }}{{ in_array($p->academic_year_id, $plannedYearIds, true) ? ' (planned year)' : '' }} <x-badge :color="$statusColor[$status]" class="ml-1 !py-0.5 !text-xs" data-status>{{ $status }}</x-badge></p>
-                            <p class="text-sm text-neutral-600">{{ $p->opens_at->format('j M Y, g:i A') }} to {{ $p->effectiveClose()->format('j M Y, g:i A') }}{{ $p->closed_early_at && $p->closed_early_at->lt($p->closes_at) ? ' (closed early)' : '' }}</p>
+                            <p class="text-sm text-neutral-600">{{ $p->opens_at->format('j M Y, H:i') }} to {{ $p->effectiveClose()->format('j M Y, H:i') }}{{ $p->closed_early_at && $p->closed_early_at->lt($p->closes_at) ? ' (closed early)' : '' }}</p>
                             <p class="text-xs text-neutral-500">Grades: {{ $p->gradeLevels->pluck('name')->implode(', ') }} · {{ $p->applications_count }} {{ Str::plural('application', $p->applications_count) }}</p>
                             <div class="mt-2">@include('admissions.periods._actions', ['p' => $p])</div>
                         </div>

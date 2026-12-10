@@ -24,7 +24,7 @@
                     @csrf
                     @if (($latestMissing?->n ?? 0) > 0)
                         <div class="rounded-lg border border-warning-line bg-warning-soft px-4 py-3 text-sm text-warning" data-missing-summary>
-                            <p class="font-semibold">{{ $latestMissing->n }} {{ Str::plural('line', $latestMissing->n) }} on {{ $latestMissing->accounts }} {{ Str::plural('account', $latestMissing->accounts) }} {{ $latestMissing->n == 1 ? 'is' : 'are' }} no longer in Sun's listing (total {{ LedgerFormat::money($latestMissing->total) }}).</p>
+                            <p class="font-semibold">{{ $latestMissing->n }} {{ Str::plural('line', $latestMissing->n) }} on {{ $latestMissing->accounts }} {{ Str::plural('account', $latestMissing->accounts) }} {{ $latestMissing->n == 1 ? 'is' : 'are' }} no longer in Sun's listing (total {{ LedgerFormat::ks($latestMissing->total) }}).</p>
                             <p class="mt-1">They are listed under "Lines missing from the latest file" below and stay in the ISMS. A family statement shows exactly what Sun's latest listing shows, so these lines would not be on it. Missing lines usually mean the printout is incomplete: print the full listing again from Sun and import it before publishing.</p>
                             <label class="mt-2 flex items-start gap-2 min-h-[44px] cursor-pointer text-ink">
                                 <input type="checkbox" name="checked_missing" value="1" required class="mt-1 w-4 h-4 accent-brand" data-checked-missing>
@@ -70,7 +70,7 @@
                     </select>
                 </div>
                 @if ($control)
-                    <p class="text-sm">Student Control balance: <span class="font-semibold tabular-nums">{{ LedgerFormat::money($control->closing_balance) }}</span></p>
+                    <p class="text-sm">Student Control balance: <span class="font-semibold tabular-nums">{{ LedgerFormat::ks($control->closing_balance) }}</span></p>
                 @endif
             </form>
         </x-card>
@@ -89,7 +89,7 @@
                             <div>
                                 <a href="{{ route('treasurer.ledger.account', [$review->account, 'year' => $fy]) }}" class="font-semibold text-brand hover:underline tabular-nums">{{ $review->account->code }}</a>
                                 <span class="block">{{ $review->previous_name }} → <span class="font-semibold">{{ $review->printed_name }}</span></span>
-                                <span class="block text-xs text-neutral-500">Closing {{ LedgerFormat::money($reviewClosing[$review->sun_account_id] ?? 0) }}{{ $link?->student ? ' · linked to '.$link->student->name.' ('.$link->student->student_id_number.')' : '' }}</span>
+                                <span class="block text-xs text-neutral-500">Closing {{ LedgerFormat::ks($reviewClosing[$review->sun_account_id] ?? 0) }}{{ $link?->student ? ' · linked to '.$link->student->name.' ('.$link->student->student_id_number.')' : '' }}</span>
                             </div>
                             @if ($review->isOpen())
                                 <div class="space-y-2">
@@ -133,7 +133,7 @@
                             <div class="text-sm">
                                 <a href="{{ route('treasurer.ledger.account', [$account, 'year' => $fy]) }}" class="font-semibold text-brand hover:underline tabular-nums">{{ $account->code }}</a>
                                 <span class="block">{{ $account->name_as_printed }}</span>
-                                <span class="block text-xs text-neutral-500">Closing {{ LedgerFormat::money($unmatchedClosing[$account->id] ?? 0) }} · first seen {{ LedgerFormat::year($account->first_seen_year) }}</span>
+                                <span class="block text-xs text-neutral-500">Closing {{ LedgerFormat::ks($unmatchedClosing[$account->id] ?? 0) }} · first seen {{ LedgerFormat::year($account->first_seen_year) }}</span>
                             </div>
                             <div class="space-y-2">
                                 @if ($suggestions[$account->id])
@@ -211,7 +211,7 @@
             <x-card :title="'Opening balance differs from last year ('.$openingDiffers->count().')'" :subtitle="'Opening '.LedgerFormat::year($fy).' against closing '.LedgerFormat::year($fy - 1).', for example year-end adjustments.'">
                 @forelse ($openingDiffers as $r)
                     <p class="text-sm py-1"><a href="{{ route('treasurer.ledger.account', [$r['balance']->account, 'year' => $fy]) }}" class="tabular-nums font-semibold text-brand hover:underline">{{ $r['balance']->account->code }}</a>:
-                        opening {{ LedgerFormat::money($r['balance']->opening_balance) }}, closed {{ LedgerFormat::money($r['previous_closing']) }}</p>
+                        opening {{ LedgerFormat::ks($r['balance']->opening_balance) }}, closed {{ LedgerFormat::ks($r['previous_closing']) }}</p>
                 @empty
                     <p class="text-sm text-neutral-400">None.</p>
                 @endforelse

@@ -24,7 +24,7 @@
                 <table class="w-full text-sm" data-accounts>
                     <thead><tr class="text-left text-neutral-500 border-b border-neutral-200">
                         <th class="py-2 pr-3 font-semibold">Account</th><th class="py-2 pr-3 font-semibold">Student</th>
-                        <th class="py-2 pr-3 font-semibold text-right">Opening</th><th class="py-2 pr-3 font-semibold text-right">Closing</th><th class="py-2 font-semibold">Status</th>
+                        <th class="py-2 pr-3 font-semibold text-right">Opening (Ks)</th><th class="py-2 pr-3 font-semibold text-right">Closing (Ks)</th><th class="py-2 font-semibold">Status</th>
                     </tr></thead>
                     <tbody>
                         @foreach ($balances as $b)

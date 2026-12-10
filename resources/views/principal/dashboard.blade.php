@@ -40,9 +40,10 @@
 
         <x-card title="Finance oversight">
             <x-badge color="blue">Read-only</x-badge>
-            <p class="text-sm text-neutral-500 mt-3">Owed to the school (Ks)</p>
-            <p class="text-xl font-bold text-gold">{{ number_format($outstandingTotal) }}</p>
-            <p class="text-sm text-neutral-500 mt-2">In credit <span class="font-semibold text-success">{{ number_format($creditTotal) }}</span> · {{ $feeOwingCount }} of {{ $feeStudents }} {{ Str::plural('student', $feeStudents) }} owing</p>
+            <p class="text-sm text-neutral-500 mt-3">Owed to the school</p>
+            <p class="text-xl font-bold text-gold">{{ number_format($outstandingTotal) }} Ks</p>
+            {{-- Usability review LEAD-2: say which students these figures cover. --}}
+            <p class="text-sm text-neutral-500 mt-2">In credit <span class="font-semibold text-success">{{ number_format($creditTotal) }} Ks</span> · {{ $feeOwingCount }} owing, of the {{ $feeStudents }} {{ Str::plural('student', $feeStudents) }} with a published statement</p>
             <a href="{{ route('principal.fees.index') }}" class="inline-block mt-4 border border-neutral-300 text-neutral-700 font-semibold rounded-lg px-5 py-2.5 text-sm hover:bg-neutral-50 transition-colors">View fee records</a>
         </x-card>
 

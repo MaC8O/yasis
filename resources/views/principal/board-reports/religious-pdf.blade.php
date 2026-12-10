@@ -27,6 +27,6 @@
             @endforeach
         </tbody>
     </table>
-    <div class="footer">Generated {{ now()->format('F j, Y \a\t H:i') }} for School Board review.</div>
+    <div class="footer">Generated {{ now()->format('j M Y, H:i') }} for School Board review.</div>
 </body>
 </html>

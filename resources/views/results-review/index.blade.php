@@ -29,7 +29,7 @@
     {{-- The review --}}
     <x-card title="Registrar's review" data-review-status="{{ $status['current'] ? 'reviewed' : ($review ? 'stale' : 'not-reviewed') }}">
         @if ($status['current'])
-            <p class="text-sm text-success font-semibold">Reviewed by {{ $review->user?->name }} on {{ $review->acknowledged_at->format('j M Y H:i') }}.</p>
+            <p class="text-sm text-success font-semibold">Reviewed by {{ $review->user?->name }} on {{ $review->acknowledged_at->format('j M Y, H:i') }}.</p>
             @if ($review->note)<p class="mt-1 text-sm text-neutral-700" data-review-note>Note: {{ $review->note }}</p>@endif
             @if ($canReview && ! $term->results_released)
                 <form method="POST" action="{{ route('results-review.withdraw', [$section, $term]) }}" class="mt-2">@csrf
@@ -38,7 +38,7 @@
             @endif
         @else
             @if ($review)
-                <p class="text-sm text-warning" data-review-stale>Reviewed by {{ $review->user?->name }} on {{ $review->acknowledged_at->format('j M Y H:i') }}, but it no longer counts: {{ $status['stale'] }} Review it again.</p>
+                <p class="text-sm text-warning" data-review-stale>Reviewed by {{ $review->user?->name }} on {{ $review->acknowledged_at->format('j M Y, H:i') }}, but it no longer counts: {{ $status['stale'] }} Review it again.</p>
             @else
                 <p class="text-sm text-neutral-600">Not reviewed yet.</p>
             @endif

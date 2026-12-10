@@ -95,7 +95,7 @@
             <tbody>
                 @forelse ($recentActivity as $log)
                     <tr class="border-b border-neutral-100 last:border-0">
-                        <td class="py-2.5">{{ $log->created_at->format('M j, H:i') }}</td>
+                        <td class="py-2.5">{{ $log->created_at->format('j M, H:i') }}</td>
                         <td class="py-2.5">{{ $log->user?->name ?? '—' }}</td>
                         <td class="py-2.5">{{ $log->action }}</td>
                         <td class="py-2.5 text-neutral-500">{{ $log->entity_type }}</td>

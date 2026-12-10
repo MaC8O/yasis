@@ -74,7 +74,7 @@ class AdmissionPeriodController extends Controller
         $data = $request->validate(['closes_at' => ['required', 'date']], [], ['closes_at' => 'new closing date and time']);
         $this->periods->extend($period, $data['closes_at'], $request->user());
 
-        return back()->with('status', 'The period now closes on '.$period->fresh()->closes_at->format('j M Y, g:i A').' (Yangon time).');
+        return back()->with('status', 'The period now closes on '.$period->fresh()->closes_at->format('j M Y, H:i').' (Yangon time).');
     }
 
     public function reopen(Request $request, AdmissionPeriod $period)
@@ -82,7 +82,7 @@ class AdmissionPeriodController extends Controller
         $data = $request->validate(['closes_at' => ['required', 'date']], [], ['closes_at' => 'new closing date and time']);
         $this->periods->reopen($period, $data['closes_at'], $request->user());
 
-        return back()->with('status', 'The period is open again until '.$period->fresh()->closes_at->format('j M Y, g:i A').' (Yangon time).');
+        return back()->with('status', 'The period is open again until '.$period->fresh()->closes_at->format('j M Y, H:i').' (Yangon time).');
     }
 
     /** "Create the next school year" on the period form: a planned year, then back to the form with it chosen. */

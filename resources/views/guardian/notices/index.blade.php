@@ -15,7 +15,7 @@
                         <x-badge color="blue">{{ $announcement->audience_type }}</x-badge>
                     </div>
                     <p class="text-sm text-neutral-600 mt-1">{{ $announcement->body }}</p>
-                    <p class="text-xs text-neutral-400 mt-1">{{ $announcement->published_at->format('M j, Y') }} · {{ $announcement->author->user->name ?? '—' }}</p>
+                    <p class="text-xs text-neutral-400 mt-1">{{ $announcement->published_at->format('j M Y') }} · {{ $announcement->author->user->name ?? '—' }}</p>
                 </div>
             @empty
                 <p class="text-sm text-neutral-400">No notices yet.</p>

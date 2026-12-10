@@ -9,8 +9,8 @@
     $typeCounts = $monthEvents->countBy('event_type');
     $payload = fn ($event) => \Illuminate\Support\Js::from([
         'title' => $event->title, 'event_type' => $event->event_type,
-        'start' => $event->start_date->format('D, M j, Y'),
-        'end' => ($event->end_date && ! $event->end_date->isSameDay($event->start_date)) ? $event->end_date->format('D, M j, Y') : '',
+        'start' => $event->start_date->format('D j M Y'),
+        'end' => ($event->end_date && ! $event->end_date->isSameDay($event->start_date)) ? $event->end_date->format('D j M Y') : '',
         'description' => $event->description ?? '',
     ]);
 @endphp
@@ -114,7 +114,7 @@
                                     <p class="text-xs text-neutral-400 mt-0.5">
                                         {{ $event->event_type }}
                                         @if ($event->end_date && ! $event->end_date->isSameDay($event->start_date))
-                                            · until {{ $event->end_date->format('M j') }}
+                                            · until {{ $event->end_date->format('j M') }}
                                         @else
                                             · {{ $event->start_date->diffForHumans(['parts' => 1]) }}
                                         @endif
@@ -138,7 +138,7 @@
                                 <div class="min-w-0 flex-1">
                                     <p class="text-sm font-semibold truncate">{{ $event->title }}</p>
                                     <p class="text-xs text-neutral-400">
-                                        {{ $event->start_date->format('D, M j') }}@if ($event->end_date && ! $event->end_date->isSameDay($event->start_date)) – {{ $event->end_date->format('M j') }}@endif
+                                        {{ $event->start_date->format('D j M') }}@if ($event->end_date && ! $event->end_date->isSameDay($event->start_date)) – {{ $event->end_date->format('j M') }}@endif
                                         · {{ $event->event_type }}
                                     </p>
                                 </div>

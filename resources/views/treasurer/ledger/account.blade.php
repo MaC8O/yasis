@@ -71,8 +71,8 @@
                     </select>
                 </form>
                 <dl class="grid grid-cols-3 gap-3 text-sm">
-                    <div><dt class="text-neutral-500">Opening</dt><dd class="font-semibold tabular-nums">{{ LedgerFormat::money($balance->opening_balance) }}</dd></div>
-                    <div><dt class="text-neutral-500">Closing</dt><dd class="font-semibold tabular-nums">{{ LedgerFormat::money($balance->closing_balance) }}</dd></div>
+                    <div><dt class="text-neutral-500">Opening</dt><dd class="font-semibold tabular-nums">{{ LedgerFormat::ks($balance->opening_balance) }}</dd></div>
+                    <div><dt class="text-neutral-500">Closing</dt><dd class="font-semibold tabular-nums">{{ LedgerFormat::ks($balance->closing_balance) }}</dd></div>
                     <div><dt class="text-neutral-500">Status</dt><dd class="font-semibold">{{ $account->is_control ? '—' : $balance->status() }}</dd></div>
                 </dl>
             @else
@@ -86,7 +86,7 @@
             <p class="text-sm text-neutral-400">No lines this year.</p>
         @else
             <div class="hidden sm:grid sm:grid-cols-[7rem_1fr_7rem_7rem_8rem] gap-2 pb-2 border-b border-neutral-200 text-xs font-semibold uppercase tracking-wide text-neutral-500" data-line-columns>
-                <span>Month</span><span>Memo</span><span class="text-right">Debit</span><span class="text-right">Credit</span><span class="text-right">Balance</span>
+                <span>Month</span><span>Memo</span><span class="text-right">Debit (Ks)</span><span class="text-right">Credit (Ks)</span><span class="text-right">Balance (Ks)</span>
             </div>
             <div class="divide-y divide-neutral-100" data-lines>
                 @foreach ($lines as $line)
@@ -94,7 +94,7 @@
                     <div class="py-3 grid gap-2 sm:grid-cols-[7rem_1fr_7rem_7rem_8rem] sm:items-start text-sm {{ $line->missing_from_latest ? 'opacity-70' : '' }}" data-line="{{ $line->id }}">
                         <div>
                             <span class="font-semibold">{{ $line->period_month->format('M Y') }}</span>
-                            <span class="block text-xs {{ $line->date_suspect ? 'text-warning font-semibold' : 'text-neutral-500' }}">typed {{ $line->txn_date?->format('d/m/Y') ?? '—' }}{{ $line->date_suspect ? ' (suspect)' : '' }}</span>
+                            <span class="block text-xs {{ $line->date_suspect ? 'text-warning font-semibold' : 'text-neutral-500' }}">typed {{ $line->txn_date?->format('j M Y') ?? '—' }}{{ $line->date_suspect ? ' (suspect)' : '' }}</span>
                             <span class="block text-xs text-neutral-500">{{ $line->journal_type }} {{ $line->journal_no }}/{{ $line->journal_line }}{{ $line->allocated ? '' : ' · not allocated' }}</span>
                         </div>
                         <div>
@@ -120,10 +120,10 @@
                         </div>
                         {{-- Sun's columns: Debit, Credit and Sun's own running balance. Treasurer only; families get their own balance. --}}
                         <div class="flex justify-between sm:block sm:text-right tabular-nums" data-debit>
-                            <span class="sm:hidden text-xs text-neutral-500">Debit</span>{{ $debit ? number_format((float) $line->amount, 2) : '' }}
+                            <span class="sm:hidden text-xs text-neutral-500">Debit</span>{{ $debit ? LedgerFormat::number($line->amount) : '' }}
                         </div>
                         <div class="flex justify-between sm:block sm:text-right tabular-nums" data-credit>
-                            <span class="sm:hidden text-xs text-neutral-500">Credit</span>{{ (float) $line->amount < 0 ? number_format(abs((float) $line->amount), 2) : '' }}
+                            <span class="sm:hidden text-xs text-neutral-500">Credit</span>{{ (float) $line->amount < 0 ? LedgerFormat::number($line->amount) : '' }}
                         </div>
                         <div class="flex justify-between sm:block sm:text-right tabular-nums font-semibold" data-sun-balance>
                             <span class="sm:hidden text-xs font-normal text-neutral-500">Balance</span>{{ LedgerFormat::money($line->running_balance) }}

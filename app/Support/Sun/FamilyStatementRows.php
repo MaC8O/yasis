@@ -91,7 +91,7 @@ class FamilyStatementRows
      */
     public static function date(array $row): string
     {
-        return \Illuminate\Support\Carbon::parse($row['date'] ?? $row['month'])->format('d M Y');
+        return \Illuminate\Support\Carbon::parse($row['date'] ?? $row['month'])->format('j M Y');
     }
 
     /** The "Balance brought forward" date: the financial year's first day (1 April). */
@@ -99,13 +99,13 @@ class FamilyStatementRows
     {
         $start = $content['year_start'] ?? ((int) substr($content['year_label'], 0, 4)).'-04-01';
 
-        return \Illuminate\Support\Carbon::parse($start)->format('d M Y');
+        return \Illuminate\Support\Carbon::parse($start)->format('j M Y');
     }
 
     /** "Balance as of": the date Sun printed the listing the statement was built from (else $fallback). */
     public static function asOfDate(array $content, ?\DateTimeInterface $fallback = null): string
     {
-        return \Illuminate\Support\Carbon::parse($content['as_of'] ?? $fallback ?? now())->format('d M Y');
+        return \Illuminate\Support\Carbon::parse($content['as_of'] ?? $fallback ?? now())->format('j M Y');
     }
 
     private static function row(string $kind, array $line, string $description, BigDecimal $amount, BigDecimal $balance, bool $hidden): array

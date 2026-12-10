@@ -33,7 +33,7 @@
                     <summary class="cursor-pointer font-semibold">School years and their leave years</summary>
                     <ul class="mt-1 space-y-0.5">
                         @foreach ($schoolYears as $y)
-                            <li>{{ $y['label'] }}: {{ $y['start']->format('j F Y') }} {{ $y['end'] ? 'to '.$y['end']->format('j F Y') : 'onwards' }} <span class="text-neutral-400">({{ $y['source'] === 'start date' ? 'start date' : 'from its first term; no start date set' }})</span></li>
+                            <li>{{ $y['label'] }}: {{ $y['start']->format('j M Y') }} {{ $y['end'] ? 'to '.$y['end']->format('j M Y') : 'onwards' }} <span class="text-neutral-400">({{ $y['source'] === 'start date' ? 'start date' : 'from its first term; no start date set' }})</span></li>
                         @endforeach
                     </ul>
                     <p class="mt-1 text-neutral-500">The Admin sets a school year's start and end dates on Academic Year. A change that would move a leave request into another leave year, here or there, isn't saved.</p>

@@ -16,13 +16,13 @@
         <a href="{{ route('treasurer.ledger.index') }}" class="inline-flex items-center min-h-[44px] text-sm font-semibold text-brand hover:underline">← Back to Ledger Import</a>
     @else
         @php $w = $summary['warnings']; @endphp
-        <x-card :title="$fileName" :subtitle="'Financial year '.$summary['year_label'].' · periods '.$summary['period_from'].' to '.$summary['period_to'].' · printed '.($summary['printed_at'] ?? '—')">
+        <x-card :title="$fileName" :subtitle="'Financial year '.$summary['year_label'].' · '.LedgerFormat::periods($summary['period_from'], $summary['period_to']).' · printed '.LedgerFormat::printed($summary['printed_at'] ?? null)">
             <dl class="grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm" data-summary>
                 <div><dt class="text-neutral-500">Accounts</dt><dd class="text-lg font-bold tabular-nums">{{ number_format($summary['accounts']) }}</dd><dd class="text-xs text-neutral-500">{{ $summary['account_from'] }} to {{ $summary['account_to'] }}</dd></div>
                 <div><dt class="text-neutral-500">Lines</dt><dd class="text-lg font-bold tabular-nums">{{ number_format($summary['lines']) }}</dd><dd class="text-xs text-neutral-500">{{ number_format($summary['new_lines']) }} new</dd></div>
                 <div><dt class="text-neutral-500">Matched to students</dt><dd class="text-lg font-bold tabular-nums">{{ number_format($summary['matched']) }}</dd><dd class="text-xs text-neutral-500">{{ number_format($summary['unmatched']) }} to match · {{ number_format($summary['new_accounts']) }} new codes</dd></div>
                 @if (($summary['control_found'] ?? true))
-                    <div><dt class="text-neutral-500">Student Control balance</dt><dd class="text-lg font-bold tabular-nums">{{ LedgerFormat::money($summary['control_balance']) }}</dd><dd class="text-xs text-neutral-500">Never matched to a student or shown to families</dd></div>
+                    <div><dt class="text-neutral-500">Student Control balance</dt><dd class="text-lg font-bold tabular-nums">{{ LedgerFormat::ks($summary['control_balance']) }}</dd><dd class="text-xs text-neutral-500">Never matched to a student or shown to families</dd></div>
                 @else
                     <div data-control-missing><dt class="text-neutral-500">Student Control</dt><dd class="text-sm font-semibold text-warning">{{ ($summary['control_setting'] ?? '') === '' ? "The control account isn't set" : 'Not in this file' }}</dd><dd class="text-xs text-neutral-500">{{ ($summary['control_setting'] ?? '') === '' ? 'No account is treated as Student Control. Set its code on Ledger Review.' : 'No account '.$summary['control_setting'].' named "Control". No account is treated as Student Control.' }}</dd></div>
                 @endif

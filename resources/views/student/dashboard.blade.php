@@ -67,7 +67,7 @@
         <div class="flex flex-wrap gap-2">
             @forelse ($recentAttendance as $record)
                 <x-badge :color="$record->status === 'Present' ? 'green' : ($record->status === 'Absent' ? 'pink' : 'yellow')">
-                    {{ $record->attendance_date->format('M j') }} · {{ \App\Support\AttendanceStatus::label($record->status) }}
+                    {{ $record->attendance_date->format('j M') }} · {{ \App\Support\AttendanceStatus::label($record->status) }}
                 </x-badge>
             @empty
                 <p class="text-sm text-neutral-400">No attendance recorded this school year yet.</p>

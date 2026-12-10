@@ -111,8 +111,8 @@
                         @foreach ($year->terms->sortBy('sequence') as $term)
                             <tr class="border-b border-neutral-100 last:border-0">
                                 <td class="py-2.5">{{ $term->name }}</td>
-                                <td class="py-2.5">{{ $term->start_date->format('M j, Y') }}</td>
-                                <td class="py-2.5">{{ $term->end_date->format('M j, Y') }}</td>
+                                <td class="py-2.5">{{ $term->start_date->format('j M Y') }}</td>
+                                <td class="py-2.5">{{ $term->end_date->format('j M Y') }}</td>
                             </tr>
                         @endforeach
                     </tbody>

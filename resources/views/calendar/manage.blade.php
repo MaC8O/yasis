@@ -98,7 +98,7 @@
                             <div class="min-w-0 flex-1">
                                 <p class="text-sm font-semibold truncate">{{ $event->title }}</p>
                                 <p class="text-xs text-neutral-500">
-                                    {{ $event->start_date->format('M j, Y') }}@if ($event->end_date && ! $event->end_date->isSameDay($event->start_date)) – {{ $event->end_date->format('M j') }}@endif
+                                    {{ $event->start_date->format('j M Y') }}@if ($event->end_date && ! $event->end_date->isSameDay($event->start_date)) – {{ $event->end_date->format('j M') }}@endif
                                     · {{ $event->event_type }} · submitted by {{ $event->creator?->name ?? 'Registrar' }}
                                 </p>
                             </div>
@@ -193,7 +193,7 @@
                                         @if ($event->status === 'Pending')<span class="text-[10px] font-semibold {{ $statusPill('Pending') }} rounded-full px-1.5 py-0.5 shrink-0">Pending</span>@endif
                                     </div>
                                     <p class="text-xs text-neutral-400 mt-0.5">{{ $event->event_type }}
-                                        @if ($event->end_date && ! $event->end_date->isSameDay($event->start_date)) · until {{ $event->end_date->format('M j') }} @endif
+                                        @if ($event->end_date && ! $event->end_date->isSameDay($event->start_date)) · until {{ $event->end_date->format('j M') }} @endif
                                     </p>
                                 </div>
                             </button>
@@ -214,7 +214,7 @@
                                         <p class="text-sm font-semibold truncate">{{ $event->title }}</p>
                                         <span class="text-[10px] font-semibold {{ $statusPill($event->status) }} rounded-full px-1.5 py-0.5 shrink-0">{{ $event->status }}</span>
                                     </div>
-                                    <p class="text-xs text-neutral-400">{{ $event->start_date->format('D, M j') }}@if ($event->end_date && ! $event->end_date->isSameDay($event->start_date)) – {{ $event->end_date->format('M j') }}@endif · {{ $event->event_type }}</p>
+                                    <p class="text-xs text-neutral-400">{{ $event->start_date->format('D j M') }}@if ($event->end_date && ! $event->end_date->isSameDay($event->start_date)) – {{ $event->end_date->format('j M') }}@endif · {{ $event->event_type }}</p>
                                 </div>
                                 <div class="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
                                     @if ($ctx['canPublish'] && $event->status === 'Published')

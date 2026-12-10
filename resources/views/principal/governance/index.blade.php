@@ -156,8 +156,8 @@
                     @forelse ($terms as $term)
                         <tr class="border-b border-neutral-100 last:border-0">
                             <td class="py-2.5">{{ $term->name }}</td>
-                            <td class="py-2.5">{{ $term->start_date->format('d M Y') }}</td>
-                            <td class="py-2.5">{{ $term->end_date->format('d M Y') }}</td>
+                            <td class="py-2.5">{{ $term->start_date->format('j M Y') }}</td>
+                            <td class="py-2.5">{{ $term->end_date->format('j M Y') }}</td>
                             <td class="py-2.5">
                                 @if ($term->is_locked)
                                     <x-badge color="pink">Locked</x-badge>

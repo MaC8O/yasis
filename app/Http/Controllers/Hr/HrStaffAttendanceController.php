@@ -81,6 +81,6 @@ class HrStaffAttendanceController extends Controller
 
         $audit->log($request->user(), 'Recorded staff attendance', 'StaffAttendance', null);
 
-        return back()->with('status', 'Staff attendance saved for '.Carbon::parse($data['attendance_date'])->format('M j, Y').'.');
+        return back()->with('status', 'Staff attendance saved for '.Carbon::parse($data['attendance_date'])->format('j M Y').'.');
     }
 }

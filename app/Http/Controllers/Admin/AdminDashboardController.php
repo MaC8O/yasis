@@ -45,7 +45,7 @@ class AdminDashboardController extends Controller
         $trend = [];
         for ($d = 13; $d >= 0; $d--) {
             $day = today()->subDays($d);
-            $trend[] = ['label' => $day->format('M j'), 'value' => $counts[$day->toDateString()] ?? 0];
+            $trend[] = ['label' => $day->format('j M'), 'value' => $counts[$day->toDateString()] ?? 0];
         }
 
         return $trend;

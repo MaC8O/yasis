@@ -60,7 +60,7 @@
                     @endphp
                     @forelse ($logs as $log)
                         <tr class="border-b border-neutral-100 last:border-0">
-                            <td class="py-2.5 whitespace-nowrap">{{ $log->created_at->format('M j, Y H:i') }}</td>
+                            <td class="py-2.5 whitespace-nowrap">{{ $log->created_at->format('j M Y, H:i') }}</td>
                             <td class="py-2.5">
                                 <span class="inline-block rounded-full px-2.5 py-0.5 text-xs font-medium {{ $categoryColors[$log->category] ?? 'bg-neutral-200 text-neutral-700' }}">{{ $log->category }}</span>
                             </td>

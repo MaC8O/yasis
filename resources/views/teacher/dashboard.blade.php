@@ -36,7 +36,7 @@
                     <x-badge color="blue">{{ $gradebookTasksCount }} gradebook(s) need category weights</x-badge>
                 @endif
                 @foreach ($pendingNotices as $notice)
-                    <x-badge color="yellow">Absence notice to acknowledge · {{ $notice->student->name }} ({{ $notice->from_date->format('M j') }}{{ $notice->from_date->ne($notice->to_date) ? '–'.$notice->to_date->format('M j') : '' }})</x-badge>
+                    <x-badge color="yellow">Absence notice to acknowledge · {{ $notice->student->name }} ({{ $notice->from_date->format('j M') }}{{ $notice->from_date->ne($notice->to_date) ? '–'.$notice->to_date->format('j M') : '' }})</x-badge>
                 @endforeach
             </div>
             <a href="{{ route('teacher.attendance.index') }}" class="inline-block mt-4 bg-brand text-white font-semibold rounded-lg px-5 py-2.5 text-sm hover:bg-brand-dark transition-colors">Take attendance</a>

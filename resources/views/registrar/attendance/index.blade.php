@@ -15,7 +15,7 @@
                     <tbody>
                         @foreach ($needsReview as $record)
                             <tr class="border-b border-neutral-100 last:border-0">
-                                <td class="py-2.5">{{ $record->attendance_date->format('M j, Y') }}</td>
+                                <td class="py-2.5">{{ $record->attendance_date->format('j M Y') }}</td>
                                 <td class="py-2.5">{{ $record->student->name }}</td>
                                 <td class="py-2.5 text-neutral-500">{{ $record->section->name }}</td>
                                 <td class="py-2.5"><x-badge color="pink">Absent</x-badge></td>
@@ -83,7 +83,7 @@
                 <tbody>
                     @forelse ($records as $record)
                         <tr class="border-b border-neutral-100 last:border-0">
-                            <td class="py-2.5">{{ $record->attendance_date->format('M j, Y') }}</td>
+                            <td class="py-2.5">{{ $record->attendance_date->format('j M Y') }}</td>
                             <td class="py-2.5">{{ $record->student->name }}</td>
                             <td class="py-2.5 text-neutral-500">{{ $record->section->name }}</td>
                             <td class="py-2.5">

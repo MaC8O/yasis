@@ -52,7 +52,7 @@
             <td style="text-align:right">
                 <div class="doc-title">STATEMENT OF ACCOUNT</div>
                 <div class="muted">No. {{ $statementNo }}</div>
-                <div class="muted">Date: {{ now()->format('d M Y') }}</div>
+                <div class="muted">Date: {{ now()->format('j M Y') }}</div>
                 <div class="copy">FAMILY COPY</div>
             </td>
         </tr>
@@ -91,7 +91,7 @@
             $c = $statement->content;
             $rows = FamilyStatementRows::rows($c);
             $totals = FamilyStatementRows::totals($rows);
-            $num = fn (?string $v) => $v === null ? '' : number_format((float) $v, 2);
+            $num = fn (?string $v) => $v === null ? '' : \App\Support\LedgerFormat::number($v);
         @endphp
         <h3>Financial year {{ $c['year_label'] }}</h3>
         <table class="lines">

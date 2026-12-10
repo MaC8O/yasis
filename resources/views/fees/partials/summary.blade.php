@@ -6,7 +6,7 @@
             <p class="text-[11px] font-semibold uppercase tracking-wide text-neutral-500">{{ $latest ? 'Balance, '.$latest->content['year_label'] : 'Balance' }}</p>
             @if ($latest)
                 @php $status = $latest->status(); @endphp
-                <p class="text-3xl font-bold tabular-nums {{ ['Owing' => 'text-danger', 'Settled' => 'text-success', 'In credit' => 'text-brand'][$status] }}">{{ LedgerFormat::money($latest->closing_balance) }} <span class="text-sm font-semibold text-neutral-500">Ks</span></p>
+                <p class="text-3xl font-bold tabular-nums {{ ['Owing' => 'text-danger', 'Settled' => 'text-success', 'In credit' => 'text-brand'][$status] }}">{{ LedgerFormat::family($latest->closing_balance) }} <span class="text-sm font-semibold text-neutral-500">Ks</span></p>
                 <p class="text-sm font-semibold">{{ $status === 'In credit' ? 'In credit: paid in advance or overpaid' : $status }}</p>
             @else
                 <p class="text-lg text-neutral-500">No fee records published yet</p>

@@ -23,7 +23,7 @@
                     <div class="flex items-center justify-between border-b border-neutral-100 last:border-0 pb-3">
                         <div>
                             <p class="font-semibold text-sm">{{ $req->staff->user->name }}</p>
-                            <p class="text-xs text-neutral-500">{{ $req->leaveType->name }} Leave · {{ $req->from_date->format('d M') }}–{{ $req->to_date->format('d M') }} ({{ $req->days }}d)</p>
+                            <p class="text-xs text-neutral-500">{{ $req->leaveType->name }} Leave · {{ $req->from_date->format('j M') }}–{{ $req->to_date->format('j M') }} ({{ $req->days }}d)</p>
                         </div>
                         <x-badge color="yellow">Pending</x-badge>
                     </div>

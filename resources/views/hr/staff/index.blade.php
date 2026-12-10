@@ -67,7 +67,7 @@
                                 </td>
                                 <td class="py-2 px-2">{{ $member->job_title }}</td>
                                 <td class="py-2 px-2 text-neutral-500">{{ $member->department?->name ?? '—' }}</td>
-                                <td class="py-2 px-2 text-neutral-500 whitespace-nowrap">{{ $member->joined_date?->format('d M Y') ?? '—' }}</td>
+                                <td class="py-2 px-2 text-neutral-500 whitespace-nowrap">{{ $member->joined_date?->format('j M Y') ?? '—' }}</td>
                                 <td class="py-2 pl-2 pr-4 whitespace-nowrap">
                                     <span class="inline-flex items-center gap-1.5 text-xs font-medium {{ $member->status === 'Active' ? 'text-success' : ($member->status === 'On Leave' ? 'text-info' : ($member->status === 'Probation' ? 'text-warning' : 'text-danger')) }}">
                                         <span class="w-2 h-2 rounded-full bg-current" aria-hidden="true"></span>{{ $member->status }}

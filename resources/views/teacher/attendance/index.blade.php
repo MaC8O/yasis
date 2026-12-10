@@ -17,7 +17,7 @@
                     <div class="flex items-center justify-between bg-neutral-50 border border-neutral-200 rounded-xl px-4 py-3">
                         <div>
                             <p class="font-semibold text-sm">{{ $notice->student->name }}</p>
-                            <p class="text-xs text-neutral-500">{{ $notice->from_date->format('M j') }} – {{ $notice->to_date->format('M j') }} · {{ $notice->reason ?? 'No reason given' }}</p>
+                            <p class="text-xs text-neutral-500">{{ $notice->from_date->format('j M') }} – {{ $notice->to_date->format('j M') }} · {{ $notice->reason ?? 'No reason given' }}</p>
                         </div>
                         <form method="POST" action="{{ route('teacher.attendance.acknowledge', $notice) }}">
                             @csrf

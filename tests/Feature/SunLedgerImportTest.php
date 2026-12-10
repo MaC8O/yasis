@@ -538,6 +538,6 @@ class SunLedgerImportTest extends TestCase
         $this->assertStringContainsString('52500.00', $kept);
         $this->assertStringContainsString($erased, $kept);
         $this->actingAs($this->treasurer->user)->get("/treasurer/ledger/accounts/{$account->id}/changes")->assertOk()
-            ->assertDontSee('tuition fee for Dec 2020')->assertDontSee('Saw Example')->assertSee('52,600.00');
+            ->assertDontSee('tuition fee for Dec 2020')->assertDontSee('Saw Example')->assertSee('52,600');
     }
 }
