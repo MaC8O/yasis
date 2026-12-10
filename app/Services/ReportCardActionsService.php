@@ -300,9 +300,23 @@ class ReportCardActionsService
         $allowed = $periodDays !== null ? BigDecimal::of($periodDays)->multipliedBy($absencePct)->dividedBy(100, 4, RoundingMode::HALF_UP) : null;
         $matches ??= fn (array $row) => BigDecimal::of($row['counted'] - $row['attended'])->isGreaterThan($allowed);
 
+        // Every class's counts and class list in one query each, read by the per-class calls below.
+        $this->attendance->preload($sections, $yearToDate ? AttendanceScoreService::yearToDateTermIds($term) : [$term->id]);
+        $rosters = Enrollment::whereIn('section_id', $sections->pluck('id'))->where('status', 'Active')->toBase()
+            ->get(['section_id', 'student_id'])->groupBy('section_id')->map(fn ($rows) => $rows->pluck('student_id'));
+
+        try {
+            return $this->flaggedRows($term, $sections, $yearToDate, $periodDays, $allowed, $matches, $names, $rosters);
+        } finally {
+            $this->attendance->forgetPreloaded();
+        }
+    }
+
+    private function flaggedRows(Term $term, Collection $sections, bool $yearToDate, ?int $periodDays, ?BigDecimal $allowed, callable $matches, Collection $names, Collection $rosters): array
+    {
         $list = [];
         foreach ($sections as $section) {
-            $roster = $this->roster($section);
+            $roster = $rosters->get($section->id, collect());
             $rows = $yearToDate ? $this->attendance->forSectionYearTo($section, $term) : $this->attendance->forSectionTerm($section, $term);
             foreach ($rows['students'] as $studentId => $row) {
                 if ($roster->contains($studentId) && $row['counted'] > 0 && $matches($row)) {
