@@ -25,7 +25,7 @@
                     @if (($latestMissing?->n ?? 0) > 0)
                         <div class="rounded-lg border border-warning-line bg-warning-soft px-4 py-3 text-sm text-warning" data-missing-summary>
                             <p class="font-semibold">{{ $latestMissing->n }} {{ Str::plural('line', $latestMissing->n) }} on {{ $latestMissing->accounts }} {{ Str::plural('account', $latestMissing->accounts) }} {{ $latestMissing->n == 1 ? 'is' : 'are' }} no longer in Sun's listing (total {{ LedgerFormat::money($latestMissing->total) }}).</p>
-                            <p class="mt-1">They are listed under "Lines missing from the latest file" below and stay in the ISMS. Families' statements follow Sun's listing, so they leave these lines out. If Sun's listing is wrong or incomplete, print it again instead of publishing.</p>
+                            <p class="mt-1">They are listed under "Lines missing from the latest file" below and stay in the ISMS. A family statement shows exactly what Sun's latest listing shows, so these lines would not be on it. Missing lines usually mean the printout is incomplete: print the full listing again from Sun and import it before publishing.</p>
                             <label class="mt-2 flex items-start gap-2 min-h-[44px] cursor-pointer text-ink">
                                 <input type="checkbox" name="checked_missing" value="1" required class="mt-1 w-4 h-4 accent-brand" data-checked-missing>
                                 <span>I've checked these lines: Sun's listing is right without them.</span>

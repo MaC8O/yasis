@@ -31,11 +31,12 @@ No secrets belong in this file or anywhere in the repository: the server login, 
 2. `git pull --ff-only origin main`
 3. `php artisan migrate --pretend --force`: **after the pull**, because the migration files only arrive with it. Read the output: the list must be exactly the new migrations from step 1.2. Stop here if it isn't.
 4. Replace `public/build` with the uploaded one.
-5. Create any new private folder (for example `storage/app/private/applications`, `storage/app/private/student-photos`, `storage/app/private/student-imports`, `storage/app/private/dhsc-results`, `storage/app/private/branding`) with the same mode as `fee-imports` (700). Private disks have no URL. `student-imports` only holds an uploaded student list for an hour at most, so it needs no backup.
-6. `php artisan migrate --force`; confirm the exit code and the number of migrations in `migrate:status`.
-7. `php artisan optimize:clear`, `php artisan optimize`, `php artisan up`.
-8. `php artisan deploy:record`: records the time and commit for System Settings › System information (it can't run `git` on this host).
-9. Only once, with the deploy that adds the app-served icons: delete the empty `favicon.ico` from the isms web root (`domains/morgan-dev.site/public_html/isms/favicon.ico`), so `/favicon.ico` reaches the app. Nothing else in the web root changes.
+5. **School year names (from #107):** before migrating, list them with `php artisan tinker --execute="echo App\\Models\\AcademicYear::pluck('year_label')->implode(', ');"`. Every name must be two consecutive years with a hyphen (`2026-2027`). Admin can't save an edit to a year with any other name, so the owner renames it on Academic Year (or, with approval, it is renamed before going on). Stop and ask if one doesn't fit.
+6. Create any new private folder (for example `storage/app/private/applications`, `storage/app/private/student-photos`, `storage/app/private/student-imports`, `storage/app/private/dhsc-results`, `storage/app/private/branding`) with the same mode as `fee-imports` (700). Private disks have no URL. `student-imports` only holds an uploaded student list for an hour at most, so it needs no backup.
+7. `php artisan migrate --force`; confirm the exit code and the number of migrations in `migrate:status`.
+8. `php artisan optimize:clear`, `php artisan optimize`, `php artisan up`.
+9. `php artisan deploy:record`: records the time and commit for System Settings › System information (it can't run `git` on this host).
+10. Only once, with the deploy that adds the app-served icons: delete the empty `favicon.ico` from the isms web root (`domains/morgan-dev.site/public_html/isms/favicon.ico`), so `/favicon.ico` reaches the app. Nothing else in the web root changes.
 
 `vendor/` is only rebuilt when `composer.lock` changed: the host disables `proc_open` and friends, so `composer install` doesn't work there. Build it locally (`--no-dev --optimize-autoloader --no-scripts`), upload it as a tarball with relative paths, then run `php artisan package:discover` on the server.
 

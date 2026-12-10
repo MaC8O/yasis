@@ -403,7 +403,7 @@ class SunLedgerImporter
                 }
                 $missing = self::missingLines($batch)->count();
                 if ($missing > 0 && ! $checkedMissing) {
-                    throw new ActionRefused("{$missing} ".($missing === 1 ? 'line is' : 'lines are')." no longer in Sun's listing for {$batch->yearLabel()}. Families' statements leave them out. Check them on Ledger Review and tick \"I've checked these\" to publish.");
+                    throw new ActionRefused("{$missing} ".($missing === 1 ? 'line is' : 'lines are')." no longer in Sun's listing for {$batch->yearLabel()}. A family statement shows exactly what Sun's latest listing shows, so these lines would not be on it. This usually means the printout is incomplete: print the full listing again and import it. If Sun's listing is right without them, tick \"I've checked these\" on Ledger Review to publish.");
                 }
                 if ($missing > 0) {
                     $this->audit->log($user, 'Checked lines missing from the Sun listing', 'SunImportBatch', $batch->id,

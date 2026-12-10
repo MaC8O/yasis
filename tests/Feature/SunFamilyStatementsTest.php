@@ -218,7 +218,7 @@ class SunFamilyStatementsTest extends TestCase
 
         // Without the tick: refused, with what to do; families still see the older statement.
         $this->post("/treasurer/ledger/{$newer->id}/publish")
-            ->assertSessionHas('warning', '1 line is no longer in Sun\'s listing for 2020-2021. Families\' statements leave them out. Check them on Ledger Review and tick "I\'ve checked these" to publish.');
+            ->assertSessionHas('warning', '1 line is no longer in Sun\'s listing for 2020-2021. A family statement shows exactly what Sun\'s latest listing shows, so these lines would not be on it. This usually means the printout is incomplete: print the full listing again and import it. If Sun\'s listing is right without them, tick "I\'ve checked these" on Ledger Review to publish.');
         $this->assertFalse($newer->fresh()->isPublished());
 
         // With the tick: published, the statement follows Sun's listing and adds up, and the check is audited.
