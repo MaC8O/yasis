@@ -7,14 +7,19 @@ use App\Models\AttendanceRecord;
 use App\Models\Enrollment;
 use App\Models\GradeLevel;
 use App\Models\Guardian;
+use App\Models\ReportRule;
 use App\Models\Section;
+use App\Models\StaffProfile;
 use App\Models\Student;
 use App\Models\Subject;
 use App\Models\TeachingAssignment;
 use App\Models\Term;
 use App\Models\User;
+use App\Services\FamilyAttendanceService;
+use App\Services\ReportCardActionsService;
 use App\Services\ReportCardService;
 use App\Services\ResultFreezeService;
+use App\Services\SchoolDays;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Tests\Feature\Concerns\BuildsResults;
@@ -124,7 +129,7 @@ class FamilyCurrentYearTest extends TestCase
     {
         // Point 2: labels only; the stored value is still Tardy, so nothing is migrated.
         $this->assertSame(3, AttendanceRecord::where('status', 'Tardy')->count());
-        $teacher = \App\Models\StaffProfile::whereHas('user', fn ($q) => $q->where('email', 'teacher@test.local'))->first();
+        $teacher = StaffProfile::whereHas('user', fn ($q) => $q->where('email', 'teacher@test.local'))->first();
         $this->now->update(['homeroom_teacher_id' => $teacher->id]);
         $registrar = $this->makeStaff('registrar', 'Registrar');
 
@@ -149,5 +154,103 @@ class FamilyCurrentYearTest extends TestCase
     {
         $this->actingAs($this->studentUser)->get('/student/behavior')->assertOk()
             ->assertSee('Reports, 2026-2027')->assertSee('No behavior reports this school year.');
+    }
+
+    // PR C (portal walkthrough, 10 December 2026): term tabs, the 80% rule, the calendar, the filter.
+
+    public function test_term_tabs_add_up_to_the_year_and_match_the_report_card(): void
+    {
+        $family = app(FamilyAttendanceService::class);
+        $card = app(ReportCardService::class);
+        $student = $this->student->fresh();
+
+        // Each term's days absent is the report card's figure for that term (the first one frozen).
+        foreach ([[0, 3, 8, 63], [1, 1, 3, 67]] as [$i, $days, $counted, $rate]) {
+            $term = $this->terms[$i];
+            $figures = $family->forStudentTerm($student, $term);
+            $this->assertSame($card->termDaysAbsent($student, $this->now, $term), $figures['days_absent']);
+            $this->assertSame([$days, $counted, $rate], [$figures['days_absent'], $figures['counted'], $figures['rate']]);
+        }
+        // The year is the terms added up: 4 of 11, 64%.
+        $year = $family->forStudent($student);
+        $this->assertSame([4, 11, 64], [$year['days_absent'], $year['counted'], $year['rate']]);
+
+        foreach ([[$this->studentUser, '/student/attendance?term='], [$this->guardianUser, '/guardian/attendance?child='.$this->student->id.'&term=']] as [$user, $url]) {
+            $first = $this->actingAs($user)->get($url.$this->terms[0]->id)->assertOk();
+            $first->assertSee('<span data-days-absent>3</span>', false)->assertSee('63%')->assertSee('Recorded days, First');
+            $this->assertSame(8, substr_count($first->getContent(), 'data-kind="'), 'the first term\'s 8 recorded days only');
+            $this->actingAs($user)->get($url.$this->terms[1]->id)->assertOk()
+                ->assertSee('<span data-days-absent>1</span>', false)->assertSee('67%');
+
+            // Tabs for the year and the two terms that have started; not the ones still to come.
+            $year = $this->actingAs($user)->get($url)->assertOk();
+            $tabs = $this->tabs($year->getContent());
+            $this->assertSame(['This year', 'First', 'Second'], $tabs);
+            // A term that hasn't started, or last year's, shows the year.
+            $pastTerm = Term::where('academic_year_id', $this->lastYear->academic_year_id)->value('id');
+            foreach ([$this->terms[3]->id, $pastTerm] as $other) {
+                $this->actingAs($user)->get($url.$other)->assertOk()->assertSee('<span data-days-absent>4</span>', false)->assertDontSee('Grade 8-A');
+            }
+        }
+    }
+
+    public function test_the_80_percent_status_is_the_vp_and_principal_list(): void
+    {
+        $family = app(FamilyAttendanceService::class);
+        $term = $this->terms[1];
+        $listed = collect(app(ReportCardActionsService::class)->belowMinimumAttendance($term))->pluck('student_id');
+        $rule = $family->minimumRule($this->student->fresh(), $term);
+
+        // The default basis (whole period): 4 absences so far, well inside the year's allowance, so
+        // not listed and the page says 80% can still be reached.
+        $this->assertFalse($listed->contains($this->student->id));
+        $this->assertFalse($rule['flagged']);
+        $this->assertSame([80, 4, '63.6'], [$rule['minimum'], $rule['absences'], $rule['pct']]);
+        $this->assertSame(intdiv(app(SchoolDays::class)->inYear($this->year->id) * 20, 100), $rule['allowed']);
+        $this->actingAs($this->studentUser)->get('/student/attendance')->assertOk()
+            ->assertSee('data-minimum-rule="ok"', false)->assertSee('Can still meet the 80% attendance rule this school year.');
+
+        // On the days so far: 63.6% is below 80%, listed for the VP and the Principal, and the page agrees.
+        ReportRule::where('key', 'flag_basis')->update(['value' => 'so_far']);
+        $listed = collect(app(ReportCardActionsService::class)->belowMinimumAttendance($term))->pluck('student_id');
+        $this->assertTrue($listed->contains($this->student->id));
+        $this->assertTrue($family->minimumRule($this->student->fresh(), $term)['flagged']);
+        $this->actingAs($this->studentUser)->get('/student/attendance')->assertOk()
+            ->assertSee('data-minimum-rule="below"', false)->assertSee('Below the 80% attendance rule so far.');
+
+        // A classmate with every day present: not listed, and the page says so.
+        $classmate = $this->pupil('Invented Hla Hla', $this->now);
+        foreach ([0, 1, 2] as $day) {
+            AttendanceRecord::create(['student_id' => $classmate->id, 'section_id' => $this->now->id, 'term_id' => $term->id,
+                'attendance_date' => $term->start_date->copy()->addDays($day)->toDateString(), 'status' => 'Present', 'recorded_by' => StaffProfile::value('id')]);
+        }
+        $listed = collect(app(ReportCardActionsService::class)->belowMinimumAttendance($term))->pluck('student_id');
+        $this->assertFalse($listed->contains($classmate->id));
+        $this->assertFalse($family->minimumRule($classmate, $term)['flagged']);
+    }
+
+    public function test_calendar_colours_the_recorded_days_and_the_filter_marks_each_row(): void
+    {
+        $html = $this->actingAs($this->guardianUser)->get('/guardian/attendance?term='.$this->terms[1]->id)->assertOk()
+            ->assertSee('data-attendance-calendar', false)->assertSee('data-filter="absent"', false)->assertSee('data-filter="late"', false)
+            ->getContent();
+        $absent = $this->terms[1]->start_date->copy()->addDays(2)->toDateString();
+        $this->assertMatchesRegularExpression('/data-day="'.$absent.'" data-status="Absent"/', $html);
+        $this->assertSame(1, substr_count($html, 'data-kind="absent"'));
+        $this->assertSame(2, substr_count($html, 'data-kind="present"'));
+
+        // Late days in the first term, under their own filter; the status still stored as Tardy.
+        $first = $this->actingAs($this->guardianUser)->get('/guardian/attendance?term='.$this->terms[0]->id)->getContent();
+        $this->assertSame(3, substr_count($first, 'data-kind="late"'));
+        $this->assertSame(2, substr_count($first, 'data-kind="absent"'), 'excused and absent together');
+    }
+
+    /** @return list<string> the tab labels, in order */
+    private function tabs(string $html): array
+    {
+        preg_match('/<nav aria-label="Attendance period".*?<\/nav>/s', $html, $nav);
+        preg_match_all('/<a [^>]*>\s*(.*?)\s*<\/a>/s', $nav[0], $m);
+
+        return $m[1];
     }
 }
