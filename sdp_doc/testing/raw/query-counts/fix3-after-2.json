@@ -1,0 +1,1006 @@
+[
+    {
+        "name": "parent dashboard",
+        "path": "/guardian/dashboard?child=75",
+        "status": 200,
+        "page_ms": 173,
+        "queries": 64,
+        "query_ms": 89,
+        "repeated": [
+            {
+                "shape": "select `value` from `report_rules` where `key` = ? limit ?",
+                "count": 12,
+                "ms": 6.45,
+                "sites": {
+                    "app/Models/ReportRule.php:72": 12
+                }
+            },
+            {
+                "shape": "select `student_id` from `enrollments` where `section_id` = ? and `status` != ?",
+                "count": 6,
+                "ms": 4.31,
+                "sites": {
+                    "app/Services/AttendanceScoreService.php:92": 5,
+                    "app/Services/ResultService.php:194": 1
+                }
+            },
+            {
+                "shape": "select `student_id`, SUM(status = ?) AS present, SUM(status = ?) AS tardy, SUM(status = ?) AS absent, SUM(status = ?) AS excused, COUNT(DISTINCT attendance_date) AS days from `attendance_records` where `section_id` = ? and `term_id` in (\u2026) group by student_id WITH ROLLUP",
+                "count": 5,
+                "ms": 31.5,
+                "sites": {
+                    "app/Services/AttendanceScoreService.php:87": 5
+                }
+            }
+        ],
+        "by_site": {
+            "app/Services/AttendanceScoreService.php:87": {
+                "n": 5,
+                "ms": 31.5
+            },
+            "": {
+                "n": 2,
+                "ms": 7.02
+            },
+            "app/Http/Controllers/Guardian/Concerns/ResolvesChild.php:12": {
+                "n": 4,
+                "ms": 6.77
+            },
+            "app/Models/ReportRule.php:72": {
+                "n": 12,
+                "ms": 6.45
+            },
+            "app/Models/Student.php:121": {
+                "n": 1,
+                "ms": 5.25
+            },
+            "app/Services/GradeService.php:121": {
+                "n": 3,
+                "ms": 4.390000000000001
+            }
+        },
+        "slowest": [
+            {
+                "ms": 9.82,
+                "site": "app/Services/AttendanceScoreService.php:87",
+                "sql": "select `student_id`, SUM(status = 'Present') AS present, SUM(status = 'Tardy') AS tardy, SUM(status = 'Absent') AS absent, SUM(status = 'Excused') AS excused, COUNT(DISTINCT attendance_date) AS days from `attendance_reco"
+            },
+            {
+                "ms": 6.91,
+                "site": "app/Services/AttendanceScoreService.php:87",
+                "sql": "select `student_id`, SUM(status = 'Present') AS present, SUM(status = 'Tardy') AS tardy, SUM(status = 'Absent') AS absent, SUM(status = 'Excused') AS excused, COUNT(DISTINCT attendance_date) AS days from `attendance_reco"
+            },
+            {
+                "ms": 6.62,
+                "site": "app/Services/AttendanceScoreService.php:87",
+                "sql": "select `student_id`, SUM(status = 'Present') AS present, SUM(status = 'Tardy') AS tardy, SUM(status = 'Absent') AS absent, SUM(status = 'Excused') AS excused, COUNT(DISTINCT attendance_date) AS days from `attendance_reco"
+            },
+            {
+                "ms": 6.43,
+                "site": "",
+                "sql": "select * from `sessions` where `id` = ? limit 1"
+            },
+            {
+                "ms": 5.25,
+                "site": "app/Models/Student.php:121",
+                "sql": "select `id` from `academic_years` where `is_active` = ? limit 1"
+            }
+        ]
+    },
+    {
+        "name": "parent attendance",
+        "path": "/guardian/attendance?child=75",
+        "status": 200,
+        "page_ms": 113,
+        "queries": 38,
+        "query_ms": 48,
+        "repeated": [
+            {
+                "shape": "select `value` from `report_rules` where `key` = ? limit ?",
+                "count": 8,
+                "ms": 2.77,
+                "sites": {
+                    "app/Models/ReportRule.php:72": 8
+                }
+            }
+        ],
+        "by_site": {
+            "app/Services/AttendanceScoreService.php:87": {
+                "n": 4,
+                "ms": 25.39
+            },
+            "app/Http/Controllers/Guardian/Concerns/ResolvesChild.php:12": {
+                "n": 4,
+                "ms": 7.920000000000001
+            },
+            "app/Services/ReportCardService.php:206": {
+                "n": 4,
+                "ms": 3.4800000000000004
+            },
+            "app/Models/ReportRule.php:72": {
+                "n": 8,
+                "ms": 2.77
+            },
+            "app/Services/AttendanceScoreService.php:92": {
+                "n": 4,
+                "ms": 2.26
+            },
+            "app/Services/FamilyAttendanceService.php:70": {
+                "n": 2,
+                "ms": 1.4400000000000002
+            }
+        },
+        "slowest": [
+            {
+                "ms": 8.9,
+                "site": "app/Services/AttendanceScoreService.php:87",
+                "sql": "select `student_id`, SUM(status = 'Present') AS present, SUM(status = 'Tardy') AS tardy, SUM(status = 'Absent') AS absent, SUM(status = 'Excused') AS excused, COUNT(DISTINCT attendance_date) AS days from `attendance_reco"
+            },
+            {
+                "ms": 6.81,
+                "site": "app/Services/AttendanceScoreService.php:87",
+                "sql": "select `student_id`, SUM(status = 'Present') AS present, SUM(status = 'Tardy') AS tardy, SUM(status = 'Absent') AS absent, SUM(status = 'Excused') AS excused, COUNT(DISTINCT attendance_date) AS days from `attendance_reco"
+            },
+            {
+                "ms": 6.66,
+                "site": "app/Services/AttendanceScoreService.php:87",
+                "sql": "select `student_id`, SUM(status = 'Present') AS present, SUM(status = 'Tardy') AS tardy, SUM(status = 'Absent') AS absent, SUM(status = 'Excused') AS excused, COUNT(DISTINCT attendance_date) AS days from `attendance_reco"
+            },
+            {
+                "ms": 3.02,
+                "site": "app/Services/AttendanceScoreService.php:87",
+                "sql": "select `student_id`, SUM(status = 'Present') AS present, SUM(status = 'Tardy') AS tardy, SUM(status = 'Absent') AS absent, SUM(status = 'Excused') AS excused, COUNT(DISTINCT attendance_date) AS days from `attendance_reco"
+            },
+            {
+                "ms": 2.68,
+                "site": "app/Http/Controllers/Guardian/Concerns/ResolvesChild.php:12",
+                "sql": "select `students`.*, `student_guardian`.`guardian_id` as `pivot_guardian_id`, `student_guardian`.`student_id` as `pivot_student_id`, `student_guardian`.`is_primary` as `pivot_is_primary`, `student_guardian`.`created_at` "
+            }
+        ]
+    },
+    {
+        "name": "parent results (Term 3)",
+        "path": "/guardian/grades?child=75&term=3",
+        "status": 200,
+        "page_ms": 428,
+        "queries": 59,
+        "query_ms": 181,
+        "repeated": [
+            {
+                "shape": "select `value` from `report_rules` where `key` = ? limit ?",
+                "count": 22,
+                "ms": 115.37,
+                "sites": {
+                    "app/Models/ReportRule.php:72": 22
+                }
+            }
+        ],
+        "by_site": {
+            "app/Models/ReportRule.php:72": {
+                "n": 22,
+                "ms": 115.37
+            },
+            "app/Services/GradeService.php:121": {
+                "n": 6,
+                "ms": 19.34
+            },
+            "app/Services/AttendanceScoreService.php:87": {
+                "n": 2,
+                "ms": 17.759999999999998
+            },
+            "app/Models/SystemSetting.php:13": {
+                "n": 2,
+                "ms": 9.319999999999999
+            },
+            "app/Http/Controllers/Guardian/Concerns/ResolvesChild.php:12": {
+                "n": 4,
+                "ms": 5.5200000000000005
+            },
+            "": {
+                "n": 2,
+                "ms": 1.89
+            }
+        },
+        "slowest": [
+            {
+                "ms": 74.82,
+                "site": "app/Models/ReportRule.php:72",
+                "sql": "select `value` from `report_rules` where `key` = ? limit 1"
+            },
+            {
+                "ms": 19.76,
+                "site": "app/Models/ReportRule.php:72",
+                "sql": "select `value` from `report_rules` where `key` = ? limit 1"
+            },
+            {
+                "ms": 10.24,
+                "site": "app/Services/AttendanceScoreService.php:87",
+                "sql": "select `student_id`, SUM(status = 'Present') AS present, SUM(status = 'Tardy') AS tardy, SUM(status = 'Absent') AS absent, SUM(status = 'Excused') AS excused, COUNT(DISTINCT attendance_date) AS days from `attendance_reco"
+            },
+            {
+                "ms": 8.95,
+                "site": "app/Models/SystemSetting.php:13",
+                "sql": "select `value` from `system_settings` where `key` = ? limit 1"
+            },
+            {
+                "ms": 8.78,
+                "site": "app/Models/ReportRule.php:72",
+                "sql": "select `value` from `report_rules` where `key` = ? limit 1"
+            }
+        ]
+    },
+    {
+        "name": "parent results (current term)",
+        "path": "/guardian/grades?child=75",
+        "status": 200,
+        "page_ms": 100,
+        "queries": 59,
+        "query_ms": 40,
+        "repeated": [
+            {
+                "shape": "select `value` from `report_rules` where `key` = ? limit ?",
+                "count": 22,
+                "ms": 7.05,
+                "sites": {
+                    "app/Models/ReportRule.php:72": 22
+                }
+            }
+        ],
+        "by_site": {
+            "app/Services/GradeService.php:121": {
+                "n": 6,
+                "ms": 7.94
+            },
+            "app/Models/ReportRule.php:72": {
+                "n": 22,
+                "ms": 7.05
+            },
+            "app/Services/AttendanceScoreService.php:87": {
+                "n": 2,
+                "ms": 6.6899999999999995
+            },
+            "app/Http/Controllers/Guardian/Concerns/ResolvesChild.php:12": {
+                "n": 4,
+                "ms": 5.550000000000001
+            },
+            "view": {
+                "n": 1,
+                "ms": 3.5
+            },
+            "": {
+                "n": 2,
+                "ms": 1
+            }
+        },
+        "slowest": [
+            {
+                "ms": 3.71,
+                "site": "app/Services/AttendanceScoreService.php:87",
+                "sql": "select `student_id`, SUM(status = 'Present') AS present, SUM(status = 'Tardy') AS tardy, SUM(status = 'Absent') AS absent, SUM(status = 'Excused') AS excused, COUNT(DISTINCT attendance_date) AS days from `attendance_reco"
+            },
+            {
+                "ms": 3.5,
+                "site": "view",
+                "sql": "select count(*) as aggregate from `notifications` where `notifications`.`notifiable_type` = ? and `notifications`.`notifiable_id` = ? and `notifications`.`notifiable_id` is not null and `read_at` is null"
+            },
+            {
+                "ms": 2.98,
+                "site": "app/Services/AttendanceScoreService.php:87",
+                "sql": "select `student_id`, SUM(status = 'Present') AS present, SUM(status = 'Tardy') AS tardy, SUM(status = 'Absent') AS absent, SUM(status = 'Excused') AS excused, COUNT(DISTINCT attendance_date) AS days from `attendance_reco"
+            },
+            {
+                "ms": 2.4,
+                "site": "app/Http/Controllers/Guardian/Concerns/ResolvesChild.php:12",
+                "sql": "select `students`.*, `student_guardian`.`guardian_id` as `pivot_guardian_id`, `student_guardian`.`student_id` as `pivot_student_id`, `student_guardian`.`is_primary` as `pivot_is_primary`, `student_guardian`.`created_at` "
+            },
+            {
+                "ms": 2.38,
+                "site": "app/Http/Controllers/Guardian/Concerns/ResolvesChild.php:12",
+                "sql": "select `students`.*, `student_guardian`.`guardian_id` as `pivot_guardian_id`, `student_guardian`.`student_id` as `pivot_student_id`, `student_guardian`.`is_primary` as `pivot_is_primary`, `student_guardian`.`created_at` "
+            }
+        ]
+    },
+    {
+        "name": "student dashboard",
+        "path": "/student/dashboard",
+        "status": 200,
+        "page_ms": 169,
+        "queries": 65,
+        "query_ms": 100,
+        "repeated": [
+            {
+                "shape": "select `value` from `report_rules` where `key` = ? limit ?",
+                "count": 12,
+                "ms": 4.76,
+                "sites": {
+                    "app/Models/ReportRule.php:72": 12
+                }
+            },
+            {
+                "shape": "select `student_id` from `enrollments` where `section_id` = ? and `status` != ?",
+                "count": 6,
+                "ms": 3.66,
+                "sites": {
+                    "app/Services/AttendanceScoreService.php:92": 5,
+                    "app/Services/ResultService.php:194": 1
+                }
+            },
+            {
+                "shape": "select `student_id`, SUM(status = ?) AS present, SUM(status = ?) AS tardy, SUM(status = ?) AS absent, SUM(status = ?) AS excused, COUNT(DISTINCT attendance_date) AS days from `attendance_records` where `section_id` = ? and `term_id` in (\u2026) group by student_id WITH ROLLUP",
+                "count": 5,
+                "ms": 62.1,
+                "sites": {
+                    "app/Services/AttendanceScoreService.php:87": 5
+                }
+            }
+        ],
+        "by_site": {
+            "app/Services/AttendanceScoreService.php:87": {
+                "n": 5,
+                "ms": 62.1
+            },
+            "app/Services/Results/SchemeRules.php:40": {
+                "n": 2,
+                "ms": 8.44
+            },
+            "app/Models/ReportRule.php:72": {
+                "n": 12,
+                "ms": 4.76
+            },
+            "app/Services/GradeService.php:121": {
+                "n": 3,
+                "ms": 4.27
+            },
+            "app/Services/AttendanceScoreService.php:92": {
+                "n": 5,
+                "ms": 3.2600000000000002
+            },
+            "app/Services/ReportCardService.php:206": {
+                "n": 4,
+                "ms": 2.06
+            }
+        },
+        "slowest": [
+            {
+                "ms": 24.98,
+                "site": "app/Services/AttendanceScoreService.php:87",
+                "sql": "select `student_id`, SUM(status = 'Present') AS present, SUM(status = 'Tardy') AS tardy, SUM(status = 'Absent') AS absent, SUM(status = 'Excused') AS excused, COUNT(DISTINCT attendance_date) AS days from `attendance_reco"
+            },
+            {
+                "ms": 15.58,
+                "site": "app/Services/AttendanceScoreService.php:87",
+                "sql": "select `student_id`, SUM(status = 'Present') AS present, SUM(status = 'Tardy') AS tardy, SUM(status = 'Absent') AS absent, SUM(status = 'Excused') AS excused, COUNT(DISTINCT attendance_date) AS days from `attendance_reco"
+            },
+            {
+                "ms": 13.94,
+                "site": "app/Services/AttendanceScoreService.php:87",
+                "sql": "select `student_id`, SUM(status = 'Present') AS present, SUM(status = 'Tardy') AS tardy, SUM(status = 'Absent') AS absent, SUM(status = 'Excused') AS excused, COUNT(DISTINCT attendance_date) AS days from `attendance_reco"
+            },
+            {
+                "ms": 7.59,
+                "site": "app/Services/Results/SchemeRules.php:40",
+                "sql": "select * from `grading_scheme_bands` where `grading_scheme_bands`.`grading_scheme_id` = ? and `grading_scheme_bands`.`grading_scheme_id` is not null and `archived_at` is null and `kind` = ? order by `min` desc"
+            },
+            {
+                "ms": 4.14,
+                "site": "app/Services/AttendanceScoreService.php:87",
+                "sql": "select `student_id`, SUM(status = 'Present') AS present, SUM(status = 'Tardy') AS tardy, SUM(status = 'Absent') AS absent, SUM(status = 'Excused') AS excused, COUNT(DISTINCT attendance_date) AS days from `attendance_reco"
+            }
+        ]
+    },
+    {
+        "name": "student attendance",
+        "path": "/student/attendance",
+        "status": 200,
+        "page_ms": 122,
+        "queries": 35,
+        "query_ms": 63,
+        "repeated": [
+            {
+                "shape": "select `value` from `report_rules` where `key` = ? limit ?",
+                "count": 8,
+                "ms": 2.6399999999999997,
+                "sites": {
+                    "app/Models/ReportRule.php:72": 8
+                }
+            }
+        ],
+        "by_site": {
+            "app/Services/AttendanceScoreService.php:87": {
+                "n": 4,
+                "ms": 49.269999999999996
+            },
+            "app/Services/AttendanceScoreService.php:92": {
+                "n": 4,
+                "ms": 2.7600000000000002
+            },
+            "app/Models/ReportRule.php:72": {
+                "n": 8,
+                "ms": 2.6399999999999997
+            },
+            "app/Services/ReportCardService.php:206": {
+                "n": 4,
+                "ms": 1.79
+            },
+            "app/Services/FamilyAttendanceService.php:70": {
+                "n": 2,
+                "ms": 1.4000000000000001
+            },
+            "": {
+                "n": 3,
+                "ms": 1.2799999999999998
+            }
+        },
+        "slowest": [
+            {
+                "ms": 16.47,
+                "site": "app/Services/AttendanceScoreService.php:87",
+                "sql": "select `student_id`, SUM(status = 'Present') AS present, SUM(status = 'Tardy') AS tardy, SUM(status = 'Absent') AS absent, SUM(status = 'Excused') AS excused, COUNT(DISTINCT attendance_date) AS days from `attendance_reco"
+            },
+            {
+                "ms": 13.48,
+                "site": "app/Services/AttendanceScoreService.php:87",
+                "sql": "select `student_id`, SUM(status = 'Present') AS present, SUM(status = 'Tardy') AS tardy, SUM(status = 'Absent') AS absent, SUM(status = 'Excused') AS excused, COUNT(DISTINCT attendance_date) AS days from `attendance_reco"
+            },
+            {
+                "ms": 12.57,
+                "site": "app/Services/AttendanceScoreService.php:87",
+                "sql": "select `student_id`, SUM(status = 'Present') AS present, SUM(status = 'Tardy') AS tardy, SUM(status = 'Absent') AS absent, SUM(status = 'Excused') AS excused, COUNT(DISTINCT attendance_date) AS days from `attendance_reco"
+            },
+            {
+                "ms": 6.75,
+                "site": "app/Services/AttendanceScoreService.php:87",
+                "sql": "select `student_id`, SUM(status = 'Present') AS present, SUM(status = 'Tardy') AS tardy, SUM(status = 'Absent') AS absent, SUM(status = 'Excused') AS excused, COUNT(DISTINCT attendance_date) AS days from `attendance_reco"
+            },
+            {
+                "ms": 1.07,
+                "site": "app/Services/FamilyAttendanceService.php:70",
+                "sql": "select * from `attendance_records` where `student_id` = ? and exists (select * from `sections` where `attendance_records`.`section_id` = `sections`.`id` and `academic_year_id` = ?) order by `attendance_date` desc"
+            }
+        ]
+    },
+    {
+        "name": "student results (Term 3)",
+        "path": "/student/grades?term=3",
+        "status": 200,
+        "page_ms": 335,
+        "queries": 57,
+        "query_ms": 120,
+        "repeated": [
+            {
+                "shape": "select `value` from `report_rules` where `key` = ? limit ?",
+                "count": 24,
+                "ms": 28.290000000000003,
+                "sites": {
+                    "app/Models/ReportRule.php:72": 24
+                }
+            }
+        ],
+        "by_site": {
+            "app/Services/AttendanceScoreService.php:87": {
+                "n": 2,
+                "ms": 42.26
+            },
+            "app/Models/ReportRule.php:72": {
+                "n": 24,
+                "ms": 28.290000000000003
+            },
+            "app/Services/GradeService.php:121": {
+                "n": 6,
+                "ms": 24.979999999999997
+            },
+            "app/Services/ResultService.php:404": {
+                "n": 2,
+                "ms": 4.68
+            },
+            "app/Services/Results/SchemeRules.php:40": {
+                "n": 2,
+                "ms": 2.42
+            },
+            "app/Services/AttendanceScoreService.php:92": {
+                "n": 2,
+                "ms": 2.31
+            }
+        },
+        "slowest": [
+            {
+                "ms": 23.45,
+                "site": "app/Services/AttendanceScoreService.php:87",
+                "sql": "select `student_id`, SUM(status = 'Present') AS present, SUM(status = 'Tardy') AS tardy, SUM(status = 'Absent') AS absent, SUM(status = 'Excused') AS excused, COUNT(DISTINCT attendance_date) AS days from `attendance_reco"
+            },
+            {
+                "ms": 18.81,
+                "site": "app/Services/AttendanceScoreService.php:87",
+                "sql": "select `student_id`, SUM(status = 'Present') AS present, SUM(status = 'Tardy') AS tardy, SUM(status = 'Absent') AS absent, SUM(status = 'Excused') AS excused, COUNT(DISTINCT attendance_date) AS days from `attendance_reco"
+            },
+            {
+                "ms": 16.03,
+                "site": "app/Models/ReportRule.php:72",
+                "sql": "select `value` from `report_rules` where `key` = ? limit 1"
+            },
+            {
+                "ms": 8.53,
+                "site": "app/Services/GradeService.php:121",
+                "sql": "select * from `grades` where `grades`.`assessment_id` in (3018, 3019, 3020, 3021, 3022, 3023, 3024, 3032, 3033, 3034, 3035, 3036, 3037, 3038, 3046, 3047, 3048, 3049, 3050, 3051, 3052, 3060, 3061, 3062, 3063, 3064, 3065, "
+            },
+            {
+                "ms": 8.3,
+                "site": "app/Services/GradeService.php:121",
+                "sql": "select * from `grades` where `grades`.`assessment_id` in (3018, 3019, 3020, 3021, 3022, 3023, 3024, 3032, 3033, 3034, 3035, 3036, 3037, 3038, 3046, 3047, 3048, 3049, 3050, 3051, 3052, 3060, 3061, 3062, 3063, 3064, 3065, "
+            }
+        ]
+    },
+    {
+        "name": "teacher dashboard (homeroom)",
+        "path": "/teacher/dashboard",
+        "status": 200,
+        "page_ms": 203,
+        "queries": 72,
+        "query_ms": 97,
+        "repeated": [
+            {
+                "shape": "select `value` from `system_settings` where `key` = ? limit ?",
+                "count": 11,
+                "ms": 5.15,
+                "sites": {
+                    "app/Models/SystemSetting.php:13": 11
+                }
+            },
+            {
+                "shape": "select `value` from `report_rules` where `key` = ? limit ?",
+                "count": 10,
+                "ms": 3.67,
+                "sites": {
+                    "app/Models/ReportRule.php:72": 10
+                }
+            },
+            {
+                "shape": "select * from `attendance_records` where `section_id` = ? and `attendance_date` >= ?",
+                "count": 5,
+                "ms": 8.36,
+                "sites": {
+                    "app/Http/Controllers/Teacher/TeacherDashboardController.php:86": 5
+                }
+            },
+            {
+                "shape": "select count(*) as aggregate from `attendance_records` where `section_id` = ? and `attendance_date` = ?",
+                "count": 5,
+                "ms": 2.8499999999999996,
+                "sites": {
+                    "app/Http/Controllers/Teacher/TeacherDashboardController.php:37": 5
+                }
+            },
+            {
+                "shape": "select count(*) as aggregate from `enrollments` where `enrollments`.`section_id` = ? and `enrollments`.`section_id` is not null and `status` = ?",
+                "count": 5,
+                "ms": 2.63,
+                "sites": {
+                    "app/Http/Controllers/Teacher/TeacherDashboardController.php:36": 5
+                }
+            },
+            {
+                "shape": "select * from `grading_schemes` where `grading_schemes`.`id` in (?)",
+                "count": 5,
+                "ms": 2.21,
+                "sites": {
+                    "app/Services/GradebookTemplateService.php:45": 5
+                }
+            },
+            {
+                "shape": "select academic_year_id, MIN(start_date) as first_day from `terms` group by `academic_year_id`",
+                "count": 5,
+                "ms": 2.06,
+                "sites": {
+                    "app/Support/LeaveYear.php:115": 5
+                }
+            },
+            {
+                "shape": "select `id`, `year_label`, `starts_on`, `ends_on` from `academic_years`",
+                "count": 5,
+                "ms": 1.6900000000000002,
+                "sites": {
+                    "app/Support/LeaveYear.php:117": 5
+                }
+            }
+        ],
+        "by_site": {
+            "app/Http/Controllers/Teacher/TeacherDashboardController.php:70": {
+                "n": 1,
+                "ms": 56.36
+            },
+            "app/Http/Controllers/Teacher/TeacherDashboardController.php:86": {
+                "n": 5,
+                "ms": 8.36
+            },
+            "app/Models/SystemSetting.php:13": {
+                "n": 11,
+                "ms": 5.15
+            },
+            "app/Models/ReportRule.php:72": {
+                "n": 10,
+                "ms": 3.67
+            },
+            "app/Services/TeacherScope.php:68": {
+                "n": 5,
+                "ms": 3.23
+            },
+            "app/Http/Controllers/Teacher/TeacherDashboardController.php:37": {
+                "n": 5,
+                "ms": 2.8499999999999996
+            }
+        },
+        "slowest": [
+            {
+                "ms": 56.36,
+                "site": "app/Http/Controllers/Teacher/TeacherDashboardController.php:70",
+                "sql": "select * from (select `student_id`, `status`, ROW_NUMBER() OVER (PARTITION BY student_id ORDER BY attendance_date DESC, id DESC) AS newest from `attendance_records` where `section_id` in (?, ?, ?, ?, ?)) as `newest_recor"
+            },
+            {
+                "ms": 2.45,
+                "site": "app/Http/Controllers/Teacher/TeacherDashboardController.php:86",
+                "sql": "select * from `attendance_records` where `section_id` = ? and `attendance_date` >= ?"
+            },
+            {
+                "ms": 1.53,
+                "site": "app/Http/Controllers/Teacher/TeacherDashboardController.php:86",
+                "sql": "select * from `attendance_records` where `section_id` = ? and `attendance_date` >= ?"
+            },
+            {
+                "ms": 1.47,
+                "site": "app/Http/Controllers/Teacher/TeacherDashboardController.php:86",
+                "sql": "select * from `attendance_records` where `section_id` = ? and `attendance_date` >= ?"
+            },
+            {
+                "ms": 1.46,
+                "site": "app/Http/Controllers/Teacher/TeacherDashboardController.php:86",
+                "sql": "select * from `attendance_records` where `section_id` = ? and `attendance_date` >= ?"
+            }
+        ]
+    },
+    {
+        "name": "teacher attendance",
+        "path": "/teacher/attendance?section=20",
+        "status": 200,
+        "page_ms": 38,
+        "queries": 26,
+        "query_ms": 15,
+        "repeated": [],
+        "by_site": {
+            "app/Services/AttendanceScoreService.php:87": {
+                "n": 1,
+                "ms": 2.94
+            },
+            "app/Services/TeacherScope.php:68": {
+                "n": 5,
+                "ms": 2.59
+            },
+            "app/Http/Controllers/Teacher/TeacherAttendanceController.php:39": {
+                "n": 2,
+                "ms": 1.7200000000000002
+            },
+            "app/Services/TeacherScope.php:96": {
+                "n": 3,
+                "ms": 1.1400000000000001
+            },
+            "app/Models/SystemSetting.php:13": {
+                "n": 2,
+                "ms": 0.88
+            },
+            "": {
+                "n": 2,
+                "ms": 0.8700000000000001
+            }
+        },
+        "slowest": [
+            {
+                "ms": 2.94,
+                "site": "app/Services/AttendanceScoreService.php:87",
+                "sql": "select `student_id`, SUM(status = 'Present') AS present, SUM(status = 'Tardy') AS tardy, SUM(status = 'Absent') AS absent, SUM(status = 'Excused') AS excused, COUNT(DISTINCT attendance_date) AS days from `attendance_reco"
+            },
+            {
+                "ms": 1.35,
+                "site": "app/Http/Controllers/Teacher/TeacherAttendanceController.php:39",
+                "sql": "select * from `students` where `students`.`id` in (201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227)"
+            },
+            {
+                "ms": 0.88,
+                "site": "app/Services/TeacherScope.php:68",
+                "sql": "select * from `grade_levels` where `grade_levels`.`id` in (3, 6, 9, 12, 14)"
+            },
+            {
+                "ms": 0.63,
+                "site": "app/Services/TeacherScope.php:96",
+                "sql": "select * from `sections` where `homeroom_teacher_id` = ? and (`academic_year_id` = ? and `archived_at` is null) order by (SELECT grade_levels.sort_order FROM grade_levels WHERE grade_levels.id = sections.grade_level_id) "
+            },
+            {
+                "ms": 0.6,
+                "site": "app/Models/SystemSetting.php:13",
+                "sql": "select `value` from `system_settings` where `key` = ? limit 1"
+            }
+        ]
+    },
+    {
+        "name": "principal dashboard",
+        "path": "/principal/dashboard",
+        "status": 200,
+        "page_ms": 2496,
+        "queries": 513,
+        "query_ms": 2025,
+        "repeated": [
+            {
+                "shape": "select `value` from `report_rules` where `key` = ? limit ?",
+                "count": 196,
+                "ms": 93.94999999999999,
+                "sites": {
+                    "app/Models/ReportRule.php:72": 196
+                }
+            },
+            {
+                "shape": "select `student_id`, SUM(status = ?) AS present, SUM(status = ?) AS tardy, SUM(status = ?) AS absent, SUM(status = ?) AS excused, COUNT(DISTINCT attendance_date) AS days from `attendance_records` where `section_id` = ? and `term_id` in (\u2026) group by student_id WITH ROLLUP",
+                "count": 80,
+                "ms": 1207.22,
+                "sites": {
+                    "app/Services/AttendanceScoreService.php:87": 80
+                }
+            },
+            {
+                "shape": "select `student_id` from `enrollments` where `section_id` = ? and `status` = ?",
+                "count": 80,
+                "ms": 119.77999999999999,
+                "sites": {
+                    "app/Services/ReportCardActionsService.php:32": 80
+                }
+            },
+            {
+                "shape": "select `student_id` from `enrollments` where `section_id` = ? and `status` != ?",
+                "count": 80,
+                "ms": 55.769999999999996,
+                "sites": {
+                    "app/Services/AttendanceScoreService.php:92": 80
+                }
+            },
+            {
+                "shape": "select `id` from `terms` where `academic_year_id` = ? and `sequence` <= ?",
+                "count": 40,
+                "ms": 20.509999999999998,
+                "sites": {
+                    "app/Services/AttendanceScoreService.php:66": 40
+                }
+            },
+            {
+                "shape": "select `start_date`, `end_date` from `calendar_events` where `status` = ? and `event_type` in (\u2026) and date(`start_date`) <= ? and (date(`end_date`) >= ? or (`end_date` is null and date(`start_date`) >= ?))",
+                "count": 5,
+                "ms": 3.64,
+                "sites": {
+                    "app/Services/SchoolDays.php:77": 5
+                }
+            }
+        ],
+        "by_site": {
+            "app/Services/AttendanceScoreService.php:87": {
+                "n": 80,
+                "ms": 1207.22
+            },
+            "app/Services/MarkAverages.php:20": {
+                "n": 1,
+                "ms": 245.27
+            },
+            "app/Http/Controllers/Principal/PrincipalDashboardController.php:34": {
+                "n": 1,
+                "ms": 120.89
+            },
+            "app/Services/ReportCardActionsService.php:32": {
+                "n": 80,
+                "ms": 119.77999999999999
+            },
+            "app/Models/ReportRule.php:72": {
+                "n": 196,
+                "ms": 93.94999999999999
+            },
+            "app/Services/Sun/SunFamilyStatements.php:128": {
+                "n": 1,
+                "ms": 81.43
+            }
+        },
+        "slowest": [
+            {
+                "ms": 245.27,
+                "site": "app/Services/MarkAverages.php:20",
+                "sql": "select COUNT(*) AS marks, AVG(CASE WHEN assessments.max_score > 0 THEN CAST(grades.score AS DOUBLE) / assessments.max_score * 100 ELSE 0 END) AS average from `grades` inner join `assessments` on `assessments`.`id` = `gra"
+            },
+            {
+                "ms": 120.89,
+                "site": "app/Http/Controllers/Principal/PrincipalDashboardController.php:34",
+                "sql": "select `attendance_date`, `status`, COUNT(*) AS records from `attendance_records` where `attendance_date` >= ? group by `attendance_date`, `status`"
+            },
+            {
+                "ms": 81.43,
+                "site": "app/Services/Sun/SunFamilyStatements.php:128",
+                "sql": "select * from `sun_family_statements` where `batch_id` in (?, ?) and `fiscal_year` = ?"
+            },
+            {
+                "ms": 67.15,
+                "site": "app/Services/AttendanceScoreService.php:87",
+                "sql": "select `student_id`, SUM(status = 'Present') AS present, SUM(status = 'Tardy') AS tardy, SUM(status = 'Absent') AS absent, SUM(status = 'Excused') AS excused, COUNT(DISTINCT attendance_date) AS days from `attendance_reco"
+            },
+            {
+                "ms": 62.74,
+                "site": "app/Services/AttendanceScoreService.php:87",
+                "sql": "select `student_id`, SUM(status = 'Present') AS present, SUM(status = 'Tardy') AS tardy, SUM(status = 'Absent') AS absent, SUM(status = 'Excused') AS excused, COUNT(DISTINCT attendance_date) AS days from `attendance_reco"
+            }
+        ]
+    },
+    {
+        "name": "vp dashboard",
+        "path": "/vp_academic/dashboard",
+        "status": 200,
+        "page_ms": 1975,
+        "queries": 478,
+        "query_ms": 1690,
+        "repeated": [
+            {
+                "shape": "select `value` from `report_rules` where `key` = ? limit ?",
+                "count": 174,
+                "ms": 84.64999999999999,
+                "sites": {
+                    "app/Models/ReportRule.php:72": 174
+                }
+            },
+            {
+                "shape": "select `student_id`, SUM(status = ?) AS present, SUM(status = ?) AS tardy, SUM(status = ?) AS absent, SUM(status = ?) AS excused, COUNT(DISTINCT attendance_date) AS days from `attendance_records` where `section_id` = ? and `term_id` in (\u2026) group by student_id WITH ROLLUP",
+                "count": 80,
+                "ms": 1069.37,
+                "sites": {
+                    "app/Services/AttendanceScoreService.php:87": 80
+                }
+            },
+            {
+                "shape": "select `student_id` from `enrollments` where `section_id` = ? and `status` != ?",
+                "count": 80,
+                "ms": 76.75,
+                "sites": {
+                    "app/Services/AttendanceScoreService.php:92": 80
+                }
+            },
+            {
+                "shape": "select `student_id` from `enrollments` where `section_id` = ? and `status` = ?",
+                "count": 80,
+                "ms": 76.63999999999999,
+                "sites": {
+                    "app/Services/ReportCardActionsService.php:32": 80
+                }
+            },
+            {
+                "shape": "select `id` from `terms` where `academic_year_id` = ? and `sequence` <= ?",
+                "count": 40,
+                "ms": 27.860000000000003,
+                "sites": {
+                    "app/Services/AttendanceScoreService.php:66": 40
+                }
+            },
+            {
+                "shape": "select `start_date`, `end_date` from `calendar_events` where `status` = ? and `event_type` in (\u2026) and date(`start_date`) <= ? and (date(`end_date`) >= ? or (`end_date` is null and date(`start_date`) >= ?))",
+                "count": 5,
+                "ms": 3.5199999999999996,
+                "sites": {
+                    "app/Services/SchoolDays.php:77": 5
+                }
+            }
+        ],
+        "by_site": {
+            "app/Services/AttendanceScoreService.php:87": {
+                "n": 80,
+                "ms": 1069.37
+            },
+            "app/Services/MarkAverages.php:41": {
+                "n": 1,
+                "ms": 284.18
+            },
+            "app/Models/ReportRule.php:72": {
+                "n": 174,
+                "ms": 84.64999999999999
+            },
+            "app/Services/AttendanceScoreService.php:92": {
+                "n": 80,
+                "ms": 76.75
+            },
+            "app/Services/ReportCardActionsService.php:32": {
+                "n": 80,
+                "ms": 76.63999999999999
+            },
+            "app/Services/AttendanceScoreService.php:66": {
+                "n": 40,
+                "ms": 27.860000000000003
+            }
+        },
+        "slowest": [
+            {
+                "ms": 284.18,
+                "site": "app/Services/MarkAverages.php:41",
+                "sql": "select students.department_id AS department_id, SUM(per_student.marks) AS marks, SUM(per_student.total) / SUM(per_student.marks) AS average from (select grades.student_id AS student_id, COUNT(*) AS marks, SUM(CASE WHEN a"
+            },
+            {
+                "ms": 67.63,
+                "site": "app/Services/AttendanceScoreService.php:87",
+                "sql": "select `student_id`, SUM(status = 'Present') AS present, SUM(status = 'Tardy') AS tardy, SUM(status = 'Absent') AS absent, SUM(status = 'Excused') AS excused, COUNT(DISTINCT attendance_date) AS days from `attendance_reco"
+            },
+            {
+                "ms": 37.07,
+                "site": "app/Services/AttendanceScoreService.php:87",
+                "sql": "select `student_id`, SUM(status = 'Present') AS present, SUM(status = 'Tardy') AS tardy, SUM(status = 'Absent') AS absent, SUM(status = 'Excused') AS excused, COUNT(DISTINCT attendance_date) AS days from `attendance_reco"
+            },
+            {
+                "ms": 34.35,
+                "site": "app/Services/AttendanceScoreService.php:87",
+                "sql": "select `student_id`, SUM(status = 'Present') AS present, SUM(status = 'Tardy') AS tardy, SUM(status = 'Absent') AS absent, SUM(status = 'Excused') AS excused, COUNT(DISTINCT attendance_date) AS days from `attendance_reco"
+            },
+            {
+                "ms": 27.62,
+                "site": "app/Services/AttendanceScoreService.php:87",
+                "sql": "select `student_id`, SUM(status = 'Present') AS present, SUM(status = 'Tardy') AS tardy, SUM(status = 'Absent') AS absent, SUM(status = 'Excused') AS excused, COUNT(DISTINCT attendance_date) AS days from `attendance_reco"
+            }
+        ]
+    },
+    {
+        "name": "admin dashboard",
+        "path": "/admin/dashboard",
+        "status": 200,
+        "page_ms": 224,
+        "queries": 20,
+        "query_ms": 128,
+        "repeated": [],
+        "by_site": {
+            "app/Models/SystemSetting.php:13": {
+                "n": 3,
+                "ms": 48.34
+            },
+            "app/Http/Controllers/Admin/AdminDashboardController.php:28": {
+                "n": 1,
+                "ms": 42.74
+            },
+            "app/Http/Controllers/Admin/AdminDashboardController.php:73": {
+                "n": 1,
+                "ms": 8.24
+            },
+            "app/Http/Controllers/Admin/AdminDashboardController.php:56": {
+                "n": 1,
+                "ms": 5.01
+            },
+            "app/Http/Controllers/Admin/AdminDashboardController.php:40": {
+                "n": 1,
+                "ms": 4.63
+            },
+            "app/Http/Controllers/Admin/AdminDashboardController.php:21": {
+                "n": 1,
+                "ms": 3.24
+            }
+        },
+        "slowest": [
+            {
+                "ms": 47,
+                "site": "app/Models/SystemSetting.php:13",
+                "sql": "select `value` from `system_settings` where `key` = ? limit 1"
+            },
+            {
+                "ms": 42.74,
+                "site": "app/Http/Controllers/Admin/AdminDashboardController.php:28",
+                "sql": "select `roles`.*, (select count(*) from `users` inner join `model_has_roles` on `users`.`id` = `model_has_roles`.`model_id` where `roles`.`id` = `model_has_roles`.`role_id` and `model_has_roles`.`model_type` = ?) as `use"
+            },
+            {
+                "ms": 8.24,
+                "site": "app/Http/Controllers/Admin/AdminDashboardController.php:73",
+                "sql": "select `action`, `entity_type` from `audit_logs` where `created_at` >= ?"
+            },
+            {
+                "ms": 5.01,
+                "site": "app/Http/Controllers/Admin/AdminDashboardController.php:56",
+                "sql": "select count(*) as aggregate from `users` where `locked_until` > ?"
+            },
+            {
+                "ms": 4.63,
+                "site": "app/Http/Controllers/Admin/AdminDashboardController.php:40",
+                "sql": "select * from `audit_logs` where `action` = ? and `created_at` >= ?"
+            }
+        ]
+    }
+]
