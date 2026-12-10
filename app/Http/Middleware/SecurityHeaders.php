@@ -7,8 +7,8 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Attaches defensive HTTP response headers to every web response: anti-MIME-sniffing,
- * clickjacking protection, a tight referrer/permissions policy, HSTS over HTTPS, and a
+ * Attaches defensive HTTP response headers to every response (it runs first, in the global
+ * middleware): anti-MIME-sniffing, clickjacking protection, a tight referrer/permissions policy, HSTS over HTTPS, and a
  * Content-Security-Policy scoped to this app's own origin.
  */
 class SecurityHeaders
@@ -17,6 +17,13 @@ class SecurityHeaders
     {
         $response = $next($request);
         $headers = $response->headers;
+
+        // PHP adds "X-Powered-By: PHP/<version>" itself when the host has expose_php on (staging
+        // does); the version only helps an attacker pick an exploit.
+        if (! headers_sent()) {
+            header_remove('X-Powered-By');
+        }
+        $headers->remove('X-Powered-By');
 
         $headers->set('X-Content-Type-Options', 'nosniff');
         $headers->set('X-Frame-Options', 'SAMEORIGIN');
