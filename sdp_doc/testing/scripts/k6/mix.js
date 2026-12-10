@@ -49,12 +49,26 @@ const PROFILES = {
   load: { stages: [...steps([10, 25, 50, 100, 150, 200], '1m', '3m'), { duration: '1m', target: 0 }], think: [3, 8] },
   stress: { stages: [...steps([25, 50, 75, 100, 125, 150, 175, 200, 225, 250, 275, 300, 325, 350, 375, 400], '30s', '90s'), { duration: '1m', target: 0 }], think: [1, 1] },
   staging: { stages: [{ duration: '1m', target: 25 }, { duration: '3m', target: 25 }, { duration: '1m', target: 0 }], think: [5, 10] },
+  // Local, before each run: every page once, one user at a time, so Blade views are compiled before
+  // the load starts (on Windows two processes compiling the same view at once can fail: see
+  // environment-notes.md). Not part of the results.
+  warmup: { stages: [], think: [0, 0] },
 };
 const P = PROFILES[PROFILE];
 const scaled = (w) => P.stages.map((s) => ({ duration: s.duration, target: Math.max(s.target === 0 ? 0 : 1, Math.round(s.target * w)) }));
 const scenarios = {};
-for (const [role, w] of Object.entries(WEIGHTS)) {
-  scenarios[role] = { executor: 'ramping-vus', exec: role, startVUs: 0, stages: scaled(w), gracefulRampDown: '20s', gracefulStop: '30s' };
+if (PROFILE === 'warmup') {
+  // One after another: each scenario starts once the one before has certainly finished.
+  Object.keys(WEIGHTS).forEach((role, i) => {
+    scenarios[role] = { executor: 'per-vu-iterations', exec: role, vus: 1, iterations: role === 'staff' ? 1 : 2, startTime: `${i * 45}s`, maxDuration: '40s' };
+  });
+  ['principal', 'vp_academic'].forEach((r, i) => {
+    scenarios[`staff_${r}`] = { executor: 'per-vu-iterations', exec: 'staff', vus: 1, iterations: 1, startTime: `${(5 + i) * 45}s`, maxDuration: '40s', env: { STAFF_ROLE: r } };
+  });
+} else {
+  for (const [role, w] of Object.entries(WEIGHTS)) {
+    scenarios[role] = { executor: 'ramping-vus', exec: role, startVUs: 0, stages: scaled(w), gracefulRampDown: '20s', gracefulStop: '30s' };
+  }
 }
 if (PROFILE === 'load') {
   // During the 100-user hold (12m to 16m): one extra user tries wrong passwords (local only).
@@ -68,7 +82,7 @@ export const options = {
   insecureSkipTLSVerify: false,
   userAgent: 'k6 ISMS load test',
   summaryTrendStats: ['avg', 'min', 'med', 'p(90)', 'p(95)', 'p(99)', 'max'],
-  thresholds: PROFILE === 'stress'
+  thresholds: PROFILE === 'warmup' ? {} : PROFILE === 'stress'
     ? { http_req_failed: [{ threshold: 'rate<0.05', abortOnFail: true, delayAbortEval: '2m' }] }
     : { http_req_failed: ['rate<0.01'], 'http_req_duration{kind:page}': ['p(95)<2000'] },
 };
@@ -185,7 +199,7 @@ export function student() {
 export function staff() {
   const list = STAGING ? staging.staff.map((s) => ({ login: s.email, password: s.password, role: s.roles }))
     : [{ login: fx.staff.admin, role: 'admin' }, { login: fx.staff.principal, role: 'principal' }, { login: fx.staff.vp, role: 'vp_academic' }].map((s) => Object.assign(s, { password: fx.password }));
-  const ok = ensure('staff', () => pick(list, vuIndex()));
+  const ok = ensure('staff', () => (__ENV.STAFF_ROLE ? list.find((s) => s.role === __ENV.STAFF_ROLE) : null) || pick(list, vuIndex()));
   if (!ok) return;
   const home = { admin: '/admin/dashboard', principal: '/principal/dashboard', vp_academic: '/vp_academic/dashboard' }[state.who.role] || '/dashboard';
   page(home, `${state.who.role} dashboard`); think();
