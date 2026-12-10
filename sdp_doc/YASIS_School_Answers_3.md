@@ -50,8 +50,6 @@ Large and medium findings not in the two fix PRs (#107 and the consistency PR), 
 - **Question codes on "Waiting on the school" badges.** The codes (L18, FQ4 …) are now a tooltip on Leave Settings, Report Card Rules and Fee Categories; the Curriculum, Gradebook Template and Fee Schedule notes still list them "in the rules file" for whoever answers the school's questions. Remove them once every question is answered.
 - **A confirmation for "Release term results" (LEAD-1 follow-up).** Locking now has its own section and confirmation; releasing results is still a tickbox in Governance controls.
 
-Small findings that would change behaviour, left for the owner's decision (on 11 December 2026 the owner chose REG-4 and TCH-5, which are done, and kept ADM-2 here):
+Small findings that would change behaviour, left for the owner's decision (on 11 December 2026 the owner chose REG-4, TCH-5, LEAD-4 and HR-2, which are done, and kept ADM-2 here):
 
-- **LEAD-4:** an optional reason when the Principal returns a promotion batch or transcript, shown to the VP or Registrar.
-- **HR-2:** an optional reason when HR rejects leave, shown to the staff member. (The balance beside each request is done.)
 - **ADM-2:** Data Retention on its own page (or under Data & Backup), and the sign-ins page listing who is waiting. (Data Retention is folded at the end of Users for now.)

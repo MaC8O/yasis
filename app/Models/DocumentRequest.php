@@ -11,7 +11,7 @@ class DocumentRequest extends Model
 
     protected $fillable = [
         'student_id', 'type', 'status', 'prepared_by', 'approved_by', 'approved_at',
-        'principal_approved_by', 'principal_approved_at', 'generated_at', 'notes',
+        'principal_approved_by', 'principal_approved_at', 'generated_at', 'notes', 'return_reason',
     ];
 
     protected function casts(): array

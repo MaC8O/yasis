@@ -63,6 +63,10 @@
                                 {{ $req->status }}
                             </x-badge>
                         </div>
+                        @if ($req->status === 'Rejected' && $req->rejection_reason)
+                            {{-- HR-2: HR's optional reason. --}}
+                            <p class="text-sm text-neutral-700 mt-1" data-rejection-reason><span class="font-semibold">HR's reason:</span> {{ $req->rejection_reason }}</p>
+                        @endif
                         @if ($req->status === 'Pending')
                             <div class="flex gap-3 mt-2">
                                 <button type="button" @click="editing = !editing" class="text-xs font-semibold text-neutral-700 border border-neutral-300 rounded-lg px-3 py-1.5 hover:bg-neutral-50 transition-colors">Edit</button>

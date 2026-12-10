@@ -130,6 +130,10 @@ class HrLeaveManagementController extends Controller
     public function reject(Request $request, LeaveRequest $leaveRequest, AuditService $audit, NotificationService $notifier)
     {
         abort_unless($leaveRequest->status === 'Pending', 403);
+        // Usability review HR-2 (owner's decision, 11 December 2026): an optional reason, shown to
+        // the staff member (their leave page and the e-mail) and kept in the audit entry.
+        $reason = trim((string) ($request->validate(['reason' => ['nullable', 'string', 'max:500']])['reason'] ?? ''));
+        $reason = $reason === '' ? null : $reason;
 
         $hr = $request->user()->staffProfile;
 
@@ -139,8 +143,8 @@ class HrLeaveManagementController extends Controller
                 ->decrement('pending', $leaveRequest->days);
         }
 
-        $leaveRequest->update(['status' => 'Rejected', 'decided_by' => $hr->id, 'decided_at' => now()]);
-        $audit->log($request->user(), 'Rejected leave request', 'LeaveRequest', $leaveRequest->id);
+        $leaveRequest->update(['status' => 'Rejected', 'decided_by' => $hr->id, 'decided_at' => now(), 'rejection_reason' => $reason]);
+        $audit->log($request->user(), 'Rejected leave request', 'LeaveRequest', $leaveRequest->id, $reason !== null ? ['reason' => $reason] : null);
 
         $leaveRequest->load(['staff.user', 'leaveType', 'decidedBy.user']);
         $notifier->sendEmail($leaveRequest->staff->user->email, new LeaveDecisionMail($leaveRequest));

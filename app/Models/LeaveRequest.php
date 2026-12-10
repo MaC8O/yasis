@@ -8,7 +8,7 @@ class LeaveRequest extends Model
 {
     protected $fillable = [
         'staff_id', 'leave_type_id', 'from_date', 'to_date', 'days',
-        'reason', 'status', 'submitted_by', 'decided_by', 'decided_at',
+        'reason', 'status', 'submitted_by', 'decided_by', 'decided_at', 'rejection_reason',
     ];
 
     protected function casts(): array

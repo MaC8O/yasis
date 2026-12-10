@@ -17,15 +17,21 @@
                         </p>
                         @include('promotions.partials.overrides', ['batch' => $batch])
                     </div>
-                    <div class="flex gap-3">
+                    <div class="flex flex-wrap items-start gap-3">
                         <form method="POST" action="{{ route('principal.approvals.promotions.approve', $batch) }}">
                             @csrf
                             <button type="submit" class="bg-brand text-white font-semibold rounded-lg px-4 py-2 text-sm hover:bg-brand-dark transition-colors">Co-approve</button>
                         </form>
-                        <form method="POST" action="{{ route('principal.approvals.promotions.reject', $batch) }}">
-                            @csrf
-                            <button type="submit" class="border border-neutral-300 text-neutral-700 font-semibold rounded-lg px-4 py-2 text-sm hover:bg-neutral-50 transition-colors">Return</button>
-                        </form>
+                        {{-- LEAD-4 / HR-2: an optional reason, shown to the person affected and kept in the audit entry. --}}
+                        <details class="w-full sm:w-auto" data-reason-fold>
+                            <summary class="tap inline-flex items-center cursor-pointer list-none border border-neutral-300 text-neutral-700 font-semibold rounded-lg px-4 py-2 text-sm hover:bg-neutral-50 transition-colors">Return…</summary>
+                            <form method="POST" action="{{ route('principal.approvals.promotions.reject', $batch) }}" class="mt-2 space-y-2 sm:w-80">
+                                @csrf
+                                <label for="return-batch-{{ $batch->id }}" class="block text-xs font-semibold text-neutral-700">Reason (optional, shown to the Registrar)</label>
+                                <textarea id="return-batch-{{ $batch->id }}" name="reason" rows="2" maxlength="500" class="w-full rounded-lg border border-neutral-200 px-3 py-2 text-sm"></textarea>
+                                <button type="submit" class="tap border border-neutral-300 text-neutral-700 font-semibold rounded-lg px-4 py-2 text-sm hover:bg-neutral-50 transition-colors">Return</button>
+                            </form>
+                        </details>
                     </div>
                 </div>
             @empty
@@ -44,15 +50,21 @@
                             VP: {{ $doc->approvedBy->user->name ?? '—' }} &check; {{ $doc->approved_at?->format('j M') }}
                         </p>
                     </div>
-                    <div class="flex gap-3">
+                    <div class="flex flex-wrap items-start gap-3">
                         <form method="POST" action="{{ route('principal.approvals.transcripts.approve', $doc) }}">
                             @csrf
                             <button type="submit" class="bg-brand text-white font-semibold rounded-lg px-4 py-2 text-sm hover:bg-brand-dark transition-colors">Co-approve</button>
                         </form>
-                        <form method="POST" action="{{ route('principal.approvals.transcripts.reject', $doc) }}">
-                            @csrf
-                            <button type="submit" class="border border-neutral-300 text-neutral-700 font-semibold rounded-lg px-4 py-2 text-sm hover:bg-neutral-50 transition-colors">Return</button>
-                        </form>
+                        {{-- LEAD-4 / HR-2: an optional reason, shown to the person affected and kept in the audit entry. --}}
+                        <details class="w-full sm:w-auto" data-reason-fold>
+                            <summary class="tap inline-flex items-center cursor-pointer list-none border border-neutral-300 text-neutral-700 font-semibold rounded-lg px-4 py-2 text-sm hover:bg-neutral-50 transition-colors">Return…</summary>
+                            <form method="POST" action="{{ route('principal.approvals.transcripts.reject', $doc) }}" class="mt-2 space-y-2 sm:w-80">
+                                @csrf
+                                <label for="return-transcript-{{ $doc->id }}" class="block text-xs font-semibold text-neutral-700">Reason (optional, shown to the Registrar)</label>
+                                <textarea id="return-transcript-{{ $doc->id }}" name="reason" rows="2" maxlength="500" class="w-full rounded-lg border border-neutral-200 px-3 py-2 text-sm"></textarea>
+                                <button type="submit" class="tap border border-neutral-300 text-neutral-700 font-semibold rounded-lg px-4 py-2 text-sm hover:bg-neutral-50 transition-colors">Return</button>
+                            </form>
+                        </details>
                     </div>
                 </div>
             @empty

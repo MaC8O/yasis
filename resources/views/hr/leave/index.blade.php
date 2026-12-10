@@ -61,6 +61,9 @@
                                     <span class="text-neutral-400">· entered by HR on behalf</span>
                                 @endif
                             </p>
+                            @if ($req->status === 'Rejected' && $req->rejection_reason)
+                                <p class="text-sm text-neutral-700 mt-1" data-rejection-reason><span class="font-semibold">Why it was rejected:</span> {{ $req->rejection_reason }}</p>
+                            @endif
                             @if ($tab === 'Pending')
                                 @php $bal = $requestBalances[$req->id] ?? null; @endphp
                                 <p class="text-sm mt-1 {{ $bal && $bal->allocated - $bal->used - $bal->pending < 0 ? 'text-danger' : 'text-neutral-700' }}" data-request-balance>
@@ -72,15 +75,21 @@
                                 </p>
                             @endif
                             @if ($tab === 'Pending')
-                                <div class="flex gap-3 mt-3">
+                                <div class="flex flex-wrap items-start gap-3 mt-3">
                                     <form method="POST" action="{{ route('hr_office.leave.approve', $req) }}">
                                         @csrf
                                         <button type="submit" class="bg-brand text-white font-semibold rounded-lg px-4 py-2 text-sm hover:bg-brand-dark transition-colors">Approve</button>
                                     </form>
-                                    <form method="POST" action="{{ route('hr_office.leave.reject', $req) }}">
-                                        @csrf
-                                        <button type="submit" class="border border-danger-line text-danger font-semibold rounded-lg px-4 py-2 text-sm hover:bg-danger-soft transition-colors">Reject</button>
-                                    </form>
+                                    {{-- LEAD-4 / HR-2: an optional reason, shown to the person affected and kept in the audit entry. --}}
+                                    <details class="w-full sm:w-auto" data-reason-fold>
+                                        <summary class="tap inline-flex items-center cursor-pointer list-none border border-danger-line text-danger font-semibold rounded-lg px-4 py-2 text-sm hover:bg-danger-soft transition-colors">Reject…</summary>
+                                        <form method="POST" action="{{ route('hr_office.leave.reject', $req) }}" class="mt-2 space-y-2 sm:w-80">
+                                            @csrf
+                                            <label for="reject-leave-{{ $req->id }}" class="block text-xs font-semibold text-neutral-700">Reason (optional, shown to {{ $req->staff->user->name ?? 'the staff member' }})</label>
+                                            <textarea id="reject-leave-{{ $req->id }}" name="reason" rows="2" maxlength="500" class="w-full rounded-lg border border-neutral-200 px-3 py-2 text-sm"></textarea>
+                                            <button type="submit" class="tap border border-danger-line text-danger font-semibold rounded-lg px-4 py-2 text-sm hover:bg-danger-soft transition-colors">Reject</button>
+                                        </form>
+                                    </details>
                                 </div>
                             @endif
                         </div>

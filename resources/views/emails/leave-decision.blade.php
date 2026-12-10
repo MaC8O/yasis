@@ -12,6 +12,9 @@
         ({{ $leaveRequest->days }} day(s)) has been <strong>{{ strtolower($leaveRequest->status) }}</strong>
         by {{ $leaveRequest->decidedBy->user->name ?? 'HR Office' }}.
     </p>
+    @if ($leaveRequest->rejection_reason)
+        <p>Reason: {{ $leaveRequest->rejection_reason }}</p>
+    @endif
     <p>— {{ \App\Support\SchoolProfile::current()->nameEn() }}, Integrated School Management System</p>
 </body>
 </html>

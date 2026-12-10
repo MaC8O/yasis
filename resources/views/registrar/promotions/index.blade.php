@@ -44,6 +44,10 @@
                         <td class="py-2.5 text-neutral-500">{{ $batch->preparedBy->user->name ?? '—' }}</td>
                         <td class="py-2.5">
                             <x-badge :color="$batch->status === 'Applied' ? 'green' : ($batch->status === 'Rejected' ? 'pink' : 'yellow')">{{ str($batch->status)->replace('_', ' ') }}</x-badge>
+                            @if ($batch->status === 'Rejected' && $batch->return_reason)
+                                {{-- LEAD-4: the Principal's optional reason. --}}
+                                <span class="block text-xs text-neutral-700 mt-1" data-return-reason><span class="font-semibold">Principal's reason:</span> {{ $batch->return_reason }}</span>
+                            @endif
                         </td>
                     </tr>
                 @empty

@@ -8,7 +8,7 @@ class PromotionBatch extends Model
 {
     protected $fillable = [
         'from_section_id', 'prepared_by', 'status',
-        'vp_approved_by', 'vp_approved_at', 'principal_approved_by', 'principal_approved_at', 'applied_at',
+        'vp_approved_by', 'vp_approved_at', 'principal_approved_by', 'principal_approved_at', 'applied_at', 'return_reason',
     ];
 
     protected function casts(): array
