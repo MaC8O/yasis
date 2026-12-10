@@ -9,6 +9,9 @@ use Illuminate\Support\Str;
 
 class AuditService
 {
+    /** Tries for an audit write that runs on its own; inside a caller's transaction the caller's transaction decides. */
+    public const ATTEMPTS = 3;
+
     /**
      * @param  array<string, mixed>|null  $details  Structured before/after context (e.g. per-student grade from→to).
      */
@@ -28,10 +31,13 @@ class AuditService
         $device = $fromHttp ? \App\Support\DeviceDescription::from($request->userAgent()) : null;
 
         return DB::transaction(function () use ($user, $action, $entityType, $entityId, $details, $ipAddress, $userAgent, $device) {
-            // Lock the current chain head so concurrent appends serialize and cannot fork the
-            // hash chain. The lock is held until the enclosing transaction commits, so it also
-            // covers callers that wrap log() in their own DB::transaction().
-            $prevHash = AuditLog::orderByDesc('id')->lockForUpdate()->value('hash');
+            // Appends take turns on the one-row chain head, locked by its primary key: a plain row
+            // lock, held until the enclosing transaction commits (so a caller's own transaction is
+            // covered too). Locking the newest audit row instead also locked the gap after it, and
+            // two writes at the same moment deadlocked (load test, 10 December). Callers keep the
+            // audit write as the last step of their transaction, so the turn is short.
+            $head = $this->lockHead();
+            $prevHash = $head->hash;
 
             $log = new AuditLog([
                 'user_id' => $user->id,
@@ -48,8 +54,22 @@ class AuditService
             ]);
             $log->hash = $log->computeHash($prevHash);
             $log->save();
+            DB::table('audit_chain_head')->where('id', 1)->update(['last_log_id' => $log->id, 'hash' => $log->hash, 'updated_at' => now()]);
 
             return $log;
-        });
+        }, self::ATTEMPTS); // a deadlock is retried when the write runs on its own (not inside another transaction)
+    }
+
+    /** The chain head row, locked. Created from the newest entry if it is missing. */
+    private function lockHead(): object
+    {
+        $head = DB::table('audit_chain_head')->where('id', 1)->lockForUpdate()->first();
+        if ($head) {
+            return $head;
+        }
+        $newest = AuditLog::orderByDesc('id')->first(['id', 'hash']);
+        DB::table('audit_chain_head')->insertOrIgnore(['id' => 1, 'last_log_id' => $newest?->id, 'hash' => $newest?->hash, 'updated_at' => now()]);
+
+        return DB::table('audit_chain_head')->where('id', 1)->lockForUpdate()->first();
     }
 }
