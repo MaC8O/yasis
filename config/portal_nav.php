@@ -25,6 +25,7 @@ return [
             ['label' => 'Data & Backup', 'route' => 'admin.backup.index', 'icon' => 'database'],
             ['label' => 'System Settings', 'route' => 'admin.settings.index', 'icon' => 'sliders'],
             ['label' => 'Mail Test', 'route' => 'admin.mail-test', 'icon' => 'mail'],
+            ['label' => 'My Attendance', 'route' => 'my-attendance', 'icon' => 'clipboard'],
         ],
     ],
     'principal' => [
@@ -53,6 +54,7 @@ return [
             ['label' => 'Announcements', 'route' => 'principal.announcements.index', 'icon' => 'megaphone'],
             ['label' => 'Academic Calendar', 'route' => 'calendar.index', 'icon' => 'calendar'],
             ['label' => 'Setup & Controls', 'route' => 'principal.governance.index', 'icon' => 'sliders'],
+            ['label' => 'My Attendance', 'route' => 'my-attendance', 'icon' => 'clipboard'],
         ],
     ],
     'vp_academic' => [
@@ -78,6 +80,7 @@ return [
             ['label' => 'Fee Records', 'route' => 'vp_academic.fees.index', 'icon' => 'money'],
             ['label' => 'Fee Schedule', 'route' => 'vp_academic.fee-schedule.index', 'icon' => 'list'],
             ['label' => 'Academic Calendar', 'route' => 'calendar.index', 'icon' => 'calendar'],
+            ['label' => 'My Attendance', 'route' => 'my-attendance', 'icon' => 'clipboard'],
         ],
     ],
     'registrar' => [
@@ -106,6 +109,7 @@ return [
             ['label' => 'Behavior', 'route' => 'behavior.index', 'icon' => 'flag'],
             ['label' => 'Teacher Assignment', 'route' => 'registrar.teaching-assignments.index', 'icon' => 'briefcase'],
             ['label' => 'Academic Calendar', 'route' => 'registrar.calendar.index', 'icon' => 'calendar'],
+            ['label' => 'My Attendance', 'route' => 'my-attendance', 'icon' => 'clipboard'],
         ],
     ],
     'teacher' => [
@@ -121,6 +125,7 @@ return [
             ['label' => 'Announcements', 'route' => 'teacher.announcements.index', 'icon' => 'megaphone'],
             ['label' => 'Academic Calendar', 'route' => 'calendar.index', 'icon' => 'calendar'],
             ['label' => 'Leave Request', 'route' => 'teacher.leave.index', 'icon' => 'leave'],
+            ['label' => 'My Attendance', 'route' => 'my-attendance', 'icon' => 'clipboard'],
         ],
     ],
     'treasurer' => [
@@ -137,6 +142,7 @@ return [
             ['label' => 'Admissions', 'route' => 'admissions.applications.index', 'icon' => 'user-plus'],
             ['label' => 'Academic Calendar', 'route' => 'calendar.index', 'icon' => 'calendar'],
             ['label' => 'Visibility Rules', 'route' => 'treasurer.info.visibility-rules', 'icon' => 'eye'],
+            ['label' => 'My Attendance', 'route' => 'my-attendance', 'icon' => 'clipboard'],
         ],
     ],
     'hr_office' => [
@@ -149,6 +155,7 @@ return [
             ['label' => 'Leave Balances', 'route' => 'hr_office.leave.balances', 'icon' => 'chart'],
             ['label' => 'Leave Settings', 'route' => 'leave-settings.edit', 'icon' => 'sliders'],
             ['label' => 'Academic Calendar', 'route' => 'calendar.index', 'icon' => 'calendar'],
+            ['label' => 'My Attendance', 'route' => 'my-attendance', 'icon' => 'clipboard'],
         ],
     ],
     'guardian' => [

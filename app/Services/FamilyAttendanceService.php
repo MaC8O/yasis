@@ -9,6 +9,7 @@ use App\Models\ReportRule;
 use App\Models\Section;
 use App\Models\Student;
 use App\Models\Term;
+use App\Support\MonthGrid;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -170,27 +171,8 @@ class FamilyAttendanceService
                 $byDate[$date] = $r->status;
             }
         }
-        $schoolDays = array_flip(app(SchoolDays::class)->between($from, $to));
-        $months = [];
-        for ($m = $from->copy()->startOfMonth(); $m->lte($to); $m->addMonth()) {
-            $weeks = [];
-            $week = array_fill(0, $m->dayOfWeekIso - 1, null);
-            for ($d = $m->copy(); $d->month === $m->month; $d->addDay()) {
-                $date = $d->toDateString();
-                $week[] = ['date' => $date, 'day' => $d->day, 'status' => $byDate[$date] ?? null,
-                    'school_day' => isset($schoolDays[$date]), 'in_period' => $d->between($from, $to), 'today' => $d->isToday()];
-                if (count($week) === 7) {
-                    $weeks[] = $week;
-                    $week = [];
-                }
-            }
-            if ($week !== []) {
-                $weeks[] = array_pad($week, 7, null);
-            }
-            $months[] = ['key' => $m->format('Y-m'), 'label' => $m->format('F Y'), 'weeks' => $weeks];
-        }
 
-        return $months;
+        return MonthGrid::build($from, $to, $byDate);
     }
 
     /** This year's daily records, newest first. */

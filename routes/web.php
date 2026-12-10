@@ -236,6 +236,10 @@ Route::middleware(['auth', 'role:vp_academic|principal|admin|registrar|teacher']
 // Report cards (§7.1): homeroom teachers for their own classes (ratings, confirmation), the Registrar,
 // VP and Principal for every class. The attendance check (§8) is for the VP and Principal.
 // Phase 10c: leave defaults, the leave year and the low-balance number: HR and the Admin.
+// PR D (portal walkthrough): every staff role's own attendance, as HR recorded it, read-only.
+Route::middleware(['auth', 'role:admin|principal|vp_academic|registrar|teacher|treasurer|hr_office'])
+    ->get('/my-attendance', [\App\Http\Controllers\MyAttendanceController::class, 'index'])->name('my-attendance');
+
 Route::middleware(['auth', 'role:hr_office|admin'])->group(function () {
     Route::get('/leave-settings', [LeaveSettingsController::class, 'edit'])->name('leave-settings.edit');
     Route::put('/leave-settings', [LeaveSettingsController::class, 'update'])->name('leave-settings.update');
@@ -605,6 +609,7 @@ Route::middleware(['auth', 'role:hr_office'])->prefix('hr_office')->name('hr_off
 
     Route::get('/attendance', [HrStaffAttendanceController::class, 'index'])->name('attendance.index');
     Route::post('/attendance', [HrStaffAttendanceController::class, 'store'])->name('attendance.store');
+    Route::get('/attendance/staff/{staffProfile}', [HrStaffAttendanceController::class, 'staff'])->name('attendance.staff');
 
     Route::get('/leave', [HrLeaveManagementController::class, 'index'])->name('leave.index');
     // Phase 10c: every staff member's leave balances, CSV, adjusting one allocation, reminding by hand.
