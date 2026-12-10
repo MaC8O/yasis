@@ -25,7 +25,7 @@
         <div class="max-w-3xl mx-auto px-4 sm:px-6 py-4 flex items-center gap-3">
             <x-school-logo size="w-10 h-10" />
             <div class="min-w-0 flex-1">
-                @php($school = \App\Support\SchoolProfile::current())
+                @php $school = \App\Support\SchoolProfile::current(); @endphp
                 <p class="font-bold leading-tight">{{ $school->nameEn() }}</p>
                 @if ($school->nameMy())<p class="text-sm leading-tight" lang="my">{{ $school->nameMy() }}</p>@endif
                 <p class="text-xs text-white/70 leading-tight">{{ $school->contactLine(__('apply.phone_label')) }}</p>

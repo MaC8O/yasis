@@ -18,7 +18,7 @@
     </style>
 </head>
 <body>
-    @php($schoolName = \App\Support\SchoolProfile::current()->nameEn())
+    @php $schoolName = \App\Support\SchoolProfile::current()->nameEn(); @endphp
     <div class="header">
         <img src="{{ \App\Services\SchoolLogo::dataUri() }}" alt="" style="height: 56px; margin-bottom: 6px;">
         <h1>{{ $schoolName }}</h1>

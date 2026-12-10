@@ -75,7 +75,7 @@
         <td>
             <div class="band"></div>
             <div class="cover">
-                @php($school = \App\Support\SchoolProfile::current())
+                @php $school = \App\Support\SchoolProfile::current(); @endphp
                 <img src="{{ \App\Services\SchoolLogo::dataUri() }}" alt="" style="height: 64px; margin-bottom: 6px;">
                 <div class="title">STUDENT'S PROGRESS REPORT</div>
                 <div class="school">{{ mb_strtoupper($school->nameEn()) }}</div>

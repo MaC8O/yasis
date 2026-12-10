@@ -3,7 +3,7 @@
     <div class="flex items-center gap-3 mb-6">
         <x-school-logo size="w-11 h-11" />
         <div>
-            @php($school = \App\Support\SchoolProfile::current())
+            @php $school = \App\Support\SchoolProfile::current(); @endphp
             <p class="font-bold text-neutral-900 leading-tight">{{ $school->nameEn() }}</p>
             @if ($school->nameMy())<p class="text-sm text-neutral-700 leading-tight" lang="my">{{ $school->nameMy() }}</p>@endif
             <p class="text-sm text-neutral-500 leading-tight">{{ __('reset_code.system') }}</p>

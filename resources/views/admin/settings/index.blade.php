@@ -175,7 +175,7 @@
                 </x-card>
                 <x-card title="Audit chain" subtitle="Every audit entry is chained to the one before it; a changed or deleted entry breaks the chain.">
                     @if (session('chain'))
-                        @php($chain = session('chain'))
+                        @php $chain = session('chain'); @endphp
                         <p class="text-sm font-semibold {{ $chain['ok'] ? 'text-success' : 'text-danger' }} mb-3" data-chain-result>
                             {{ $chain['ok'] ? 'The chain is intact: '.number_format($chain['checked']).' entries checked.' : 'The chain is broken at entry #'.$chain['brokenAtId'].': '.$chain['reason'] }}
                         </p>
