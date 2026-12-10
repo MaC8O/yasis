@@ -3,7 +3,7 @@
     <div class="grid grid-cols-1 sm:grid-cols-5 gap-4">
         <x-stat-tile label="Total enrollment" :href="route('principal.board-reports.index')" color="blue">{{ $totalEnrollment }}</x-stat-tile>
         <x-stat-tile label="Attendance rate" color="green">{{ $attendanceRate !== null ? $attendanceRate.'%' : '—' }}</x-stat-tile>
-        <x-stat-tile label="Academic average" color="green">{{ $academicAverage !== null ? $academicAverage.'%' : '—' }}</x-stat-tile>
+        <x-stat-tile :label="$activeYear ? 'Average, '.$activeYear->year_label : 'Academic average'" color="green">{{ $academicAverage !== null ? $academicAverage.'%' : '—' }}</x-stat-tile>
         <x-stat-tile label="Students owing fees" :href="route('principal.fees.index', ['status' => 'Owing'])" color="yellow">{{ $feeStudents ? $feeOwingCount : '—' }}</x-stat-tile>
         <x-stat-tile label="Pending approvals" :href="route('principal.approvals.index')" color="pink">{{ $pendingApprovals }}</x-stat-tile>
     </div>

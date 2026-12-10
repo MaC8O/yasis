@@ -5,13 +5,13 @@
         <x-stat-tile label="Transcripts awaiting review" :href="route('vp_academic.approvals.index')" color="yellow">{{ $pendingTranscripts }}</x-stat-tile>
     </div>
 
-    <x-card title="Department performance" subtitle="Average assessed score across all recorded grades.">
+    <x-card title="Department performance" :subtitle="$activeYear ? 'Average, '.$activeYear->year_label.': the assessed score across this school year\'s marks.' : 'No school year is open.'">
         <x-chart.bar-list :max="100"
             :items="collect($departmentPerformance)->filter(fn ($row) => $row->average !== null)
                 ->map(fn ($row) => ['label' => $row->department, 'value' => $row->average, 'display' => $row->average.'%'])" />
         @php $ungraded = collect($departmentPerformance)->filter(fn ($row) => $row->average === null); @endphp
         @if ($ungraded->isNotEmpty())
-            <p class="text-xs text-neutral-400 mt-3">No grades recorded yet: {{ $ungraded->pluck('department')->implode(', ') }}.</p>
+            <p class="text-xs text-neutral-400 mt-3">No marks recorded{{ $activeYear ? ' in '.$activeYear->year_label : '' }} yet (—): {{ $ungraded->pluck('department')->implode(', ') }}.</p>
         @endif
     </x-card>
 

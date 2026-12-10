@@ -75,29 +75,27 @@ class AttendanceScoreService
         $countExcused = $rules['excused'] === 'count_as_absent';
         $per = (int) $rules['lates_per_absence'];
 
-        // One pass over the records, sorted by student as they are read. Filtering the whole list
-        // again for each student took about 340 ms for one class and term (load test, 10 December).
-        $records = AttendanceRecord::where('section_id', $section->id)->whereIn('term_id', $termIds)
-            ->toBase()->get(['student_id', 'attendance_date', 'status']);
-        $allDates = [];
-        $byStudent = []; // student id => ['statuses' => list<string>, 'dates' => date => true]
-        foreach ($records as $record) {
-            $date = substr((string) $record->attendance_date, 0, 10);
-            $allDates[$date] = true;
-            $byStudent[$record->student_id]['statuses'][] = $record->status;
-            $byStudent[$record->student_id]['dates'][$date] = true;
-        }
-        $schoolDays = count($allDates);
+        // The database counts each student's days by status, and the dates they have a record on;
+        // only those counts come back. Sending every record to PHP made the Principal's and VP's
+        // flag counts (80 class calculations) take about 2 s on 1,100 students (load test, 10 December).
+        // One query: WITH ROLLUP adds a total row (student_id NULL) whose distinct dates are the
+        // class's school days.
+        $rows = AttendanceRecord::where('section_id', $section->id)->whereIn('term_id', $termIds)->toBase()
+            ->select('student_id')
+            ->selectRaw("SUM(status = 'Present') AS present, SUM(status = 'Tardy') AS tardy, SUM(status = 'Absent') AS absent, SUM(status = 'Excused') AS excused")
+            ->selectRaw('COUNT(DISTINCT attendance_date) AS days')
+            ->groupByRaw('student_id WITH ROLLUP')->get();
+        $schoolDays = (int) ($rows->firstWhere('student_id', null)->days ?? 0);
+        $byStudent = $rows->whereNotNull('student_id')->keyBy('student_id')->sortKeys();
 
+        // The class list first, then anyone else with a record here (a pupil who has left), by id.
         $roster = Enrollment::where('section_id', $section->id)->where('status', '!=', 'Withdrawn')->pluck('student_id')
-            ->merge(array_keys($byStudent))->unique();
+            ->merge($byStudent->keys())->unique();
 
         $students = [];
         foreach ($roster as $studentId) {
-            $counts = ['present' => 0, 'tardy' => 0, 'absent' => 0, 'excused' => 0];
-            foreach ($byStudent[$studentId]['statuses'] ?? [] as $status) {
-                $counts[strtolower($status)]++;
-            }
+            $own = $byStudent->get($studentId);
+            $counts = ['present' => (int) ($own->present ?? 0), 'tardy' => (int) ($own->tardy ?? 0), 'absent' => (int) ($own->absent ?? 0), 'excused' => (int) ($own->excused ?? 0)];
             $lateAbsences = $per > 0 ? intdiv($counts['tardy'], $per) : 0;
             $excusedAbsent = $countExcused ? $counts['excused'] : 0;
             $attended = $counts['present'] + $counts['tardy'] - $lateAbsences;
@@ -108,7 +106,7 @@ class AttendanceScoreService
                 'attended' => $attended,
                 'days_absent' => $counts['absent'] + $lateAbsences + (($rules['excused_in_days_absent'] ?? $countExcused) ? $counts['excused'] : 0),
                 'pct' => $counted > 0 ? (string) BigDecimal::of($attended)->multipliedBy(100)->dividedBy($counted, self::SCALE, RoundingMode::HALF_UP) : null,
-                'missing' => max(0, $schoolDays - count($byStudent[$studentId]['dates'] ?? [])),
+                'missing' => max(0, $schoolDays - (int) ($own->days ?? 0)),
             ];
         }
 
@@ -122,9 +120,20 @@ class AttendanceScoreService
      */
     public static function pooledShare(\Illuminate\Support\Collection $records, int $precision = 1): ?float
     {
-        $counted = self::rules()['excused'] === 'count_as_absent' ? $records : $records->where('status', '!=', 'Excused');
+        return self::pooledShareOfCounts($records->countBy('status')->all(), $precision);
+    }
 
-        return $counted->count() > 0 ? round($counted->whereIn('status', ['Present', 'Tardy'])->count() / $counted->count() * 100, $precision) : null;
+    /**
+     * The same share from counts already made by the database.
+     *
+     * @param  array<string, int>  $byStatus  status => number of records
+     */
+    public static function pooledShareOfCounts(array $byStatus, int $precision = 1): ?float
+    {
+        $attended = (int) ($byStatus['Present'] ?? 0) + (int) ($byStatus['Tardy'] ?? 0);
+        $counted = $attended + (int) ($byStatus['Absent'] ?? 0) + (self::rules()['excused'] === 'count_as_absent' ? (int) ($byStatus['Excused'] ?? 0) : 0);
+
+        return $counted > 0 ? round($attended / $counted * 100, $precision) : null;
     }
 
     /** "Days absent" on the report card (§7.1): absent days, Excused days by the rule, and absences from late arrivals. */
