@@ -1,0 +1,57 @@
+[
+ {
+  "name": "parent dashboard",
+  "login": "(from load-fixture.json)",
+  "path": "/guardian/dashboard?child=75"
+ },
+ {
+  "name": "parent attendance",
+  "login": "(from load-fixture.json)",
+  "path": "/guardian/attendance?child=75"
+ },
+ {
+  "name": "parent results (Term 3)",
+  "login": "(from load-fixture.json)",
+  "path": "/guardian/grades?child=75&term=3"
+ },
+ {
+  "name": "parent results (current term)",
+  "login": "(from load-fixture.json)",
+  "path": "/guardian/grades?child=75"
+ },
+ {
+  "name": "student dashboard",
+  "login": "(from load-fixture.json)",
+  "path": "/student/dashboard"
+ },
+ {
+  "name": "student attendance",
+  "login": "(from load-fixture.json)",
+  "path": "/student/attendance"
+ },
+ {
+  "name": "student results (Term 3)",
+  "login": "(from load-fixture.json)",
+  "path": "/student/grades?term=3"
+ },
+ {
+  "name": "teacher dashboard (homeroom)",
+  "login": "(from load-fixture.json)",
+  "path": "/teacher/dashboard"
+ },
+ {
+  "name": "teacher attendance",
+  "login": "(from load-fixture.json)",
+  "path": "/teacher/attendance?section=20"
+ },
+ {
+  "name": "teacher gradebook (reference)",
+  "login": "(from load-fixture.json)",
+  "path": "/teacher/gradebook?section=20&subject=1&term=4"
+ },
+ {
+  "name": "registrar dashboard (reference)",
+  "login": "(from load-fixture.json)",
+  "path": "/registrar/dashboard"
+ }
+]
