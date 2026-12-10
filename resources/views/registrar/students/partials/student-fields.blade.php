@@ -9,7 +9,7 @@
 @endphp
 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4" data-student-fields>
     <div class="sm:col-span-2">
-        <label for="student-name" class="block text-sm font-semibold mb-1">Full name</label>
+        <label for="student-name" class="block text-sm font-semibold mb-1">Full name <span class="text-danger" aria-hidden="true">*</span></label>
         <input id="student-name" type="text" name="name" value="{{ $v('name') }}" required maxlength="255" placeholder="e.g. Saw Htoo Aung" class="{{ $input }}">
         @error('name')<p class="text-danger text-xs mt-1">{{ $message }}</p>@enderror
     </div>
@@ -19,7 +19,7 @@
         @error('admission_number')<p class="text-danger text-xs mt-1">{{ $message }}</p>@enderror
     </div>
     <div>
-        <label for="admission-date" class="block text-sm font-semibold mb-1">Admission date</label>
+        <label for="admission-date" class="block text-sm font-semibold mb-1">Admission date <span class="text-danger" aria-hidden="true">*</span></label>
         <input id="admission-date" type="date" name="admission_date" value="{{ $v('admission_date', now()->toDateString()) }}" required class="{{ $input }}">
         @error('admission_date')<p class="text-danger text-xs mt-1">{{ $message }}</p>@enderror
     </div>

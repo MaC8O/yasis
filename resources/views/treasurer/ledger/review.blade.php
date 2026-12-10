@@ -5,7 +5,7 @@
     @if ($controlSetting === '')
         <div class="rounded-xl border border-warning-line bg-warning-soft px-5 py-3 text-sm text-warning" data-control-not-set>
             <p class="font-semibold">The Student Control account isn't set.</p>
-            <p>No account is treated as Student Control until you enter its code in Ledger settings below. 1000285005 was Student Control in the 2019-2021 ledgers, but in 2026-2027 it is a Grade 1 student.</p>
+            <p>No account is treated as Student Control until you enter its code in Ledger settings at the end of this page. 1000285005 was Student Control in the 2019-2021 ledgers, but in 2026-2027 it is a Grade 1 student.</p>
         </div>
     @endif
     {{-- Usability review TRE-1: publish from here, where the import lands, after checking the lines the listing no longer has. --}}
@@ -38,25 +38,6 @@
         </x-card>
     @endif
 
-    <x-card title="Ledger settings" subtitle="How the import treats the Student Control account and accounts printed under a new name. Changes apply from the next import.">
-        <form method="POST" action="{{ route('treasurer.ledger.settings') }}" class="grid gap-4 md:grid-cols-2 text-sm" data-ledger-settings>
-            @csrf
-            @method('PUT')
-            <div>
-                <label for="ls-control" class="block font-semibold mb-1">Student Control account code</label>
-                <input id="ls-control" name="control_account" type="text" inputmode="numeric" value="{{ old('control_account', $controlSetting) }}" placeholder="Not set" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 min-h-[44px] tabular-nums">
-                <p class="mt-1 text-xs text-neutral-500">An account counts as Student Control only if it has this code and its printed name contains "Control". Leave empty if you don't know it yet.</p>
-                @error('control_account')<p class="mt-1 text-xs text-danger">{{ $message }}</p>@enderror
-            </div>
-            <fieldset>
-                <legend class="font-semibold mb-1">A linked account printed under another name</legend>
-                <label class="flex items-start gap-2 py-1"><input type="radio" name="name_change" value="warn" @checked(old('name_change', $nameCheck) === 'warn') class="mt-1"> <span>Warn on Ledger Review; the lines stay with the student (codes aren't reused)</span></label>
-                <label class="flex items-start gap-2 py-1"><input type="radio" name="name_change" value="hold" @checked(old('name_change', $nameCheck) === 'hold') class="mt-1"> <span>Hold the lines for the year until I confirm</span></label>
-                <p class="mt-1 text-xs text-neutral-500">A grade tag at the end of the name, such as "(G-1)", "(G1)" or "(Grade 1)", is ignored.</p>
-            </fieldset>
-            <div class="md:col-span-2"><button type="submit" class="bg-brand text-white font-semibold rounded-lg px-4 py-2.5 text-sm min-h-[44px]">Save settings</button></div>
-        </form>
-    </x-card>
 
     @if ($years->isEmpty())
         <x-card><p class="text-sm text-neutral-400">Nothing imported yet. Start on <a href="{{ route('treasurer.ledger.index') }}" class="text-brand font-semibold hover:underline">Ledger Import</a>.</p></x-card>
@@ -210,7 +191,7 @@
         <div>
             <x-card :title="'Opening balance differs from last year ('.$openingDiffers->count().')'" :subtitle="'Opening '.LedgerFormat::year($fy).' against closing '.LedgerFormat::year($fy - 1).', for example year-end adjustments.'">
                 @forelse ($openingDiffers as $r)
-                    <p class="text-sm py-1"><a href="{{ route('treasurer.ledger.account', [$r['balance']->account, 'year' => $fy]) }}" class="tabular-nums font-semibold text-brand hover:underline">{{ $r['balance']->account->code }}</a>:
+                    <p class="text-sm py-1"><a href="{{ route('treasurer.ledger.account', [$r['balance']->account, 'year' => $fy]) }}" class="tabular-nums font-semibold text-brand hover:underline">{{ $r['balance']->account->code }}</a> {{ $r['balance']->account->name_as_printed }}:
                         opening {{ LedgerFormat::ks($r['balance']->opening_balance) }}, closed {{ LedgerFormat::ks($r['previous_closing']) }}</p>
                 @empty
                     <p class="text-sm text-neutral-400">None.</p>
@@ -218,4 +199,27 @@
             </x-card>
         </div>
     @endif
+    {{-- TRE-2: the work comes first; settings are at the end, folded unless something needs them. --}}
+    <details class="group" data-ledger-settings-fold @if ($controlSetting === '' || $errors->has('control_account') || $errors->has('name_change')) open @endif>
+        <summary class="cursor-pointer inline-flex items-center min-h-[44px] px-1 text-sm font-semibold text-brand">Ledger settings (Student Control code, name changes)</summary>
+    <x-card id="ledger-settings" title="Ledger settings" subtitle="How the import treats the Student Control account and accounts printed under a new name. Changes apply from the next import.">
+        <form method="POST" action="{{ route('treasurer.ledger.settings') }}" class="grid gap-4 md:grid-cols-2 text-sm" data-ledger-settings>
+            @csrf
+            @method('PUT')
+            <div>
+                <label for="ls-control" class="block font-semibold mb-1">Student Control account code</label>
+                <input id="ls-control" name="control_account" type="text" inputmode="numeric" value="{{ old('control_account', $controlSetting) }}" placeholder="Not set" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 min-h-[44px] tabular-nums">
+                <p class="mt-1 text-xs text-neutral-500">An account counts as Student Control only if it has this code and its printed name contains "Control". Leave empty if you don't know it yet.</p>
+                @error('control_account')<p class="mt-1 text-xs text-danger">{{ $message }}</p>@enderror
+            </div>
+            <fieldset>
+                <legend class="font-semibold mb-1">A linked account printed under another name</legend>
+                <label class="flex items-start gap-2 py-1"><input type="radio" name="name_change" value="warn" @checked(old('name_change', $nameCheck) === 'warn') class="mt-1"> <span>Warn on Ledger Review; the lines stay with the student (codes aren't reused)</span></label>
+                <label class="flex items-start gap-2 py-1"><input type="radio" name="name_change" value="hold" @checked(old('name_change', $nameCheck) === 'hold') class="mt-1"> <span>Hold the lines for the year until I confirm</span></label>
+                <p class="mt-1 text-xs text-neutral-500">A grade tag at the end of the name, such as "(G-1)", "(G1)" or "(Grade 1)", is ignored.</p>
+            </fieldset>
+            <div class="md:col-span-2"><button type="submit" class="bg-brand text-white font-semibold rounded-lg px-4 py-2.5 text-sm min-h-[44px]">Save settings</button></div>
+        </form>
+    </x-card>
+    </details>
 </x-app-layout>

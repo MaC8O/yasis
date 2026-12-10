@@ -35,7 +35,7 @@
                         @foreach ($errors->get('file') as $message)<li>{{ $message }}</li>@endforeach
                     </ul>
                 @endif
-                <p class="mt-4 text-sm text-neutral-500">The simpler CSV import is still on <a href="{{ route('registrar.students.import') }}" class="font-semibold text-brand hover:underline">Bulk Import Students</a>.</p>
+                <p class="mt-4 text-sm text-neutral-500">The simpler CSV import is still on <a href="{{ route('registrar.students.import') }}" class="font-semibold text-brand hover:underline">CSV import (old)</a>.</p>
             </x-card>
         @else
             @php $t = $plan['totals']; @endphp
@@ -152,7 +152,8 @@
                                     <li class="py-3 text-sm" data-row="{{ $row['row'] }}" data-status="{{ $row['status'] }}">
                                         <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                                             <span class="text-neutral-500 tabular-nums">Row {{ $row['row'] }}</span>
-                                            <span class="font-mono">{{ $row['id_written'] ?? '—' }}</span>
+                                            {{-- REG-6: the ID as it will be saved (capitals, no spaces). --}}
+                                            <span class="font-mono" data-row-id>{{ ($row['id'] ?? null) ?: ($row['id_written'] ?? '—') }}</span>
                                             <span class="font-semibold text-ink break-words">{{ $row['student']['name'] ?? '—' }}</span>
                                             <x-badge :color="$color">{{ $label }}</x-badge>
                                             @if ($row['included'] && $row['placement'])

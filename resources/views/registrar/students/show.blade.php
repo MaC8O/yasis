@@ -56,8 +56,13 @@
             @forelse ($student->guardians as $guardian)
                 <div class="flex justify-between items-center py-2 border-b border-neutral-100 last:border-0 text-sm">
                     <div>
-                        <p class="font-semibold">{{ $guardian->displayName() }}</p>
-                        <p class="text-neutral-500">{{ collect([$guardian->relationship, $guardian->occupation, $guardian->user?->email ?? 'no login', $guardian->phone ? $guardian->phone.($guardian->viber === $guardian->phone ? ' (Viber)' : '') : null])->filter()->implode(' · ') }}</p>
+                        {{-- REG-3: the parent's own page is one tap away, and so is giving a sign-in. --}}
+                        <p class="font-semibold"><a href="{{ route('registrar.guardians.show', $guardian) }}" class="text-brand hover:underline" data-guardian-link>{{ $guardian->displayName() }}</a></p>
+                        <p class="text-neutral-500">{{ collect([$guardian->relationship, $guardian->occupation, $guardian->hasLogin() ? $guardian->user->loginLabel() : 'no sign-in', $guardian->phone ? $guardian->phone.($guardian->viber === $guardian->phone ? ' (Viber)' : '') : null])->filter()->implode(' · ') }}
+                            @unless ($guardian->hasLogin())
+                                · <a href="{{ route('registrar.guardians.show', $guardian) }}#sign-in" class="font-semibold text-brand hover:underline" data-give-sign-in>Give a sign-in</a>
+                            @endunless
+                        </p>
                     </div>
                     @if ($guardian->pivot->is_primary)
                         <x-badge color="green">Primary</x-badge>

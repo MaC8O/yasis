@@ -1,4 +1,4 @@
-<x-app-layout title="Bulk Import Students" subtitle="Register many students at once from an Excel/CSV export." badge="Registrar" role="registrar">
+<x-app-layout title="CSV import (old)" subtitle="The older importer, from a CSV file. For the school's student list, use Student List Import." badge="Registrar" role="registrar">
     <x-card title="Import behavior" subtitle="Designed for onboarding a class list or migrating legacy paper/Excel records in one pass.">
         <div class="flex flex-wrap gap-2">
             <x-badge color="blue">Matches department by name (required)</x-badge>

@@ -68,17 +68,16 @@
         </x-card>
 
         <x-card title="Quick actions">
-            <div class="grid grid-cols-2 gap-3 text-sm font-semibold">
-                <a href="{{ route('registrar.students.index') }}" class="hover:underline">Students</a>
-                <a href="{{ route('registrar.guardians.index') }}" class="hover:underline">Guardians</a>
-                <a href="{{ route('registrar.sections.index') }}" class="hover:underline">Sections</a>
-                <a href="{{ route('registrar.documents.index') }}" class="hover:underline">Transcripts</a>
+            {{-- REG-8: jobs with a count, not the menu again. --}}
+            <div class="space-y-1 text-sm font-semibold" data-quick-actions>
+                <a href="{{ route('registrar.placement.index') }}" class="flex items-center min-h-[44px] text-brand hover:underline">Place students not yet in a class ({{ $unplacedCount }})</a>
+                <a href="{{ route('registrar.guardians.index') }}" class="flex items-center min-h-[44px] text-brand hover:underline">Give parents a sign-in ({{ $guardiansWithoutSignIn }} without one)</a>
             </div>
             <a href="{{ route('registrar.students.create') }}" class="inline-block mt-4 bg-brand text-white font-semibold rounded-lg px-5 py-2.5 text-sm hover:bg-brand-dark transition-colors">Register Student</a>
         </x-card>
     </div>
 
-    <x-card title="Enrollment by class" subtitle="Active placements per section, Nursery through Grade 12.">
+    <x-card title="Enrollment by class" subtitle="Students in each class this school year, in grade order.">
         <x-chart.bar-list :items="$enrollmentByClass" label-width="w-32" />
     </x-card>
 

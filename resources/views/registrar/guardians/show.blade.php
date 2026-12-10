@@ -28,7 +28,7 @@
             @endif
 
             {{-- R3: sign-in by phone or e-mail. A number is the login of one account only. --}}
-            <div class="mt-5 pt-5 border-t border-neutral-100" data-guardian-signin>
+            <div id="sign-in" class="mt-5 pt-5 border-t border-neutral-100 scroll-mt-6" data-guardian-signin>
                 <h3 class="font-bold text-sm">Sign-in</h3>
                 @if (session('phone_holder'))
                     <p class="text-sm text-warning mt-1" data-phone-holder>That number belongs to {{ session('phone_holder.name') }}@if (session('phone_holder.url')): <a href="{{ session('phone_holder.url') }}" class="font-semibold underline">open their page</a>@endif.</p>

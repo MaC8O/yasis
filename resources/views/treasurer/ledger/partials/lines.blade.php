@@ -12,7 +12,7 @@
             <tbody>
                 @foreach ($lines as $line)
                     <tr class="border-b border-neutral-100">
-                        <td class="py-2 pr-3 whitespace-nowrap"><a href="{{ route('treasurer.ledger.account', [$line->sun_account_id, 'year' => $line->fiscal_year]) }}" class="text-brand font-semibold hover:underline tabular-nums">{{ $line->sun_account_code }}</a></td>
+                        <td class="py-2 pr-3 whitespace-nowrap"><a href="{{ route('treasurer.ledger.account', [$line->sun_account_id, 'year' => $line->fiscal_year]) }}" class="text-brand font-semibold hover:underline tabular-nums">{{ $line->sun_account_code }}</a>@if ($line->relationLoaded('account') && $line->account)<span class="block text-xs text-neutral-500 whitespace-normal min-w-[8rem]" data-account-name>{{ $line->account->name_as_printed }}</span>@endif</td>
                         <td class="py-2 pr-3 whitespace-nowrap">{{ $line->period_month->format('M Y') }}</td>
                         <td class="py-2 pr-3 whitespace-nowrap {{ $line->date_suspect ? 'text-warning font-semibold' : '' }}">{{ $line->txn_date?->format('j M Y') ?? '—' }}</td>
                         <td class="py-2 pr-3 min-w-[14rem]">{{ $line->memo }}</td>

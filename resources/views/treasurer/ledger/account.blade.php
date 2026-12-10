@@ -101,14 +101,22 @@
                             <p>{{ $line->memo }}</p>
                             @if ($line->missing_from_latest)<p class="text-xs text-warning">Not in the latest file for this year.</p>@endif
                             <div class="mt-1 flex flex-wrap items-center gap-2">
-                                <form method="POST" action="{{ route('treasurer.ledger.line', $line) }}" class="flex items-center gap-1">
-                                    @csrf @method('PUT')
-                                    <label class="sr-only" for="cat-{{ $line->id }}">Category</label>
-                                    <select id="cat-{{ $line->id }}" name="category" onchange="this.form.submit()" class="rounded-lg border border-neutral-200 bg-white px-2 py-1 text-xs min-h-[34px]">
-                                        @foreach ($categories as $key => $label)<option value="{{ $key }}" @selected($line->category === $key)>{{ $label }}</option>@endforeach
-                                    </select>
-                                    @if ($line->category_overridden)<span class="text-[11px] text-neutral-500">set by hand</span>@endif
-                                </form>
+                                {{-- TRE-3: the category as a badge; "Change" opens the choices. --}}
+                                <details class="group" data-line-category>
+                                    <summary class="list-none cursor-pointer inline-flex items-center gap-1.5 min-h-[36px] [&::-webkit-details-marker]:hidden">
+                                        <span class="rounded-full bg-brand-soft text-brand px-2.5 py-1 text-[11px] font-semibold">{{ $categories[$line->category] ?? $line->category }}</span>
+                                        @if ($line->category_overridden)<span class="text-[11px] text-neutral-500">set by hand</span>@endif
+                                        <span class="text-[11px] font-semibold text-brand underline">Change</span>
+                                    </summary>
+                                    <form method="POST" action="{{ route('treasurer.ledger.line', $line) }}" class="mt-1 flex items-center gap-1">
+                                        @csrf @method('PUT')
+                                        <label class="sr-only" for="cat-{{ $line->id }}">Category</label>
+                                        <select id="cat-{{ $line->id }}" name="category" onchange="this.form.submit()" class="rounded-lg border border-neutral-200 bg-white px-2 py-1 text-xs min-h-[36px]">
+                                            @foreach ($categories as $key => $label)<option value="{{ $key }}" @selected($line->category === $key)>{{ $label }}</option>@endforeach
+                                        </select>
+                                        <noscript><button type="submit" class="text-xs font-semibold text-brand">Save</button></noscript>
+                                    </form>
+                                </details>
                                 <form method="POST" action="{{ route('treasurer.ledger.line', $line) }}">
                                     @csrf @method('PUT')
                                     <input type="hidden" name="restricted" value="{{ $line->is_restricted ? 0 : 1 }}">
