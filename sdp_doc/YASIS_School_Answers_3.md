@@ -37,3 +37,23 @@ One branch and one PR each, the owner reviews each before the next starts: 1 (th
   - **Who sees salaries:** only HR, the Treasurer and the staff member themselves.
   - **The Rice Loan is removed:** it is no longer a deduction, so no loan amount or balance is kept.
   - The first version would be records plus arithmetic: standing amounts per staff member, a monthly run HR can edit, the Treasurer's approval, and the payslip printed in this layout.
+
+### From the usability review of 10 December 2026
+
+Large and medium findings not in the two fix PRs (#107 and the consistency PR), and parts of small ones that were left out:
+
+- **Phone card layouts for the admin tables (ALL-1, ADM-4).** Users, Guardians, Students, Audit log and HR Staff as stacked cards on a phone, as Report Card and DHSC already are. For now every wide table says "Scroll sideways for more columns".
+- **Help by role (ALL-5).** Open Help at the reader's own section, the others folded, a search box and 44 px links. Splitting it into pages is a larger option.
+- **Teacher Assignment redesign (REG-9).** A "subjects without a teacher" filter and a per-class editor. Each class now folds, and classes with a subject still to assign are open.
+- **One name for each subject (ALL-3).** The curriculum says "Moral/Values Education", "Social Study" and "MAPE (Music, Art and PE)"; gradebook and cards say "MORAL/VALUES EDU", "SOCIAL STUDY", "PE" and "MUSIC". Needs the school to choose the names. The DHSC page now has a key for the short codes.
+- **"Class" and "section", "parent" and "guardian" in running text (ALL-3).** Menu labels and page titles now match and "Sections" reads "Classes"; the wording inside about 20 pages still says "section", and staff pages mix "parent" and "guardian".
+- **Question codes on "Waiting on the school" badges.** The codes (L18, FQ4 …) are now a tooltip on Leave Settings, Report Card Rules and Fee Categories; the Curriculum, Gradebook Template and Fee Schedule notes still list them "in the rules file" for whoever answers the school's questions. Remove them once every question is answered.
+- **A confirmation for "Release term results" (LEAD-1 follow-up).** Locking now has its own section and confirmation; releasing results is still a tickbox in Governance controls.
+
+Small findings that would change behaviour, left for the owner's decision:
+
+- **LEAD-4:** an optional reason when the Principal returns a promotion batch or transcript, shown to the VP or Registrar.
+- **HR-2:** an optional reason when HR rejects leave, shown to the staff member. (The balance beside each request is done.)
+- **REG-4:** a "Continue checking …xlsx / Discard" bar when a Student List Import preview is waiting. (The CSV importer is renamed.)
+- **TCH-5:** count only days up to today in "Days recorded", so an approved future leave day isn't counted yet. (The empty-state line is done.)
+- **ADM-2:** Data Retention on its own page (or under Data & Backup), and the sign-ins page listing who is waiting. (Data Retention is folded at the end of Users for now.)
