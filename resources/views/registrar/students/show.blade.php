@@ -34,6 +34,7 @@
                 @if ($student->name_my)<div class="flex justify-between"><dt class="text-neutral-500">Name (Myanmar)</dt><dd>{{ $student->name_my }}</dd></div>@endif
                 <div class="flex justify-between"><dt class="text-neutral-500">Nationality</dt><dd>{{ $student->nationality ?? '—' }}</dd></div>
                 <div class="flex justify-between gap-4"><dt class="text-neutral-500">Last school</dt><dd class="text-right">{{ $student->last_school ?? '—' }}</dd></div>
+                <div class="flex justify-between"><dt class="text-neutral-500">Admission number</dt><dd>{{ $student->admission_number ?? '—' }}</dd></div>
                 <div class="flex justify-between"><dt class="text-neutral-500">Admission date</dt><dd>{{ $student->admission_date->format('M j, Y') }}</dd></div>
                 <div class="flex justify-between"><dt class="text-neutral-500">Status</dt><dd><x-badge :color="$student->enrollment_status === 'Enrolled' ? 'green' : 'pink'">{{ $student->enrollment_status }}</x-badge></dd></div>
             </dl>
@@ -44,6 +45,7 @@
                 <div class="flex justify-between"><dt class="text-neutral-500">Blood type</dt><dd>{{ $student->blood_type ?? '—' }}</dd></div>
                 <div class="flex justify-between"><dt class="text-neutral-500">Religion</dt><dd>{{ $student->religious_background ?? '—' }}</dd></div>
                 <div class="flex justify-between"><dt class="text-neutral-500">Denomination</dt><dd>{{ $student->denomination ?? '—' }}</dd></div>
+                <div class="flex justify-between"><dt class="text-neutral-500">Church</dt><dd>{{ $student->church ?? '—' }}</dd></div>
                 <div class="flex justify-between"><dt class="text-neutral-500">Baptism date</dt><dd>{{ $student->baptism_date?->format('M j, Y') ?? '—' }}</dd></div>
                 <div class="flex justify-between"><dt class="text-neutral-500">NRC</dt><dd>{{ $student->maskedNrc() ?? '—' }}</dd></div>
             </dl>
@@ -55,7 +57,7 @@
                 <div class="flex justify-between items-center py-2 border-b border-neutral-100 last:border-0 text-sm">
                     <div>
                         <p class="font-semibold">{{ $guardian->displayName() }}</p>
-                        <p class="text-neutral-500">{{ collect([$guardian->relationship, $guardian->user?->email ?? 'no login', $guardian->phone])->filter()->implode(' · ') }}</p>
+                        <p class="text-neutral-500">{{ collect([$guardian->relationship, $guardian->occupation, $guardian->user?->email ?? 'no login', $guardian->phone ? $guardian->phone.($guardian->viber === $guardian->phone ? ' (Viber)' : '') : null])->filter()->implode(' · ') }}</p>
                     </div>
                     @if ($guardian->pivot->is_primary)
                         <x-badge color="green">Primary</x-badge>
