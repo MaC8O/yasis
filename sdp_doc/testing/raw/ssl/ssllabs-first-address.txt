@@ -1,0 +1,268 @@
+Home Projects Qualys Free Trial Contact
+
+
+You are here:  Home > Projects > SSL Server Test > isms.morgan-dev.site > 147.79.120.236
+SSL Report: isms.morgan-dev.site (147.79.120.236)
+Assessed on:  Thu, 10 Dec 2026 08:42:20 UTC | HIDDEN | Clear cache
+Scan Another »
+
+
+Summary
+Overall Rating
+A
+0
+20
+40
+60
+80
+100
+Certificate
+ 
+Protocol Support
+ 
+Key Exchange
+ 
+Cipher Strength
+ 
+
+
+Visit our documentation page for more information, configuration guides, and books. Known issues are documented here.
+This site works only in browsers with SNI support.
+This server supports TLS 1.3.  MORE INFO »
+This server supports PQC (Post-Quantum Cryptography) key exchange.
+Certificate #1: EC 256 bits (SHA384withECDSA)
+Server Key and Certificate #1
+
+Subject	isms.morgan-dev.site
+Fingerprint SHA256: 23b5741bc2b3b20642fe5eb1260e7a3a0626b969e791ca12c809f53eeaf34fd9
+Pin SHA256: sjhSpB/bGue9DGIMkRvN0/xX5/1gWkZKK2Woou3tQ4g=
+Common names	isms.morgan-dev.site
+Alternative names	isms.morgan-dev.site
+Serial Number	05914fe3f7337171f3ce52fb070ffebbd1b0
+Valid from	Fri, 20 Nov 2026 00:45:21 UTC
+Valid until	Thu, 18 Feb 2027 00:45:20 UTC (expires in 2 months and 7 days)
+Key	EC 256 bits
+Weak key (Debian)	No
+Issuer	YE2
+AIA: http://ye2.i.lencr.org/
+
+Signature algorithm	SHA384withECDSA
+Extended Validation	No
+Certificate Transparency	Yes (certificate)
+OCSP Must Staple	No
+Revocation information	CRL
+CRL: http://ye2.c.lencr.org/49.crl
+
+Revocation status	Good (not revoked)
+DNS CAA	No (more info)
+Trusted	Yes
+Mozilla  Apple  Android  Java  Windows 
+
+
+
+Additional Certificates (if supplied)
+
+Certificates provided	4 (3409 bytes)
+Chain issues	None
+#2
+Subject	YE2
+Fingerprint SHA256: 97658de8c68dfa98ace1e5028a63d54a1aae911b3e21471076c6850cd08cbab4
+Pin SHA256: s/tdAOmUzd8syaTuqfgGvFcn6DzA5Cmb+Vby1ST+U3Y=
+Valid until	Sat, 02 Sep 2028 23:59:59 UTC (expires in 1 year and 8 months)
+Key	EC 384 bits
+Issuer	Root YE
+Signature algorithm	SHA384withECDSA
+#3
+Subject	Root YE
+Fingerprint SHA256: 0fc0901cca2bae9e9fdbb02d50d02f1094f7b36672086991b9e897626dc485f0
+Pin SHA256: sCkq5UWXjg+7mKu9lMhhYF5bGLsy7VI/UNW3tccdR7w=
+Valid until	Thu, 02 Sep 2032 23:59:59 UTC (expires in 5 years and 8 months)
+Key	EC 384 bits
+Issuer	ISRG Root X2
+Signature algorithm	SHA384withECDSA
+#4
+Subject	ISRG Root X2
+Fingerprint SHA256: ee5f7abd6981bb0255632cd8f49283451b4b18844d12040b44ee00f07b8fe2c6
+Pin SHA256: diGVwiVYbubAI3RW4hB9xU8e/CH2GnkuvVFZE8zmgzI=
+Valid until	Thu, 02 Sep 2032 23:59:59 UTC (expires in 5 years and 8 months)
+Key	EC 384 bits
+Issuer	ISRG Root X1
+Signature algorithm	SHA256withRSA
+
+
+
+Certification Paths
+
+Click here to expand
+
+Configuration
+Protocols
+TLS 1.3	Yes
+TLS 1.2	Yes
+TLS 1.1	No
+TLS 1.0	No
+SSL 3	No
+SSL 2	No
+
+
+
+Cipher Suites
+
+# TLS 1.3 (server has no preference)
+
+TLS_AES_128_GCM_SHA256 (0x1301)   ECDH x25519 (eq. 3072 bits RSA)   FS	128
+TLS_AES_256_GCM_SHA384 (0x1302)   ECDH x25519 (eq. 3072 bits RSA)   FS	256
+TLS_CHACHA20_POLY1305_SHA256 (0x1303)   ECDH x25519 (eq. 3072 bits RSA)   FS	256
+
+# TLS 1.2 (server has no preference)
+
+TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256 (0xc02b)   ECDH secp384r1 (eq. 7680 bits RSA)   FS	128
+TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384 (0xc02c)   ECDH secp384r1 (eq. 7680 bits RSA)   FS	256
+TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256 (0xcca9)   ECDH secp384r1 (eq. 7680 bits RSA)   FS	256
+
+
+
+Handshake Simulation
+Android 4.4.2	EC 256 (SHA384)  	TLS 1.2	TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384   ECDH secp384r1  FS
+Android 5.0.0	EC 256 (SHA384)  	TLS 1.2	TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256   ECDH secp384r1  FS
+Android 6.0	EC 256 (SHA384)  	TLS 1.2 > http/1.1  	TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256   ECDH secp256r1  FS
+Android 7.0	EC 256 (SHA384)  	TLS 1.2 > h2  	TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256   ECDH x25519  FS
+Android 8.0	EC 256 (SHA384)  	TLS 1.2 > h2  	TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256   ECDH x25519  FS
+Android 8.1	-  	TLS 1.3	TLS_CHACHA20_POLY1305_SHA256   ECDH x25519  FS
+Android 9.0	-  	TLS 1.3	TLS_CHACHA20_POLY1305_SHA256   ECDH x25519  FS
+BingPreview Jan 2015	EC 256 (SHA384)  	TLS 1.2	TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384   ECDH secp384r1  FS
+Chrome 49 / XP SP3	Server sent fatal alert: handshake_failure
+
+Chrome 69 / Win 7  R	EC 256 (SHA384)  	TLS 1.2 > h2  	TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256   ECDH x25519  FS
+Chrome 70 / Win 10	-  	TLS 1.3	TLS_AES_128_GCM_SHA256   ECDH x25519  FS
+Chrome 80 / Win 10  R	-  	TLS 1.3	TLS_AES_128_GCM_SHA256   ECDH x25519  FS
+Chrome 131 / Win 10  R	-  	TLS 1.3	TLS_AES_128_GCM_SHA256   PQC X25519MLKEM768  FS
+Firefox 31.3.0 ESR / Win 7	EC 256 (SHA384)  	TLS 1.2	TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256   ECDH secp256r1  FS
+Firefox 47 / Win 7  R	EC 256 (SHA384)  	TLS 1.2 > h2  	TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256   ECDH secp256r1  FS
+Firefox 49 / XP SP3	EC 256 (SHA384)  	TLS 1.2 > h2  	TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256   ECDH secp256r1  FS
+Firefox 62 / Win 7  R	EC 256 (SHA384)  	TLS 1.2 > h2  	TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256   ECDH x25519  FS
+Firefox 73 / Win 10  R	-  	TLS 1.3	TLS_AES_128_GCM_SHA256   ECDH x25519  FS
+Firefox 135 / Win 10  R	-  	TLS 1.3	TLS_AES_128_GCM_SHA256   PQC X25519MLKEM768  FS
+Googlebot Feb 2018	EC 256 (SHA384)  	TLS 1.2	TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256   ECDH x25519  FS
+IE 11 / Win 7  R	EC 256 (SHA384)  	TLS 1.2	TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384   ECDH secp256r1  FS
+IE 11 / Win 8.1  R	EC 256 (SHA384)  	TLS 1.2 > http/1.1  	TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384   ECDH secp256r1  FS
+IE 11 / Win Phone 8.1  R	EC 256 (SHA384)  	TLS 1.2 > http/1.1  	TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256   ECDH secp256r1  FS
+IE 11 / Win Phone 8.1 Update  R	EC 256 (SHA384)  	TLS 1.2 > http/1.1  	TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384   ECDH secp256r1  FS
+IE 11 / Win 10  R	EC 256 (SHA384)  	TLS 1.2 > h2  	TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384   ECDH secp256r1  FS
+Edge 15 / Win 10  R	EC 256 (SHA384)  	TLS 1.2 > h2  	TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384   ECDH x25519  FS
+Edge 16 / Win 10  R	EC 256 (SHA384)  	TLS 1.2 > h2  	TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384   ECDH x25519  FS
+Edge 18 / Win 10  R	EC 256 (SHA384)  	TLS 1.2 > h2  	TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384   ECDH x25519  FS
+Edge 131 / Win 10  R	-  	TLS 1.3	TLS_AES_128_GCM_SHA256   PQC X25519MLKEM768  FS
+Edge 13 / Win Phone 10  R	EC 256 (SHA384)  	TLS 1.2 > h2  	TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384   ECDH secp256r1  FS
+Java 8u161	EC 256 (SHA384)  	TLS 1.2	TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384   ECDH secp256r1  FS
+Java 11.0.3	-  	TLS 1.3	TLS_AES_128_GCM_SHA256   ECDH secp256r1  FS
+Java 12.0.1	-  	TLS 1.3	TLS_AES_128_GCM_SHA256   ECDH secp256r1  FS
+OpenSSL 1.0.1l  R	EC 256 (SHA384)  	TLS 1.2	TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384   ECDH secp384r1  FS
+OpenSSL 1.0.2s  R	EC 256 (SHA384)  	TLS 1.2	TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384   ECDH secp256r1  FS
+OpenSSL 1.1.0k  R	EC 256 (SHA384)  	TLS 1.2	TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384   ECDH x25519  FS
+OpenSSL 1.1.1c  R	-  	TLS 1.3	TLS_AES_256_GCM_SHA384   ECDH x25519  FS
+Opera 117 / Win 10  R	-  	TLS 1.3	TLS_AES_128_GCM_SHA256   PQC X25519MLKEM768  FS
+Safari 6 / iOS 6.0.1	Server sent fatal alert: handshake_failure
+
+Safari 7 / iOS 7.1  R	Server sent fatal alert: handshake_failure
+
+Safari 7 / OS X 10.9  R	Server sent fatal alert: handshake_failure
+
+Safari 8 / iOS 8.4  R	Server sent fatal alert: handshake_failure
+
+Safari 8 / OS X 10.10  R	Server sent fatal alert: handshake_failure
+
+Safari 9 / iOS 9  R	EC 256 (SHA384)  	TLS 1.2 > h2  	TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384   ECDH secp256r1  FS
+Safari 9 / OS X 10.11  R	EC 256 (SHA384)  	TLS 1.2 > h2  	TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384   ECDH secp256r1  FS
+Safari 10 / iOS 10  R	EC 256 (SHA384)  	TLS 1.2 > h2  	TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384   ECDH secp256r1  FS
+Safari 10 / OS X 10.12  R	EC 256 (SHA384)  	TLS 1.2 > h2  	TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384   ECDH secp256r1  FS
+Safari 12.1.2 / MacOS 10.14.6 Beta  R	-  	TLS 1.3	TLS_CHACHA20_POLY1305_SHA256   ECDH x25519  FS
+Safari 12.1.1 / iOS 12.3.1  R	-  	TLS 1.3	TLS_CHACHA20_POLY1305_SHA256   ECDH x25519  FS
+Apple ATS 9 / iOS 9  R	EC 256 (SHA384)  	TLS 1.2 > h2  	TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384   ECDH secp256r1  FS
+Yahoo Slurp Jan 2015	EC 256 (SHA384)  	TLS 1.2	TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384   ECDH secp384r1  FS
+YandexBot Jan 2015	EC 256 (SHA384)  	TLS 1.2	TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384   ECDH secp384r1  FS
+
+
+# Not simulated clients (Protocol mismatch)
+
+
+
+
+Click here to expand
+
+
+(1) Clients that do not support Forward Secrecy (FS) are excluded when determining support for it.
+(2) No support for virtual SSL hosting (SNI). Connects to the default site if the server uses SNI.
+(3) Only first connection attempt simulated. Browsers sometimes retry with a lower protocol version.
+(R) Denotes a reference browser or client, with which we expect better effective security.
+(All) We use defaults, but some platforms do not use their best protocols and features (e.g., Java 6 & 7, older IE).
+(All) Certificate trust is not checked in handshake simulation, we only perform TLS handshake.
+
+
+
+Protocol Details
+Secure Renegotiation	Supported
+Secure Client-Initiated Renegotiation	No
+Insecure Client-Initiated Renegotiation	No
+BEAST attack	Mitigated server-side (more info)  
+POODLE (SSLv3)	No, SSL 3 not supported (more info)
+POODLE (TLS)	No (more info)
+Zombie POODLE	No (more info)  
+GOLDENDOODLE	No (more info)  
+OpenSSL 0-Length	No (more info)  
+Sleeping POODLE	No (more info)  
+Downgrade attack prevention	Yes, TLS_FALLBACK_SCSV supported (more info)
+SSL/TLS compression	No
+RC4	No
+Heartbeat (extension)	No
+Heartbleed (vulnerability)	No (more info)
+Ticketbleed (vulnerability)	No (more info)
+OpenSSL CCS vuln. (CVE-2014-0224)	No (more info)
+OpenSSL Padding Oracle vuln.
+(CVE-2016-2107)	No (more info)
+ROBOT (vulnerability)	No (more info)
+Forward Secrecy	Yes (with most browsers)   ROBUST (more info)
+ALPN	Yes   h2 http/1.1
+NPN	No
+Session resumption (caching)	No (IDs assigned but not accepted)
+Session resumption (tickets)	Yes
+OCSP stapling	No
+Strict Transport Security (HSTS)	No
+HSTS Preloading	Not in: Chrome  Edge  Firefox  IE 
+Public Key Pinning (HPKP)	No (more info)
+Public Key Pinning Report-Only	No
+Public Key Pinning (Static)	No (more info)
+Long handshake intolerance	No
+TLS extension intolerance	No
+TLS version intolerance	No
+Incorrect SNI alerts	No
+Uses common DH primes	No, DHE suites not supported
+DH public server param (Ys) reuse	No, DHE suites not supported
+ECDH public server param reuse	No
+Supported Named Groups	secp256r1, secp384r1, x25519, X25519MLKEM768 (Server has no preference)
+PQC Key Exchange	Supported
+Supported PQC Groups	X25519MLKEM768
+SSL 2 handshake compatibility	No
+0-RTT enabled	No
+
+
+
+HTTP Requests
+1 https://isms.morgan-dev.site/  (HTTP/1.1 401 Unauthorized)
+
+
+
+Miscellaneous
+Test date	Thu, 10 Dec 2026 08:39:30 UTC
+Test duration	42.481 seconds
+HTTP status code	401
+HTTP server signature	hcdn
+Server hostname	-
+
+
+
+
+SSL Report v2.4.3
+
+Copyright © 2009-2026 Qualys, Inc. All Rights Reserved. Privacy Policy.	Terms and Conditions
+Try Qualys for free! Experience the award-winning Qualys Cloud Platform and the entire collection of Qualys Cloud Apps, including certificate security solutions.

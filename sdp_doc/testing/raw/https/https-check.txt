@@ -1,0 +1,12 @@
+# HTTPS and X-Forwarded-For checks, 2026-12-10T08:40Z
+GET http://isms.morgan-dev.site/
+HTTP/1.1 301 Moved Permanently
+location: https://isms.morgan-dev.site/
+GET http://isms.morgan-dev.site/login
+HTTP/1.1 301 Moved Permanently
+location: https://isms.morgan-dev.site/login
+account used for the wrong-password attempt: the demo registrar, registrar@yasis.edu
+wrong-password sign-in sent with X-Forwarded-For: 203.0.113.77 -> HTTP 302
+{"ua":"ISMS XFF check","is_fake":false,"is_real":true,"age_s":2.043791}
+{"ok":true,"checked":479,"brokenAtId":null,"reason":null}
+Result: the audit entry has this PC's real public address (is_real true), not the made-up 203.0.113.77 (is_fake false): no proxy is trusted, as #93 intended. The address itself is not written here. The chain still verifies.

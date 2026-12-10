@@ -1,0 +1,43 @@
+Home Projects Qualys Free Trial Contact
+
+
+You are here:  Home > Projects > SSL Server Test > isms.morgan-dev.site
+SSL Report: isms.morgan-dev.site
+Assessed on:  Thu, 10 Dec 2026 08:42:20 UTC | HIDDEN | Clear cache
+Scan Another >>
+
+
+
+ 	Server	Test time	Grade
+
+1	147.79.120.236
+Ready
+	Thu, 10 Dec 2026 08:39:30 UTC
+Duration: 42.481 sec	
+A
+
+
+2	2a02:4780:50:1627:af08:8e95:6fe8:5745
+Ready
+	Thu, 10 Dec 2026 08:40:13 UTC
+Duration: 42.349 sec	
+A
+
+
+3	92.112.198.69
+Ready
+	Thu, 10 Dec 2026 08:40:55 UTC
+Duration: 42.669 sec	
+A
+
+
+4	2a02:4780:4e:814a:8558:54ec:2301:22e1
+Ready
+	Thu, 10 Dec 2026 08:41:38 UTC
+Duration: 42.118 sec	
+A
+
+SSL Report v2.4.3
+
+Copyright © 2009-2026 Qualys, Inc. All Rights Reserved. Privacy Policy.	Terms and Conditions
+Try Qualys for free! Experience the award-winning Qualys Cloud Platform and the entire collection of Qualys Cloud Apps, including certificate security solutions.
