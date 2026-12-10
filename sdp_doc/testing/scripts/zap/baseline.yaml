@@ -10,6 +10,8 @@ env:
       includePaths: ["__TARGET__.*"]
       excludePaths:
         - ".*/logout.*"            # never sign out
+        - ".*/notifications/.+"    # opening a notification marks it read
+        - ".*(/pdf|\\.pdf|/download|/export).*"   # files: heavy and not HTML
         - ".*/up$"
         - ".*\\.(png|jpg|jpeg|gif|svg|woff2?|ico)$"
   parameters:

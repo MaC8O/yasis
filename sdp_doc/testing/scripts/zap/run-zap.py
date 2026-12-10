@@ -11,7 +11,7 @@
 The filled plan holds a session cookie and the basic auth header, so it is written to a temporary
 folder and deleted when ZAP finishes. Nothing secret is printed or kept.
 """
-import argparse, base64, csv, http.cookiejar, os, re, shutil, subprocess, sys, tempfile, urllib.parse, urllib.request
+import argparse, base64, certifi, csv, http.cookiejar, os, re, shutil, subprocess, sys, ssl, tempfile, urllib.parse, urllib.request
 
 ZAP = 'D:/SDP/tools/zap/ZAP_2.17.1'
 JAVA = 'C:/Program Files/Eclipse Adoptium/jdk-17.0.5.8-hotspot/bin/java.exe'
@@ -37,7 +37,9 @@ if a.login_email:
     if not password:
         sys.exit('no password for the sign-in account')
     jar = http.cookiejar.CookieJar()
-    opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
+    # certifi's roots: this PC's default store builds staging's Let's Encrypt chain through an expired cross-sign.
+    tls = urllib.request.HTTPSHandler(context=ssl.create_default_context(cafile=certifi.where()))
+    opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar), tls)
     headers = {'User-Agent': 'ISMS ZAP baseline (sign-in)'}
     if auth:
         headers['Authorization'] = auth
