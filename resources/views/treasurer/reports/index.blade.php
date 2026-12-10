@@ -56,8 +56,8 @@
             <div class="overflow-x-auto">
                 <table class="w-full text-sm" data-by-month>
                     <thead><tr class="text-left text-neutral-500 border-b border-neutral-200">
-                        <th class="py-2 pr-3 font-semibold">Month</th><th class="py-2 pr-3 font-semibold text-right">Charged</th><th class="py-2 pr-3 font-semibold text-right">Payments</th>
-                        <th class="py-2 pr-3 font-semibold text-right">Allowances</th><th class="py-2 font-semibold text-right">Other credits</th>
+                        <th class="py-2 pr-3 font-semibold">Month</th><th class="py-2 pr-3 font-semibold text-right">Charged (Ks)</th><th class="py-2 pr-3 font-semibold text-right">Payments (Ks)</th>
+                        <th class="py-2 pr-3 font-semibold text-right">Allowances (Ks)</th><th class="py-2 font-semibold text-right">Other credits (Ks)</th>
                     </tr></thead>
                     <tbody>
                         @foreach ($byMonth as $m)
@@ -90,7 +90,7 @@
                     @forelse ($control as $b)
                         <li class="flex justify-between gap-3 py-2">
                             <span class="min-w-0">#{{ $b->id }} · {{ LedgerFormat::year($b->fiscal_year) }}<span class="block text-xs text-neutral-500">{{ $b->created_at->format('j M Y') }}{{ $b->published_at ? '' : ' · not published' }}</span></span>
-                            <span class="tabular-nums font-semibold">{{ LedgerFormat::money($b->control_balance) }}</span>
+                            <span class="tabular-nums font-semibold">{{ LedgerFormat::ks($b->control_balance) }}</span>
                         </li>
                     @empty
                         <li class="py-2 text-neutral-400">No imports.</li>

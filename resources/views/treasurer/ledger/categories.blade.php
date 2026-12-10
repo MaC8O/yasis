@@ -14,7 +14,7 @@
                                     Hidden from families by default
                                 </label>
                                 @if ($category->pending_question)
-                                    <span class="rounded-full bg-tint-yellow text-tint-yellow-ink px-2 py-0.5 text-[11px] font-semibold">Default awaiting the Treasurer's answer ({{ $category->pending_question }})</span>
+                                    <span class="rounded-full bg-tint-yellow text-tint-yellow-ink px-2 py-0.5 text-[11px] font-semibold" title="Question {{ $category->pending_question }} in the rules file">Default awaiting the Treasurer's answer</span>
                                 @endif
                             @else
                                 <p class="text-xs text-neutral-500">Lines no rule matches. They are listed on Ledger Review.</p>

@@ -3,7 +3,7 @@
         <x-stat-tile label="Total staff" :href="route('hr_office.staff.index')" color="blue">{{ $totalStaff }}</x-stat-tile>
         <x-stat-tile label="Active today" :href="route('hr_office.attendance.index')" color="green">{{ $activeToday }}</x-stat-tile>
         <x-stat-tile label="On leave today" :href="route('hr_office.leave.index')" color="yellow">{{ $onLeaveToday }}</x-stat-tile>
-        <x-stat-tile label="Attendance rate" :href="route('hr_office.attendance.index')" color="green">{{ $attendanceRate }}%</x-stat-tile>
+        <x-stat-tile label="Attendance today" :href="route('hr_office.attendance.index')" color="green" :hint="$attendanceRate === null ? 'No attendance marked today' : null">{{ $attendanceRate === null ? '—' : $attendanceRate.'%' }}</x-stat-tile>
         <x-stat-tile label="Pending leave requests" :href="route('hr_office.leave.index')" color="pink">{{ $pendingCount }}</x-stat-tile>
     </div>
 
@@ -13,7 +13,7 @@
             <a href="{{ route('hr_office.staff.index') }}" class="inline-block mt-5 bg-brand text-white font-semibold rounded-lg px-5 py-2.5 text-sm hover:bg-brand-dark transition-colors">Open staff records</a>
         </x-card>
 
-        <x-card title="Leave requests — {{ now()->year }}" subtitle="Decisions this calendar year plus the live pending queue.">
+        <x-card title="Leave requests, {{ $leaveYearLabel }}" subtitle="Decisions in this leave year, and the requests still waiting.">
             <x-chart.donut :segments="$leaveStatusSegments" center-label="requests" />
         </x-card>
 
@@ -23,7 +23,7 @@
                     <div class="flex items-center justify-between border-b border-neutral-100 last:border-0 pb-3">
                         <div>
                             <p class="font-semibold text-sm">{{ $req->staff->user->name }}</p>
-                            <p class="text-xs text-neutral-500">{{ $req->leaveType->name }} Leave · {{ $req->from_date->format('d M') }}–{{ $req->to_date->format('d M') }} ({{ $req->days }}d)</p>
+                            <p class="text-xs text-neutral-500">{{ $req->leaveType->name }} leave · {{ $req->from_date->format('j M') }}–{{ $req->to_date->format('j M') }} ({{ $req->days }}d)</p>
                         </div>
                         <x-badge color="yellow">Pending</x-badge>
                     </div>
@@ -35,7 +35,7 @@
         </x-card>
     </div>
 
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <x-card title="Add staff record">
             <p class="text-sm text-neutral-500">Onboard a new employee — teaching or non-teaching — with role, department, and start date.</p>
             <a href="{{ route('hr_office.staff.create') }}" class="inline-block mt-4 bg-brand text-white font-semibold rounded-lg px-5 py-2.5 text-sm hover:bg-brand-dark transition-colors">Add new staff</a>
@@ -49,11 +49,5 @@
             <a href="{{ route('hr_office.attendance.index') }}" class="inline-block mt-4 bg-brand text-white font-semibold rounded-lg px-5 py-2.5 text-sm hover:bg-brand-dark transition-colors">Mark attendance</a>
         </x-card>
 
-        <x-card title="Scope note">
-            <p class="text-sm text-neutral-500">
-                Initial HR phase covers Staff Records, Attendance, and Leave Management per the school's request.
-                Payroll and further HR features are planned for a later iteration.
-            </p>
-        </x-card>
     </div>
 </x-app-layout>

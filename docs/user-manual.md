@@ -24,6 +24,10 @@ A few things are the same everywhere:
 
 The test site is isms.morgan-dev.site. It asks for a site password before the login page, and Hostinger may show "Checking your browser" for a few seconds the first time. That is normal. Screen names in this manual match the system as of 4 December 2026 and may change slightly as the system is finished.
 
+### Dates and amounts
+
+Dates read "10 Dec 2026" everywhere (with a time, "10 Dec 2026, 14:05"). Amounts are in kyats with no decimals, "300,000 Ks"; in a table the heading says "(Ks)". Families see a balance paid in advance as "in credit"; the Treasurer's ledger pages keep Sun's "Cr". On phones, a table wider than the screen says "Scroll sideways for more columns".
+
 ## Signing in and your account
 
 ### Signing in
@@ -35,6 +39,8 @@ The login page has one box, "Email, phone number or student ID", and a password 
 - Students sign in with their student ID, for example A050 (small or capital letters both work), and the password the Registrar gave them. The first time, they must choose their own password.
 
 After five wrong tries, the account, number or ID is locked for a short time. Wait, then try again, or ask the school office for a reset code.
+
+After you set a new password with a reset code, the sign-in page opens with your email, phone number or student ID already filled in.
 
 ### Your first sign-in
 
@@ -76,11 +82,11 @@ Your name and the checks you ticked are kept in the audit log with each code. A 
 
 ### My attendance (staff)
 
-Every staff member has My Attendance in the menu: your own attendance as HR recorded it this school year, read-only, with the same tabs, figures, calendar and filter as HR's page. The rate is the days present or late out of the days recorded; days on leave are left out. If something is wrong, ask HR.
+Every staff member has My Attendance in the menu: your own attendance as HR recorded it this school year, read-only, with the same tabs, figures, calendar and filter as HR's page. The rate is the days present or late out of the days recorded; days on leave are left out. Until HR records a day, the page says so. If something is wrong, ask HR.
 
 ### Language
 
-The public pages (the online application, checking an application, and "I have a reset code") have an English / မြန်မာ switch at the top. Staff pages are in English.
+The sign-in page and the public pages (the online application, checking an application, Forgot password and "I have a reset code") have an English / မြန်မာ switch at the top, and their messages follow it. The pages you see after signing in are in English. The Myanmar text is a draft for the school to proofread.
 
 ## Applying online (parents)
 
@@ -137,7 +143,7 @@ After signing in, the dashboard lists your children. If you have more than one c
 
 ### Attendance
 
-Shows this school year's days present, absent, late and excused, the attendance rate and the days absent. Three late arrivals count as one absence, and an excused absence (one you reported) still counts as an absence, so the days absent are the same as on the report card.
+Shows this school year's days present, absent, late and excused, the share of days present or late, and the days absent. Three late arrivals in the same term count as one absence, and an excused absence (one you reported) still counts as an absence, so the days absent are the same as on the report card. The dashboard tile "Present or late" is that share.
 
 Choose This year or a term at the top. The page shows:
 
@@ -200,8 +206,8 @@ Each class and subject has a gradebook with the school's five categories and wei
 | Examinations | 60% |
 
 1. Open the gradebook for your class and subject.
-2. Add items inside a category, for example "Quiz 1, out of 20".
-3. Enter each student's marks and save. A category's score is the marks earned divided by the marks possible. A mark above the item's maximum turns red with "over 20" (for an item out of 20), the row's result shows "Over max" instead of a figure, and the save is refused until it is corrected.
+2. Add items inside a category, for example "Quiz 1, out of 20", under "Categories & items" (below the scores).
+3. Enter each student's marks in "Enter scores", right under the class picker, and press Save scores. To fill one item from a spreadsheet, open "Bulk import scores from a file". A category's score is the marks earned divided by the marks possible. A mark above the item's maximum turns red with "over 20" (for an item out of 20), the row's result shows "Over max" instead of a figure, and the save is refused until it is corrected.
 
 The Attendance column fills itself in and is read-only. Once the Principal locks a term, its marks are frozen. A change after that needs a grade change request, approved by the VP and the Principal.
 
@@ -220,14 +226,14 @@ SUPW has no marks. Choose Pass or Incomplete for each student. When an Incomplet
 ### Lesson plans and leave
 
 - Upload lesson plans for your classes. The VP Academic reviews them.
-- Request leave from your dashboard, which shows how many days of each type you have left. You get a reminder when you are down to 2 days or fewer of a type.
+- Request leave on Leave Request, which shows each type as "3 of 5 days left". A request longer than what is left is refused with, for example, "You have 1 sick-leave day left; this request is 3 days." You get a reminder when you are down to 2 days or fewer of a type.
 - Leave follows the school year: Personal 5 and Sick 5 days start again when a new school year starts, and the leave pages show the leave year's dates (for example "Leave year 2026-2027 (1 June 2026 to 31 May 2027)"). A request counts in the leave year of its first day, so leave in April and May counts toward the school year that is ending.
 
 ## Registrar
 
 ### Classes and teacher assignments
 
-- Sections: create a class by choosing the school year, grade level (KG1, KG2, Grade 1 to Grade 12) and letter. The name, for example "Grade 10-A", is built for you. Set the homeroom teacher and capacity. A class with students or records can't be deleted, only archived. At the start of a year, "Copy classes from the previous year" creates the new year's classes without students or teachers.
+- Classes (in the menu): create a class by choosing the school year, grade level (KG1, KG2, Grade 1 to Grade 12) and letter. The name, for example "Grade 10-A", is built for you. Set the homeroom teacher and capacity. A class with students or records can't be deleted, only archived. At the start of a year, "Copy classes from the previous year" creates the new year's classes without students or teachers.
 - Student photos: one photo per student. On the student's page, choose a file and "Upload photo" (or "Replace photo"), or "Remove photo". JPG or PNG, up to 10 MB; it is scaled to fit 600 × 600 pixels. Without a photo, the student's initials are shown. Photos are private: only the Principal, the VPs, the Admin, the Registrar, the student's teachers this year, the student and the student's own guardians can see them.
 - The school's student list (Student List Import): upload the Excel workbook (.xlsx), one sheet per grade named like "G. 2", with the headings in row 2 and one student per row below. Blank rows and notes such as "Ad = Admission" are skipped; a missing or unknown heading stops the import. Dates are day.month.year (4.6.2026 or 04.06.2026). In Parent Name and Occupation the father comes first, then "/", then the mother. Nothing is saved until you press Import:
   - Choose the class for each sheet: a class of that grade this school year (or the planned next year), or a new one (give its letter and capacity). Students already in another class of the grade this year move only if nothing is recorded for them there yet, as on Class Placement. The class must have the seats.
@@ -236,9 +242,9 @@ SUPW has no marks. Choose Pass or Incomplete for each student. When an Incomplet
   - Rows that share a phone number are suggested as siblings. Tick a suggestion to give them the same parent records; nothing is joined otherwise.
   - Press "Check again" after changing a class, a tick or a family; Import checks everything again and saves all or nothing.
 - Many photos at once (Student Photos): put the photos in one zip, each named by the student's ID (A050.jpg; small or capital letters don't matter). Zip the photo files themselves, not a folder, and don't put a zip inside the zip. At most 500 files and 200 MB. "Check the zip" shows what will happen before anything is saved: the photos that will be saved (and whether they replace one), duplicates (two photos for one student: neither is used), files with no matching student, and files that aren't JPG or PNG photos. Then Save or Cancel.
-- Placing students who have no class yet: on Class Placement, "Not yet placed" lists this year's active students without a class (the Sections page shows how many, with a link). Tick them, choose a class and Place. The class must be of the student's department (a Middle School student can't go into a Pre-School class), have the seats and not be archived. On Register Student, the class list shows only the chosen department's classes.
+- Placing students who have no class yet: on Class Placement, "Not yet placed" lists this year's active students without a class (the Classes page and the dashboard show how many, with a link). Tick them, choose a class and Place. The class must be of the student's department (a Middle School student can't go into a Pre-School class), have the seats and not be archived. On Register Student, the class list shows only the chosen department's classes.
 - Class Placement: move students between classes of the same grade, for example from Grade 9-A to Grade 9-B. Choose the school year and grade; the page shows each class with its count. Tick the students (or "select all"), choose "Move selected to" and Move. A student can be moved only while nothing is recorded for them in their class this year: no attendance, marks, results or SUPW. Such a student's box is off and the reason is shown beside them. If one student in your selection can't move, nobody is moved and the page says why. A move can't go to another grade or year, or to a full class.
-- Teacher Assignment: assign a teacher to each class and subject. Only subjects in that grade's curriculum can be chosen. Changing the teacher ends the old assignment today and starts the new one. The old teacher keeps read-only access to what they entered.
+- Teacher Assignment: assign a teacher to each class and subject. Each class folds; classes with a subject still to assign, and the class you just changed, are open. Only subjects in that grade's curriculum can be chosen. Changing the teacher ends the old assignment today and starts the new one. The old teacher keeps read-only access to what they entered.
 - Each assignment has one of two buttons:
   - "Remove (never used)" appears only for an assignment made today (or not started yet) with nothing entered for it. It deletes the assignment, for a mistake made the same day.
   - "End assignment" appears for every other assignment. It ends the assignment today and keeps it, so the record of who taught the class stays.
@@ -248,8 +254,9 @@ SUPW has no marks. Choose Pass or Incomplete for each student. When an Incomplet
 
 - Student IDs: each ID is given once and never again, even after the student leaves or the record is erased. "a050" and "A050" count as the same ID. An ID is saved as you type it. The school's IDs are a letter and three digits (A050); any other form is saved with a warning so you can check it. The same rule applies on Register Student, the Principal's assisted registration, the CSV import (an ID already given is skipped) and Create student from an application.
 - Student sign-in: on the student's page, under Portal login, choose "Create sign-in and temporary password" (an e-mail is optional). The temporary password is shown once: give it to the student in person. The student signs in with their student ID and must choose their own password the first time. If it is lost, issue a reset code from the student's account.
-- Register Student, the student pages and the CSV import hold the student's details, including the name in Myanmar, nationality, last school and the private fields (religion, ethnicity, blood type, baptism date, NRC), which only you and the Principal see.
-- Guardians: add or edit a guardian, link them to students, and set the primary guardian. Each guardian has a record number such as G-123.
+- Register Student, the student pages and the old CSV import ("CSV import (old)"; use Student List Import for the school's list) hold the student's details, including the name in Myanmar, nationality, last school and the private fields (religion, ethnicity, blood type, baptism date, NRC), which only you and the Principal see.
+- Guardians: add or edit a guardian, link them to students, and set the primary guardian. Each guardian has a record number such as G-123. On a student's page each parent's name opens their page, and "Give a sign-in" goes straight to the sign-in part of it.
+- On Register Student, fields marked * are required. The DHSC page shows one eligibility line per student (tap it for the reasons) and a key for the subject codes.
 - Sign-in for guardians: in the guardian's "Sign-in" section, give a guardian without a login a phone login, or add, change or remove one. A reset code appears straight away. Pass it on by phone or Viber. A number can be the login of only one person. If it's already used, the page tells you whose it is.
 - Issue reset code: on a guardian's or student's account, when someone forgot their password or has no email. You check who is asking first (see "Issuing a reset code" above). Codes for staff come from the Admin.
 - Archived accounts (link on Student Records): student and guardian accounts deactivated when a new school year became active, and which have come back. Enrolling the student in a class of that year or a later one, by any route (Register Student, class lists, imports, promotions, Create student from an application), reactivates their account and their guardians' automatically, back to how they were. An account you reactivate by hand is yours from then on: a later enrolment doesn't change it.
@@ -287,6 +294,7 @@ Admissions, for each application:
 - Promotion: approve the Registrar's promotion batch before the Principal.
 - Behaviour: review reports, deduct or restore points with a reason, and follow students at each warning stage. Students and guardians see a report before it is reviewed.
 - Attendance Check: students over the 10% term limit or below 80% for the year are flagged. Nothing is blocked automatically. People decide.
+- The dashboard counts what waits for you: promotion batches, transcripts, grade changes, lesson plans and behaviour reports, each with a link.
 - Lesson plans and announcements: review teachers' lesson plans and post announcements.
 - Admissions (while online registration is on): sign the VP Academic box on an application under review. DHSC results are read-only for you.
 
@@ -296,11 +304,11 @@ Admissions, for each application:
 
 On Setup & Controls:
 
-1. Lock the term when marks are complete. Locking freezes the results, so later changes to settings don't alter them. The page warns about classes with an empty Examinations category.
+1. Lock the term when marks are complete, in the "Lock Term N" section at the top of Setup & Controls (Save controls never locks or unlocks). You are asked to confirm. Locking before the term's end date needs a reason, which is recorded. Locking freezes the results, so later changes to settings don't alter them. The section warns about empty categories, summarised by class ("Grade 9-A: 3 subjects, 2 with no Examinations item"), with every subject in a fold; tick "Lock anyway" to lock regardless.
 2. Wait for each homeroom teacher to confirm their class's report cards and for the Registrar to review each class. The page lists the classes still missing either.
 3. Release the term's results. Families can then see the report cards. Release is refused until the Registrar has reviewed every class.
 
-If a term must be changed after locking, you can unlock and relock it, either keeping the rules it was frozen with or recalculating with the current rules, with a reason. Every such step is recorded.
+If a term must be changed after locking, use "Unlock" in the same section and lock it again, either keeping the rules it was frozen with or recalculating with the current rules, with a reason. Every such step is recorded.
 
 ### Approvals
 
@@ -338,13 +346,15 @@ For each school year: the yearly fee, tuition and its four instalments with due 
 4. On Ledger Review, link unmatched account codes to students (suggestions are offered, but nothing is linked automatically), check unclassified lines, and look at warnings.
 5. Publish the import from the "Publish this import" card at the top of Ledger Review. Families then see the new statement. An unpublished import changes nothing for them, and an import can be reverted.
 
-If the new listing no longer has some lines that an earlier import brought in, Ledger Review says how many, on how many accounts, and their total, and lists them under "Lines missing from the latest file". They stay in ISMS, but families' statements follow Sun's listing, so the statements leave them out. Check each one against Sun. If Sun is right without them, tick "I've checked these lines" and publish; the check is recorded in the audit log. If Sun's listing is wrong or incomplete, print it again instead. On the Import page, such an import shows "Check and publish on Ledger Review" instead of Publish.
+**A family statement shows exactly what Sun's latest listing shows**: the lines in the latest published listing and its closing balance, nothing more and nothing less.
 
-Two settings on Ledger Review: the Student Control account code (currently not set, waiting for the school's answer) and what to do when an account's printed name changes (warn, by default).
+If the new listing no longer has some lines that an earlier import brought in, Ledger Review says how many, on how many accounts, and their total, and lists them under "Lines missing from the latest file". They stay in ISMS, but they would not be on the families' statements. **Missing lines usually mean the printout is incomplete** (for example, printed for only some periods or some accounts): print the full listing again from Sun and import that before publishing. Only if Sun's listing really is right without them (the lines were removed in Sun on purpose), tick "I've checked these lines" and publish; the check is recorded in the audit log. On the Import page, such an import shows "Check and publish on Ledger Review" instead of Publish.
+
+Two settings, in the "Ledger settings" fold at the end of Ledger Review: the Student Control account code (currently not set, waiting for the school's answer) and what to do when an account's printed name changes (warn, by default).
 
 ### Student accounts
 
-Each account page shows the ledger lines with Debit, Credit and Balance, and a Changes tab listing everything that happened to it: imports, changed or missing lines, reverts, category or visibility changes and links, with who and when. You can change a line's category, or hide one line from the family. A hidden line shows to them as "Adjustments", so their total still matches.
+Each account page shows the ledger lines with Debit, Credit and Balance (in Ks, no decimals; a credit balance reads "Cr" as in Sun), each line's category as a badge (Change to pick another), and a Changes tab listing everything that happened to it: imports, changed or missing lines, reverts, category or visibility changes and links, with who and when. You can change a line's category, or hide one line from the family. A hidden line shows to them as "Adjustments", so their total still matches.
 
 ### Also
 
@@ -354,8 +364,8 @@ Each account page shows the ledger lines with Debit, Credit and Balance, and a C
 ## HR Office
 
 - Staff records: teaching and non-teaching staff. Non-teaching staff (driver, receptionist, canteen, maintenance) have no login. HR prints their documents for them.
-- Staff attendance and leave: record and decide leave requests. Teachers request leave themselves; HR enters leave for everyone else.
-- Each person's attendance: on Attendance, click a name (or open the staff record and choose "Attendance this school year"). The page has This year and a tab per term, the attendance rate, present, late, absent, on leave and days recorded, a calendar and the recorded days with a filter. The rate is the days present or late out of the days recorded; days on leave are left out. Late is also shown on its own.
+- Staff Attendance and Leave Management: record attendance (statuses Present, Absent, Late, On leave) and decide leave requests. Each waiting request shows that type's balance, for example "Sick leave: 1 of 5 days left; this request is 4 days." The staff list for leave on someone's behalf is alphabetical. The dashboard shows "—" for attendance until someone is marked today, and leave figures for the current leave year. A staff member's name, e-mail and phone are changed by the Admin on Users. Teachers request leave themselves; HR enters leave for everyone else.
+- Each person's attendance: on Staff Attendance, click a name (or open the staff record and choose "Attendance this school year"). The page has This year and a tab per term, the attendance rate, present, late, absent, on leave and days recorded, a calendar and the recorded days with a filter. The rate is the days present or late out of the days recorded; days on leave are left out. Late is also shown on its own.
 - Leave Settings: the default days per year for each leave type (currently Personal 5 and Sick 5), the leave year, and the low-balance number (2 days). The leave year is the school year (the school's answer, December 2026): it runs from a school year's start date to the day before the next school year starts, and each new school year starts again from the defaults. The page shows the current leave year and every school year's dates. A request counts in the leave year of its first day. Adjustments you make on Leave Balances stay with the year they were made for.
 - A change that would move an existing leave request into another leave year isn't saved, whether it's the leave-year choice here or a school year's dates on the Admin's Academic Year page. The message lists the requests (number, staff number, status and first day) and what to do next: a Pending request can be cancelled by the teacher (or rejected by HR) and requested again after the change; an Approved request can't be undone in the app, so keep the dates so it stays in its leave year.
 - The low-balance reminder is sent once per type and leave year, so it can come again in the next school year.
@@ -376,13 +386,13 @@ Each account page shows the ledger lines with Debit, Credit and Balance, and a C
   - "Erase personal details" appears for every other account. It erases the name, email, phone, address, date of birth and photo on the account, scrambles the password and deactivates it. The account and every record that mentions it are kept, so the history stays. The confirmation says why it can't be deleted.
   - To only stop someone signing in, use Deactivate instead. You can't delete or erase your own account.
 - School years: create a year, add its four terms, and activate it. The name is two years with a hyphen, the second one after the first (2027-2028), and the start date must be in the first of them. Only one school year can start in a calendar year. Only one year is active. A year the Registrar created as "planned" from registration waits here until you add its terms and activate it.
-- Activating the next school year ("Set as active") first shows a preview of what happens to accounts. Student accounts whose student has no enrolment in the new year, and guardian accounts with no child enrolled in it, are deactivated: never deleted, and listed under Archived accounts. Left alone: any account with a staff role (for example a teacher who is also a parent), erased accounts, accounts already inactive, students admitted but not yet placed in a class (and their guardians), and guardians with no linked child. Going back to an earlier year changes no account.
+- Activating the next school year ("Set as active") first shows a preview of what happens to accounts, with a count by kind (students, guardians) and the names in a fold. Student accounts whose student has no enrolment in the new year, and guardian accounts with no child enrolled in it, are deactivated: never deleted, and listed under Archived accounts. Left alone: any account with a staff role (for example a teacher who is also a parent), erased accounts, accounts already inactive, students admitted but not yet placed in a class (and their guardians), and guardians with no linked child. Going back to an earlier year changes no account.
 - The preview compares the new year's enrolments with the year before. If the new year has fewer than half, it warns "Enrolment may not be finished" with both numbers: finish promotions and class lists first, or tick the box to confirm. If the numbers change between the preview and your click, nothing happens and you are asked to check again. One audit entry records the switch, the accounts and the numbers.
 - A school year's start and end dates: under Edit, "School year starts on" and "School year ends on". Both are optional: without a start date the year starts with its first term. They must hold the year's terms, start in the year the name starts with (2026-2027 starts in 2026) and not overlap another year. The leave year follows these dates, so a change that would move an existing leave request into another leave year isn't saved.
 - Curriculum, grading schemes and report card rules: the subjects per grade, the grading bands and classes of pass, and the rules the school confirmed (for example: excused absences count, three lates are one absence, the Registrar must review before release). Each rule still waiting for the school's answer is marked with its question number.
 - Registration Periods (while online registration is on) and Leave Settings: the same pages as the Registrar and HR.
 - Mail Test: shows whether email is set up (never the password) and sends one test email to an address you type. Until email is set up, the system sends no links. People use reset codes from the office instead.
-- Data & Backup: retention and erasure. Find a guardian by email, phone or record number (G-123) before erasing. Erasing clears personal details and keeps amounts and history.
+- Data & Backup: retention and erasure. Erasing a named student or guardian is also in the "Data Retention" fold at the end of Users. Find a guardian by email, phone or record number (G-123) before erasing. Erasing clears personal details and keeps amounts and history.
 - Audit log: every change in the system, with who, which role and when, the IP address and a short browser and device description (for example "Chrome on Android"). The device comes from what the browser reports, so treat it as a hint, not proof. No location is looked up from the IP. A wrong password on an existing account is listed as "Failed sign-in"; what was typed is never stored. Attempts with a sign-in name that has no account are only counted, not listed.
 
 ## Common questions and problems

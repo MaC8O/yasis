@@ -1,4 +1,4 @@
-<x-app-layout title="Edit Student Profile" :subtitle="$student->student_id_number" badge="Registrar" role="registrar">
+<x-app-layout title="Edit Student Profile" :subtitle="$student->student_id_number.' · Fields marked * are required.'" badge="Registrar" role="registrar">
     <x-card>
         <form method="POST" action="{{ route('registrar.students.update', $student) }}" enctype="multipart/form-data"
               x-data="{ photo: null }" class="grid grid-cols-2 gap-4">

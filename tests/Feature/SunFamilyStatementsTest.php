@@ -93,8 +93,8 @@ class SunFamilyStatementsTest extends TestCase
         $page = $this->guardianFees($guardian, $this->saw);
         $page->assertSee('Providing 20% edu allow on tuition fee for Dec 2020')  // T4: allowances shown
             ->assertSee('Payment monthly fee for Dec 2020')
-            ->assertSee('data-adjustments', false)->assertSee('3,000.00') // Adjustments, under Paid / credited
-            ->assertSee('22,000.00')->assertSee('Owing')
+            ->assertSee('data-adjustments', false)->assertSee('3,000') // Adjustments, under Paid / credited
+            ->assertSee('22,000 Ks')->assertSee('Owing')
             ->assertDontSee('Internal correction')->assertDontSee('hidden from families');
 
         // Leadership: "Adjustments" by default; with the switch on, the line itself, marked.
@@ -125,20 +125,20 @@ class SunFamilyStatementsTest extends TestCase
     {
         $this->publishedLedger();
         $guardian = $this->familyOf($this->naw, 'naw.parent@test.local');
-        $this->guardianFees($guardian, $this->naw)->assertSee('50,000.00 Cr')->assertSee('In credit');
+        $this->guardianFees($guardian, $this->naw)->assertSee('50,000 Ks in credit')->assertSee('In credit');
 
         // Sun corrected the payment: imported but not published, families see no change.
         $newer = $this->importListing($this->correctedLedger());
-        $this->guardianFees($guardian, $this->naw)->assertSee('50,000.00 Cr');
+        $this->guardianFees($guardian, $this->naw)->assertSee('50,000 Ks in credit');
 
         $this->publish($newer);
-        $this->guardianFees($guardian, $this->naw)->assertSee('Settled')->assertDontSee('50,000.00 Cr');
+        $this->guardianFees($guardian, $this->naw)->assertSee('Settled')->assertDontSee('50,000 Ks in credit');
 
         // Unpublishing the newer import falls back to the older published statement; so does reverting it.
         $this->actingAs($this->treasurer->user)->post("/treasurer/ledger/{$newer->id}/unpublish")->assertSessionHas('status');
-        $this->guardianFees($guardian, $this->naw)->assertSee('50,000.00 Cr');
+        $this->guardianFees($guardian, $this->naw)->assertSee('50,000 Ks in credit');
         $this->actingAs($this->treasurer->user)->post("/treasurer/ledger/{$newer->id}/revert")->assertSessionHas('status');
-        $this->guardianFees($guardian, $this->naw)->assertSee('50,000.00 Cr');
+        $this->guardianFees($guardian, $this->naw)->assertSee('50,000 Ks in credit');
     }
 
     public function test_an_older_import_cannot_be_published_over_a_newer_one(): void
@@ -185,12 +185,12 @@ class SunFamilyStatementsTest extends TestCase
         foreach (['principal' => 'Principal', 'vp_academic' => 'VP_Academic', 'registrar' => 'Registrar'] as $role => $type) {
             $staff = $this->makeStaff($role, $type, "{$role}@test.local");
             $this->actingAs($staff->user)->get("/{$role}/fees")->assertOk()
-                ->assertSee('Saw Example Student')->assertSee('Naw Example Girl')->assertSee('22,000.00')->assertSee('50,000.00 Cr');
+                ->assertSee('Saw Example Student')->assertSee('Naw Example Girl')->assertSee('22,000 Ks')->assertSee('50,000 Ks in credit');
             $this->actingAs($staff->user)->get("/{$role}/fees?status=Owing")->assertOk()->assertSee('Saw Example Student')->assertDontSee('Naw Example Girl');
         }
         $principal = StaffProfile::where('role_type', 'Principal')->sole();
         $page = $this->actingAs($principal->user)->get('/principal/dashboard')->assertOk()->assertSee('Students owing fees')->getContent();
-        $this->assertMatchesRegularExpression('/Owed to the school \(Ks\).*?22,000/s', $page);
+        $this->assertMatchesRegularExpression('/Owed to the school.*?22,000 Ks/s', $page);
 
         $teacher = $this->makeStaff('teacher', 'Teacher', 'teacher@test.local');
         $this->actingAs($teacher->user)->get('/principal/fees')->assertForbidden();
@@ -218,7 +218,7 @@ class SunFamilyStatementsTest extends TestCase
 
         // Without the tick: refused, with what to do; families still see the older statement.
         $this->post("/treasurer/ledger/{$newer->id}/publish")
-            ->assertSessionHas('warning', '1 line is no longer in Sun\'s listing for 2020-2021. Families\' statements leave them out. Check them on Ledger Review and tick "I\'ve checked these" to publish.');
+            ->assertSessionHas('warning', '1 line is no longer in Sun\'s listing for 2020-2021. A family statement shows exactly what Sun\'s latest listing shows, so these lines would not be on it. This usually means the printout is incomplete: print the full listing again and import it. If Sun\'s listing is right without them, tick "I\'ve checked these" on Ledger Review to publish.');
         $this->assertFalse($newer->fresh()->isPublished());
 
         // With the tick: published, the statement follows Sun's listing and adds up, and the check is audited.

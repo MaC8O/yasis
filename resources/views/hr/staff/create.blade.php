@@ -44,7 +44,7 @@
                     <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Portal role</label>
                     <select id="{{ $__fid }}" name="portal_role" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                         @foreach ($portalRoles as $role)
-                            <option value="{{ $role }}">{{ ucwords(str_replace('_', ' ', $role)) }}</option>
+                            <option value="{{ $role }}">{{ \App\Support\RoleName::label($role) }}</option>
                         @endforeach
                     </select>
                 </div>

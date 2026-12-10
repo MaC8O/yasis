@@ -1,4 +1,4 @@
-<x-app-layout title="Register New Student" subtitle="Create student profile, guardian link, and enrollment." badge="Registrar" role="registrar">
+<x-app-layout title="Register Student" subtitle="Create student profile, guardian link, and enrollment. Fields marked * are required." badge="Registrar" role="registrar">
     <form method="POST" action="{{ route('registrar.students.store') }}" enctype="multipart/form-data" x-data="{ guardianMode: @js(old('guardian_mode', 'parents')), photo: null }">
         @csrf
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -18,7 +18,7 @@
                     </div>
                 </div>
                 <div class="mb-4">
-                    <label for="student-id" class="block text-sm font-semibold mb-1">Student ID</label>
+                    <label for="student-id" class="block text-sm font-semibold mb-1">Student ID <span class="text-danger" aria-hidden="true">*</span></label>
                     <input id="student-id" type="text" name="student_id_number" value="{{ old('student_id_number') }}" required placeholder="YAS-2026-0001"
                         class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                     @error('student_id_number')<p class="text-danger text-xs mt-1">{{ $message }}</p>@enderror
@@ -53,7 +53,7 @@
             <x-card title="Enrollment Setup" subtitle="Assign academic placement.">
                 <div class="grid grid-cols-2 gap-4" x-data="{ dept: '{{ old('department_id', $departments->first()?->id) }}' }">
                     <div>
-                        <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Department</label>
+                        <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Department <span class="text-danger" aria-hidden="true">*</span></label>
                         <select id="{{ $__fid }}" name="department_id" required x-model="dept" @change="if ($refs.section.selectedOptions[0]?.dataset.department && $refs.section.selectedOptions[0].dataset.department !== dept) $refs.section.value = ''"
                             class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                             @foreach ($departments as $department)

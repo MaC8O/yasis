@@ -79,6 +79,8 @@ class DhscResultService
                     $r?->isComplete() => 'Not worked out for this year (frozen before eligibility existed).',
                     default => 'Year not complete'.($r && $r->reasons ? ': '.implode(' ', $r->reasons) : '.'),
                 },
+                // REG-7: one line per student on the page; the reasons above open on a tap.
+                'eligibility_short' => $eligible !== null || $r?->isComplete() ? null : $this->incompleteLine($r),
                 'dhsc' => $dhsc->get($student->id),
                 'subjects' => $this->subjectsFor($section, $student),
             ];
@@ -248,5 +250,13 @@ class DhscResultService
         $rules = SchemeRules::fromScheme(GradingScheme::findOrFail($section->gradeLevel->grading_scheme_id));
 
         return array_column($rules->resultBands, 'label');
+    }
+
+    /** "Year not complete: 4 subjects without a year mark" (REG-7). */
+    private function incompleteLine($r): string
+    {
+        $missing = $r ? collect($r->subjects ?? [])->filter(fn ($s) => $s->counted && $s->mark === null)->count() : 0;
+
+        return 'Year not complete'.($missing > 0 ? ': '.$missing.' '.($missing === 1 ? 'subject' : 'subjects').' without a year mark' : '');
     }
 }

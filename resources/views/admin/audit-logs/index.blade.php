@@ -1,4 +1,4 @@
-<x-app-layout title="Audit Logs" subtitle="Immutable non-repudiation trail of every critical action." badge="Admin" role="admin">
+<x-app-layout title="Audit Logs" subtitle="Every important action, with who did it and when. Entries cannot be changed." badge="Admin" role="admin">
     <x-card>
         <form method="GET" class="flex flex-wrap gap-4 items-end mb-4">
             <div class="flex-1 min-w-48">
@@ -60,12 +60,12 @@
                     @endphp
                     @forelse ($logs as $log)
                         <tr class="border-b border-neutral-100 last:border-0">
-                            <td class="py-2.5 whitespace-nowrap">{{ $log->created_at->format('M j, Y H:i') }}</td>
+                            <td class="py-2.5 whitespace-nowrap">{{ $log->created_at->format('j M Y, H:i') }}</td>
                             <td class="py-2.5">
                                 <span class="inline-block rounded-full px-2.5 py-0.5 text-xs font-medium {{ $categoryColors[$log->category] ?? 'bg-neutral-200 text-neutral-700' }}">{{ $log->category }}</span>
                             </td>
                             <td class="py-2.5">{{ $log->user?->name ?? '—' }}</td>
-                            <td class="py-2.5 text-neutral-500">{{ ucwords(str_replace('_', ' ', $log->role)) }}</td>
+                            <td class="py-2.5 text-neutral-500">{{ \App\Support\RoleName::label($log->role) }}</td>
                             <td class="py-2.5 text-neutral-500 whitespace-nowrap text-xs">
                                 <span class="font-mono">{{ $log->ip_address ?? '—' }}</span>
                                 @if ($log->device)

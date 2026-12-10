@@ -290,7 +290,7 @@ class LeaveEntitlementsTest extends TestCase
     public function test_hr_and_the_admin_edit_the_leave_settings_and_it_is_audited(): void
     {
         $admin = $this->makeStaff('admin', 'Admin', 'admin@test.local');
-        $this->actingAs($admin->user)->get('/leave-settings')->assertOk()->assertSee('Waiting on the school (L18)');
+        $this->actingAs($admin->user)->get('/leave-settings')->assertOk()->assertSee('Waiting on the school')->assertDontSee('(L18)');
         $this->actingAs($admin->user)->put('/leave-settings', [
             'defaults' => [$this->annual->id => 14, $this->sick->id => 10], 'confirmed' => [$this->sick->id],
             'leave_year' => 'calendar', 'low_balance_days' => 3,

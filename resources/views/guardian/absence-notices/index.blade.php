@@ -1,4 +1,4 @@
-<x-app-layout title="Notify School of Absence" subtitle="Let the school know in advance when your child will be away." badge="Guardian · Read + Notify" role="guardian">
+<x-app-layout title="Notify Absence" subtitle="Let the school know in advance when your child will be away." badge="Guardian · Read + Notify" role="guardian">
     <x-child-switcher :children="$children" :child="$child" route="guardian.absence-notices.index" />
 
     <x-card>
@@ -35,7 +35,7 @@
             <div class="space-y-4">
                 @forelse ($notices as $notice)
                     <div x-data="{ editing: false }">
-                        <p class="font-semibold text-sm">{{ $notice->from_date->format('d M') }} – {{ $notice->to_date->format('d M Y') }}</p>
+                        <p class="font-semibold text-sm">{{ $notice->from_date->format('j M') }} – {{ $notice->to_date->format('j M Y') }}</p>
                         <p class="text-xs text-neutral-500">{{ $notice->reason ?? 'No reason given' }}</p>
                         <div class="mt-1">
                             <x-badge :color="$notice->status === 'Acknowledged' ? 'green' : ($notice->status === 'Cancelled' ? 'pink' : 'yellow')">

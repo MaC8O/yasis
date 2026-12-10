@@ -10,7 +10,7 @@ namespace App\Support;
 final class AttendanceStatus
 {
     /** Stored value => label. */
-    public const LABELS = ['Present' => 'Present', 'Absent' => 'Absent', 'Tardy' => 'Late', 'Excused' => 'Excused', 'On-Leave' => 'On-Leave'];
+    public const LABELS = ['Present' => 'Present', 'Absent' => 'Absent', 'Tardy' => 'Late', 'Excused' => 'Excused', 'On-Leave' => 'On leave'];
 
     public static function label(?string $status): string
     {

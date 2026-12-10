@@ -11,4 +11,5 @@ return [
     'email' => 'Email',
     'send' => 'Send reset link',
     'no_email' => "No email, or can't reach it? Contact the school office for a reset code.",
+    'attributes' => ['email' => 'email'],
 ];

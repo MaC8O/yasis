@@ -156,7 +156,7 @@ class AdmissionPeriodService
             throw new ActionRefused('Only an open period can be extended. This one is '.strtolower($period->status()).'.');
         }
         $this->moveClose($period, $closesAt, $actor, 'Extended registration period', fn (Carbon $c) => $c->lte($period->effectiveClose())
-            ? 'The new closing time must be later than the current one ('.$period->effectiveClose()->format('j M Y, g:i A').').' : null);
+            ? 'The new closing time must be later than the current one ('.$period->effectiveClose()->format('j M Y, H:i').').' : null);
     }
 
     /** A closed period opens again until a new closing date in the future (R4b). */
@@ -192,7 +192,7 @@ class AdmissionPeriodService
      */
     public static function stateLabel(AdmissionPeriod $period): string
     {
-        $at = fn (CarbonInterface $d) => $d->copy()->setTimezone(config('app.timezone'))->format('j M, g:i A');
+        $at = fn (CarbonInterface $d) => $d->copy()->setTimezone(config('app.timezone'))->format('j M, H:i');
         $in = fn (CarbonInterface $d) => $d->diffForHumans(now(), ['syntax' => CarbonInterface::DIFF_ABSOLUTE, 'parts' => 1, 'options' => CarbonInterface::ROUND]);
 
         return match ($period->status()) {

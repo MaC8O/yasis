@@ -39,7 +39,7 @@
         <div class="space-y-6 min-w-0">
             {{-- School profile --}}
             <div x-show="tab === 'profile'" x-cloak data-section="profile" class="space-y-6">
-                <x-card title="Logo" subtitle="Used in the browser tab, the menu, the sign-in page, the error pages and the PDF headers.">
+                <x-card title="Logo" subtitle="Seen by everyone: the browser tab, the menu, the sign-in page, the error pages and the PDF headers.">
                     <div class="flex flex-col sm:flex-row gap-5 sm:items-center">
                         <div class="w-24 h-24 rounded-xl border border-neutral-200 bg-neutral-50 flex items-center justify-center shrink-0">
                             <img src="{{ \App\Services\SchoolLogo::url('logo.png') }}" alt="{{ $hasLogo ? 'The school logo' : 'The default icon' }}" class="max-w-20 max-h-20 object-contain" data-logo-preview>
@@ -67,7 +67,7 @@
                     </div>
                 </x-card>
 
-                <x-card title="School profile" subtitle="One name everywhere. The address, phone and e-mail go on the PDF headers and the application form.">
+                <x-card title="School profile" subtitle="One name everywhere. The address, phone and e-mail go on the PDF headers and the application form, so families see them.">
                     <form method="POST" action="{{ route('admin.settings.update') }}" class="space-y-5">
                         @csrf
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-5">
@@ -88,7 +88,7 @@
 
             {{-- Security --}}
             <div x-show="tab === 'security'" x-cloak data-section="security" class="space-y-6">
-                <x-card title="Security" subtitle="Sign-in, session and password rules. Each has safe limits; a change applies at the next sign-in or request.">
+                <x-card title="Security" subtitle="Sign-in, session and password rules for everyone who signs in: staff, parents and students. Each has safe limits; a change applies at the next sign-in or request.">
                     <form method="POST" action="{{ route('admin.settings.update') }}" class="space-y-5">
                         @csrf
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-5">

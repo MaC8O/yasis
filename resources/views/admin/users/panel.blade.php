@@ -5,7 +5,7 @@
 @php
     $u = $profileUser;
     $role = $u->roles->first()?->name;
-    $roleLabel = $role ? ucwords(str_replace('_', ' ', $role)) : 'No role';
+    $roleLabel = $role ? \App\Support\RoleName::label($role) : 'No role';
     $staff = $u->staffProfile;
     $initials = collect(explode(' ', $u->name))->map(fn ($w) => mb_substr($w, 0, 1))->take(2)->implode('');
     $identifier = $staff?->staff_id_number ?? $u->student?->student_id_number;

@@ -200,20 +200,20 @@ class SunFeeViewsTest extends TestCase
         $page = $this->guardianFees($guardian, $student);
         // L16: the school's Statement of Account, with the running balance.
         $page->assertSeeInOrder(['Date', 'Reference', 'Description', 'Debit', 'Credit', 'Balance'])
-            ->assertSeeInOrder(['01 Apr 2020', 'Balance brought forward', '0.00',
-                '15 Apr 2020', 'Jv 100', 'Charging tuition D', '100,000.00', 'Adjustments', '103,000.00', '15 Jun 2020', 'Cr 102', 'Payment D', '53,000.00',
-                'Charging ferry D', '63,000.00', 'Balance as of 31 Mar 2021', '63,000.00'])
+            ->assertSeeInOrder(['1 Apr 2020', 'Balance brought forward', '0',
+                '15 Apr 2020', 'Jv 100', 'Charging tuition D', '100,000', 'Adjustments', '103,000', '15 Jun 2020', 'Cr 102', 'Payment D', '53,000',
+                'Charging ferry D', '63,000', 'Balance as of 31 Mar 2021', '63,000'])
             ->assertSee('data-balance-as-of-line', false)
             ->assertSee('data-statement-cards', false)
-            ->assertSeeInOrder(['data-balance-as-of-line', 'Balance as of 31 Mar 2021:', '63,000.00', 'data-status-line', 'Owing'], false)
-            ->assertDontSee('105,000.00')->assertDontSee('55,000.00')
+            ->assertSeeInOrder(['data-balance-as-of-line', 'Balance as of 31 Mar 2021:', '63,000', 'data-status-line', 'Owing'], false)
+            ->assertDontSee('105,000')->assertDontSee('55,000')
             ->assertDontSee('Posting error')->assertDontSee('/treasurer/ledger', false)->assertDontSee('data-changes', false);
 
         $user = User::create(['name' => 'Example Delta', 'email' => 'delta@test.local', 'password' => Hash::make('password'), 'status' => 'Active']);
         $user->assignRole('student');
         $student->update(['user_id' => $user->id]);
         $this->actingAs($user)->get('/student/fees')->assertOk()
-            ->assertSee('103,000.00')->assertDontSee('105,000.00')->assertDontSee('55,000.00')->assertDontSee('/treasurer/ledger', false);
+            ->assertSee('103,000')->assertDontSee('105,000')->assertDontSee('55,000')->assertDontSee('/treasurer/ledger', false);
 
         // The PDF: the same rows and balances.
         $html = null;
@@ -225,12 +225,12 @@ class SunFeeViewsTest extends TestCase
             return $pdf;
         });
         $this->actingAs($guardian)->get("/guardian/fees/statement?child={$student->id}")->assertOk();
-        foreach (['Date', 'Reference', 'Debit', 'Credit', 'Balance', 'BALANCE BROUGHT FORWARD', '01 Apr 2020', '15 Jun 2020', 'Cr 102', 'Adjustments', '103,000.00', '53,000.00', '63,000.00',
+        foreach (['Date', 'Reference', 'Debit', 'Credit', 'Balance', 'BALANCE BROUGHT FORWARD', '1 Apr 2020', '15 Jun 2020', 'Cr 102', 'Adjustments', '103,000', '53,000', '63,000',
             'Account Balance as of 31 Mar 2021', 'Owing'] as $text) {
             $this->assertStringContainsString($text, $html);
         }
-        $this->assertStringNotContainsString('105,000.00', $html);
-        $this->assertStringNotContainsString('55,000.00', $html);
+        $this->assertStringNotContainsString('105,000', $html);
+        $this->assertStringNotContainsString('55,000', $html);
     }
 
     // ── Treasurer ─────────────────────────────────────────────────────────
@@ -242,7 +242,7 @@ class SunFeeViewsTest extends TestCase
 
         $this->actingAs($this->treasurer->user)->get("/treasurer/ledger/accounts/{$account->id}")->assertOk()
             ->assertSeeInOrder(['Debit', 'Credit', 'Balance'])
-            ->assertSeeInOrder(['Posting error one D', '5,000.00', '105,000.00', 'Payment D', '50,000.00', '55,000.00'])
+            ->assertSeeInOrder(['Posting error one D', '5,000', '105,000', 'Payment D', '50,000', '55,000'])
             ->assertSee(route('treasurer.ledger.changes', $account));
     }
 
@@ -313,7 +313,7 @@ class SunFeeViewsTest extends TestCase
             $page->assertSee('data-change="'.$kind.'"', false);
         }
         $page->assertSee($name)
-            ->assertSeeInOrder(['GL second.PRN, 2020-2021): 1 line changed', 'Charging tuition fee for Jan', 'Amount', '52,500.00', '55,000.00'])
+            ->assertSeeInOrder(['GL second.PRN, 2020-2021): 1 line changed', 'Charging tuition fee for Jan', 'Amount', '52,500', '55,000'])
             ->assertSeeInOrder(['GL fourth.PRN, 2020-2021): 1 line missing from the file', 'Providing 20% edu allow for Dec'])
             ->assertSee('Closing balance')
             ->assertSee('GL third.PRN, 2020-2021) reverted')->assertSee('Lines removed (the import had added them)')

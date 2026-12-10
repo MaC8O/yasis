@@ -166,10 +166,10 @@ class LeaveYearSwitchTest extends TestCase
 
         $this->assertSame(2026, LeaveYear::of('2026-05-18'));
         $this->assertSame(2025, LeaveYear::of('2026-05-17'));
-        $this->assertSame('2 June 2025 to 17 May 2026', LeaveYear::rangeText(2025));
+        $this->assertSame('2 Jun 2025 to 17 May 2026', LeaveYear::rangeText(2025));
         $this->assertSame('from 18 May 2026', LeaveYear::rangeText(2026));
         AcademicYear::where('year_label', '2026-2027')->update(['ends_on' => '2027-03-31']);
-        $this->assertSame('18 May 2026 to 31 March 2027', LeaveYear::rangeText(2026));
+        $this->assertSame('18 May 2026 to 31 Mar 2027', LeaveYear::rangeText(2026));
         // Before every school year: the calendar year, as before.
         $this->assertSame(2024, LeaveYear::of('2024-12-01'));
     }
@@ -205,7 +205,7 @@ class LeaveYearSwitchTest extends TestCase
 
         SystemSetting::set(LeaveYear::SETTING, 'school');
         $this->assertSame('2026-2027 (18 May 2026 to 16 May 2027)', LeaveYear::describe(LeaveYear::of('2026-12-01')));
-        $this->assertSame('2025-2026 (2 June 2025 to 17 May 2026)', LeaveYear::describe(2025));
+        $this->assertSame('2025-2026 (2 Jun 2025 to 17 May 2026)', LeaveYear::describe(2025));
 
         // The dates must hold the terms, match the name, and not overlap another year.
         $this->editYear($year, ['starts_on' => '2026-06-15'])->assertSessionHasErrors('starts_on');
@@ -286,20 +286,20 @@ class LeaveYearSwitchTest extends TestCase
         $this->assertSame('1', SystemSetting::get(LeaveEntitlementService::LEAVE_YEAR_CONFIRMED));
 
         $this->actingAs($hr)->get('/leave-settings')->assertOk()->assertDontSee('Waiting on the school (L18)')
-            ->assertSee('Now: leave year 2026-2027 (from 1 June 2026).', false)
-            ->assertSee('2025-2026: 2 June 2025 to 31 May 2026', false);
+            ->assertSee('Now: leave year 2026-2027 (from 1 Jun 2026).', false)
+            ->assertSee('2025-2026: 2 Jun 2025 to 31 May 2026', false);
     }
 
     public function test_the_leave_pages_show_the_leave_years_dates(): void
     {
         SystemSetting::set(LeaveYear::SETTING, 'school');
         AcademicYear::where('year_label', '2026-2027')->update(['ends_on' => '2027-05-30']);
-        $text = 'Leave year 2026-2027 (1 June 2026 to 30 May 2027)';
+        $text = 'Leave year 2026-2027 (1 Jun 2026 to 30 May 2027)';
         $hr = $this->makeStaff('hr_office', 'HR_Office', 'hr@test.local')->user;
         $this->actingAs($this->teacher->user)->get(route('teacher.leave.index'))->assertOk()->assertSee($text);
         $this->actingAs($this->teacher->user)->get(route('teacher.dashboard'))->assertOk()->assertSee($text);
         $this->actingAs($hr)->get(route('hr_office.leave.index'))->assertOk()->assertSee($text);
-        $this->actingAs($hr)->get('/hr_office/leave/balances')->assertOk()->assertSee('leave year 2026-2027 (1 June 2026 to 30 May 2027)');
+        $this->actingAs($hr)->get('/hr_office/leave/balances')->assertOk()->assertSee('leave year 2026-2027 (1 Jun 2026 to 30 May 2027)');
         $this->actingAs($hr)->get(route('hr_office.staff.show', $this->teacher))->assertOk()->assertSee($text);
     }
 
@@ -336,6 +336,6 @@ class LeaveYearSwitchTest extends TestCase
     {
         $this->assertSame('calendar', LeaveYear::mode());
         $this->assertSame([2026, '2026'], [LeaveYear::of('2026-03-10'), LeaveYear::label(2026)]);
-        $this->assertSame('1 January 2026 to 31 December 2026', LeaveYear::rangeText(2026));
+        $this->assertSame('1 Jan 2026 to 31 Dec 2026', LeaveYear::rangeText(2026));
     }
 }

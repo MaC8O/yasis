@@ -11,7 +11,7 @@
                         <input id="def-{{ $t->id }}" type="number" name="defaults[{{ $t->id }}]" min="0" max="366" value="{{ $t->default_days }}" class="w-24 rounded-lg border border-neutral-200 px-3 py-2 text-sm min-h-[44px]">
                         <span class="text-sm text-neutral-500">days a year</span>
                         @if ($t->pending_question)
-                            <span class="rounded-full bg-tint-yellow px-2 py-0.5 text-[11px] font-semibold text-tint-yellow-ink">Waiting on the school ({{ $t->pending_question }})</span>
+                            <span class="rounded-full bg-tint-yellow px-2 py-0.5 text-[11px] font-semibold text-tint-yellow-ink" title="Question {{ $t->pending_question }} in the rules file">Waiting on the school</span>
                             <label class="flex items-center gap-1.5 text-xs"><input type="checkbox" name="confirmed[]" value="{{ $t->id }}" class="w-4 h-4"> The school confirmed this</label>
                         @endif
                     </div>
@@ -33,7 +33,7 @@
                     <summary class="cursor-pointer font-semibold">School years and their leave years</summary>
                     <ul class="mt-1 space-y-0.5">
                         @foreach ($schoolYears as $y)
-                            <li>{{ $y['label'] }}: {{ $y['start']->format('j F Y') }} {{ $y['end'] ? 'to '.$y['end']->format('j F Y') : 'onwards' }} <span class="text-neutral-400">({{ $y['source'] === 'start date' ? 'start date' : 'from its first term; no start date set' }})</span></li>
+                            <li>{{ $y['label'] }}: {{ $y['start']->format('j M Y') }} {{ $y['end'] ? 'to '.$y['end']->format('j M Y') : 'onwards' }} <span class="text-neutral-400">({{ $y['source'] === 'start date' ? 'start date' : 'from its first term; no start date set' }})</span></li>
                         @endforeach
                     </ul>
                     <p class="mt-1 text-neutral-500">The Admin sets a school year's start and end dates on Academic Year. A change that would move a leave request into another leave year, here or there, isn't saved.</p>
@@ -41,7 +41,7 @@
             @endif
             @unless ($leaveYearConfirmed)
                 <p class="mt-2 flex flex-wrap items-center gap-2">
-                    <span class="rounded-full bg-tint-yellow px-2 py-0.5 text-[11px] font-semibold text-tint-yellow-ink">Waiting on the school (L18)</span>
+                    <span class="rounded-full bg-tint-yellow px-2 py-0.5 text-[11px] font-semibold text-tint-yellow-ink">Waiting on the school</span>
                     <label class="flex items-center gap-1.5 text-xs"><input type="checkbox" name="leave_year_confirmed" value="1" class="w-4 h-4"> The school confirmed this</label>
                 </p>
             @endunless

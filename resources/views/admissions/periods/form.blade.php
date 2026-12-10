@@ -41,7 +41,7 @@
                         </label>
                     @endforeach
                 </div>
-                <p class="text-xs text-neutral-500 mt-1">Nursery has no grade level, so it can't be offered (Q2).</p>
+                <p class="text-xs text-neutral-500 mt-1">Nursery has no grade level, so it can't be offered.</p>
             </fieldset>
             <div class="mt-4">
                 <label for="note" class="block text-sm font-semibold mb-1">Note shown at the top of the form (optional)</label>

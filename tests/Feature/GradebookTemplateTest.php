@@ -316,17 +316,18 @@ class GradebookTemplateTest extends TestCase
         $this->adopt();
         $this->item('quizzes', 'Quiz 1', 10, [$this->a->id => 8, $this->b->id => 9]);
         $principal = $this->makeStaff('principal', 'Principal');
-        $controls = ['promotion_window_open' => '1', 'transcript_issuance_enabled' => '0', 'principal_may_assist_registration' => '1', 'grade_lock' => '1'];
+        $lock = fn (array $extra = []) => $this->actingAs($principal->user)->post("/principal/governance/terms/{$this->term()->id}/lock", ['reason' => 'Marks complete (invented).'] + $extra);
 
         $this->actingAs($principal->user)->get('/principal/governance')->assertOk()
             ->assertSee('gradebooks have an empty category')
             ->assertSee('Grade 9-A · MATHEMATICS: Assignments, Participation / obedience / Code of Conduct, Examinations')
+            ->assertSee('Grade 9-A: 9 subjects, 9 with no Examinations item')
             ->assertSee('Lock anyway');
 
-        $this->actingAs($principal->user)->put('/principal/governance', $controls)->assertSessionHasErrors('acknowledge_empty_categories');
+        $lock()->assertSessionHasErrors('acknowledge_empty_categories');
         $this->assertFalse($this->term()->fresh()->is_locked);
 
-        $this->actingAs($principal->user)->put('/principal/governance', $controls + ['acknowledge_empty_categories' => '1'])->assertSessionHasNoErrors();
+        $lock(['acknowledge_empty_categories' => '1'])->assertSessionHasNoErrors();
         $this->assertTrue($this->term()->fresh()->is_locked);
 
         // Mathematics had no Examinations items: no final mark, so the overall result is incomplete.

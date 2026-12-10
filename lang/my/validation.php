@@ -2,7 +2,7 @@
 
 /*
  * Laravel's validation messages in Myanmar, for the rules the public pages use (/apply,
- * /apply/status, "I have a reset code"). A draft for the school to proofread. Any rule not listed
+ * /apply/status, "I have a reset code", Forgot password and sign-in). A draft for the school to proofread. Any rule not listed
  * falls back to English. Field names come from lang/my/apply.php and lang/my/reset_code.php.
  */
 return [
@@ -21,9 +21,13 @@ return [
         'string' => ':attribute သည် စာလုံး :max လုံးထက် မပိုရပါ။',
         'array' => ':attribute သည် :max ခုထက် မပိုရပါ။',
         'file' => ':attribute သည် :max kilobytes ထက် မကြီးရပါ။',
+        'numeric' => ':attribute သည် :max ထက် မကြီးရပါ။',
     ],
     'min' => [
         'string' => ':attribute သည် အနည်းဆုံး စာလုံး :min လုံး ရှိရပါမည်။',
+        'array' => ':attribute သည် အနည်းဆုံး :min ခု ရှိရပါမည်။',
+        'file' => ':attribute သည် အနည်းဆုံး :min kilobytes ရှိရပါမည်။',
+        'numeric' => ':attribute သည် အနည်းဆုံး :min ဖြစ်ရပါမည်။',
     ],
     'password' => [
         'letters' => ':attribute တွင် စာလုံး အနည်းဆုံး တစ်လုံး ပါရပါမည်။',
@@ -36,5 +40,25 @@ return [
     'required' => ':attribute ကို ဖြည့်ရန် လိုအပ်ပါသည်။',
     'required_if' => ':other သည် :value ဖြစ်လျှင် :attribute ကို ဖြည့်ရန် လိုအပ်ပါသည်။',
     'string' => ':attribute သည် စာသား ဖြစ်ရပါမည်။',
+    'after_or_equal' => ':attribute သည် :date သို့မဟုတ် ထို့နောက်ပိုင်း ဖြစ်ရပါမည်။',
+    'date_format' => ':attribute သည် :format ပုံစံ ဖြစ်ရပါမည်။',
+    'different' => ':attribute နှင့် :other မတူရပါ။',
+    'digits' => ':attribute သည် ဂဏန်း :digits လုံး ဖြစ်ရပါမည်။',
+    'digits_between' => ':attribute သည် ဂဏန်း :min လုံးမှ :max လုံးအတွင်း ဖြစ်ရပါမည်။',
+    'distinct' => ':attribute တွင် တူညီသော တန်ဖိုး ထပ်နေပါသည်။',
+    'exists' => 'ရွေးထားသော :attribute မှားယွင်းနေပါသည်။',
+    'file' => ':attribute သည် ဖိုင် ဖြစ်ရပါမည်။',
+    'filled' => ':attribute ကို ဖြည့်ရပါမည်။',
+    'image' => ':attribute သည် ဓာတ်ပုံ ဖြစ်ရပါမည်။',
+    'mimes' => ':attribute သည် :values ဖိုင် ဖြစ်ရပါမည်။',
+    'mimetypes' => ':attribute သည် :values ဖိုင် ဖြစ်ရပါမည်။',
+    'numeric' => ':attribute သည် ဂဏန်း ဖြစ်ရပါမည်။',
+    'present' => ':attribute ပါရှိရပါမည်။',
+    'prohibited' => ':attribute ကို ဖြည့်၍ မရပါ။',
+    'required_with' => ':values ကို ဖြည့်လျှင် :attribute ကိုလည်း ဖြည့်ရန် လိုအပ်ပါသည်။',
+    'required_without' => ':values မဖြည့်လျှင် :attribute ကို ဖြည့်ရန် လိုအပ်ပါသည်။',
+    'same' => ':attribute နှင့် :other တူညီရပါမည်။',
+    'unique' => ':attribute ကို အသုံးပြုပြီး ဖြစ်ပါသည်။',
+    'uploaded' => ':attribute ကို တင်၍ မရပါ။ ဖိုင်အရွယ်အစား ကြီးလွန်းနိုင်ပါသည်။',
     'attributes' => [],
 ];

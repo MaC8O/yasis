@@ -39,10 +39,10 @@ class TeacherClassesController extends Controller
         return view('teacher.classes.index', [
             'rows' => $rows,
             'stats' => [
-                'classes' => $rows->count(),
-                'students' => $rows->sum('students'),
+                // TCH-6: a class is a section; its students are counted once, however many subjects are taught there.
+                'classes' => $rows->pluck('section.id')->unique()->count(),
+                'students' => $rows->unique(fn ($r) => $r['section']->id)->sum('students'),
                 'subjects' => $taught->pluck('subject_id')->unique()->count(),
-                'sections' => $rows->pluck('section.id')->unique()->count(),
             ],
         ]);
     }

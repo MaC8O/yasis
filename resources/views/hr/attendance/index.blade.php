@@ -1,4 +1,4 @@
-<x-app-layout title="Attendance" subtitle="Daily staff attendance — separate from student attendance. On-Leave is auto-filled from approved leave." badge="HR Office" role="hr_office">
+<x-app-layout title="Staff Attendance" subtitle="Daily staff attendance — separate from student attendance. On leave is filled in from approved leave." badge="HR Office" role="hr_office">
     <x-card>
         <form method="GET" class="flex gap-4 items-end">
             <div>

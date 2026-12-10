@@ -3,7 +3,7 @@
         <div class="flex flex-wrap items-center gap-3">
             <a href="{{ route('registrar.sections.index', ['academic_year' => $section->academic_year_id]) }}" class="inline-flex items-center min-h-[44px] text-sm font-semibold text-neutral-500 hover:underline">← All sections</a>
             @if ($section->isArchived())
-                <x-badge color="neutral">Archived {{ $section->archived_at->format('M j, Y') }}</x-badge>
+                <x-badge color="neutral">Archived {{ $section->archived_at->format('j M Y') }}</x-badge>
                 <form method="POST" action="{{ route('registrar.sections.restore', $section) }}" data-confirm="Restore {{ $section->name }}?" onsubmit="return confirm(this.dataset.confirm);">
                     @csrf
                     <button type="submit" class="min-h-[44px] px-4 rounded-lg border border-neutral-200 text-sm font-semibold text-brand hover:bg-neutral-50">Restore</button>

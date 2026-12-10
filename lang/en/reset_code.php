@@ -11,6 +11,7 @@ return [
     'password' => 'New password',
     'password_again' => 'New password again',
     'submit' => 'Set new password',
+    'done' => 'Your new password is set. Sign in with it now.',
     'back' => 'Back to sign in',
     'hint_mixed' => 'At least :min characters, with upper and lower case letters and a number.',
     'hint' => 'At least :min characters.',

@@ -1,4 +1,4 @@
-<x-app-layout title="Guardian Management" subtitle="Link guardians to students and manage parent portal access." badge="Registrar" role="registrar">
+<x-app-layout title="Guardians" subtitle="Link guardians to students and manage parent portal access." badge="Registrar" role="registrar">
     @if ($linkStudent)
         <x-card title="Link a guardian to {{ $linkStudent->name }}" subtitle="Pick a guardian below and use its 'Link student' action, or add a new guardian.">
             <p class="text-sm text-neutral-500">Student ID: <span class="font-semibold text-neutral-800">{{ $linkStudent->student_id_number }}</span></p>
@@ -62,7 +62,7 @@
                             @endif
                         </td>
                         <td class="py-2.5 text-right">
-                            <a href="{{ route('registrar.guardians.show', $guardian) }}" class="text-xs font-semibold text-brand hover:underline">Manage</a>
+                            <a href="{{ route('registrar.guardians.show', $guardian) }}" class="tap text-xs font-semibold text-brand hover:underline">Manage</a>
                         </td>
                     </tr>
                 @empty

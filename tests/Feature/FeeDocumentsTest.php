@@ -84,7 +84,7 @@ class FeeDocumentsTest extends TestCase
         $this->publish($batch);
 
         $this->prepare($owing)->assertSessionHas('status')
-            ->assertSessionHas('warning', "Invented Owing's latest published fee statement (2020-2021) shows 22,000.00 Ks owing. Nothing is blocked: the Registrar decides whether to issue the statement.");
+            ->assertSessionHas('warning', "Invented Owing's latest published fee statement (2020-2021) shows 22,000 Ks owing. Nothing is blocked: the Registrar decides whether to issue the statement.");
         $this->actingAs($this->registrar->user)->get('/registrar/documents')->assertOk()
             ->assertSee('data-fees-owing', false)->assertSee('Fees owing');
 

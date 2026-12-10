@@ -8,7 +8,7 @@
                         <x-badge color="blue">{{ $notice->audience_type === 'School' ? 'School-wide' : $notice->audience_type }}</x-badge>
                     </div>
                     <p class="text-sm text-neutral-600 mt-1">{{ $notice->body }}</p>
-                    <p class="text-xs text-neutral-400 mt-1">{{ $notice->published_at->format('M j, Y H:i') }} · {{ $notice->author->user->name ?? 'School' }}</p>
+                    <p class="text-xs text-neutral-400 mt-1">{{ $notice->published_at->format('j M Y, H:i') }} · {{ $notice->author->user->name ?? 'School' }}</p>
                 </div>
             @empty
                 <p class="text-sm text-neutral-400">No notices addressed to you yet.</p>
@@ -45,7 +45,7 @@
                 <div class="border-b border-neutral-100 last:border-0 pb-4">
                     <p class="font-semibold text-sm">{{ $announcement->title }}</p>
                     <p class="text-sm text-neutral-600 mt-1">{{ $announcement->body }}</p>
-                    <p class="text-xs text-neutral-400 mt-1">{{ $announcement->published_at->format('M j, Y H:i') }}</p>
+                    <p class="text-xs text-neutral-400 mt-1">{{ $announcement->published_at->format('j M Y, H:i') }}</p>
                 </div>
             @empty
                 <p class="text-sm text-neutral-400">No announcements published yet.</p>

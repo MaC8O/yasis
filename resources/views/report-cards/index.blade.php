@@ -71,8 +71,8 @@
                             <td class="py-2 pr-3">{{ in_array($student->id, $confirmed) ? 'Confirmed' : '—' }}</td>
                             <td class="py-2 pr-3">{{ in_array($student->id, $guardianAcks) ? 'Acknowledged' : '—' }}</td>
                             <td class="py-2 whitespace-nowrap">
-                                <a href="{{ route('report-cards.show', [$section, $term, $student]) }}" class="text-brand font-semibold hover:underline">View</a>
-                                · <a href="{{ route('report-cards.pdf', [$section, $term, $student]) }}" target="_blank" class="text-brand font-semibold hover:underline">PDF</a>
+                                <a href="{{ route('report-cards.show', [$section, $term, $student]) }}" class="tap text-brand font-semibold hover:underline">View</a>
+                                · <a href="{{ route('report-cards.pdf', [$section, $term, $student]) }}" target="_blank" class="tap text-brand font-semibold hover:underline">PDF</a>
                             </td>
                         </tr>
                     @endforeach

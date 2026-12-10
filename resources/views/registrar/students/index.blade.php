@@ -1,4 +1,4 @@
-<x-app-layout title="Student Records" subtitle="Search, filter, and manage active student profiles." badge="Registrar" role="registrar">
+<x-app-layout title="Students" subtitle="Search, filter, and manage active student profiles." badge="Registrar" role="registrar">
     <a href="{{ route('archived-accounts.index') }}" class="text-sm font-semibold text-brand hover:underline" data-archived-accounts-link>Archived accounts (deactivated at the start of a school year) →</a>
     <x-card>
         <form method="GET" class="space-y-4">
@@ -32,7 +32,7 @@
                 <a href="{{ route('registrar.students.index') }}" class="border border-neutral-300 text-neutral-700 font-semibold rounded-lg px-4 py-2.5 text-sm hover:bg-neutral-50 transition-colors">Clear</a>
                 <div class="flex-1"></div>
                 <a href="{{ route('registrar.students.create') }}" class="text-center bg-neutral-900 text-white font-semibold rounded-lg px-5 py-2.5 text-sm hover:bg-neutral-700 transition-colors">New Student</a>
-                <a href="{{ route('registrar.students.import') }}" class="text-center border border-neutral-300 text-neutral-700 font-semibold rounded-lg px-5 py-2.5 text-sm hover:bg-neutral-50 transition-colors">Bulk Import</a>
+                <a href="{{ route('registrar.student-list.index') }}" class="text-center border border-neutral-300 text-neutral-700 font-semibold rounded-lg px-5 py-2.5 text-sm hover:bg-neutral-50 transition-colors">Student List Import</a>
             </div>
         </form>
     </x-card>

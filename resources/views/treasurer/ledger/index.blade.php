@@ -31,8 +31,8 @@
                                 <x-badge color="yellow">Not published</x-badge>
                             @endif
                         </div>
-                        <p class="text-xs text-neutral-500">{{ $batch->yearLabel() }} · printed {{ $batch->printed_at ?? '—' }} · imported {{ $batch->created_at->format('j M Y H:i') }}</p>
-                        <p class="text-xs">{{ number_format($batch->lines_count) }} lines ({{ $batch->new_lines }} new, {{ $batch->updated_lines }} changed{{ $batch->missing_lines ? ', '.$batch->missing_lines.' missing' : '' }}) · {{ number_format($batch->accounts_count) }} accounts · Student Control {{ LedgerFormat::money($batch->control_balance) }}</p>
+                        <p class="text-xs text-neutral-500">{{ $batch->yearLabel() }} · printed {{ LedgerFormat::printed($batch->printed_at) }} · imported {{ $batch->created_at->format('j M Y, H:i') }}</p>
+                        <p class="text-xs">{{ number_format($batch->lines_count) }} lines ({{ $batch->new_lines }} new, {{ $batch->updated_lines }} changed{{ $batch->missing_lines ? ', '.$batch->missing_lines.' missing' : '' }}) · {{ number_format($batch->accounts_count) }} accounts · Student Control {{ LedgerFormat::ks($batch->control_balance) }}</p>
                         @include('treasurer.ledger.partials.batch-actions', ['batch' => $batch, 'align' => 'justify-start'])
                     </div>
                 @endforeach
@@ -46,7 +46,7 @@
                             <th class="py-2 pr-3 font-semibold">Year</th>
                             <th class="py-2 pr-3 font-semibold text-right">Lines</th>
                             <th class="py-2 pr-3 font-semibold text-right">Accounts</th>
-                            <th class="py-2 pr-3 font-semibold text-right">Student Control</th>
+                            <th class="py-2 pr-3 font-semibold text-right">Student Control (Ks)</th>
                             <th class="py-2 pr-3 font-semibold">Status</th>
                             <th class="py-2 font-semibold"></th>
                         </tr>
@@ -57,7 +57,7 @@
                                 <td class="py-2.5 pr-3 tabular-nums">{{ $batch->id }}</td>
                                 <td class="py-2.5 pr-3">
                                     <span class="font-medium break-all">{{ $batch->source_file }}</span>
-                                    <span class="block text-xs text-neutral-500">Printed {{ $batch->printed_at ?? '—' }} · imported {{ $batch->created_at->format('j M Y H:i') }} by {{ $batch->uploadedBy?->name }}</span>
+                                    <span class="block text-xs text-neutral-500">Printed {{ LedgerFormat::printed($batch->printed_at) }} · imported {{ $batch->created_at->format('j M Y, H:i') }} by {{ $batch->uploadedBy?->name }}</span>
                                 </td>
                                 <td class="py-2.5 pr-3 whitespace-nowrap">{{ $batch->yearLabel() }}</td>
                                 <td class="py-2.5 pr-3 text-right tabular-nums whitespace-nowrap">{{ number_format($batch->lines_count) }}

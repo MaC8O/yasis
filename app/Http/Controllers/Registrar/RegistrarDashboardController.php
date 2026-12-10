@@ -53,10 +53,17 @@ class RegistrarDashboardController extends Controller
             'pendingPromotions' => PromotionBatch::where('status', 'Pending')->count(),
             'recentActivity' => AuditLog::with('user')->whereIn('entity_type', ['Student', 'Guardian', 'DocumentRequest', 'PromotionBatch'])
                 ->latest('created_at')->take(8)->get(),
+            // REG-8: by grade (the Admin's grade order), then by class name; not by id.
             'enrollmentByClass' => Section::whereHas('academicYear', fn ($q) => $q->where('is_active', true))
                 ->withCount(['enrollments' => fn ($q) => $q->where('status', 'Active')])
-                ->orderBy('id')->get()
+                ->with('gradeLevel')->get()
+                ->sortBy(fn ($s) => [$s->gradeLevel?->sort_order ?? PHP_INT_MAX, $s->name])->values()
                 ->map(fn ($s) => ['label' => $s->name, 'value' => $s->enrollments_count]),
+            // REG-8: the two jobs the quick actions now lead to.
+            'unplacedCount' => ($year = AcademicYear::where('is_active', true)->first()) ? Student::currentlyEnrolled()
+                ->whereDoesntHave('enrollments', fn ($q) => $q->where('status', 'Active')
+                    ->whereHas('section', fn ($s) => $s->where('academic_year_id', $year->id)))->count() : 0,
+            'guardiansWithoutSignIn' => Guardian::whereNull('user_id')->count(),
         ]);
     }
 }

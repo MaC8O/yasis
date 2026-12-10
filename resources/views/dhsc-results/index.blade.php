@@ -28,7 +28,7 @@
 
         {{-- L6, answered by the school on 9 December 2026. --}}
         <div class="rounded-xl border border-info-line bg-info-soft px-4 py-3 text-sm text-ink" role="note" data-l6>
-            <p><span class="font-semibold">Eligible to sit the DHSC:</span> at least {{ $minMark }} in every counted subject's year mark (the average of its four term marks), as the school decided (L6). Nothing is blocked by it.</p>
+            <p><span class="font-semibold">Eligible to sit the DHSC:</span> at least {{ $minMark }} in every counted subject's year mark (the average of its four term marks), as the school decided. Nothing is blocked by it.</p>
             <p class="mt-1">The Grade 10 report card's Final column shows MYUM's DHSC result entered here: the mark per subject, and the total and class in the G.P.A row. It is blank until the result is entered.</p>
         </div>
 
@@ -58,7 +58,7 @@
                                             <a href="{{ route('dhsc-results.edit', [$section, $row['student']]) }}" class="block text-xs font-semibold text-brand hover:underline">{{ $d ? 'Change DHSC result' : 'Enter DHSC result' }}</a>
                                         @endif
                                     </td>
-                                    <td class="py-1.5 px-2 text-xs min-w-[10rem] {{ $row['eligible'] === false ? 'text-danger' : '' }}" data-eligibility>{{ $row['eligibility'] }}</td>
+                                    <td class="py-1.5 px-2 text-xs min-w-[10rem] {{ $row['eligible'] === false ? 'text-danger' : '' }}" data-eligibility>@include('dhsc-results.partials.eligibility', ['row' => $row])</td>
                                     <td class="py-1.5 px-2 text-xs min-w-[10rem]" data-dhsc>
                                         @if ($d)
                                             <span class="font-semibold">{{ $d->summary() }}</span> · {{ $d->passed ? 'Pass' : 'Fail' }}
@@ -87,7 +87,7 @@
                                 <p class="font-semibold">{{ $row['student']->name }}</p>
                                 <p class="tabular-nums text-sm whitespace-nowrap">Avg {{ $r?->isComplete() ? $r->average : '—' }}</p>
                             </div>
-                            <p class="text-xs {{ $row['eligible'] === false ? 'text-danger' : 'text-neutral-600' }}">{{ $row['eligibility'] }}</p>
+                            <div class="text-xs {{ $row['eligible'] === false ? 'text-danger' : 'text-neutral-600' }}">@include('dhsc-results.partials.eligibility', ['row' => $row])</div>
                             <p class="text-xs mt-1">DHSC: @if ($d)<span class="font-semibold">{{ $d->summary() }}</span> · {{ $d->passed ? 'Pass' : 'Fail' }}@if ($note = $d->failNote())<span class="block text-danger" data-fail-note>{{ $note }}</span>@endif @else<span class="text-neutral-500">Not entered</span>@endif</p>
                             @if ($canEdit)
                                 <a href="{{ route('dhsc-results.edit', [$section, $row['student']]) }}" class="mt-1 inline-flex items-center min-h-[44px] text-sm font-semibold text-brand">{{ $d ? 'Change DHSC result' : 'Enter DHSC result' }}</a>
@@ -95,6 +95,9 @@
                         </div>
                     @endforeach
                 </div>
+                @if ($codes->isNotEmpty())
+                    <p class="mt-3 text-xs text-neutral-500" data-subject-key><span class="font-semibold">Subjects:</span> {{ $codes->map(fn ($subject) => $subject->code.' '.$subject->name)->implode(' · ') }}</p>
+                @endif
                 <p class="mt-3 text-xs text-neutral-500">Year marks in red are below {{ $minMark }}. The DHSC letters, points, total and class come from the Grade 10 grading scheme; a class set by hand shows the reason.</p>
             @endif
         </x-card>

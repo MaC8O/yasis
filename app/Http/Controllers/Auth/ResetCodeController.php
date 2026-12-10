@@ -116,6 +116,7 @@ class ResetCodeController extends Controller
 
         $this->codes->redeem($data['login'], $data['code'], $data['password'], $request->ip());
 
-        return redirect()->route('login')->with('status', 'Your new password is set. Sign in with it now.');
+        // PAR-7: the sign-in field is filled in with the login just used.
+        return redirect()->route('login')->with('status', __('reset_code.done'))->withInput(['email' => $data['login']]);
     }
 }

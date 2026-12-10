@@ -29,7 +29,7 @@
     {{-- The review --}}
     <x-card title="Registrar's review" data-review-status="{{ $status['current'] ? 'reviewed' : ($review ? 'stale' : 'not-reviewed') }}">
         @if ($status['current'])
-            <p class="text-sm text-success font-semibold">Reviewed by {{ $review->user?->name }} on {{ $review->acknowledged_at->format('j M Y H:i') }}.</p>
+            <p class="text-sm text-success font-semibold">Reviewed by {{ $review->user?->name }} on {{ $review->acknowledged_at->format('j M Y, H:i') }}.</p>
             @if ($review->note)<p class="mt-1 text-sm text-neutral-700" data-review-note>Note: {{ $review->note }}</p>@endif
             @if ($canReview && ! $term->results_released)
                 <form method="POST" action="{{ route('results-review.withdraw', [$section, $term]) }}" class="mt-2">@csrf
@@ -38,7 +38,7 @@
             @endif
         @else
             @if ($review)
-                <p class="text-sm text-warning" data-review-stale>Reviewed by {{ $review->user?->name }} on {{ $review->acknowledged_at->format('j M Y H:i') }}, but it no longer counts: {{ $status['stale'] }} Review it again.</p>
+                <p class="text-sm text-warning" data-review-stale>Reviewed by {{ $review->user?->name }} on {{ $review->acknowledged_at->format('j M Y, H:i') }}, but it no longer counts: {{ $status['stale'] }} Review it again.</p>
             @else
                 <p class="text-sm text-neutral-600">Not reviewed yet.</p>
             @endif
@@ -114,7 +114,7 @@
                     </div>
                 @endforeach
             </div>
-            <p class="mt-3 text-xs text-neutral-500">Marks in red are below the pass mark. Positions are dense: tied students share a place and the next place follows on (1, 2, 2, 3). A student who fails isn't ranked: the position reads "Fail" (L7). Grade 10 has no pass or fail here: MYUM's DHSC result decides.</p>
+            <p class="mt-3 text-xs text-neutral-500">Marks in red are below the pass mark. Positions are dense: tied students share a place and the next place follows on (1, 2, 2, 3). A student who fails isn't ranked: the position reads "Fail". Grade 10 has no pass or fail here: MYUM's DHSC result decides.</p>
         @endif
     </x-card>
 </x-app-layout>

@@ -76,7 +76,7 @@
                     <span class="{{ $scheme->uses_gradebook_template ? 'text-success' : 'text-neutral-500' }}">{{ $scheme->uses_gradebook_template ? 'Uses the template' : 'Teachers set their own categories and weights' }}</span>
                     <span class="text-xs text-neutral-400">{{ $scheme->gradeLevels->pluck('name')->implode(', ') }}</span>
                     @if (in_array('Q9', $scheme->pendingQuestions(), true))
-                        <span class="rounded-full bg-tint-yellow text-tint-yellow-ink px-2.5 py-0.5 text-xs font-semibold">Needs confirmation from the school (Q9)</span>
+                        <span class="rounded-full bg-tint-yellow text-tint-yellow-ink px-2.5 py-0.5 text-xs font-semibold">Needs confirmation from the school</span>
                     @endif
                 </li>
             @endforeach

@@ -134,6 +134,6 @@ class DhscFinalColumnTest extends TestCase
     {
         $this->assertSame(['40', null], [ReportRule::value('dhsc_eligibility_min_mark'), ReportRule::where('key', 'dhsc_eligibility_min_mark')->value('pending_question')]);
         $this->actingAs($this->registrar->user)->get("/dhsc-results?section={$this->section->id}")->assertOk()
-            ->assertSee('as the school decided (L6)')->assertDontSee('Waiting on the school (L6)');
+            ->assertSee('as the school decided.')->assertDontSee('(L6)')->assertDontSee('Waiting on the school (L6)');
     }
 }

@@ -128,7 +128,7 @@
                 'Job title' => $staffMember->job_title ?? '—',
                 'Department' => $staffMember->department?->name ?? '—',
                 'Joined' => $staffMember->joined_date?->format('j M Y') ?? '—',
-                'Portal access' => $hasPortal ? 'Yes — '.ucwords(str_replace('_', ' ', $staffMember->role_type)) : 'No (personnel record only)',
+                'Portal access' => $hasPortal ? 'Yes — '.\App\Support\RoleName::label($staffMember->role_type) : 'No (personnel record only)',
             ] as $label => $value)
                 <div class="flex justify-between gap-4 px-4 py-2"><dt class="{{ $dt }}">{{ $label }}</dt><dd class="{{ $dd }}">{{ $value }}</dd></div>
             @endforeach

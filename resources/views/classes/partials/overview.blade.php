@@ -25,9 +25,18 @@
                 {{ $overview['unassigned'] }} curriculum {{ Str::plural('subject', $overview['unassigned']) }} without a teacher this year, highlighted below.
             </p>
         @endif
+        @if ($classes->count() > 1)
+            <p class="text-xs text-neutral-500" data-fold-note>Tap a class to open it. Classes with a subject still to assign are open.</p>
+        @endif
         @forelse ($classes as $class)
-            @php $section = $class['section']; @endphp
+            @php
+                $section = $class['section'];
+                // LEAD-5, REG-9: one fold per class; open where a subject has no teacher, and the class just changed.
+                $openClass = $class['assigned'] < $class['expected'] || (int) session('open_class') === $section->id;
+            @endphp
             <x-card>
+                <details class="group" data-class-fold @if ($openClass) open @endif>
+                <summary class="cursor-pointer list-none min-h-[44px] [&::-webkit-details-marker]:hidden">
                 <div class="flex flex-wrap items-baseline justify-between gap-2" data-class="{{ $section->name }}">
                     <div>
                         <h3 class="text-base font-bold">
@@ -42,8 +51,12 @@
                             · Homeroom: {{ $section->homeroomTeacher?->user?->name ?? 'none' }}
                         </p>
                     </div>
-                    <x-badge :color="$class['assigned'] === $class['expected'] ? 'green' : 'yellow'">{{ $class['assigned'] }} of {{ $class['expected'] }} subjects assigned</x-badge>
+                    <span class="flex items-center gap-2">
+                        <x-badge :color="$class['assigned'] === $class['expected'] ? 'green' : 'yellow'">{{ $class['assigned'] }} of {{ $class['expected'] }} subjects assigned</x-badge>
+                        <x-icon name="chevron-right" class="w-4 h-4 text-neutral-400 transition group-open:rotate-90" />
+                    </span>
                 </div>
+                </summary>
 
                 @if ($class['rows']->isEmpty())
                     <p class="mt-3 text-sm text-neutral-400">{{ $section->gradeLevel ? $section->gradeLevel->name.' has no subjects in its curriculum yet.' : 'No grade level, so no curriculum.' }}</p>
@@ -96,6 +109,7 @@
                         </ul>
                     </details>
                 @endif
+                </details>
             </x-card>
         @empty
             <x-card><p class="text-sm text-neutral-400">No classes in this school year yet.</p></x-card>

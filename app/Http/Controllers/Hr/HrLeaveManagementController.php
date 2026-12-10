@@ -23,17 +23,25 @@ class HrLeaveManagementController extends Controller
     public function index(Request $request)
     {
         $tab = $request->string('tab')->value() ?: 'Pending';
+        $requests = LeaveRequest::where('status', $tab)->with(['staff.user', 'leaveType', 'submittedBy.user'])->latest('created_at')->get();
+
+        // HR-2: each waiting request shows the balance of its own leave type and leave year.
+        $requestBalances = $tab === 'Pending' ? $requests->mapWithKeys(fn (LeaveRequest $r) => [$r->id => LeaveBalance::where([
+            'staff_id' => $r->staff_id, 'leave_type_id' => $r->leave_type_id, 'year' => LeaveYear::of($r->from_date),
+        ])->first()]) : collect();
 
         return view('hr.leave.index', [
             'tab' => $tab,
-            'requests' => LeaveRequest::where('status', $tab)->with(['staff.user', 'leaveType', 'submittedBy.user'])->latest('created_at')->get(),
+            'requests' => $requests,
+            'requestBalances' => $requestBalances,
             'counts' => [
                 'Pending' => LeaveRequest::where('status', 'Pending')->count(),
                 'Approved' => LeaveRequest::where('status', 'Approved')->count(),
                 'Rejected' => LeaveRequest::where('status', 'Rejected')->count(),
             ],
             'balances' => LeaveBalance::where('year', LeaveYear::current())->with(['staff.user', 'leaveType'])->get()->groupBy('staff_id'),
-            'staffList' => StaffProfile::with('user')->whereIn('status', ['Active', 'On Leave', 'Probation'])->get(),
+            // HR-3: alphabetical, like every other list.
+            'staffList' => StaffProfile::with('user')->whereIn('status', ['Active', 'On Leave', 'Probation'])->get()->sortBy(fn ($m) => mb_strtolower($m->user->name))->values(),
             'leaveTypes' => LeaveType::all(),
         ]);
     }
@@ -62,7 +70,7 @@ class HrLeaveManagementController extends Controller
             $balance = $entitlements->balance((int) $data['staff_id'], $leaveType, LeaveYear::of($data['from_date']));
 
             if ($balance->allocated - $balance->used - $balance->pending < $days) {
-                throw ValidationException::withMessages(['from_date' => "Insufficient {$leaveType->name} balance for {$days} day(s)."]);
+                throw ValidationException::withMessages(['from_date' => $leaveType->shortfallMessage($balance->allocated - $balance->used - $balance->pending, $days)]);
             }
             $balance->increment('pending', $days);
         }

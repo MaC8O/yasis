@@ -143,7 +143,7 @@ class TeacherAttendanceController extends Controller
 
         $audit->log($request->user(), 'Recorded attendance', 'Section', $data['section_id']);
 
-        return back()->with('status', 'Attendance saved for '.\Carbon\Carbon::parse($data['attendance_date'])->format('M j, Y').'.');
+        return back()->with('status', 'Attendance saved for '.\Carbon\Carbon::parse($data['attendance_date'])->format('j M Y').'.');
     }
 
     /** The homeroom classes this notice's student is in, for this teacher; 403 if none. */

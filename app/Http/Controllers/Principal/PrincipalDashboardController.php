@@ -56,7 +56,7 @@ class PrincipalDashboardController extends Controller
             ->sortKeys()
             ->take(-10)
             ->map(fn ($counts, $date) => [
-                'label' => \Carbon\Carbon::parse($date)->format('M j'),
+                'label' => \Carbon\Carbon::parse($date)->format('j M'),
                 'value' => \App\Services\AttendanceScoreService::pooledShareOfCounts($counts) ?? 0,
             ])
             ->values()

@@ -17,7 +17,7 @@
             </div>
             <a href="{{ route('admin.export-snapshot') }}"
                class="inline-block bg-brand text-white font-semibold rounded-lg px-5 py-2.5 text-sm hover:bg-brand-dark transition-colors">Generate &amp; download snapshot (ZIP)</a>
-            <p class="text-xs text-neutral-400 mt-3">Includes {{ count($snapshotTables) }} tables. Last generated: {{ $lastExportAt ? $lastExportAt->format('M j, Y H:i') : 'never' }}.</p>
+            <p class="text-xs text-neutral-400 mt-3">Includes {{ count($snapshotTables) }} tables. Last generated: {{ $lastExportAt ? $lastExportAt->format('j M Y, H:i') : 'never' }}.</p>
         </x-card>
 
         <x-card title="What's in a snapshot" subtitle="Tables exported as CSV inside the ZIP.">
@@ -80,7 +80,7 @@
             <tbody>
                 @forelse ($lastExportEvents as $event)
                     <tr class="border-b border-neutral-100 last:border-0">
-                        <td class="py-2.5">{{ $event->created_at->format('M j, Y H:i') }}</td>
+                        <td class="py-2.5">{{ $event->created_at->format('j M Y, H:i') }}</td>
                         <td class="py-2.5">{{ $event->user?->name ?? '—' }}</td>
                     </tr>
                 @empty

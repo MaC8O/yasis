@@ -1,4 +1,4 @@
-<x-app-layout title="Promotion Batches" subtitle="Prepare year-end promotion for VP + Principal two-key co-approval." badge="Registrar" role="registrar">
+<x-app-layout title="Promotions" subtitle="Prepare year-end promotion for VP + Principal two-key co-approval." badge="Registrar" role="registrar">
     @if ($promotionWindowOpen)
         <x-card title="Start a new batch">
             <form method="GET" class="flex gap-4 items-end">

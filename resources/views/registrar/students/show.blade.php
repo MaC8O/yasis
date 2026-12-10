@@ -29,13 +29,13 @@
             </div>
             <dl class="text-sm space-y-2">
                 <div class="flex justify-between"><dt class="text-neutral-500">Department</dt><dd class="font-semibold">{{ $student->department?->name }}</dd></div>
-                <div class="flex justify-between"><dt class="text-neutral-500">Birth date</dt><dd>{{ $student->date_of_birth?->format('M j, Y') ?? '—' }}</dd></div>
+                <div class="flex justify-between"><dt class="text-neutral-500">Birth date</dt><dd>{{ $student->date_of_birth?->format('j M Y') ?? '—' }}</dd></div>
                 <div class="flex justify-between"><dt class="text-neutral-500">Gender</dt><dd>{{ $student->gender ?? '—' }}</dd></div>
                 @if ($student->name_my)<div class="flex justify-between"><dt class="text-neutral-500">Name (Myanmar)</dt><dd>{{ $student->name_my }}</dd></div>@endif
                 <div class="flex justify-between"><dt class="text-neutral-500">Nationality</dt><dd>{{ $student->nationality ?? '—' }}</dd></div>
                 <div class="flex justify-between gap-4"><dt class="text-neutral-500">Last school</dt><dd class="text-right">{{ $student->last_school ?? '—' }}</dd></div>
                 <div class="flex justify-between"><dt class="text-neutral-500">Admission number</dt><dd>{{ $student->admission_number ?? '—' }}</dd></div>
-                <div class="flex justify-between"><dt class="text-neutral-500">Admission date</dt><dd>{{ $student->admission_date->format('M j, Y') }}</dd></div>
+                <div class="flex justify-between"><dt class="text-neutral-500">Admission date</dt><dd>{{ $student->admission_date->format('j M Y') }}</dd></div>
                 <div class="flex justify-between"><dt class="text-neutral-500">Status</dt><dd><x-badge :color="$student->enrollment_status === 'Enrolled' ? 'green' : 'pink'">{{ $student->enrollment_status }}</x-badge></dd></div>
             </dl>
             {{-- Private (online registration, section 7): the Registrar's pages only. --}}
@@ -46,7 +46,7 @@
                 <div class="flex justify-between"><dt class="text-neutral-500">Religion</dt><dd>{{ $student->religious_background ?? '—' }}</dd></div>
                 <div class="flex justify-between"><dt class="text-neutral-500">Denomination</dt><dd>{{ $student->denomination ?? '—' }}</dd></div>
                 <div class="flex justify-between"><dt class="text-neutral-500">Church</dt><dd>{{ $student->church ?? '—' }}</dd></div>
-                <div class="flex justify-between"><dt class="text-neutral-500">Baptism date</dt><dd>{{ $student->baptism_date?->format('M j, Y') ?? '—' }}</dd></div>
+                <div class="flex justify-between"><dt class="text-neutral-500">Baptism date</dt><dd>{{ $student->baptism_date?->format('j M Y') ?? '—' }}</dd></div>
                 <div class="flex justify-between"><dt class="text-neutral-500">NRC</dt><dd>{{ $student->maskedNrc() ?? '—' }}</dd></div>
             </dl>
             <a href="{{ route('registrar.students.edit', $student) }}" class="inline-block mt-4 text-sm font-semibold text-brand hover:underline">Edit profile</a>
@@ -56,8 +56,13 @@
             @forelse ($student->guardians as $guardian)
                 <div class="flex justify-between items-center py-2 border-b border-neutral-100 last:border-0 text-sm">
                     <div>
-                        <p class="font-semibold">{{ $guardian->displayName() }}</p>
-                        <p class="text-neutral-500">{{ collect([$guardian->relationship, $guardian->occupation, $guardian->user?->email ?? 'no login', $guardian->phone ? $guardian->phone.($guardian->viber === $guardian->phone ? ' (Viber)' : '') : null])->filter()->implode(' · ') }}</p>
+                        {{-- REG-3: the parent's own page is one tap away, and so is giving a sign-in. --}}
+                        <p class="font-semibold"><a href="{{ route('registrar.guardians.show', $guardian) }}" class="text-brand hover:underline" data-guardian-link>{{ $guardian->displayName() }}</a></p>
+                        <p class="text-neutral-500">{{ collect([$guardian->relationship, $guardian->occupation, $guardian->hasLogin() ? $guardian->user->loginLabel() : 'no sign-in', $guardian->phone ? $guardian->phone.($guardian->viber === $guardian->phone ? ' (Viber)' : '') : null])->filter()->implode(' · ') }}
+                            @unless ($guardian->hasLogin())
+                                · <a href="{{ route('registrar.guardians.show', $guardian) }}#sign-in" class="font-semibold text-brand hover:underline" data-give-sign-in>Give a sign-in</a>
+                            @endunless
+                        </p>
                     </div>
                     @if ($guardian->pivot->is_primary)
                         <x-badge color="green">Primary</x-badge>
@@ -145,7 +150,7 @@
                     <tr class="border-b border-neutral-100 last:border-0">
                         <td class="py-2.5">{{ $doc->type }}</td>
                         <td class="py-2.5"><x-badge color="yellow">{{ $doc->status }}</x-badge></td>
-                        <td class="py-2.5 text-neutral-500">{{ $doc->created_at->format('M j, Y') }}</td>
+                        <td class="py-2.5 text-neutral-500">{{ $doc->created_at->format('j M Y') }}</td>
                         <td class="py-2.5 text-right"><a href="{{ route('registrar.documents.index') }}" class="text-xs font-semibold text-brand hover:underline">Manage</a></td>
                     </tr>
                 @empty

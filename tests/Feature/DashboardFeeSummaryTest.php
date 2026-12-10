@@ -63,7 +63,7 @@ class DashboardFeeSummaryTest extends TestCase
         $principal = $this->makeStaff('principal', 'Principal', 'principal@test.local');
         $page = $this->actingAs($principal->user)->get('/principal/dashboard')->assertOk()->getContent();
         $this->assertMatchesRegularExpression('/Students owing fees.*?<p[^>]*>\s*1\s*<\/p>/s', $page);
-        $this->assertMatchesRegularExpression('/Owed to the school \(Ks\).*?22,000/s', $page);
+        $this->assertMatchesRegularExpression('/Owed to the school.*?22,000 Ks/s', $page);
     }
 
     public function test_with_nothing_published_the_summary_is_empty(): void

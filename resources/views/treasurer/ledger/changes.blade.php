@@ -14,7 +14,7 @@
                         <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                             <p class="font-semibold text-ink">{{ $event['title'] }}</p>
                             <p class="text-xs text-neutral-500 whitespace-nowrap">
-                                {{ $event['at']->format('j M Y H:i') }} · <span data-who>{{ $event['who'] ?? 'by the import' }}</span>
+                                {{ $event['at']->format('j M Y, H:i') }} · <span data-who>{{ $event['who'] ?? 'by the import' }}</span>
                             </p>
                         </div>
                         @if ($event['items'])

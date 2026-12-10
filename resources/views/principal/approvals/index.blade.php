@@ -2,7 +2,7 @@
     <x-card>
         <p class="text-sm text-neutral-600">
             Promotions, transcript releases, and post-lock grade changes require both the VP Academic and the Principal.
-            The VP signs first, you provide the second key. Every decision is written to the audit log for non-repudiation.
+            The VP signs first, you provide the second key. Every decision is recorded with your name.
         </p>
     </x-card>
 
@@ -13,7 +13,7 @@
                     <div>
                         <p class="font-semibold text-sm">{{ $batch->fromSection->name }} — {{ $batch->items->count() }} students</p>
                         <p class="text-xs text-neutral-500">
-                            VP: {{ $batch->vpApprovedBy->user->name ?? '—' }} &check; {{ $batch->vp_approved_at?->format('d M') }}
+                            VP: {{ $batch->vpApprovedBy->user->name ?? '—' }} &check; {{ $batch->vp_approved_at?->format('j M') }}
                         </p>
                         @include('promotions.partials.overrides', ['batch' => $batch])
                     </div>
@@ -41,7 +41,7 @@
                     <div>
                         <p class="font-semibold text-sm">{{ $doc->student->name }}</p>
                         <p class="text-xs text-neutral-500">
-                            VP: {{ $doc->approvedBy->user->name ?? '—' }} &check; {{ $doc->approved_at?->format('d M') }}
+                            VP: {{ $doc->approvedBy->user->name ?? '—' }} &check; {{ $doc->approved_at?->format('j M') }}
                         </p>
                     </div>
                     <div class="flex gap-3">
@@ -75,7 +75,7 @@
                         <p class="text-xs text-neutral-500">
                             {{ $req->assessment->category->section->name ?? '' }} ·
                             Requested by {{ $req->requestedBy->user->name ?? '—' }} · Reason: {{ $req->reason }} ·
-                            VP: {{ $req->vpApprovedBy->user->name ?? '—' }} &check; {{ $req->vp_approved_at?->format('d M') }}
+                            VP: {{ $req->vpApprovedBy->user->name ?? '—' }} &check; {{ $req->vp_approved_at?->format('j M') }}
                         </p>
                     </div>
                     <div class="flex gap-3">

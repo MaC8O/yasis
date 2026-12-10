@@ -15,7 +15,7 @@
                     <tbody>
                         @foreach ($needsReview as $record)
                             <tr class="border-b border-neutral-100 last:border-0">
-                                <td class="py-2.5">{{ $record->attendance_date->format('M j, Y') }}</td>
+                                <td class="py-2.5">{{ $record->attendance_date->format('j M Y') }}</td>
                                 <td class="py-2.5">{{ $record->student->name }}</td>
                                 <td class="py-2.5 text-neutral-500">{{ $record->section->name }}</td>
                                 <td class="py-2.5"><x-badge color="pink">Absent</x-badge></td>
@@ -23,7 +23,7 @@
                                     <form method="POST" action="{{ route('registrar.attendance-corrections.update', $record) }}" class="inline">
                                         @csrf @method('PUT')
                                         <input type="hidden" name="status" value="Excused">
-                                        <button type="submit" class="text-xs font-semibold text-brand hover:underline">Mark Excused</button>
+                                        <button type="submit" class="tap text-xs font-semibold text-brand hover:underline">Mark Excused</button>
                                     </form>
                                 </td>
                             </tr>
@@ -83,7 +83,7 @@
                 <tbody>
                     @forelse ($records as $record)
                         <tr class="border-b border-neutral-100 last:border-0">
-                            <td class="py-2.5">{{ $record->attendance_date->format('M j, Y') }}</td>
+                            <td class="py-2.5">{{ $record->attendance_date->format('j M Y') }}</td>
                             <td class="py-2.5">{{ $record->student->name }}</td>
                             <td class="py-2.5 text-neutral-500">{{ $record->section->name }}</td>
                             <td class="py-2.5">
@@ -96,12 +96,12 @@
                             <td class="py-2.5">
                                 <form method="POST" action="{{ route('registrar.attendance-corrections.update', $record) }}" class="flex gap-2 items-center">
                                     @csrf @method('PUT')
-                                    <select name="status" class="rounded-lg border border-neutral-200 bg-neutral-50 px-2 py-1.5 text-xs" aria-label="Correct attendance for {{ $record->student->name }} on {{ $record->attendance_date->format('j M Y') }}">
+                                    <select name="status" class="rounded-lg border border-neutral-200 bg-neutral-50 px-2 py-1.5 text-xs min-h-[44px] sm:min-h-0" aria-label="Correct attendance for {{ $record->student->name }} on {{ $record->attendance_date->format('j M Y') }}">
                                         @foreach (['Present', 'Absent', 'Tardy', 'Excused'] as $status)
                                             <option value="{{ $status }}" @selected($record->status === $status)>{{ \App\Support\AttendanceStatus::label($status) }}</option>
                                         @endforeach
                                     </select>
-                                    <button type="submit" class="text-xs font-semibold text-brand hover:underline">Save</button>
+                                    <button type="submit" class="tap text-xs font-semibold text-brand hover:underline">Save</button>
                                 </form>
                             </td>
                         </tr>
