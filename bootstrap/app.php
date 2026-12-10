@@ -1,8 +1,21 @@
 <?php
 
+use App\Http\Controllers\Auth\AuthController;
+use App\Http\Middleware\EnforceSessionTimeout;
+use App\Http\Middleware\EnsureAccountIsActive;
+use App\Http\Middleware\EnsurePasswordIsSet;
+use App\Http\Middleware\RequireOnlineRegistration;
+use App\Http\Middleware\SecurityHeaders;
+use App\Http\Middleware\SetPublicLocale;
+use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Request;
+use Illuminate\Session\TokenMismatchException;
+use Spatie\Permission\Middleware\PermissionMiddleware;
+use Spatie\Permission\Middleware\RoleMiddleware;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -17,17 +30,17 @@ return Application::configure(basePath: dirname(__DIR__))
         // that header choose the IP recorded in the audit log and used by the sign-in limits.
         // Never trust all proxies ('*').
         $middleware->alias([
-            'role' => \Spatie\Permission\Middleware\RoleMiddleware::class,
-            'permission' => \Spatie\Permission\Middleware\PermissionMiddleware::class,
-            'online-registration' => \App\Http\Middleware\RequireOnlineRegistration::class,
+            'role' => RoleMiddleware::class,
+            'permission' => PermissionMiddleware::class,
+            'online-registration' => RequireOnlineRegistration::class,
         ]);
         // PR C2: the switch answers 404 before the sign-in check, so a signed-out visitor isn't sent to sign in first.
-        $middleware->prependToPriorityList(\Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests::class, \App\Http\Middleware\RequireOnlineRegistration::class);
+        $middleware->prependToPriorityList(AuthenticatesRequests::class, RequireOnlineRegistration::class);
 
         // Signed-in users who open a guest-only page (/login, or / which redirects there) go to
         // their own dashboard. Laravel's default target is "/", which redirects back to /login —
         // an endless loop. Users without a role land on the calendar, open to every signed-in user.
-        $middleware->redirectUsersTo(function (\Illuminate\Http\Request $request) {
+        $middleware->redirectUsersTo(function (Request $request) {
             $role = $request->user()?->getRoleNames()->first();
 
             return $role ? "/{$role}/dashboard" : '/calendar';
@@ -36,11 +49,17 @@ return Application::configure(basePath: dirname(__DIR__))
         // End sessions of accounts deactivated after sign-in, then idle-session timeout (§3.2),
         // then funnel users with a pending admin-forced reset to the set-password screen (§3.1).
         $middleware->web(append: [
-            \App\Http\Middleware\EnsureAccountIsActive::class,
-            \App\Http\Middleware\EnforceSessionTimeout::class,
-            \App\Http\Middleware\EnsurePasswordIsSet::class,
-            \App\Http\Middleware\SecurityHeaders::class,
+            EnsureAccountIsActive::class,
+            EnforceSessionTimeout::class,
+            EnsurePasswordIsSet::class,
         ]);
+
+        // The security headers go on every response, so SecurityHeaders runs before every other
+        // middleware (first in the global stack). Placed in the web group it ran after the group's
+        // sorted middleware, and one that answers early skipped it: /apply while online registration
+        // is off had no headers (ZAP baseline on staging, 10 December). Error pages (404, 419, 500)
+        // and the maintenance page pass through it too.
+        $middleware->prepend(SecurityHeaders::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // An applicant's NRC number is never kept in the session (old input after a validation error).
@@ -49,12 +68,12 @@ return Application::configure(basePath: dirname(__DIR__))
         // Logging out always works. A logout form left open past the session's lifetime (or after
         // another tab signed out) sends a stale CSRF token, which would show "Page expired" (419).
         // For the logout route only, sign out anyway and go to the sign-in page.
-        $exceptions->render(function (\Symfony\Component\HttpKernel\Exception\HttpException $e, \Illuminate\Http\Request $request) {
-            if ($e->getStatusCode() !== 419 || ! $e->getPrevious() instanceof \Illuminate\Session\TokenMismatchException) {
+        $exceptions->render(function (HttpException $e, Request $request) {
+            if ($e->getStatusCode() !== 419 || ! $e->getPrevious() instanceof TokenMismatchException) {
                 return null;
             }
             if ($request->routeIs('logout')) {
-                return app()->call([app(\App\Http\Controllers\Auth\AuthController::class), 'logout']);
+                return app()->call([app(AuthController::class), 'logout']);
             }
             // QA finding 11: a sign-in page left open too long. Back to it with what was typed in
             // "Email or phone number" (never the password) and a plain message.
@@ -67,9 +86,9 @@ return Application::configure(basePath: dirname(__DIR__))
             // language it was filled in (from the form, since the old session is gone): the draft
             // brings back the answers, and the page says the files must be attached again.
             if ($request->routeIs('apply.store')) {
-                $lang = in_array($request->input('lang'), \App\Http\Middleware\SetPublicLocale::LOCALES, true)
-                    ? $request->input('lang') : \App\Http\Middleware\SetPublicLocale::current($request);
-                $request->session()->put(\App\Http\Middleware\SetPublicLocale::KEY, $lang);
+                $lang = in_array($request->input('lang'), SetPublicLocale::LOCALES, true)
+                    ? $request->input('lang') : SetPublicLocale::current($request);
+                $request->session()->put(SetPublicLocale::KEY, $lang);
 
                 return redirect()->route('apply.create')->with('apply_expired', true);
             }
