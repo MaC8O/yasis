@@ -1,4 +1,5 @@
 <x-app-layout title="Academic Year" subtitle="Set the active academic year, its dates and its four terms." badge="Admin" role="admin">
+    <p class="text-sm text-neutral-600">"Set as active" first shows a preview: student accounts with no enrolment in that year and guardian accounts with no child enrolled in it are deactivated, never deleted. <a href="{{ route('archived-accounts.index') }}" class="font-semibold text-brand hover:underline" data-archived-accounts-link>Archived accounts →</a></p>
     <x-card title="Add academic year" subtitle="Creates 4 nine-week terms automatically, starting from the date below.">
         <form method="POST" action="{{ route('admin.academic-year.store') }}" class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
             @csrf
@@ -28,10 +29,7 @@
                     </div>
                     <div class="flex items-center gap-4">
                         @unless ($year->is_active)
-                            <form method="POST" action="{{ route('admin.academic-year.activate', $year) }}">
-                                @csrf
-                                <button type="submit" class="text-sm font-semibold text-brand hover:underline">Set as active</button>
-                            </form>
+                            <a href="{{ route('admin.academic-year.activate.preview', $year) }}" class="text-sm font-semibold text-brand hover:underline" data-activate-link>Set as active</a>
                         @endunless
                         <button type="button" @click="editing = !editing" class="text-sm font-semibold text-info hover:underline">
                             <span x-text="editing ? 'Close editor' : 'Edit'"></span>

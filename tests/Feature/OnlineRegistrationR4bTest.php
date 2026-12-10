@@ -12,12 +12,16 @@ use App\Models\GradeLevel;
 use App\Models\Section;
 use App\Models\Student;
 use App\Models\Subject;
+use App\Models\SystemSetting;
 use App\Models\TeachingAssignment;
+use App\Models\Term;
 use App\Models\User;
 use App\Services\Admissions\AdmissionPeriodService;
-use App\Services\SchoolYearPlanningService;
 use App\Services\Admissions\ApplicationSubmissionService;
+use App\Services\SchoolYearPlanningService;
 use App\Services\TeacherScope;
+use App\Services\YearStartAccounts;
+use App\Support\OnlineRegistration;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
@@ -41,7 +45,7 @@ class OnlineRegistrationR4bTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        \App\Models\SystemSetting::set(\App\Support\OnlineRegistration::SETTING, '1'); // PR C2: online registration is off by default
+        SystemSetting::set(OnlineRegistration::SETTING, '1'); // PR C2: online registration is off by default
         Storage::fake(AdmissionApplicationDocument::DISK);
         Notification::fake();
         $this->seedRoles();
@@ -247,7 +251,7 @@ class OnlineRegistrationR4bTest extends TestCase
         $this->actingAs($vp)->get('/results-review')->assertOk()->assertDontSee('2027-2028');
         // A past year is not planned: it stays in the statement list.
         $past = AcademicYear::create(['year_label' => '2025-2026', 'is_active' => false]);
-        \App\Models\Term::create(['academic_year_id' => $past->id, 'name' => 'Term 1', 'sequence' => 1, 'start_date' => today()->subYear(), 'end_date' => today()->subYear()->addWeeks(9)]);
+        Term::create(['academic_year_id' => $past->id, 'name' => 'Term 1', 'sequence' => 1, 'start_date' => today()->subYear(), 'end_date' => today()->subYear()->addWeeks(9)]);
         $this->actingAs($this->registrar)->get('/registrar/documents')->assertSee('2025-2026');
     }
 
@@ -282,8 +286,8 @@ class OnlineRegistrationR4bTest extends TestCase
         $this->actingAs($teacher->user)->get('/teacher/attendance')->assertForbidden();
 
         // The Admin activates it: the assignment now counts.
-        \App\Models\Term::create(['academic_year_id' => $year->id, 'name' => 'Term 1', 'sequence' => 1, 'start_date' => today(), 'end_date' => today()->addWeeks(9)]);
-        $this->actingAs($this->makeStaff('admin', 'Admin', 'admin@test.local')->user)->post("/admin/academic-year/{$year->id}/activate")->assertSessionHas('status');
+        Term::create(['academic_year_id' => $year->id, 'name' => 'Term 1', 'sequence' => 1, 'start_date' => today(), 'end_date' => today()->addWeeks(9)]);
+        $this->actingAs($this->makeStaff('admin', 'Admin', 'admin@test.local')->user)->post("/admin/academic-year/{$year->id}/activate", $this->activation($year))->assertSessionHas('status');
         $this->assertTrue($scope()->canTeach($teacher, $next->id, $subject->id));
         $this->assertTrue($scope()->isHomeroom($teacher, $next->id));
     }
@@ -346,8 +350,8 @@ class OnlineRegistrationR4bTest extends TestCase
         $this->actingAs($this->registrar)->get('/registrar/students?search=Invented+Pupil')->assertOk()->assertSee('YAS-2028-0001');
 
         // Once the Admin activates 2027-2028 the student is a current student.
-        \App\Models\Term::create(['academic_year_id' => $year->id, 'name' => 'Term 1', 'sequence' => 1, 'start_date' => today(), 'end_date' => today()->addWeeks(9)]);
-        $this->actingAs($this->makeStaff('admin', 'Admin', 'admin@test.local')->user)->post("/admin/academic-year/{$year->id}/activate");
+        Term::create(['academic_year_id' => $year->id, 'name' => 'Term 1', 'sequence' => 1, 'start_date' => today(), 'end_date' => today()->addWeeks(9)]);
+        $this->actingAs($this->makeStaff('admin', 'Admin', 'admin@test.local')->user)->post("/admin/academic-year/{$year->id}/activate", $this->activation($year));
         $this->assertTrue(Student::startingInPlannedYear()->doesntExist());
         $this->assertTrue(Student::currentlyEnrolled()->whereKey($student->id)->exists());
     }
@@ -375,5 +379,11 @@ class OnlineRegistrationR4bTest extends TestCase
                 'mother' => ['name' => 'Invented Mother', 'relationship' => 'Mother', 'occupation' => 'Trader', 'address' => 'No. 9, Sample Lane', 'same_address_as_father' => true, 'phone' => '09 400 111 333', 'viber' => null, 'email' => 'invented.mother@example.com'],
             ],
         ];
+    }
+
+    /** PR E: activating a year posts the number of accounts its preview shows, and the low-enrolment tick. */
+    private function activation(AcademicYear $year): array
+    {
+        return ['expected' => app(YearStartAccounts::class)->plan($year)['archive']->count(), 'confirm_low_enrolment' => 1];
     }
 }
