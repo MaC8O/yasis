@@ -17,7 +17,7 @@
             </div>
             <p class="text-xs text-neutral-500">
                 Required columns: <code>name</code>, <code>email</code>, <code>role</code>
-                (admin / principal / vp_academic / registrar / teacher / treasurer / hr_office / guardian / student).
+                (admin / principal / vp_academic / registrar / teacher / treasurer / hr_office): staff roles only. Student and guardian rows are refused: their sign-ins come from the record (Users → Student and parent sign-ins).
                 Staff roles also require <code>staff_id_number</code>.
                 Optional: <code>department</code>, <code>joined_date</code>, <code>date_of_birth</code>, <code>gender</code>, <code>phone</code>, <code>address</code>.
             </p>

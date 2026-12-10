@@ -105,9 +105,9 @@
                 <p class="text-xs text-neutral-500 mt-2" x-show="mode === 'password'" x-cloak>Hand the password over in person — it is never emailed.</p>
             </div>
 
-            <p class="text-xs text-neutral-500">
-                Guardian and Student accounts are created here as login accounts only; linking them to the actual
-                student/guardian record is done from the Registrar portal.
+            <p class="text-xs text-neutral-500" data-family-note>
+                Staff accounts only. A student or parent gets a sign-in from their record:
+                <a href="{{ route('admin.users.family') }}" class="font-semibold text-brand hover:underline">Student and parent sign-ins</a>.
             </p>
 
             <div class="flex gap-3">

@@ -61,8 +61,9 @@ class AdminAccountManagementTest extends TestCase
         Notification::assertSentToTimes($user, ResetPassword::class, 1);
     }
 
-    public function test_admin_can_create_guardian_and_student_accounts(): void
+    public function test_add_user_refuses_guardian_and_student_accounts(): void
     {
+        // A student or guardian sign-in comes from the record (Admin → Student and parent sign-ins).
         Notification::fake();
 
         foreach (['guardian', 'student'] as $role) {
@@ -70,11 +71,9 @@ class AdminAccountManagementTest extends TestCase
                 'name' => ucfirst($role).' One',
                 'email' => "{$role}1@test.local",
                 'role' => $role,
-            ])->assertRedirect(route('admin.users.index'));
+            ])->assertSessionHasErrors('role');
 
-            $user = User::where('email', "{$role}1@test.local")->firstOrFail();
-            $this->assertTrue($user->hasRole($role));
-            $this->assertNotNull($this->auditFor('Created user', $user));
+            $this->assertDatabaseMissing('users', ['email' => "{$role}1@test.local"]);
         }
     }
 

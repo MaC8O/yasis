@@ -167,14 +167,14 @@ class AdminUserFeaturesTest extends TestCase
 
         $this->assertDatabaseHas('users', ['email' => 'new.teacher@test.local', 'status' => 'Pending', 'gender' => 'Male']);
         $this->assertDatabaseHas('staff_profiles', ['staff_id_number' => 'USR-0500']);
-        $this->assertDatabaseHas('users', ['email' => 'new.guardian@test.local']);
-        $this->assertTrue(User::where('email', 'new.guardian@test.local')->first()->hasRole('guardian'));
+        // Staff rows only: a guardian row is refused (the sign-in comes from the guardian's record).
+        $this->assertDatabaseMissing('users', ['email' => 'new.guardian@test.local']);
         $this->assertDatabaseMissing('users', ['email' => 'bad.role@test.local']);
         $this->assertDatabaseMissing('users', ['email' => 'no.staffid@test.local']);
 
         $results = session('importResults');
-        $this->assertCount(2, $results['created']);
+        $this->assertCount(1, $results['created']);
         $this->assertCount(1, $results['skipped']);
-        $this->assertCount(2, $results['errors']);
+        $this->assertCount(3, $results['errors']);
     }
 }

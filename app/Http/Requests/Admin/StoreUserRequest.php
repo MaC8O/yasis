@@ -23,7 +23,8 @@ class StoreUserRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'unique:users,email'],
-            'role' => ['required', 'string', Rule::in($provisioning->assignableRoles($this->user()))],
+            // Staff only: a student or guardian sign-in is given from the record (same action as the Registrar).
+            'role' => ['required', 'string', Rule::in(array_intersect($provisioning->staffRoles(), $provisioning->assignableRoles($this->user())))],
             'date_of_birth' => ['nullable', 'date', 'before:today'],
             'gender' => ['nullable', 'in:Male,Female'],
             'phone' => ['nullable', 'string', 'max:30'],

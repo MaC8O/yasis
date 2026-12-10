@@ -90,7 +90,7 @@ class UserManagementController extends Controller
     public function create()
     {
         return view('admin.users.create', [
-            'roles' => Role::pluck('name'),
+            'roles' => $this->provisioning->staffRoles(),
             'departments' => Department::orderBy('name')->get(),
         ]);
     }
@@ -113,16 +113,15 @@ class UserManagementController extends Controller
             'address' => $data['address'] ?? null,
         ];
 
-        if (in_array($data['role'], $staffRoles, true)) {
-            $user = $this->provisioning->provisionStaff($attributes, $data['role'], [
-                'staff_id_number' => $data['staff_id_number'],
-                'department_id' => $data['department_id'] ?? null,
-                'joined_date' => $data['joined_date'],
-                'phone' => $data['phone'] ?? null,
-            ], $request->user(), $data['password'] ?? null);
-        } else {
-            $user = $this->provisioning->provisionAccount($attributes, $data['role'], $request->user(), $data['password'] ?? null);
-        }
+        // Staff only (the request allows nothing else): student and guardian sign-ins come from
+        // their record, on the "Student and parent sign-ins" page.
+        abort_unless(in_array($data['role'], $staffRoles, true), 422);
+        $user = $this->provisioning->provisionStaff($attributes, $data['role'], [
+            'staff_id_number' => $data['staff_id_number'],
+            'department_id' => $data['department_id'] ?? null,
+            'joined_date' => $data['joined_date'],
+            'phone' => $data['phone'] ?? null,
+        ], $request->user(), $data['password'] ?? null);
 
         if ($hasInitialPassword) {
             return redirect()->route('admin.users.index')
@@ -138,9 +137,12 @@ class UserManagementController extends Controller
 
     public function edit(User $user)
     {
+        $current = $user->getRoleNames()->first();
+
         return view('admin.users.edit', [
             'editUser' => $user->load('roles', 'staffProfile'),
-            'roles' => Role::pluck('name'),
+            // A student or guardian account keeps its role; a staff account moves between staff roles.
+            'roles' => in_array($current, \App\Services\UserAccountService::FAMILY_ROLES, true) ? [$current] : $this->provisioning->staffRoles(),
         ]);
     }
 

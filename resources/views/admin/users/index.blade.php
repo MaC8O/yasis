@@ -1,5 +1,12 @@
 @inject('accounts', 'App\Services\UserAccountService')
 <x-app-layout title="User Management" subtitle="Create, edit, deactivate/reactivate accounts and assign roles." badge="Admin" role="admin">
+    @php $unlinkedCount = \App\Http\Controllers\Admin\FamilySignInController::unlinkedAccounts()->count(); @endphp
+    @if ($unlinkedCount > 0)
+        <div class="mb-4 rounded-xl border border-warning/30 bg-tint-yellow text-tint-yellow-ink px-4 py-3 text-sm" data-unlinked-notice>
+            {{ $unlinkedCount }} student or guardian account(s) have no record behind them.
+            <a href="{{ route('admin.users.family') }}" class="font-semibold underline">Link or deactivate them</a>.
+        </div>
+    @endif
     <x-card>
         <form method="GET" class="grid grid-cols-1 sm:grid-cols-6 gap-4 items-end">
             <div class="sm:col-span-2">
@@ -25,9 +32,10 @@
                     <option value="all" @selected(request('per_page') === 'all')>All</option>
                 </select>
             </div>
-            <div class="sm:col-span-2 flex gap-2">
+            <div class="sm:col-span-6 lg:col-span-2 flex flex-wrap gap-2">
                 <button type="submit" class="flex-1 bg-brand text-white font-semibold rounded-lg px-4 py-2.5 text-sm hover:bg-brand-dark transition-colors">Filter</button>
                 <a href="{{ route('admin.users.create') }}" class="flex-1 text-center bg-neutral-900 text-white font-semibold rounded-lg px-4 py-2.5 text-sm hover:bg-neutral-700 transition-colors">Add User</a>
+                <a href="{{ route('admin.users.family') }}" class="flex-1 text-center border border-neutral-300 text-neutral-700 font-semibold rounded-lg px-4 py-2.5 text-sm hover:bg-neutral-50 transition-colors" data-family-link>Student &amp; parent sign-ins</a>
                 <a href="{{ route('admin.users.import') }}" class="flex-1 text-center border border-neutral-300 text-neutral-700 font-semibold rounded-lg px-4 py-2.5 text-sm hover:bg-neutral-50 transition-colors">Bulk Import</a>
             </div>
         </form>

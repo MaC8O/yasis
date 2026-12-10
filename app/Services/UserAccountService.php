@@ -38,6 +38,9 @@ class UserAccountService
      *
      * @return list<string>
      */
+    /** Accounts that belong to a student or guardian record. */
+    public const FAMILY_ROLES = ['student', 'guardian'];
+
     public function manageableRoles(User $actor): array
     {
         return match (true) {
@@ -88,6 +91,13 @@ class UserAccountService
         return DB::transaction(function () use ($actor, $user, $data) {
             $user = $this->lockTarget($user);
             $fromRole = $user->getRoleNames()->first();
+            // A student or guardian account belongs to its record: the role never changes into
+            // or out of those two (an account turned into one would have no record behind it).
+            if ($fromRole !== $data['role'] && (in_array($fromRole, self::FAMILY_ROLES, true) || in_array($data['role'], self::FAMILY_ROLES, true))) {
+                throw new AccountChangeRefused(in_array($fromRole, self::FAMILY_ROLES, true)
+                    ? "{$user->name} has a {$fromRole} account, which keeps its role. Deactivate it instead if it is no longer needed."
+                    : 'A staff account cannot become a student or guardian account. Student and guardian sign-ins are given from their record.');
+            }
             $losesAdmin = $user->hasRole('admin') && $data['role'] !== 'admin';
 
             if ($losesAdmin && $actor->is($user)) {
