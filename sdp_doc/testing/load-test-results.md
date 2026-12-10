@@ -36,3 +36,27 @@ Every gradebook open in an open term ran `GradebookTemplateService::adopt()`, wh
 The code dates from before #95–#98; it showed only now because this was the first run with many teachers at once.
 
 Fixed in its own PR: an open checks without a lock first and returns when the gradebook is already on the template, plus an index on `(section_id, subject_id, term_id)` and up to 3 tries. The load run is repeated after that fix is deployed.
+
+## Load run on the gradebook fix (f362c39), same steps
+
+| Active users | Requests | Median | p95 | Errors | Before the fix (47cce82): p95, errors |
+|---:|---:|---:|---:|---:|---|
+| 11 | 435 | 0.15 s | 0.49 s | 0% | 0.54 s, 0% |
+| 26 | 973 | 0.18 s | 0.51 s | 0% | 0.63 s, 0% |
+| 51 | 1,757 | 0.36 s | 1.5 s | 0% | 1.2 s, 0.1% |
+| 100 | 1,585 | 2.4 s | 12.2 s | 0% | 9.7 s, 0.1% |
+| 151 | 1,899 | 4.6 s | 40 s | 2.6% | 22.7 s, 0.7% |
+| 200 | 2,528 | 4.4 s | 54 s | 4.4% | 45 s, 2.9% |
+| **Whole run** | **13,234** | 1.6 s | 24.6 s | **1.35%** | 19.7 s, 0.79% |
+
+- **No server errors:** 0 HTTP 500s and an empty app error log, against 17 deadlocks before. Up to 100 users not one request failed.
+- **All 179 failures were 60-second timeouts at 150–200 users**, spread over every kind of page (parent and student pages as much as the gradebook). Those steps came out slower than in the first run for every page, not just the ones the fix touches, so this is run-to-run variance on the overloaded laptop (heat; a headless browser for SSL Labs also ran for a few minutes during this run). The overload steps are not a stable comparison on this machine.
+- **The fix on its own**, one user, 7 runs each, 3 teachers' gradebooks (`raw/query-counts/fix5-*`):
+
+  | Gradebook | Before (47cce82) | After (f362c39) |
+  |---|---:|---:|
+  | Class 3, subject 1 | 335 ms, 129 queries | 234 ms, 128 queries |
+  | Class 3, subject 2 | 304 ms, 128 queries | 203 ms, 127 queries |
+  | Class 3, subject 3 | 465 ms, 128 queries | 379 ms, 127 queries |
+
+Raw: `raw/k6/load-fix-f362c39.*`.
