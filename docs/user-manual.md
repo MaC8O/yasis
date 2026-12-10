@@ -74,6 +74,10 @@ Who can issue one: the Registrar for parents and students; the Admin for every a
 
 Your name and the checks you ticked are kept in the audit log with each code. A code shown when you give a guardian a phone login is logged separately, as "at phone-login setup".
 
+### My attendance (staff)
+
+Every staff member has My Attendance in the menu: your own attendance as HR recorded it this school year, read-only, with the same tabs, figures, calendar and filter as HR's page. The rate is the days present or late out of the days recorded; days on leave are left out. If something is wrong, ask HR.
+
 ### Language
 
 The public pages (the online application, checking an application, and "I have a reset code") have an English / မြန်မာ switch at the top. Staff pages are in English.
@@ -134,6 +138,12 @@ After signing in, the dashboard lists your children. If you have more than one c
 
 Shows this school year's days present, absent, late and excused, the attendance rate and the days absent. Three late arrivals count as one absence, and an excused absence (one you reported) still counts as an absence, so the days absent are the same as on the report card.
 
+Choose This year or a term at the top. The page shows:
+
+- whether your child meets the school's 80% attendance rule, the same as the VP and the Principal see it. With the school's usual setting, a child is listed only once 80% can no longer be reached, so the page may say "Can still meet the rule" and how many absences are left;
+- a calendar, one month at a time (use the arrows), with each day coloured Present, Late, Excused or Absent;
+- the recorded days, with buttons to show only absent or excused days, or only late days.
+
 ### Reporting an absence
 
 Use the absence notice to tell the homeroom teacher your child will be or was absent, with a reason. The teacher acknowledges it. The school decides whether the day is excused when it takes attendance.
@@ -155,7 +165,7 @@ Behaviour notices, school announcements and other messages appear under notifica
 Sign in with your student ID and the temporary password the Registrar gives you; you choose your own password the first time (see "Signing in" above). Students see the same information as their guardians, for themselves only:
 
 - Grades and report cards, once released, with marks per subject, the average or GPA, and position.
-- Attendance, with absent, late and excused days.
+- Attendance, with absent, late and excused days, the 80% rule, a calendar and a filter for absent or late days.
 - Fees: the schedule for your grade and your fee statement for each year, with a PDF.
 - Behaviour reports and notices about you. These are shown before any review, so you know what was reported.
 - Notifications from your teachers and the school.
@@ -337,6 +347,7 @@ Each account page shows the ledger lines with Debit, Credit and Balance, and a C
 
 - Staff records: teaching and non-teaching staff. Non-teaching staff (driver, receptionist, canteen, maintenance) have no login. HR prints their documents for them.
 - Staff attendance and leave: record and decide leave requests. Teachers request leave themselves; HR enters leave for everyone else.
+- Each person's attendance: on Attendance, click a name (or open the staff record and choose "Attendance this school year"). The page has This year and a tab per term, the attendance rate, present, late, absent, on leave and days recorded, a calendar and the recorded days with a filter. The rate is the days present or late out of the days recorded; days on leave are left out. Late is also shown on its own.
 - Leave Settings: the default days per year for each leave type (currently Personal 5 and Sick 5), the leave year, and the low-balance number (2 days). The leave year is the school year (the school's answer, December 2026): it runs from a school year's start date to the day before the next school year starts, and each new school year starts again from the defaults. The page shows the current leave year and every school year's dates. A request counts in the leave year of its first day. Adjustments you make on Leave Balances stay with the year they were made for.
 - A change that would move an existing leave request into another leave year isn't saved, whether it's the leave-year choice here or a school year's dates on the Admin's Academic Year page. The message lists the requests (number, staff number, status and first day) and what to do next: a Pending request can be cancelled by the teacher (or rejected by HR) and requested again after the change; an Approved request can't be undone in the app, so keep the dates so it stays in its leave year.
 - The low-balance reminder is sent once per type and leave year, so it can come again in the next school year.

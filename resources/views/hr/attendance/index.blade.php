@@ -36,7 +36,7 @@
                         @endphp
                         <tr class="border-b border-neutral-100 last:border-0">
                             <td class="py-2.5">
-                                <div class="font-semibold">{{ $member->user->name }}</div>
+                                <a href="{{ route('hr_office.attendance.staff', $member) }}" class="font-semibold text-ink hover:text-brand hover:underline" data-staff-attendance-link>{{ $member->user->name }}</a>
                                 <div class="text-xs text-neutral-400">
                                     {{ $member->job_title }} · {{ $member->department?->name }}
                                     @if ($leave) · On leave (approved) @endif

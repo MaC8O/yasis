@@ -7,6 +7,8 @@ use App\Models\LeaveRequest;
 use App\Models\StaffAttendance;
 use App\Models\StaffProfile;
 use App\Services\AuditService;
+use App\Services\StaffAttendanceSummary;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -34,6 +36,18 @@ class HrStaffAttendanceController extends Controller
             'existing' => $existing,
             'approvedLeave' => $approvedLeave,
             'markedCount' => $existing->count(),
+        ]);
+    }
+
+    /** One person's attendance over the school year or a term (PR D), read-only. */
+    public function staff(Request $request, StaffProfile $staffProfile, StaffAttendanceSummary $summary)
+    {
+        $staffProfile->load('user', 'department');
+
+        return view('hr.attendance.staff', [
+            'staffMember' => $staffProfile,
+            'page' => $summary->page($staffProfile, $request->integer('term') ?: null),
+            'tabRoute' => fn (?int $termId) => route('hr_office.attendance.staff', array_filter(['staffProfile' => $staffProfile->id, 'term' => $termId])),
         ]);
     }
 
@@ -67,6 +81,6 @@ class HrStaffAttendanceController extends Controller
 
         $audit->log($request->user(), 'Recorded staff attendance', 'StaffAttendance', null);
 
-        return back()->with('status', 'Staff attendance saved for '.\Carbon\Carbon::parse($data['attendance_date'])->format('M j, Y').'.');
+        return back()->with('status', 'Staff attendance saved for '.Carbon::parse($data['attendance_date'])->format('M j, Y').'.');
     }
 }
