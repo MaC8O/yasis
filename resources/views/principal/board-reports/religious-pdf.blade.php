@@ -14,7 +14,8 @@
 </head>
 <body>
     <div class="header">
-        <h1>Yangon Adventist Seminary</h1>
+        <img src="{{ \App\Services\SchoolLogo::dataUri() }}" alt="" style="height: 56px; margin-bottom: 6px;">
+        <h1>{{ \App\Support\SchoolProfile::current()->nameEn() }}</h1>
         <p>School Board Report</p>
     </div>
     <div class="title">Religious Background Summary — {{ now()->format('F Y') }}</div>

@@ -5,8 +5,8 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\AcademicYear;
 use App\Models\AuditLog;
-use App\Models\SystemSetting;
 use App\Models\User;
+use App\Support\BackupStatus;
 use Spatie\Permission\Models\Role;
 
 class AdminDashboardController extends Controller
@@ -21,7 +21,8 @@ class AdminDashboardController extends Controller
                 ->count(),
             'lockedAccounts' => User::where('locked_until', '>', now())->count(),
             'loginsToday' => AuditLog::where('action', 'Logged in')->whereDate('created_at', today())->count(),
-            'backupStatus' => SystemSetting::get('last_backup_status', 'Automated'),
+            // The newest database dump in the backups folder (System Settings › Backups).
+            'backupStatus' => ($b = BackupStatus::latest()) ? $b['at']->diffForHumans() : 'None found',
             'activeYear' => AcademicYear::where('is_active', true)->first(),
             'recentActivity' => AuditLog::with('user')->latest('created_at')->take(8)->get(),
             'loginTrend' => $this->loginTrend(),

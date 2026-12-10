@@ -16,17 +16,19 @@
     <meta name="theme-color" content="#141a17">
     <meta name="robots" content="noindex">
     <title>{{ $title ?? __('apply.page_title') }}</title>
-    <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
+    <x-favicons />
     @vite(['resources/css/app.css', 'resources/css/myanmar.css', 'resources/js/apply-form.js', 'resources/js/app.js'])
     <style>@media print { .no-print { display: none !important; } body { background: #fff !important; } }</style>
 </head>
 <body class="bg-neutral-100 min-h-screen antialiased text-neutral-900 font-public">
     <header class="bg-ink text-white no-print">
         <div class="max-w-3xl mx-auto px-4 sm:px-6 py-4 flex items-center gap-3">
-            <span class="w-10 h-10 rounded-xl bg-gold text-ink font-extrabold text-lg flex items-center justify-center shrink-0" aria-hidden="true">Y</span>
+            <x-school-logo size="w-10 h-10" />
             <div class="min-w-0 flex-1">
-                <p class="font-bold leading-tight">{{ __('apply.school') }}</p>
-                <p class="text-xs text-white/70 leading-tight">{{ __('apply.address') }}</p>
+                @php($school = \App\Support\SchoolProfile::current())
+                <p class="font-bold leading-tight">{{ $school->nameEn() }}</p>
+                @if ($school->nameMy())<p class="text-sm leading-tight" lang="my">{{ $school->nameMy() }}</p>@endif
+                <p class="text-xs text-white/70 leading-tight">{{ $school->contactLine(__('apply.phone_label')) }}</p>
             </div>
         </div>
         <div class="max-w-3xl mx-auto px-4 sm:px-6 pb-3 -mt-1 flex flex-wrap items-center justify-between gap-2">
@@ -80,7 +82,7 @@
         {{ $slot }}
 
         <footer class="pt-2 pb-6 text-xs text-neutral-500 flex flex-wrap justify-between gap-2 no-print">
-            <span>© {{ now()->year }} {{ __('apply.school_short') }}</span>
+            <span>© {{ now()->year }} {{ \App\Support\SchoolProfile::current()->nameEn() }}</span>
             <span>@if (\App\Support\OnlineRegistration::enabled())<a href="{{ route('apply.create') }}" class="underline">{{ __('apply.footer.form') }}</a> · <a href="{{ route('apply.status') }}" class="underline">{{ __('apply.footer.status') }}</a> · @endif<a href="{{ route('login') }}" class="underline">{{ __('apply.footer.sign_in') }}</a> · <a href="{{ \App\Http\Controllers\HelpController::urlFor('public') }}" class="underline">{{ __('apply.footer.help') }}</a></span>
         </footer>
     </main>

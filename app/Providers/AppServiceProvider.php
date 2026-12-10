@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Support\SchoolProfile;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -14,6 +15,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        // The school profile is read once per request (and once per test).
+        $this->app->scoped(SchoolProfile::class);
+
         //
     }
 

@@ -24,6 +24,10 @@ class MailTestController extends Controller
 
     public function send(Request $request, AuditService $audit)
     {
+        // Sent from System Settings › Email: go back to that section.
+        if ($request->boolean('from_settings')) {
+            session()->flash('settings_tab', 'email');
+        }
         $data = $request->validate(['to' => ['required', 'email:rfc', 'max:255']], [], ['to' => 'address']);
 
         if (! MailSetup::configured()) {

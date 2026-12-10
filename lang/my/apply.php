@@ -16,9 +16,8 @@ return [
         'stay' => 'မပြောင်းပါ',
     ],
 
-    'school' => 'Yangon Adventist Seminary International School',
-    'school_short' => 'Yangon Adventist Seminary',
-    'address' => '34, Natmauk Lane (1) Bahan, Yangon 11201 · ဖုန်း 09 787 6666 19 · info@yasis.education',
+    // The school's name, address, phone and e-mail come from System Settings › School profile.
+    'phone_label' => 'ဖုန်း',
     'footer' => [
         'form' => 'ကျောင်းလျှောက်လွှာပုံစံ',
         'status' => 'လျှောက်လွှာ အခြေအနေ စစ်ရန်',

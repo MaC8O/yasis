@@ -2,6 +2,7 @@
 
 namespace App\Mail;
 
+use App\Support\SchoolProfile;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
@@ -13,7 +14,7 @@ class MailTestMail extends Mailable
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: 'ISMS mail test — Yangon Adventist Seminary');
+        return new Envelope(subject: 'ISMS mail test — '.SchoolProfile::current()->nameEn());
     }
 
     public function content(): Content

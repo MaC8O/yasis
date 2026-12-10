@@ -68,6 +68,15 @@ return [
     'timezone' => env('APP_TIMEZONE', 'Asia/Yangon'),
 
     /*
+    | The folder the deploy backups go to (sdp_doc/staging-deploy.md): beside the app, so on staging
+    | ~/isms-backups. System Settings shows the newest database dump in it; nothing else is read.
+    */
+    // The uploaded school logo and its icons (System Settings); private, served by the app.
+    'branding_dir' => storage_path('app/private/branding'),
+
+    'backup_dir' => env('BACKUP_DIR', dirname(base_path()).DIRECTORY_SEPARATOR.'isms-backups'),
+
+    /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration
     |--------------------------------------------------------------------------

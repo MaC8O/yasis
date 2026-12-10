@@ -44,8 +44,10 @@
     <table class="head">
         <tr>
             <td>
-                <div class="school brand">Yangon Adventist Seminary</div>
+                <img src="{{ \App\Services\SchoolLogo::dataUri() }}" alt="" style="height: 44px; margin-bottom: 4px;">
+                <div class="school brand">{{ \App\Support\SchoolProfile::current()->nameEn() }}</div>
                 <div class="muted">Finance Office</div>
+                <div class="muted">{{ \App\Support\SchoolProfile::current()->contactLine() }}</div>
             </td>
             <td style="text-align:right">
                 <div class="doc-title">STATEMENT OF ACCOUNT</div>

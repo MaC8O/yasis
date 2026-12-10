@@ -15,9 +15,8 @@ return [
         'stay' => 'Stay',
     ],
 
-    'school' => 'Yangon Adventist Seminary International School',
-    'school_short' => 'Yangon Adventist Seminary',
-    'address' => '34, Natmauk Lane (1) Bahan, Yangon 11201 · Phone 09 787 6666 19 · info@yasis.education',
+    // The school's name, address, phone and e-mail come from System Settings › School profile.
+    'phone_label' => 'Phone',
     'footer' => [
         'form' => 'Application form',
         'status' => 'Check an application',

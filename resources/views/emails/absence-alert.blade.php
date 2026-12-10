@@ -12,6 +12,6 @@
         <p>Remark: {{ $record->remark }}</p>
     @endif
     <p>If you believe this was recorded in error, please contact the school office.</p>
-    <p>— Yangon Adventist Seminary, Integrated School Management System</p>
+    <p>— {{ \App\Support\SchoolProfile::current()->nameEn() }}, Integrated School Management System</p>
 </body>
 </html>

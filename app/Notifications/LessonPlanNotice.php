@@ -2,6 +2,7 @@
 
 namespace App\Notifications;
 
+use App\Support\SchoolProfile;
 use Illuminate\Bus\Queueable;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
@@ -39,7 +40,7 @@ class LessonPlanNotice extends Notification
     public function toMail(object $notifiable): MailMessage
     {
         return (new MailMessage)
-            ->subject($this->title.' — Yangon Adventist Seminary')
+            ->subject($this->title.' — '.SchoolProfile::current()->nameEn())
             ->greeting('Dear '.$notifiable->name.',')
             ->line($this->body)
             ->action('Open the lesson plan', $this->url)

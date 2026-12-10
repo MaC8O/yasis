@@ -20,8 +20,8 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#141a17">
-    <title>{{ $title ?? 'ISMS' }} — Yangon Adventist Seminary</title>
-    <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
+    <title>{{ $title ?? 'ISMS' }} — {{ \App\Support\SchoolProfile::current()->nameEn() }}</title>
+    <x-favicons />
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="bg-canvas min-h-screen text-neutral-900 antialiased" x-data="{ sidebarOpen: false }" @keydown.escape.window="sidebarOpen = false">
@@ -35,7 +35,7 @@
                 class="w-11 h-11 flex items-center justify-center shrink-0 rounded-lg hover:bg-white/5">
             <x-icon name="menu" class="w-6 h-6" />
         </button>
-        <span class="w-7 h-7 rounded-lg bg-gold text-ink font-extrabold text-sm flex items-center justify-center shrink-0">Y</span>
+        <x-school-logo size="w-7 h-7" />
         <p class="font-bold tracking-wide">YASIS ISMS</p>
         <p class="text-xs text-neutral-400 truncate">· {{ $nav['portal_label'] }}</p>
     </header>
@@ -50,7 +50,7 @@
                   transform transition-transform duration-200 -translate-x-full lg:translate-x-0 lg:sticky lg:top-0 lg:h-screen">
         <div class="mb-7 px-2 flex items-start justify-between">
             <div class="flex items-center gap-3">
-                <span class="w-10 h-10 rounded-xl bg-gold text-ink font-extrabold text-lg flex items-center justify-center shrink-0">Y</span>
+                <x-school-logo size="w-10 h-10" />
                 <div>
                     <p class="font-bold tracking-wide leading-tight">YASIS ISMS</p>
                     <p class="text-xs text-neutral-400 mt-0.5">{{ $nav['portal_label'] }}</p>
@@ -164,7 +164,7 @@
         {{ $slot }}
 
         <footer class="pt-2 pb-1 text-xs text-neutral-400 flex flex-wrap justify-between gap-2">
-            <span>© {{ now()->year }} Yangon Adventist Seminary · Integrated School Management System</span>
+            <span>© {{ now()->year }} {{ \App\Support\SchoolProfile::current()->nameEn() }} · Integrated School Management System</span>
             <span>{{ now()->format('l, j F Y') }}</span>
         </footer>
     </main>

@@ -14,7 +14,7 @@
         <x-stat-tile label="Active users" :href="route('admin.users.index')" color="blue">{{ number_format($activeUsers) }}</x-stat-tile>
         <x-stat-tile label="Logins today" :href="route('admin.audit-logs.index')" color="blue">{{ number_format($loginsToday) }}</x-stat-tile>
         <x-stat-tile label="Accounts to action" :href="route('admin.users.index')" color="yellow">{{ number_format($accountsNeedingAttention) }}</x-stat-tile>
-        <x-stat-tile label="Last backup" :href="route('admin.backup.index')" color="pink">{{ $backupStatus }}</x-stat-tile>
+        <x-stat-tile label="Last database backup" :href="route('admin.settings.index').'#backups'" color="pink">{{ $backupStatus }}</x-stat-tile>
     </div>
 
     {{-- People: who's in the system and their account health --}}

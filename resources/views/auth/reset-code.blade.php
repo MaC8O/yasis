@@ -1,9 +1,11 @@
 {{-- "I have a reset code" (R3), in English or Myanmar (R4): lang/<locale>/reset_code.php. --}}
 <x-layouts.guest :title="__('reset_code.page_title')" :public-language="true">
     <div class="flex items-center gap-3 mb-6">
-        <span class="w-11 h-11 rounded-xl bg-gold text-ink font-extrabold text-xl flex items-center justify-center shrink-0" aria-hidden="true">Y</span>
+        <x-school-logo size="w-11 h-11" />
         <div>
-            <p class="font-bold text-neutral-900 leading-tight">{{ __('reset_code.school') }}</p>
+            @php($school = \App\Support\SchoolProfile::current())
+            <p class="font-bold text-neutral-900 leading-tight">{{ $school->nameEn() }}</p>
+            @if ($school->nameMy())<p class="text-sm text-neutral-700 leading-tight" lang="my">{{ $school->nameMy() }}</p>@endif
             <p class="text-sm text-neutral-500 leading-tight">{{ __('reset_code.system') }}</p>
         </div>
     </div>

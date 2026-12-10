@@ -4,216 +4,176 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\SystemSetting;
+use App\Services\AuditIntegrityService;
 use App\Services\AuditService;
+use App\Services\SchoolLogo;
+use App\Support\BackupStatus;
+use App\Support\DeployRecord;
+use App\Support\GitInfo;
+use App\Support\MailSetup;
+use App\Support\SchoolProfile;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 /**
- * §6.7 System Settings — institution-wide configuration, grouped into real
- * operational areas: institution profile, localization, notifications & email
- * (SMTP), security policy, and maintenance. The schema below drives both
- * validation and the rendered form so the two never drift.
+ * System Settings (Admin only): the school profile and logo, the security limits, e-mail, system
+ * information and backups. Academic rules are on the Principal's Setup & Controls, not here.
+ *
+ * Only settings the app really reads are on this page (owner's decision, 10 December): the earlier
+ * localization, notification, SMTP and maintenance fields did nothing and were removed; their stored
+ * values are left unused. Each section saves on its own, and every change is audited field by field.
  */
 class SystemSettingsController extends Controller
 {
-    /**
-     * Setting groups → fields. Each field: type, default, label, help, and
-     * (for select) options. Types: text, textarea, email, url, number, bool, select.
-     */
-    public function schema(): array
+    /** The fields each section saves. Security limits: SecurityPolicy reads these keys. */
+    public function fields(): array
     {
+        $lifetime = max(5, (int) config('session.lifetime'));
+
         return [
-            'Institution profile' => [
-                'icon' => 'building',
-                'blurb' => 'Appears on report cards, transcripts, notices and the app header.',
-                'fields' => [
-                    'institution_name' => ['type' => 'text', 'label' => 'Institution name', 'default' => 'Yangon Adventist Seminary', 'placeholder' => 'Full legal name'],
-                    'institution_short_name' => ['type' => 'text', 'label' => 'Short name / acronym', 'default' => 'YASIS'],
-                    'institution_email' => ['type' => 'email', 'label' => 'Contact email', 'default' => ''],
-                    'institution_phone' => ['type' => 'text', 'label' => 'Contact phone', 'default' => ''],
-                    'institution_website' => ['type' => 'url', 'label' => 'Website', 'default' => ''],
-                    'principal_name' => ['type' => 'text', 'label' => 'Principal', 'default' => ''],
-                    'established_year' => ['type' => 'number', 'label' => 'Established year', 'default' => '1975'],
-                    'institution_address' => ['type' => 'textarea', 'label' => 'Address', 'default' => '', 'full' => true],
-                ],
+            'profile' => [
+                'institution_name' => ['label' => 'School name (English)', 'type' => 'text', 'rules' => ['required', 'string', 'max:150'],
+                    'help' => 'Used everywhere: page titles, the sign-in page, every PDF (the report card cover in capitals) and e-mails.'],
+                'institution_name_my' => ['label' => 'School name (Myanmar)', 'type' => 'text', 'rules' => ['nullable', 'string', 'max:150'], 'lang' => 'my',
+                    'help' => 'Shown under the English name on the sign-in page and the application form. Not on PDFs: they can\'t lay out Myanmar script.'],
+                'institution_address' => ['label' => 'Address', 'type' => 'text', 'rules' => ['nullable', 'string', 'max:300']],
+                'institution_phone' => ['label' => 'Phone', 'type' => 'text', 'rules' => ['nullable', 'string', 'max:50']],
+                'institution_email' => ['label' => 'E-mail', 'type' => 'email', 'rules' => ['nullable', 'email:rfc', 'max:150']],
             ],
-            'Localization' => [
-                'icon' => 'globe',
-                'blurb' => 'Timezone and formats used across the system.',
-                'fields' => [
-                    // Read-only: timestamps are stored in the app timezone, so changing it at runtime
-                    // would silently reinterpret every stored date. It is fixed in config/app.php.
-                    'timezone' => ['type' => 'readonly', 'label' => 'Timezone', 'value' => $this->timezoneLabel(), 'help' => 'Set by the server configuration (APP_TIMEZONE). Changing it would shift every stored date and time, so it cannot be edited here.'],
-                    'date_format' => ['type' => 'select', 'label' => 'Date format', 'default' => 'M j, Y', 'options' => ['M j, Y' => 'Jul 12, 2026', 'd/m/Y' => '12/07/2026', 'Y-m-d' => '2026-07-12', 'd M Y' => '12 Jul 2026']],
-                    'week_start' => ['type' => 'select', 'label' => 'Week starts on', 'default' => 'Sunday', 'options' => ['Sunday' => 'Sunday', 'Monday' => 'Monday']],
-                    'academic_language' => ['type' => 'select', 'label' => 'Primary language', 'default' => 'English', 'options' => ['English' => 'English', 'Myanmar' => 'Myanmar (မြန်မာ)']],
-                ],
-            ],
-            'Notifications & email' => [
-                'icon' => 'bell',
-                'blurb' => 'Outbound email (SMTP) and which events trigger notifications.',
-                'fields' => [
-                    'notifications_enabled' => ['type' => 'bool', 'label' => 'Email notifications enabled', 'default' => '1', 'help' => 'Master switch for all outbound email.'],
-                    'notify_absence' => ['type' => 'bool', 'label' => 'Absence alerts to guardians', 'default' => '1'],
-                    'notify_leave_decision' => ['type' => 'bool', 'label' => 'Leave request decisions to staff', 'default' => '1'],
-                    'notify_account' => ['type' => 'bool', 'label' => 'Account & credential alerts', 'default' => '1'],
-                    'notify_announcement' => ['type' => 'bool', 'label' => 'Announcement emails', 'default' => '1'],
-                    'smtp_host' => ['type' => 'text', 'label' => 'SMTP host', 'default' => ''],
-                    'smtp_port' => ['type' => 'number', 'label' => 'SMTP port', 'default' => '587'],
-                    'smtp_encryption' => ['type' => 'select', 'label' => 'Encryption', 'default' => 'tls', 'options' => ['tls' => 'TLS', 'ssl' => 'SSL', 'none' => 'None']],
-                    'smtp_username' => ['type' => 'text', 'label' => 'SMTP username', 'default' => ''],
-                    'smtp_from_address' => ['type' => 'email', 'label' => 'From address', 'default' => ''],
-                ],
-            ],
-            'Security policy' => [
-                'icon' => 'shield',
-                'blurb' => 'Session, lockout and password rules (§3.1–3.3).',
-                'fields' => [
-                    'session_timeout_minutes' => ['type' => 'number', 'label' => 'Session timeout (minutes)', 'default' => '30', 'help' => 'Idle users are signed out after this many minutes.'],
-                    'lockout_threshold' => ['type' => 'number', 'label' => 'Failed logins before lockout', 'default' => '5'],
-                    'lockout_minutes' => ['type' => 'number', 'label' => 'Lockout duration (minutes)', 'default' => '15'],
-                    'login_throttle_ip_per_min' => ['type' => 'number', 'label' => 'Failed logins per minute per IP', 'default' => '20', 'help' => 'Blocks password-spraying across many accounts from one IP. Counts failures only, so many staff signing in from one campus IP are never throttled.'],
-                    'password_min_length' => ['type' => 'number', 'label' => 'Minimum password length', 'default' => '8'],
-                    'password_require_mixed' => ['type' => 'bool', 'label' => 'Require upper, lower & number', 'default' => '1'],
-                    'force_reset_new_accounts' => ['type' => 'bool', 'label' => 'Force password reset on first login', 'default' => '1'],
-                ],
-            ],
-            'Maintenance' => [
-                'icon' => 'wrench',
-                'blurb' => 'Put the portal into a read-only maintenance state for non-admins.',
-                'fields' => [
-                    'maintenance_mode' => ['type' => 'bool', 'label' => 'Maintenance mode', 'default' => '0', 'help' => 'When on, non-admin users see the maintenance notice.'],
-                    'maintenance_message' => ['type' => 'textarea', 'label' => 'Maintenance notice', 'default' => 'The system is undergoing scheduled maintenance. Please check back shortly.', 'full' => true],
-                ],
+            'security' => [
+                'lockout_threshold' => ['label' => 'Failed logins before lockout', 'type' => 'number', 'min' => 3, 'max' => 10, 'default' => '5',
+                    'help' => 'Wrong passwords in a row before the account is locked.'],
+                'lockout_minutes' => ['label' => 'Lockout duration (minutes)', 'type' => 'number', 'min' => 5, 'max' => 60, 'default' => '15'],
+                'login_throttle_ip_per_min' => ['label' => 'Failed logins per minute per IP', 'type' => 'number', 'min' => 5, 'max' => 100, 'default' => '20',
+                    'help' => 'Blocks password-spraying across many accounts from one address. Counts failures only, so staff signing in from one school address are never held up.'],
+                'session_timeout_minutes' => ['label' => 'Sign out after idle (minutes)', 'type' => 'number', 'min' => 5, 'max' => $lifetime, 'default' => '30',
+                    'help' => "At most {$lifetime}: the session cookie's lifetime (SESSION_LIFETIME in the server's .env)."],
+                'password_min_length' => ['label' => 'Minimum password length', 'type' => 'number', 'min' => 8, 'max' => 64, 'default' => '8'],
+                'password_require_mixed' => ['label' => 'Require upper and lower case and a number', 'type' => 'bool', 'default' => '1'],
+                'force_reset_new_accounts' => ['label' => 'New accounts choose their own password at first sign-in', 'type' => 'bool', 'default' => '1'],
             ],
         ];
     }
 
     public function index()
     {
-        $settings = [];
-        foreach ($this->allFields() as $key => $field) {
-            $settings[$key] = $field['type'] === 'readonly'
-                ? $field['value']
-                : SystemSetting::get($key, $field['default'] ?? '');
+        $values = [];
+        foreach ($this->fields() as $fields) {
+            foreach ($fields as $key => $field) {
+                $values[$key] = SystemSetting::get($key, $field['default'] ?? (SchoolProfile::DEFAULTS[$key] ?? ''));
+            }
         }
-
-        $logoPath = SystemSetting::get('institution_logo_path');
 
         return view('admin.settings.index', [
-            'schema' => $this->schema(),
-            'settings' => $settings,
-            'smtpConfigured' => filled(SystemSetting::get('smtp_host')),
-            'logoUrl' => $logoPath ? Storage::url($logoPath) : null,
+            'fields' => $this->fields(),
+            'values' => $values,
+            'hasLogo' => SchoolLogo::hasUpload(),
+            'mail' => MailSetup::summary(),
+            'system' => $this->systemInformation(),
+            'backup' => BackupStatus::latest(),
+            'backupDir' => BackupStatus::dir(),
+            'fixedLimits' => [
+                ['Session cookie lifetime', config('session.lifetime').' minutes', 'SESSION_LIFETIME in the server\'s .env'],
+                ['Application form: submissions', '5 an hour from one address', 'Set in the code'],
+                ['Application form: status look-ups', '10 a minute from one address', 'Set in the code'],
+            ],
         ]);
     }
 
+    /** Saves the fields of one section that were sent; each change is audited with its old and new value. */
     public function update(Request $request, AuditService $audit)
     {
-        $fields = $this->allFields();
-        $rules = $this->rules($fields);
-        $rules['institution_logo'] = ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'];
-        $data = $request->validate($rules, [
-            'institution_logo.max' => 'The logo may not be larger than 4 MB.',
-        ]);
-
-        foreach ($fields as $key => $field) {
-            if ($field['type'] === 'readonly') {
-                continue;
-            }
-            if ($field['type'] === 'bool') {
-                SystemSetting::set($key, $request->boolean($key) ? '1' : '0');
-            } else {
-                SystemSetting::set($key, $data[$key] ?? '');
-            }
-        }
-
-        $this->handleLogo($request);
-
-        $audit->log($request->user(), 'Updated system settings', 'SystemSetting', null);
-
-        return back()->with('status', 'System settings saved.');
-    }
-
-    /** A new upload replaces the old logo; the remove checkbox clears it. */
-    protected function handleLogo(Request $request): void
-    {
-        $old = SystemSetting::get('institution_logo_path');
-
-        if ($request->hasFile('institution_logo')) {
-            if ($old) {
-                Storage::disk('public')->delete($old);
-            }
-            $path = $request->file('institution_logo')->store('logos', 'public');
-            SystemSetting::set('institution_logo_path', $path);
-
-            return;
-        }
-
-        if ($request->boolean('remove_logo') && $old) {
-            Storage::disk('public')->delete($old);
-            SystemSetting::set('institution_logo_path', '');
-        }
-    }
-
-    /** Test SMTP reachability without sending mail or risking a long hang. */
-    public function testSmtp(Request $request)
-    {
-        $host = SystemSetting::get('smtp_host');
-        $port = (int) SystemSetting::get('smtp_port', '587');
-
-        if (blank($host)) {
-            return back()->withErrors(['smtp' => 'Set an SMTP host before testing the connection.']);
-        }
-
-        $conn = @fsockopen($host, $port, $errno, $errstr, 5);
-        if ($conn) {
-            fclose($conn);
-
-            return back()->with('status', "SMTP connection to {$host}:{$port} succeeded.");
-        }
-
-        return back()->withErrors(['smtp' => "Could not reach {$host}:{$port} — {$errstr} (error {$errno})."]);
-    }
-
-    /** e.g. "Asia/Yangon (UTC+06:30)" for the configured app timezone. */
-    protected function timezoneLabel(): string
-    {
-        $tz = config('app.timezone');
-
-        return $tz.' (UTC'.now($tz)->format('P').')';
-    }
-
-    protected function allFields(): array
-    {
-        $fields = [];
-        foreach ($this->schema() as $group) {
-            foreach ($group['fields'] as $key => $field) {
-                $fields[$key] = $field;
-            }
-        }
-
-        return $fields;
-    }
-
-    protected function rules(array $fields): array
-    {
+        $all = array_merge(...array_values($this->fields()));
+        $sent = array_intersect_key($all, $request->all());
         $rules = [];
-        foreach ($fields as $key => $field) {
-            if ($field['type'] === 'readonly') {
-                continue;
-            }
-            $rules[$key] = match ($field['type']) {
-                'email' => ['nullable', 'email', 'max:255'],
-                'url' => ['nullable', 'url', 'max:255'],
-                'number' => ['nullable', 'integer', 'min:0', 'max:100000'],
-                'bool' => ['nullable', 'boolean'],
-                'select' => ['nullable', 'string', 'max:100'],
-                'textarea' => ['nullable', 'string', 'max:1000'],
-                default => ['nullable', 'string', 'max:255'],
+        foreach ($sent as $key => $field) {
+            $rules[$key] = $field['rules'] ?? match ($field['type']) {
+                'number' => ['required', 'integer', 'min:'.$field['min'], 'max:'.$field['max']],
+                'bool' => ['required', Rule::in(['0', '1'])],
             };
         }
+        $data = $request->validate($rules, [], collect($sent)->map(fn ($f) => mb_strtolower($f['label']))->all());
 
-        return $rules;
+        $changes = [];
+        foreach ($sent as $key => $field) {
+            $old = SystemSetting::get($key, $field['default'] ?? (SchoolProfile::DEFAULTS[$key] ?? ''));
+            $new = trim((string) ($data[$key] ?? ''));
+            if ($old !== $new) {
+                SystemSetting::set($key, $new);
+                $changes[$key] = ['from' => $old, 'to' => $new];
+            }
+        }
+        $tab = array_intersect_key($sent, $this->fields()['security']) ? 'security' : 'profile';
+        if ($changes === []) {
+            return back()->with(['status' => 'Nothing was changed.', 'settings_tab' => $tab]);
+        }
+        SchoolProfile::refresh();
+        $audit->log($request->user(), 'Updated system settings', 'SystemSetting', null, ['changes' => $changes]);
+
+        return back()->with(['status' => count($changes) === 1 ? 'Setting saved.' : count($changes).' settings saved.', 'settings_tab' => $tab]);
+    }
+
+    public function uploadLogo(Request $request, SchoolLogo $logo)
+    {
+        $request->validate(['logo' => ['required', 'file', 'max:'.(SchoolLogo::MAX_BYTES / 1024)]], [
+            'logo.required' => 'Choose a PNG or JPG file.',
+            'logo.max' => 'The logo may not be larger than 4 MB.',
+        ]);
+        $logo->store($request->file('logo'), $request->user());
+
+        return back()->with('status', 'Logo uploaded. The browser tab, the menu, the sign-in page, the error pages and the PDFs now use it.');
+    }
+
+    public function removeLogo(Request $request, SchoolLogo $logo)
+    {
+        return back()->with('status', $logo->remove($request->user()) ? 'Logo removed: the default icon is used again.' : 'There was no uploaded logo.');
+    }
+
+    /** Checks the audit log's hash chain now (it can take a while on a long log, so not on every page view). */
+    public function verifyChain(AuditIntegrityService $integrity)
+    {
+        $result = $integrity->verify();
+
+        return back()->with('chain', $result);
+    }
+
+    private function systemInformation(): array
+    {
+        $deploy = DeployRecord::last();
+        $connection = DB::connection();
+        try {
+            $dbVersion = (string) ($connection->selectOne('select version() as v')->v ?? '');
+            $dbBytes = (int) ($connection->selectOne('select coalesce(sum(data_length + index_length), 0) as b from information_schema.tables where table_schema = ?', [$connection->getDatabaseName()])->b ?? 0);
+        } catch (\Throwable) {
+            [$dbVersion, $dbBytes] = ['unknown', null];
+        }
+        $folders = [];
+        foreach (['applications' => 'Application documents', 'lesson-plans' => 'Lesson plans', 'student-photos' => 'Student photos', 'fee-imports' => 'Fee imports', 'branding' => 'Logo and icons'] as $dir => $label) {
+            $folders[] = [$label, self::folderBytes(storage_path('app/private/'.$dir))];
+        }
+
+        return [
+            'commit' => GitInfo::head(),
+            'deploy' => $deploy,
+            'php' => PHP_VERSION,
+            'database' => $dbVersion,
+            'databaseBytes' => $dbBytes,
+            'folders' => $folders,
+            'timezone' => config('app.timezone').' (UTC'.now(config('app.timezone'))->format('P').')',
+        ];
+    }
+
+    private static function folderBytes(string $dir): int
+    {
+        if (! is_dir($dir)) {
+            return 0;
+        }
+        $bytes = 0;
+        foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS)) as $file) {
+            $bytes += $file->isFile() ? $file->getSize() : 0;
+        }
+
+        return $bytes;
     }
 }

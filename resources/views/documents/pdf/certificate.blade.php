@@ -18,9 +18,11 @@
     </style>
 </head>
 <body>
+    @php($schoolName = \App\Support\SchoolProfile::current()->nameEn())
     <div class="header">
-        <h1>Yangon Adventist Seminary</h1>
-        <p>34, Natmauk Lane (1), Bocho Ward (2), Bahan Township, Bahan PO 11201, Yangon, Myanmar</p>
+        <img src="{{ \App\Services\SchoolLogo::dataUri() }}" alt="" style="height: 56px; margin-bottom: 6px;">
+        <h1>{{ $schoolName }}</h1>
+        <p>{{ \App\Support\SchoolProfile::current()->contactLine() }}</p>
     </div>
 
     <div class="title">{{ $doc->type }}</div>
@@ -37,7 +39,7 @@
         @switch($doc->type)
             @case('Transfer/Leaving Certificate')
                 This is to certify that <strong>{{ $doc->student->name }}</strong>
-                (Student ID: {{ $doc->student->student_id_number }}) was a bona fide student of Yangon Adventist Seminary
+                (Student ID: {{ $doc->student->student_id_number }}) was a bona fide student of {{ $schoolName }}
                 and has been transferred / has left the institution as of the date of this certificate. This certificate
                 is issued upon request for the purpose of transfer to another institution.
                 @break
@@ -45,14 +47,14 @@
             @case('Completion Certificate')
                 This is to certify that <strong>{{ $doc->student->name }}</strong>
                 (Student ID: {{ $doc->student->student_id_number }}) has successfully completed the required course of
-                study at Yangon Adventist Seminary and has been marked as graduated from the {{ $doc->student->department->name ?? '' }}
+                study at {{ $schoolName }} and has been marked as graduated from the {{ $doc->student->department->name ?? '' }}
                 department. This certificate is issued in recognition of that achievement.
                 @break
 
             @case('Enrollment Certificate')
                 This is to certify that <strong>{{ $doc->student->name }}</strong>
                 (Student ID: {{ $doc->student->student_id_number }}) is currently a bona fide, enrolled student of
-                Yangon Adventist Seminary in the {{ $doc->student->department->name ?? '' }} department. This certificate
+                {{ $schoolName }} in the {{ $doc->student->department->name ?? '' }} department. This certificate
                 is issued upon request for official purposes.
                 @break
 

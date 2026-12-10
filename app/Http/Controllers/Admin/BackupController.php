@@ -4,7 +4,10 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
+use App\Models\SunImportBatch;
 use App\Models\SystemSetting;
+use App\Support\BackupStatus;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -19,14 +22,13 @@ class BackupController extends Controller
         $lastExport = SystemSetting::get('last_export_at');
 
         return view('admin.backup.index', [
-            'backupStatus' => SystemSetting::get('last_backup_status', 'Automated (infrastructure-managed)'),
-            'lastBackupAt' => SystemSetting::get('last_backup_at'),
+            'backup' => BackupStatus::latest(),
             'lastExport' => $lastExport,
-            'lastExportAt' => $lastExport ? \Carbon\Carbon::parse($lastExport) : null,
+            'lastExportAt' => $lastExport ? Carbon::parse($lastExport) : null,
             'snapshotTables' => $export->tableNames(),
             'recordCounts' => $this->recordCounts(),
             // Stored Sun ledger files: private, downloadable by the Admin and the Treasurer only.
-            'ledgerFiles' => \App\Models\SunImportBatch::whereNotNull('stored_path')->orderByDesc('id')->get(),
+            'ledgerFiles' => SunImportBatch::whereNotNull('stored_path')->orderByDesc('id')->get(),
             'lastExportEvents' => AuditLog::with('user')
                 ->whereIn('action', ['Generated data export snapshot'])
                 ->latest('created_at')->limit(5)->get(),
