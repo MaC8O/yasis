@@ -42,7 +42,7 @@ class TeachingAssignmentController extends Controller
         $data = $request->validated();
         $this->service->assign((int) $data['section_id'], (int) $data['subject_id'], (int) $data['teacher_id'], $request->user());
 
-        return back()->with('status', 'Teaching assignment saved.');
+        return back()->with('status', 'Teaching assignment saved.')->with('open_class', (int) $data['section_id']);
     }
 
     /** A new teacher from today; the old one's assignment ends today and is kept. */
@@ -51,12 +51,13 @@ class TeachingAssignmentController extends Controller
         $teacherId = (int) $request->validated()['teacher_id'];
 
         if ($teachingAssignment->teacher_id === $teacherId && ! $teachingAssignment->isEnded()) {
-            return back()->with('status', 'No change.');
+            return back()->with('status', 'No change.')->with('open_class', $teachingAssignment->section_id);
         }
 
         $this->service->changeTeacher($teachingAssignment, $teacherId, $request->user());
 
-        return back()->with('status', "Teacher changed for {$teachingAssignment->subject->name} in {$teachingAssignment->section->name}, from today.");
+        return back()->with('status', "Teacher changed for {$teachingAssignment->subject->name} in {$teachingAssignment->section->name}, from today.")
+            ->with('open_class', $teachingAssignment->section_id);
     }
 
     public function destroy(Request $request, TeachingAssignment $teachingAssignment)
@@ -64,7 +65,8 @@ class TeachingAssignmentController extends Controller
         $outcome = $this->service->remove($teachingAssignment, $request->user());
         $what = "{$teachingAssignment->subject->name} in {$teachingAssignment->section->name}";
 
-        return back()->with('status', $outcome === 'deleted'
+        // REG-9: the class just changed opens again.
+        return back()->with('open_class', $teachingAssignment->section_id)->with('status', $outcome === 'deleted'
             ? "Teaching assignment removed ({$what}): it was never used."
             : "Teaching assignment ended today ({$what}). It is kept for the record.");
     }

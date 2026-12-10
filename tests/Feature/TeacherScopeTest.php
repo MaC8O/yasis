@@ -338,11 +338,11 @@ class TeacherScopeTest extends TestCase
         // A still teaches SUPW in 9-A; Maths is under "Earlier this year (read-only)".
         $this->as($this->a)->get("/teacher/gradebook?assignment={$this->aMaths->id}")->assertOk()
             ->assertSee('Earlier this year (read-only)')->assertSee('data-read-only', false)
-            ->assertSee('Another teacher has it now')->assertDontSee('Save gradebook')->assertDontSee('Bulk import scores');
+            ->assertSee('Another teacher has it now')->assertDontSee('Save scores')->assertDontSee('Bulk import scores');
         $this->as($this->a)->get("/teacher/gradebook/assessments/{$item->id}/scores")->assertForbidden();
 
         $this->as($this->next)->get("/teacher/gradebook?assignment={$new->id}")->assertOk()
-            ->assertSee('Save gradebook')->assertDontSee('data-read-only', false);
+            ->assertSee('Save scores')->assertDontSee('data-read-only', false);
         // A teacher who never taught it gets nothing.
         $this->as($this->b)->get("/teacher/gradebook?assignment={$this->aMaths->id}")->assertOk()->assertDontSee('Grade 9-A');
     }

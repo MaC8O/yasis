@@ -2,7 +2,7 @@
     <x-child-switcher :children="$children" :child="$child" route="guardian.dashboard" />
 
     <div class="grid grid-cols-2 sm:grid-cols-3 gap-4">
-        <x-stat-tile label="Attendance rate" :href="route('guardian.attendance.index', ['child' => $child->id])" color="blue">{{ $attendanceRate !== null ? $attendanceRate.'%' : '—' }}</x-stat-tile>
+        <x-stat-tile label="Present or late" :href="route('guardian.attendance.index', ['child' => $child->id])" color="blue">{{ $attendanceRate !== null ? $attendanceRate.'%' : '—' }}</x-stat-tile>
         <x-stat-tile :label="'Latest '.(($report?->resultLabel() ?? 'Result') === 'GPA' ? 'GPA' : mb_strtolower($report?->resultLabel() ?? 'result'))" :href="route('guardian.grades.index', ['child' => $child->id, 'term' => $term?->id])" color="green">{{ $report?->resultDisplay() ?? '—' }}</x-stat-tile>
         <x-stat-tile label="Fee status" :href="route('guardian.fees.index', ['child' => $child->id])" color="yellow">{{ $feeStatus }}</x-stat-tile>
     </div>
@@ -50,7 +50,7 @@
 
     <x-card :title="$child->name.'’s attendance, '.($attendance['year']?->year_label ?? 'this year')" subtitle="Every school day recorded this year, by status.">
         <x-chart.donut :segments="$attendanceSegments" center-label="days recorded" />
-        <p class="mt-3 text-sm text-neutral-600" data-dashboard-days-absent>{{ $attendance['days_absent'] }} {{ Str::plural('day', $attendance['days_absent']) }} absent so far, counted as on the report card (an excused day is an absence; 3 lates are one).</p>
+        <p class="mt-3 text-sm text-neutral-600" data-dashboard-days-absent>{{ $attendance['days_absent'] }} {{ Str::plural('day', $attendance['days_absent']) }} absent so far, counted as on the report card: {{ \App\Support\AttendanceWording::rules() }}.</p>
     </x-card>
 
     <x-card title="Notify Absence" subtitle="Let the school know in advance when your child will be away.">

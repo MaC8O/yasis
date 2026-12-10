@@ -15,6 +15,10 @@
                         <x-badge color="blue">{{ $announcement->audience_type }}</x-badge>
                     </div>
                     <p class="text-sm text-neutral-600 mt-1">{{ $announcement->body }}</p>
+                    {{-- PAR-6: a notice about report cards leads to them. --}}
+                    @if (Str::contains(mb_strtolower($announcement->title.' '.$announcement->body), 'report card'))
+                        <a href="{{ route('guardian.grades.index') }}" class="inline-flex items-center min-h-[44px] text-sm font-semibold text-brand hover:underline" data-report-card-link>Open the report cards →</a>
+                    @endif
                     <p class="text-xs text-neutral-400 mt-1">{{ $announcement->published_at->format('j M Y') }} · {{ $announcement->author->user->name ?? '—' }}</p>
                 </div>
             @empty

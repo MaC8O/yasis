@@ -1,9 +1,8 @@
-<x-app-layout title="My Classes" subtitle="View classes assigned by Admin or Registrar and access attendance/gradebook tools." badge="Teacher · Assigned classes only" role="teacher">
-    <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+<x-app-layout title="My Classes" subtitle="The classes and subjects you teach this school year, with their attendance and gradebook." badge="Teacher · Assigned classes only" role="teacher">
+    <div class="grid grid-cols-3 gap-4">
         <x-stat-tile label="Classes" color="blue">{{ $stats['classes'] }}</x-stat-tile>
-        <x-stat-tile label="Students" color="blue">{{ $stats['students'] }}</x-stat-tile>
         <x-stat-tile label="Subjects" color="green">{{ $stats['subjects'] }}</x-stat-tile>
-        <x-stat-tile label="Sections" color="yellow">{{ $stats['sections'] }}</x-stat-tile>
+        <x-stat-tile label="Students" color="yellow">{{ $stats['students'] }}</x-stat-tile>
     </div>
 
     <x-card>

@@ -144,156 +144,6 @@
         </x-card>
     @endif
 
-    @php $categoryPresets = ['Homework', 'Quiz', 'Test / Exam', 'Project', 'Classwork', 'Participation', 'Lab', 'Assignment', 'Extra Credit']; @endphp
-    <x-card title="Categories & items" :subtitle="$usesTemplate
-            ? 'This grade uses the school\'s fixed categories and weights. Add your own items inside each category; Attendance is calculated from the attendance records. A category\'s score is the marks earned over the marks possible.'
-            : 'Group work into weighted categories, then add the graded items (quizzes, tests, projects…) inside each. Weights should total 100%.'">
-        @if (! $term?->is_locked && ! $readOnly)
-            @include('teacher.gradebook.partials.category-groups', ['editable' => true])
-
-            @unless ($usesTemplate)
-            <div class="border-t border-neutral-100 pt-4">
-                <form method="POST" action="{{ route('teacher.gradebook.categories.store') }}" x-data="{ pick: 'Homework', custom: '' }" class="flex flex-wrap gap-3 items-end">
-                    @csrf
-                    <input type="hidden" name="section_id" value="{{ $section->id }}">
-                    <input type="hidden" name="subject_id" value="{{ $subject->id }}">
-                    <input type="hidden" name="term_id" value="{{ $term?->id }}">
-                    {{-- The submitted name is the preset itself, or the typed value when "Other" is chosen. --}}
-                    <input type="hidden" name="name" :value="pick === 'Other' ? custom : pick">
-                    <div class="w-48">
-                        <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">New category</label>
-                        <select id="{{ $__fid }}" x-model="pick" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
-                            @foreach ($categoryPresets as $preset)
-                                <option value="{{ $preset }}">{{ $preset }}</option>
-                            @endforeach
-                            <option value="Other">Other (custom)…</option>
-                        </select>
-                    </div>
-                    <div class="flex-1 min-w-40" x-show="pick === 'Other'" x-cloak>
-                        <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Custom name</label>
-                        <input id="{{ $__fid }}" type="text" x-model="custom" :required="pick === 'Other'" placeholder="e.g. Group work" maxlength="255" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
-                    </div>
-                    <div class="w-32">
-                        <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Weight %</label>
-                        <input id="{{ $__fid }}" type="number" step="0.01" name="weight_pct" required class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
-                    </div>
-                    <button type="submit" class="bg-brand text-white font-semibold rounded-lg px-5 py-2.5 text-sm hover:bg-brand-dark transition-colors">Add category</button>
-                </form>
-            </div>
-            @endunless
-        @else
-            @include('teacher.gradebook.partials.category-groups', ['editable' => false])
-            @unless ($readOnly)
-                <p class="text-xs text-warning">Term is locked — categories and items are read-only. Open an item to view its scores.</p>
-            @endunless
-        @endif
-
-        @if ($archivedCategories->isNotEmpty())
-            <div class="mt-4 border-t border-neutral-100 pt-4" data-archived-categories>
-                <p class="text-sm font-semibold">Archived categories <span class="font-normal text-neutral-500">(kept with their marks, not counted)</span></p>
-                @foreach ($archivedCategories as $archived)
-                    <div class="mt-2 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm">
-                        <div class="flex flex-wrap items-center gap-2">
-                            <p class="font-medium">{{ $archived->name }} <span class="text-xs font-normal text-neutral-500">· {{ rtrim(rtrim(number_format($archived->weight_pct, 2), '0'), '.') }}% weight</span></p>
-                            @if (! $usesTemplate && ! $term?->is_locked && ! $readOnly)
-                                <form method="POST" action="{{ route('teacher.gradebook.categories.restore', $archived) }}">
-                                    @csrf
-                                    <button type="submit" class="min-h-[36px] text-xs font-semibold text-brand hover:underline">Restore category</button>
-                                </form>
-                            @endif
-                        </div>
-                        @foreach ($archived->assessments as $item)
-                            <div class="mt-1 flex flex-wrap items-center gap-2">
-                                <span>{{ $item->name }}</span>
-                                <span class="text-xs text-neutral-500">out of {{ rtrim(rtrim(number_format($item->max_score, 2), '0'), '.') }}</span>
-                                @include('teacher.gradebook.partials.move-item', ['item' => $item, 'from' => $archived])
-                            </div>
-                        @endforeach
-                    </div>
-                @endforeach
-            </div>
-        @endif
-
-        @php $looseArchived = $archivedItems->filter(fn ($i) => ! $i->category->isArchived()); @endphp
-        @if ($looseArchived->isNotEmpty())
-            <div class="mt-4 border-t border-neutral-100 pt-4" data-archived-items>
-                <p class="text-sm font-semibold">Archived items <span class="font-normal text-neutral-500">(kept with their scores, not counted)</span></p>
-                @foreach ($looseArchived as $item)
-                    <div class="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm">
-                        <span class="font-medium">{{ $item->name }}</span>
-                        <span class="text-xs text-neutral-500">{{ $item->category->name }} · out of {{ rtrim(rtrim(number_format($item->max_score, 2), '0'), '.') }} · {{ $item->grades_count }} {{ Str::plural('score', $item->grades_count) }}</span>
-                        @unless ($term?->is_locked || $readOnly)
-                            <form method="POST" action="{{ route('teacher.gradebook.assessments.restore', $item) }}">
-                                @csrf
-                                <button type="submit" class="min-h-[36px] text-xs font-semibold text-brand hover:underline">Restore</button>
-                            </form>
-                        @endunless
-                    </div>
-                @endforeach
-            </div>
-        @endif
-    </x-card>
-
-    @if ($allAssessments->isNotEmpty() && ! $term?->is_locked && ! $readOnly)
-        <x-card title="Bulk import scores" subtitle="Pick an assessment, download its roster template, fill the score column, and upload — one assessment at a time.">
-            @php $firstAssessment = $allAssessments->first(); @endphp
-            <div x-data="{ aid: '{{ $firstAssessment->id }}' }" class="space-y-4">
-                <div class="flex flex-wrap gap-3 items-end">
-                    <div class="flex-1 min-w-56">
-                        <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Assessment</label>
-                        <select id="{{ $__fid }}" x-model="aid" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
-                            @foreach ($allAssessments as $assessment)
-                                <option value="{{ $assessment->id }}">{{ $assessment->name }} (max {{ rtrim(rtrim(number_format($assessment->max_score, 2), '0'), '.') }})</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <a :href="`{{ url('teacher/gradebook/assessments') }}/${aid}/scores-template`"
-                        class="text-sm font-semibold text-neutral-600 self-center hover:underline">Download template</a>
-                </div>
-
-                <form method="POST" :action="`{{ url('teacher/gradebook/assessments') }}/${aid}/scores-import`" enctype="multipart/form-data" class="flex flex-wrap gap-3 items-end">
-                    @csrf
-                    <div class="flex-1 min-w-56">
-                        <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Filled template (Excel / CSV)</label>
-                        <input id="{{ $__fid }}" type="file" name="file" required accept=".xlsx,.xls,.csv" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
-                    </div>
-                    <button type="submit" class="bg-brand text-white font-semibold rounded-lg px-5 py-2.5 text-sm hover:bg-brand-dark transition-colors">Upload &amp; Import</button>
-                </form>
-
-                <p class="text-xs text-neutral-500">Columns: <code>student_id_number</code> and <code>score</code> (the <code>name</code> column is for your reference). Blank scores are skipped; out-of-range or non-enrolled rows are reported and never partially saved.</p>
-            </div>
-
-            @if (session('scoreImportResults'))
-                @php $sr = session('scoreImportResults'); @endphp
-                <div class="mt-5 grid grid-cols-1 lg:grid-cols-3 gap-4">
-                    <div>
-                        <p class="text-sm font-semibold mb-1">Saved ({{ count($sr['updated']) }}) — {{ $sr['assessment'] }}</p>
-                        @forelse ($sr['updated'] as $line)
-                            <p class="text-xs text-success py-0.5">{{ $line }}</p>
-                        @empty
-                            <p class="text-xs text-neutral-400">None.</p>
-                        @endforelse
-                    </div>
-                    <div>
-                        <p class="text-sm font-semibold mb-1">Skipped ({{ count($sr['skipped']) }})</p>
-                        @forelse ($sr['skipped'] as $line)
-                            <p class="text-xs text-warning py-0.5">{{ $line }}</p>
-                        @empty
-                            <p class="text-xs text-neutral-400">None.</p>
-                        @endforelse
-                    </div>
-                    <div>
-                        <p class="text-sm font-semibold mb-1">Errors ({{ count($sr['errors']) }})</p>
-                        @forelse ($sr['errors'] as $line)
-                            <p class="text-xs text-danger py-0.5">{{ $line }}</p>
-                        @empty
-                            <p class="text-xs text-neutral-400">None.</p>
-                        @endforelse
-                    </div>
-                </div>
-            @endif
-        </x-card>
-    @endif
 
     @php
         $gridCategories = $categories->filter(fn ($c) => $c->assessments->isNotEmpty() || ($c->isAttendance() && $attendance))->values();
@@ -395,7 +245,7 @@
 
         <x-card title="Enter scores" subtitle="Type a score for each item — subtotals and the weighted result update instantly. Enter points out of each item's maximum (not a percentage).">
             @if (! $hasItems)
-                <p class="text-sm text-neutral-400 py-6 text-center">No graded items yet. Add categories and items above, then scores appear here.</p>
+                <p class="text-sm text-neutral-400 py-6 text-center">No graded items yet. Add categories and items below, then scores appear here.</p>
             @else
                 <div class="overflow-x-auto">
                     <table class="text-sm border-separate border-spacing-0">
@@ -479,13 +329,169 @@
 
                 @unless ($readonly)
                     <div class="flex items-center gap-3 mt-5">
-                        <button type="submit" class="bg-brand text-white font-semibold rounded-lg px-6 py-3 text-sm hover:bg-brand-dark transition-colors">Save gradebook</button>
+                        <button type="submit" class="bg-brand text-white font-semibold rounded-lg px-6 py-3 text-sm hover:bg-brand-dark transition-colors">Save scores</button>
                         <span class="text-xs text-neutral-400">Subtotals and results shown are live; they are recomputed and stored when you save. Students &amp; guardians see the breakdown read-only.</span>
                     </div>
                 @endunless
             @endif
         </x-card>
     </form>
+
+    {{-- TCH-3: entering scores is the daily job, so it comes first; setting up categories and items follows. --}}
+    @php $categoryPresets = ['Homework', 'Quiz', 'Test / Exam', 'Project', 'Classwork', 'Participation', 'Lab', 'Assignment', 'Extra Credit']; @endphp
+    <x-card title="Categories & items" :subtitle="$usesTemplate
+            ? 'This grade uses the school\'s fixed categories and weights. Add your own items inside each category; Attendance is calculated from the attendance records. A category\'s score is the marks earned over the marks possible.'
+            : 'Group work into weighted categories, then add the graded items (quizzes, tests, projects…) inside each. Weights should total 100%.'">
+        @if (! $term?->is_locked && ! $readOnly)
+            @include('teacher.gradebook.partials.category-groups', ['editable' => true])
+
+            @unless ($usesTemplate)
+            <div class="border-t border-neutral-100 pt-4">
+                <form method="POST" action="{{ route('teacher.gradebook.categories.store') }}" x-data="{ pick: 'Homework', custom: '' }" class="flex flex-wrap gap-3 items-end">
+                    @csrf
+                    <input type="hidden" name="section_id" value="{{ $section->id }}">
+                    <input type="hidden" name="subject_id" value="{{ $subject->id }}">
+                    <input type="hidden" name="term_id" value="{{ $term?->id }}">
+                    {{-- The submitted name is the preset itself, or the typed value when "Other" is chosen. --}}
+                    <input type="hidden" name="name" :value="pick === 'Other' ? custom : pick">
+                    <div class="w-48">
+                        <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">New category</label>
+                        <select id="{{ $__fid }}" x-model="pick" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                            @foreach ($categoryPresets as $preset)
+                                <option value="{{ $preset }}">{{ $preset }}</option>
+                            @endforeach
+                            <option value="Other">Other (custom)…</option>
+                        </select>
+                    </div>
+                    <div class="flex-1 min-w-40" x-show="pick === 'Other'" x-cloak>
+                        <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Custom name</label>
+                        <input id="{{ $__fid }}" type="text" x-model="custom" :required="pick === 'Other'" placeholder="e.g. Group work" maxlength="255" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                    </div>
+                    <div class="w-32">
+                        <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Weight %</label>
+                        <input id="{{ $__fid }}" type="number" step="0.01" name="weight_pct" required class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                    </div>
+                    <button type="submit" class="bg-brand text-white font-semibold rounded-lg px-5 py-2.5 text-sm hover:bg-brand-dark transition-colors">Add category</button>
+                </form>
+            </div>
+            @endunless
+        @else
+            @include('teacher.gradebook.partials.category-groups', ['editable' => false])
+            @unless ($readOnly)
+                <p class="text-xs text-warning">Term is locked — categories and items are read-only. Open an item to view its scores.</p>
+            @endunless
+        @endif
+
+        @if ($archivedCategories->isNotEmpty())
+            <div class="mt-4 border-t border-neutral-100 pt-4" data-archived-categories>
+                <p class="text-sm font-semibold">Archived categories <span class="font-normal text-neutral-500">(kept with their marks, not counted)</span></p>
+                @foreach ($archivedCategories as $archived)
+                    <div class="mt-2 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <p class="font-medium">{{ $archived->name }} <span class="text-xs font-normal text-neutral-500">· {{ rtrim(rtrim(number_format($archived->weight_pct, 2), '0'), '.') }}% weight</span></p>
+                            @if (! $usesTemplate && ! $term?->is_locked && ! $readOnly)
+                                <form method="POST" action="{{ route('teacher.gradebook.categories.restore', $archived) }}">
+                                    @csrf
+                                    <button type="submit" class="min-h-[36px] text-xs font-semibold text-brand hover:underline">Restore category</button>
+                                </form>
+                            @endif
+                        </div>
+                        @foreach ($archived->assessments as $item)
+                            <div class="mt-1 flex flex-wrap items-center gap-2">
+                                <span>{{ $item->name }}</span>
+                                <span class="text-xs text-neutral-500">out of {{ rtrim(rtrim(number_format($item->max_score, 2), '0'), '.') }}</span>
+                                @include('teacher.gradebook.partials.move-item', ['item' => $item, 'from' => $archived])
+                            </div>
+                        @endforeach
+                    </div>
+                @endforeach
+            </div>
+        @endif
+
+        @php $looseArchived = $archivedItems->filter(fn ($i) => ! $i->category->isArchived()); @endphp
+        @if ($looseArchived->isNotEmpty())
+            <div class="mt-4 border-t border-neutral-100 pt-4" data-archived-items>
+                <p class="text-sm font-semibold">Archived items <span class="font-normal text-neutral-500">(kept with their scores, not counted)</span></p>
+                @foreach ($looseArchived as $item)
+                    <div class="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm">
+                        <span class="font-medium">{{ $item->name }}</span>
+                        <span class="text-xs text-neutral-500">{{ $item->category->name }} · out of {{ rtrim(rtrim(number_format($item->max_score, 2), '0'), '.') }} · {{ $item->grades_count }} {{ Str::plural('score', $item->grades_count) }}</span>
+                        @unless ($term?->is_locked || $readOnly)
+                            <form method="POST" action="{{ route('teacher.gradebook.assessments.restore', $item) }}">
+                                @csrf
+                                <button type="submit" class="min-h-[36px] text-xs font-semibold text-brand hover:underline">Restore</button>
+                            </form>
+                        @endunless
+                    </div>
+                @endforeach
+            </div>
+        @endif
+    </x-card>
+
+    @if ($allAssessments->isNotEmpty() && ! $term?->is_locked && ! $readOnly)
+        {{-- TCH-3: bulk import is occasional, so it is folded (open after an import, to show its results). --}}
+        <details class="group" data-bulk-import @if (session('scoreImportResults') || $errors->has('file')) open @endif>
+            <summary class="cursor-pointer inline-flex items-center min-h-[44px] px-1 font-semibold text-sm text-brand">Bulk import scores from a file</summary>
+        <x-card title="Bulk import scores" subtitle="Pick an assessment, download its roster template, fill the score column, and upload — one assessment at a time.">
+            @php $firstAssessment = $allAssessments->first(); @endphp
+            <div x-data="{ aid: '{{ $firstAssessment->id }}' }" class="space-y-4">
+                <div class="flex flex-wrap gap-3 items-end">
+                    <div class="flex-1 min-w-56">
+                        <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Assessment</label>
+                        <select id="{{ $__fid }}" x-model="aid" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                            @foreach ($allAssessments as $assessment)
+                                <option value="{{ $assessment->id }}">{{ $assessment->name }} (max {{ rtrim(rtrim(number_format($assessment->max_score, 2), '0'), '.') }})</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <a :href="`{{ url('teacher/gradebook/assessments') }}/${aid}/scores-template`"
+                        class="text-sm font-semibold text-neutral-600 self-center hover:underline">Download template</a>
+                </div>
+
+                <form method="POST" :action="`{{ url('teacher/gradebook/assessments') }}/${aid}/scores-import`" enctype="multipart/form-data" class="flex flex-wrap gap-3 items-end">
+                    @csrf
+                    <div class="flex-1 min-w-56">
+                        <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Filled template (Excel / CSV)</label>
+                        <input id="{{ $__fid }}" type="file" name="file" required accept=".xlsx,.xls,.csv" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                    </div>
+                    <button type="submit" class="bg-brand text-white font-semibold rounded-lg px-5 py-2.5 text-sm hover:bg-brand-dark transition-colors">Upload &amp; Import</button>
+                </form>
+
+                <p class="text-xs text-neutral-500">Columns: <code>student_id_number</code> and <code>score</code> (the <code>name</code> column is for your reference). Blank scores are skipped; out-of-range or non-enrolled rows are reported and never partially saved.</p>
+            </div>
+
+            @if (session('scoreImportResults'))
+                @php $sr = session('scoreImportResults'); @endphp
+                <div class="mt-5 grid grid-cols-1 lg:grid-cols-3 gap-4">
+                    <div>
+                        <p class="text-sm font-semibold mb-1">Saved ({{ count($sr['updated']) }}) — {{ $sr['assessment'] }}</p>
+                        @forelse ($sr['updated'] as $line)
+                            <p class="text-xs text-success py-0.5">{{ $line }}</p>
+                        @empty
+                            <p class="text-xs text-neutral-400">None.</p>
+                        @endforelse
+                    </div>
+                    <div>
+                        <p class="text-sm font-semibold mb-1">Skipped ({{ count($sr['skipped']) }})</p>
+                        @forelse ($sr['skipped'] as $line)
+                            <p class="text-xs text-warning py-0.5">{{ $line }}</p>
+                        @empty
+                            <p class="text-xs text-neutral-400">None.</p>
+                        @endforelse
+                    </div>
+                    <div>
+                        <p class="text-sm font-semibold mb-1">Errors ({{ count($sr['errors']) }})</p>
+                        @forelse ($sr['errors'] as $line)
+                            <p class="text-xs text-danger py-0.5">{{ $line }}</p>
+                        @empty
+                            <p class="text-xs text-neutral-400">None.</p>
+                        @endforelse
+                    </div>
+                </div>
+            @endif
+        </x-card>
+        </details>
+    @endif
 
     @if ($isHomeroom)
         {{-- Usability review TCH-2: one save for the whole class's comments. --}}

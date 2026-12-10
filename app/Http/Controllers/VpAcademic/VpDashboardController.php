@@ -4,8 +4,11 @@ namespace App\Http\Controllers\VpAcademic;
 
 use App\Http\Controllers\Controller;
 use App\Models\AcademicYear;
+use App\Models\BehaviorReport;
 use App\Models\Department;
 use App\Models\DocumentRequest;
+use App\Models\GradeChangeRequest;
+use App\Models\LessonPlan;
 use App\Models\PromotionBatch;
 use App\Services\MarkAverages;
 use App\Services\ReportCardActionsService;
@@ -31,6 +34,10 @@ class VpDashboardController extends Controller
             'departmentPerformance' => $departmentPerformance,
             'pendingPromotions' => PromotionBatch::where('status', 'Pending')->count(),
             'pendingTranscripts' => DocumentRequest::where('type', 'Transcript')->where('status', 'Pending Approval')->count(),
+            // LEAD-3: the VP's other queues.
+            'pendingLessonPlans' => LessonPlan::where('status', LessonPlan::SUBMITTED)->count(),
+            'pendingBehavior' => BehaviorReport::where('status', BehaviorReport::SUBMITTED)->count(),
+            'pendingGradeChanges' => GradeChangeRequest::where('status', 'Pending')->count(),
         ]);
     }
 }
