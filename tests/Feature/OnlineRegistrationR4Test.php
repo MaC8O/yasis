@@ -101,8 +101,8 @@ class OnlineRegistrationR4Test extends TestCase
         $this->get('/apply/status')->assertSee('လျှောက်လွှာ အခြေအနေ စစ်ရန်')->assertSee('ဇန်နဝါရီ');
         $this->get('/reset-code')->assertOk()->assertSee('<html lang="my">', false)->assertSee('ပြန်လည်သတ်မှတ်ရန် ကုဒ်');
 
-        // The sign-in page and staff pages are never translated.
-        $this->get('/login')->assertOk()->assertSee('<html lang="en">', false);
+        // The sign-in page follows the choice too (usability review MY-1); staff pages are never translated.
+        $this->get('/login')->assertOk()->assertSee('<html lang="my">', false);
         $this->actingAs($this->registrar->user)->get('/admissions/applications')->assertOk()->assertSee('<html lang="en">', false);
         auth()->logout();
 

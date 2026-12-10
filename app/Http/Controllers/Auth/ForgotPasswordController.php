@@ -22,7 +22,7 @@ class ForgotPasswordController extends Controller
         if (! MailSetup::configured()) {
             return redirect()->route('password.request');
         }
-        $request->validate(['email' => ['required', 'email']]);
+        $request->validate(['email' => ['required', 'email']], [], __('forgot_password.attributes'));
 
         $status = Password::sendResetLink($request->only('email'));
 

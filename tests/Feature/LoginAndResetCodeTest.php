@@ -688,4 +688,64 @@ class LoginAndResetCodeTest extends TestCase
 
         $this->actingAs($this->registrar)->get('/admin/mail-test')->assertForbidden();
     }
+
+    // ── Usability review MY-1: the sign-in page in English and Myanmar ─────────────────────
+
+    public function test_the_sign_in_page_and_its_errors_are_in_myanmar_and_the_portals_stay_english(): void
+    {
+        // English by default, as before.
+        $this->get('/login')->assertOk()->assertSee('Sign in to your account')->assertSee('<html lang="en">', false)->assertSee('data-language-switch', false);
+
+        // ?lang=my is remembered; the page and the system name are in Myanmar.
+        $this->get('/login?lang=my')->assertRedirect('/login');
+        $this->get('/login')->assertOk()->assertSee('<html lang="my">', false)
+            ->assertSee('သင့်အကောင့်သို့ ဝင်ပါ')->assertSee('ပေါင်းစပ် ကျောင်းစီမံခန့်ခွဲမှုစနစ်')
+            ->assertSee('ပြန်လည်သတ်မှတ်ရန် ကုဒ် ရှိပါသည်')->assertDontSee('Sign in to your account');
+
+        // Error messages too: empty fields, wrong password, a disabled account.
+        $this->from('/login')->post('/login', ['email' => '', 'password' => ''])
+            ->assertSessionHasErrors(['email' => 'အီးမေးလ်လိပ်စာ၊ ဖုန်းနံပါတ် သို့မဟုတ် ကျောင်းသား ID ကို ထည့်ပါ။', 'password' => 'စကားဝှက် ကို ဖြည့်ရန် လိုအပ်ပါသည်။']);
+        $this->from('/login')->post('/login', ['email' => 'admin@test.local', 'password' => 'wrong-one'])
+            ->assertSessionHasErrors(['email' => 'ဤအချက်အလက်များသည် ကျောင်း၏ မှတ်တမ်းနှင့် မကိုက်ညီပါ။']);
+        $this->makeAccount('teacher', 'off@test.local', 'Inactive', true);
+        $this->from('/login')->post('/login', ['email' => 'off@test.local', 'password' => 'password'])
+            ->assertSessionHasErrors(['email' => 'ဤအကောင့်ကို အသုံးပြု၍ မရသေးပါ။ Admin ရုံးကို ဆက်သွယ်ပါ။']);
+
+        // Signing in with Myanmar chosen: the staff pages stay in English.
+        $this->post('/login', ['email' => 'admin@test.local', 'password' => 'password'])->assertRedirect();
+        $page = $this->get('/admin/dashboard')->assertOk();
+        $page->assertSee('<html lang="en"', false);
+        $this->assertStringNotContainsString('သင့်အကောင့်', $page->getContent());
+    }
+
+    public function test_english_sign_in_errors_are_unchanged(): void
+    {
+        $this->from('/login')->post('/login', ['email' => '', 'password' => 'x'])
+            ->assertSessionHasErrors(['email' => 'Enter your e-mail address, phone number or student ID.']);
+        $this->from('/login')->post('/login', ['email' => 'admin@test.local', 'password' => 'wrong-one'])
+            ->assertSessionHasErrors(['email' => 'These credentials do not match our records.']);
+    }
+
+    public function test_the_public_forms_have_myanmar_messages_for_every_rule_they_use(): void
+    {
+        // MY-3: a rule without a Myanmar line falls back to English mid-page.
+        $rules = ['accepted', 'after', 'array', 'before', 'before_or_equal', 'boolean', 'confirmed', 'date', 'email', 'in', 'integer',
+            'max.string', 'max.file', 'min.string', 'regex', 'required', 'required_if', 'string', 'file', 'mimes', 'uploaded', 'digits', 'numeric',
+            'password.letters', 'password.mixed', 'password.numbers'];
+        foreach ($rules as $rule) {
+            $this->assertTrue(trans()->hasForLocale("validation.{$rule}", 'my'), "No Myanmar message for {$rule}");
+        }
+        foreach (['sent', 'user', 'token', 'throttled', 'reset'] as $key) {
+            $this->assertTrue(trans()->hasForLocale("passwords.{$key}", 'my'), "No Myanmar password message {$key}");
+        }
+
+        // Forgot password, in Myanmar with mail set up: the field name is in Myanmar too (MY-2: the system name).
+        $this->useRealMail();
+        $this->get('/forgot-password?lang=my');
+        $this->get('/forgot-password')->assertSee('ပေါင်းစပ် ကျောင်းစီမံခန့်ခွဲမှုစနစ်');
+        $this->from('/forgot-password')->post('/forgot-password', ['email' => ''])
+            ->assertSessionHasErrors(['email' => 'အီးမေးလ် ကို ဖြည့်ရန် လိုအပ်ပါသည်။']);
+        $this->from('/forgot-password')->post('/forgot-password', ['email' => 'not-an-address'])
+            ->assertSessionHasErrors(['email' => 'အီးမေးလ် သည် မှန်ကန်သော အီးမေးလ်လိပ်စာ ဖြစ်ရပါမည်။']);
+    }
 }
