@@ -15,6 +15,7 @@ use App\Services\SectionService;
 use App\Support\PhoneNumber;
 use App\Support\StudentId;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -83,6 +84,8 @@ class StudentListImport
             Storage::disk(self::DISK)->delete($path);
             throw ValidationException::withMessages(['file' => $read['problems']]);
         }
+        // The file's own name, for the "waiting to be checked" bar (usability review REG-4).
+        Storage::disk(self::DISK)->put($this->namePath($token, $user), self::displayName($file->getClientOriginalName()));
 
         return $token;
     }
@@ -90,8 +93,43 @@ class StudentListImport
     public function cancel(string $token, User $user): void
     {
         if (Str::isUuid($token)) {
-            Storage::disk(self::DISK)->delete($this->path($token, $user));
+            Storage::disk(self::DISK)->delete([$this->path($token, $user), $this->namePath($token, $user)]);
         }
+    }
+
+    /**
+     * The user's latest checked list that is neither imported nor cancelled and hasn't expired
+     * (usability review REG-4, owner's decision 11 December 2026): the upload page offers
+     * "Continue checking" or "Discard" instead of losing it silently.
+     *
+     * @return array{token: string, name: string, uploaded_at: Carbon, expires_at: Carbon}|null
+     */
+    public function pendingFor(User $user): ?array
+    {
+        $disk = Storage::disk(self::DISK);
+        $oldest = now()->subMinutes(self::PENDING_MINUTES)->getTimestamp();
+        $latest = collect($disk->files('pending'))
+            ->filter(fn (string $f) => preg_match('#^pending/'.$user->id.'-([0-9a-f-]{36})\.xlsx$#', $f) === 1)
+            ->map(fn (string $f) => ['file' => $f, 'at' => $disk->lastModified($f)])
+            ->filter(fn (array $f) => $f['at'] >= $oldest)
+            ->sortByDesc('at')->first();
+        if (! $latest) {
+            return null;
+        }
+        preg_match('#-([0-9a-f-]{36})\.xlsx$#', $latest['file'], $m);
+        $name = $disk->exists($this->namePath($m[1], $user)) ? trim((string) $disk->get($this->namePath($m[1], $user))) : '';
+        $uploaded = Carbon::createFromTimestamp($latest['at'])->setTimezone(config('app.timezone'));
+
+        return ['token' => $m[1], 'name' => $name !== '' ? $name : 'the student list', 'uploaded_at' => $uploaded,
+            'expires_at' => $uploaded->copy()->addMinutes(self::PENDING_MINUTES)];
+    }
+
+    /** A file name safe to show: no folders, no control characters, at most 120 characters. */
+    private static function displayName(string $name): string
+    {
+        $name = preg_replace('/[\x00-\x1F\x7F]/u', '', basename(str_replace('\\', '/', $name))) ?? '';
+
+        return Str::limit($name, 120, '…');
     }
 
     public function purgeExpired(): int
@@ -111,6 +149,11 @@ class StudentListImport
     private function path(string $token, User $user): string
     {
         return "pending/{$user->id}-{$token}.xlsx";
+    }
+
+    private function namePath(string $token, User $user): string
+    {
+        return "pending/{$user->id}-{$token}.name";
     }
 
     private function file(string $token, User $user): string

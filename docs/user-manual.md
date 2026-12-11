@@ -82,7 +82,7 @@ Your name and the checks you ticked are kept in the audit log with each code. A 
 
 ### My attendance (staff)
 
-Every staff member has My Attendance in the menu: your own attendance as HR recorded it this school year, read-only, with the same tabs, figures, calendar and filter as HR's page. The rate is the days present or late out of the days recorded; days on leave are left out. Until HR records a day, the page says so. If something is wrong, ask HR.
+Every staff member has My Attendance in the menu: your own attendance as HR recorded it this school year, read-only, with the same tabs, figures, calendar and filter as HR's page. The rate is the days present or late out of the days recorded; days on leave are left out. Only days up to today are counted: leave HR has approved for a later day is shown in the calendar and the list, marked "still to come", and counts once the day comes. Until HR records a day, the page says so. If something is wrong, ask HR.
 
 ### Language
 
@@ -226,6 +226,7 @@ SUPW has no marks. Choose Pass or Incomplete for each student. When an Incomplet
 ### Lesson plans and leave
 
 - Upload lesson plans for your classes. The VP Academic reviews them.
+- If HR rejects a leave request and gives a reason, it is shown under the request ("HR's reason") and in the e-mail.
 - Request leave on Leave Request, which shows each type as "3 of 5 days left". A request longer than what is left is refused with, for example, "You have 1 sick-leave day left; this request is 3 days." You get a reminder when you are down to 2 days or fewer of a type.
 - Leave follows the school year: Personal 5 and Sick 5 days start again when a new school year starts, and the leave pages show the leave year's dates (for example "Leave year 2026-2027 (1 June 2026 to 31 May 2027)"). A request counts in the leave year of its first day, so leave in April and May counts toward the school year that is ending.
 
@@ -241,6 +242,7 @@ SUPW has no marks. Choose Pass or Incomplete for each student. When an Incomplet
   - Parents are added as records only, without a sign-in (give a phone login later from the guardian's page). The first phone number goes to the father, the second to the mother, any others to "Other phones", and the e-mail to the father as a contact e-mail. Because the list doesn't say whose number is whose, each is marked "Check which parent": ask the family, correct the guardian's page, and tick "Checked".
   - Rows that share a phone number are suggested as siblings. Tick a suggestion to give them the same parent records; nothing is joined otherwise.
   - Press "Check again" after changing a class, a tick or a family; Import checks everything again and saves all or nothing.
+  - If you leave the check page before Import or Cancel, Student List Import shows a bar with the file's name: "Continue checking" goes back to it, "Discard" throws it away (nothing from it was saved). A checked file is kept for an hour.
 - Many photos at once (Student Photos): put the photos in one zip, each named by the student's ID (A050.jpg; small or capital letters don't matter). Zip the photo files themselves, not a folder, and don't put a zip inside the zip. At most 500 files and 200 MB. "Check the zip" shows what will happen before anything is saved: the photos that will be saved (and whether they replace one), duplicates (two photos for one student: neither is used), files with no matching student, and files that aren't JPG or PNG photos. Then Save or Cancel.
 - Placing students who have no class yet: on Class Placement, "Not yet placed" lists this year's active students without a class (the Classes page and the dashboard show how many, with a link). Tick them, choose a class and Place. The class must be of the student's department (a Middle School student can't go into a Pre-School class), have the seats and not be archived. On Register Student, the class list shows only the chosen department's classes.
 - Class Placement: move students between classes of the same grade, for example from Grade 9-A to Grade 9-B. Choose the school year and grade; the page shows each class with its count. Tick the students (or "select all"), choose "Move selected to" and Move. A student can be moved only while nothing is recorded for them in their class this year: no attendance, marks, results or SUPW. Such a student's box is off and the reason is shown beside them. If one student in your selection can't move, nobody is moved and the page says why. A move can't go to another grade or year, or to a full class.
@@ -315,6 +317,8 @@ If a term must be changed after locking, use "Unlock" in the same section and lo
 - Grade change requests after a lock, together with the VP.
 - Promotion batches, after the VP. Students with SUPW Incomplete can only be held or retained.
 - Statements of Marks, prepared by the Registrar and issued by you.
+- Transcripts, after the VP.
+- To return a promotion batch or a transcript, open "Return…". You can write a reason (optional, up to 500 characters). The Registrar sees it beside the batch on Promotions or the transcript on Documents, and it is kept in the audit log.
 
 ### Online registration on or off
 
@@ -364,7 +368,7 @@ Each account page shows the ledger lines with Debit, Credit and Balance (in Ks, 
 ## HR Office
 
 - Staff records: teaching and non-teaching staff. Non-teaching staff (driver, receptionist, canteen, maintenance) have no login. HR prints their documents for them.
-- Staff Attendance and Leave Management: record attendance (statuses Present, Absent, Late, On leave) and decide leave requests. Each waiting request shows that type's balance, for example "Sick leave: 1 of 5 days left; this request is 4 days." The staff list for leave on someone's behalf is alphabetical. The dashboard shows "—" for attendance until someone is marked today, and leave figures for the current leave year. A staff member's name, e-mail and phone are changed by the Admin on Users. Teachers request leave themselves; HR enters leave for everyone else.
+- Staff Attendance and Leave Management: record attendance (statuses Present, Absent, Late, On leave) and decide leave requests. To reject one, open "Reject…": a reason is optional (up to 500 characters); the staff member sees it on their leave page and in the e-mail, it shows on the Rejected tab, and it is kept in the audit log. Each waiting request shows that type's balance, for example "Sick leave: 1 of 5 days left; this request is 4 days." The staff list for leave on someone's behalf is alphabetical. The dashboard shows "—" for attendance until someone is marked today, and leave figures for the current leave year. A staff member's name, e-mail and phone are changed by the Admin on Users. Teachers request leave themselves; HR enters leave for everyone else.
 - Each person's attendance: on Staff Attendance, click a name (or open the staff record and choose "Attendance this school year"). The page has This year and a tab per term, the attendance rate, present, late, absent, on leave and days recorded, a calendar and the recorded days with a filter. The rate is the days present or late out of the days recorded; days on leave are left out. Late is also shown on its own.
 - Leave Settings: the default days per year for each leave type (currently Personal 5 and Sick 5), the leave year, and the low-balance number (2 days). The leave year is the school year (the school's answer, December 2026): it runs from a school year's start date to the day before the next school year starts, and each new school year starts again from the defaults. The page shows the current leave year and every school year's dates. A request counts in the leave year of its first day. Adjustments you make on Leave Balances stay with the year they were made for.
 - A change that would move an existing leave request into another leave year isn't saved, whether it's the leave-year choice here or a school year's dates on the Admin's Academic Year page. The message lists the requests (number, staff number, status and first day) and what to do next: a Pending request can be cancelled by the teacher (or rejected by HR) and requested again after the change; an Approved request can't be undone in the app, so keep the dates so it stays in its leave year.

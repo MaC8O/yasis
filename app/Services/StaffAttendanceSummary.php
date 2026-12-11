@@ -19,6 +19,10 @@ use Illuminate\Support\Collection;
  * The rate is present and late over the days recorded, leave left out (owner, 10 December):
  * (present + late) / (present + late + absent). Late is also shown as its own figure. A day on
  * approved leave is shown but counts neither way.
+ *
+ * Only days up to today are counted (usability review TCH-5, owner's decision 11 December 2026):
+ * a leave day HR approved for next week is shown in the calendar and the list, marked "still to
+ * come", but isn't in the figures until the day comes.
  */
 class StaffAttendanceSummary
 {
@@ -79,9 +83,12 @@ class StaffAttendanceSummary
                 ->orderByDesc('attendance_date')->get()
             : collect();
 
+        $today = today()->toDateString();
+        $upcoming = $records->filter(fn (StaffAttendance $r) => $r->attendance_date->toDateString() > $today);
+
         return [
             'year' => $year, 'terms' => $terms, 'term' => $term, 'range' => $range,
-            'figures' => self::figures($records), 'records' => $records,
+            'figures' => self::figures($records->diff($upcoming)), 'records' => $records, 'upcoming' => $upcoming->count(),
             'months' => $range ? MonthGrid::build($range[0], $range[1], $records->mapWithKeys(fn (StaffAttendance $r) => [$r->attendance_date->toDateString() => $r->status])->all()) : [],
         ];
     }
@@ -113,7 +120,7 @@ class StaffAttendanceSummary
         }
 
         return StaffAttendance::query()->selectRaw('staff_id, status, count(*) as n')
-            ->whereDate('attendance_date', '>=', $range[0])->whereDate('attendance_date', '<=', $range[1])
+            ->whereDate('attendance_date', '>=', $range[0])->whereDate('attendance_date', '<=', $range[1]->copy()->min(today()))
             ->groupBy('staff_id', 'status')->get()->groupBy('staff_id')
             ->map(fn ($rows) => self::figuresFromCounts($rows->mapWithKeys(fn ($r) => [$r->status => (int) $r->n])->all()));
     }

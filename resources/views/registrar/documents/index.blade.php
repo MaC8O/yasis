@@ -85,7 +85,7 @@
                                     @endif
                                 @endif
                             </td>
-                            <td class="py-2.5 pr-3"><x-badge :color="in_array($doc->status, ['Printed', 'Ready']) ? 'blue' : (in_array($doc->status, ['Pending Approval', 'Approved']) ? 'yellow' : 'green')">{{ $statement && $statement->isIssued() ? 'Issued' : $doc->status }}</x-badge></td>
+                            <td class="py-2.5 pr-3"><x-badge :color="in_array($doc->status, ['Printed', 'Ready']) ? 'blue' : (in_array($doc->status, ['Pending Approval', 'Approved']) ? 'yellow' : 'green')">{{ $statement && $statement->isIssued() ? 'Issued' : $doc->status }}</x-badge>@if ($doc->status === 'Returned' && $doc->return_reason)<span class="block text-xs text-neutral-700 mt-1" data-return-reason><span class="font-semibold">Principal's reason:</span> {{ $doc->return_reason }}</span>@endif</td>
                             <td class="py-2.5 pr-3 text-neutral-500 hidden sm:table-cell">{{ $doc->preparedBy->user->name ?? '—' }}</td>
                             <td class="py-2.5 text-right">
                                 @if ($statement)

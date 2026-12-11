@@ -114,11 +114,12 @@ class PrincipalApprovalController extends Controller
     public function rejectPromotion(Request $request, PromotionBatch $promotionBatch, AuditService $audit)
     {
         abort_unless($promotionBatch->status === 'VP_Approved', 403);
+        $reason = $this->optionalReason($request);
 
         $principal = $request->user()->staffProfile;
-        $promotionBatch->update(['status' => 'Rejected', 'principal_approved_by' => $principal->id, 'principal_approved_at' => now()]);
+        $promotionBatch->update(['status' => 'Rejected', 'principal_approved_by' => $principal->id, 'principal_approved_at' => now(), 'return_reason' => $reason]);
 
-        $audit->log($request->user(), 'Principal rejected promotion batch', 'PromotionBatch', $promotionBatch->id);
+        $audit->log($request->user(), 'Principal rejected promotion batch', 'PromotionBatch', $promotionBatch->id, $reason !== null ? ['reason' => $reason] : null);
 
         return back()->with('status', 'Promotion batch rejected.');
     }
@@ -138,12 +139,24 @@ class PrincipalApprovalController extends Controller
     public function rejectTranscript(Request $request, DocumentRequest $documentRequest, AuditService $audit)
     {
         abort_unless($documentRequest->type === 'Transcript' && $documentRequest->status === 'Approved', 403);
+        $reason = $this->optionalReason($request);
 
         $principal = $request->user()->staffProfile;
-        $documentRequest->update(['status' => 'Returned', 'principal_approved_by' => $principal->id, 'principal_approved_at' => now()]);
+        $documentRequest->update(['status' => 'Returned', 'principal_approved_by' => $principal->id, 'principal_approved_at' => now(), 'return_reason' => $reason]);
 
-        $audit->log($request->user(), 'Principal returned transcript to Registrar', 'DocumentRequest', $documentRequest->id);
+        $audit->log($request->user(), 'Principal returned transcript to Registrar', 'DocumentRequest', $documentRequest->id, $reason !== null ? ['reason' => $reason] : null);
 
         return back()->with('status', 'Transcript returned to Registrar.');
+    }
+
+    /**
+     * Usability review LEAD-4 (owner's decision, 11 December 2026): an optional reason for a
+     * return, shown to the Registrar and kept in the audit entry.
+     */
+    private function optionalReason(Request $request): ?string
+    {
+        $reason = trim((string) ($request->validate(['reason' => ['nullable', 'string', 'max:500']])['reason'] ?? ''));
+
+        return $reason === '' ? null : $reason;
     }
 }

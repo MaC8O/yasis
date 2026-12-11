@@ -38,8 +38,14 @@
     <x-stat-tile label="Days recorded" color="green">{{ $figures['recorded'] }}</x-stat-tile>
 </div>
 <p class="text-xs text-neutral-500" data-rate-rule>
-    {{ $period }}{{ $term ? '' : ' so far' }}: the rate is the days present or late out of the days recorded, with days on leave left out. Late is also counted on its own.
+    {{ $period }}{{ $term ? '' : ' so far' }}: the rate is the days present or late out of the days recorded, with days on leave left out. Late is also counted on its own. Only days up to today are counted.
 </p>
+@if (($page['upcoming'] ?? 0) > 0)
+    {{-- TCH-5: a day HR has already entered for later (approved leave) is shown but not counted yet. --}}
+    <p class="text-sm text-neutral-700" data-attendance-upcoming>
+        {{ $page['upcoming'] === 1 ? '1 day still to come is' : $page['upcoming'].' days still to come are' }} in the calendar and the list, not in the figures yet.
+    </p>
+@endif
 
 <x-attendance-calendar :months="$page['months']" :colors="$statusColor" :title="'Calendar, '.$period" :labels="['On-Leave' => 'On leave']" />
 
@@ -63,7 +69,7 @@
                 @forelse ($page['records'] as $record)
                     @php $kind = $kinds[$record->status] ?? 'present'; @endphp
                     <tr class="kind-{{ $kind }} border-b border-neutral-100 last:border-0 align-top" x-show="show === 'all' || show === '{{ $kind }}'" data-kind="{{ $kind }}">
-                        <td class="py-2 pr-3 whitespace-nowrap">{{ $record->attendance_date->format('j M Y') }}</td>
+                        <td class="py-2 pr-3 whitespace-nowrap">{{ $record->attendance_date->format('j M Y') }}@if ($record->attendance_date->isAfter(today())) <span class="block text-xs text-neutral-500" data-still-to-come>still to come</span>@endif</td>
                         <td class="py-2 pr-3"><x-badge :color="$record->status === 'Present' ? 'green' : ($record->status === 'Absent' ? 'pink' : ($record->status === 'On-Leave' ? 'blue' : 'yellow'))">{{ $record->status === 'On-Leave' ? 'On leave' : \App\Support\AttendanceStatus::label($record->status) }}</x-badge></td>
                         @unless ($hideRemarks)<td class="py-2 text-neutral-500 break-words">{{ $record->remark ?? '—' }}</td>@endunless
                     </tr>

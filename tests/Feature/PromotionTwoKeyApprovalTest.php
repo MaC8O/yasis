@@ -2,10 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Models\AuditLog;
 use App\Models\Enrollment;
 use App\Models\PromotionBatch;
 use App\Models\Section;
 use App\Models\Student;
+use App\Models\User;
 use App\Services\ResultFreezeService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Feature\Concerns\SeedsCoreData;
@@ -115,5 +117,25 @@ class PromotionTwoKeyApprovalTest extends TestCase
 
         $this->assertSame('Rejected', $batch->fresh()->status);
         $this->assertSame('Active', $promoteeEnrollment->fresh()->status);
+    }
+
+    public function test_the_principal_can_give_a_reason_when_returning_a_batch(): void
+    {
+        // Usability review LEAD-4 (owner's decision, 11 December 2026): optional, shown to the
+        // Registrar, kept in the audit entry.
+        ['batch' => $batch, 'vp' => $vp, 'principal' => $principal] = $this->makeBatch();
+        $this->actingAs($vp->user)->post("/vp_academic/approvals/promotions/{$batch->id}/approve")->assertSessionHasNoErrors();
+
+        $this->actingAs($principal->user)->get('/principal/approvals')->assertOk()->assertSee('Reason (optional, shown to the Registrar)');
+        $this->post("/principal/approvals/promotions/{$batch->id}/reject", ['reason' => 'Check the two repeaters with the class teacher (invented).'])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(['Rejected', 'Check the two repeaters with the class teacher (invented).'], [$batch->fresh()->status, $batch->fresh()->return_reason]);
+        $this->assertSame('Check the two repeaters with the class teacher (invented).',
+            AuditLog::where('action', 'Principal rejected promotion batch')->sole()->details['reason']);
+
+        $registrar = User::where('email', 'registrar@test.local')->firstOrFail();
+        $this->actingAs($registrar)->get('/registrar/promotions')->assertOk()
+            ->assertSee("Principal's reason:", false)->assertSee('Check the two repeaters with the class teacher (invented).');
     }
 }
