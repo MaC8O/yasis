@@ -1,0 +1,215 @@
+[
+    {
+        "name": "teacher gradebook s3/1",
+        "path": "/teacher/gradebook?section=3&subject=1&term=4",
+        "status": 200,
+        "page_ms": 335,
+        "queries": 129,
+        "query_ms": 138,
+        "repeated": [
+            {
+                "shape": "select `value` from `report_rules` where `key` = ? limit ?",
+                "count": 68,
+                "ms": 50.63000000000002,
+                "sites": {
+                    "app/Models/ReportRule.php:72": 68
+                }
+            }
+        ],
+        "by_site": {
+            "app/Models/ReportRule.php:72": {
+                "n": 68,
+                "ms": 50.63000000000002
+            },
+            "app/Services/AttendanceScoreService.php:142": {
+                "n": 2,
+                "ms": 27.26
+            },
+            "app/Services/GradeService.php:121": {
+                "n": 3,
+                "ms": 9.62
+            },
+            "app/Http/Controllers/Teacher/TeacherGradebookController.php:138": {
+                "n": 1,
+                "ms": 4.85
+            },
+            "app/Services/GradebookTemplateService.php:101": {
+                "n": 2,
+                "ms": 4.66
+            },
+            "app/Services/TeacherScope.php:68": {
+                "n": 5,
+                "ms": 3.87
+            }
+        },
+        "slowest": [
+            {
+                "ms": 22.92,
+                "site": "app/Models/ReportRule.php:72",
+                "sql": "select `value` from `report_rules` where `key` = ? limit 1"
+            },
+            {
+                "ms": 20.28,
+                "site": "app/Services/AttendanceScoreService.php:142",
+                "sql": "select `student_id`, SUM(status = 'Present') AS present, SUM(status = 'Tardy') AS tardy, SUM(status = 'Absent') AS absent, SUM(status = 'Excused') AS excused, COUNT(DISTINCT attendance_date) AS days from `attendance_reco"
+            },
+            {
+                "ms": 6.98,
+                "site": "app/Services/AttendanceScoreService.php:142",
+                "sql": "select `student_id`, SUM(status = 'Present') AS present, SUM(status = 'Tardy') AS tardy, SUM(status = 'Absent') AS absent, SUM(status = 'Excused') AS excused, COUNT(DISTINCT attendance_date) AS days from `attendance_reco"
+            },
+            {
+                "ms": 4.85,
+                "site": "app/Http/Controllers/Teacher/TeacherGradebookController.php:138",
+                "sql": "select * from `notifications` where `notifications`.`notifiable_type` = ? and `notifications`.`notifiable_id` = ? and `notifications`.`notifiable_id` is not null and `read_at` is null and json_unquote(json_extract(`data`"
+            },
+            {
+                "ms": 4.59,
+                "site": "app/Services/GradeService.php:121",
+                "sql": "select * from `assessment_categories` where `section_id` = ? and `term_id` = ? and `archived_at` is null order by `id` asc"
+            }
+        ]
+    },
+    {
+        "name": "teacher gradebook s3/2",
+        "path": "/teacher/gradebook?section=3&subject=2&term=4",
+        "status": 200,
+        "page_ms": 304,
+        "queries": 128,
+        "query_ms": 99,
+        "repeated": [
+            {
+                "shape": "select `value` from `report_rules` where `key` = ? limit ?",
+                "count": 68,
+                "ms": 38.76,
+                "sites": {
+                    "app/Models/ReportRule.php:72": 68
+                }
+            }
+        ],
+        "by_site": {
+            "app/Models/ReportRule.php:72": {
+                "n": 68,
+                "ms": 38.76
+            },
+            "app/Services/AttendanceScoreService.php:142": {
+                "n": 2,
+                "ms": 7.98
+            },
+            "app/Services/GradeService.php:121": {
+                "n": 3,
+                "ms": 6.290000000000001
+            },
+            "app/Services/GradebookTemplateService.php:101": {
+                "n": 2,
+                "ms": 4.359999999999999
+            },
+            "app/Services/TeacherScope.php:68": {
+                "n": 5,
+                "ms": 3.39
+            },
+            "": {
+                "n": 2,
+                "ms": 3.33
+            }
+        },
+        "slowest": [
+            {
+                "ms": 4.54,
+                "site": "app/Services/AttendanceScoreService.php:142",
+                "sql": "select `student_id`, SUM(status = 'Present') AS present, SUM(status = 'Tardy') AS tardy, SUM(status = 'Absent') AS absent, SUM(status = 'Excused') AS excused, COUNT(DISTINCT attendance_date) AS days from `attendance_reco"
+            },
+            {
+                "ms": 3.8,
+                "site": "app/Services/GradebookTemplateService.php:101",
+                "sql": "select * from `assessment_categories` where `section_id` = ? and `subject_id` = ? and `term_id` = ? and `archived_at` is null order by `id` asc for update"
+            },
+            {
+                "ms": 3.47,
+                "site": "app/Models/ReportRule.php:72",
+                "sql": "select `value` from `report_rules` where `key` = ? limit 1"
+            },
+            {
+                "ms": 3.44,
+                "site": "app/Services/AttendanceScoreService.php:142",
+                "sql": "select `student_id`, SUM(status = 'Present') AS present, SUM(status = 'Tardy') AS tardy, SUM(status = 'Absent') AS absent, SUM(status = 'Excused') AS excused, COUNT(DISTINCT attendance_date) AS days from `attendance_reco"
+            },
+            {
+                "ms": 2.86,
+                "site": "app/Http/Controllers/Teacher/TeacherGradebookController.php:82",
+                "sql": "select * from `sections` where `sections`.`id` = ? limit 1"
+            }
+        ]
+    },
+    {
+        "name": "teacher gradebook s3/3",
+        "path": "/teacher/gradebook?section=3&subject=3&term=4",
+        "status": 200,
+        "page_ms": 465,
+        "queries": 128,
+        "query_ms": 250,
+        "repeated": [
+            {
+                "shape": "select `value` from `report_rules` where `key` = ? limit ?",
+                "count": 68,
+                "ms": 148.49,
+                "sites": {
+                    "app/Models/ReportRule.php:72": 68
+                }
+            }
+        ],
+        "by_site": {
+            "app/Models/ReportRule.php:72": {
+                "n": 68,
+                "ms": 148.49
+            },
+            "app/Http/Controllers/Teacher/TeacherGradebookController.php:156": {
+                "n": 1,
+                "ms": 14.06
+            },
+            "app/Services/AttendanceScoreService.php:142": {
+                "n": 2,
+                "ms": 11.71
+            },
+            "app/Http/Controllers/Teacher/TeacherGradebookController.php:160": {
+                "n": 1,
+                "ms": 9.66
+            },
+            "app/Services/GradebookTemplateService.php:101": {
+                "n": 2,
+                "ms": 8.46
+            },
+            "app/Services/GradeService.php:121": {
+                "n": 3,
+                "ms": 7.14
+            }
+        },
+        "slowest": [
+            {
+                "ms": 39.03,
+                "site": "app/Models/ReportRule.php:72",
+                "sql": "select `value` from `report_rules` where `key` = ? limit 1"
+            },
+            {
+                "ms": 28.49,
+                "site": "app/Models/ReportRule.php:72",
+                "sql": "select `value` from `report_rules` where `key` = ? limit 1"
+            },
+            {
+                "ms": 18,
+                "site": "app/Models/ReportRule.php:72",
+                "sql": "select `value` from `report_rules` where `key` = ? limit 1"
+            },
+            {
+                "ms": 14.06,
+                "site": "app/Http/Controllers/Teacher/TeacherGradebookController.php:156",
+                "sql": "select * from `grade_change_requests` where `term_id` = ? and `requested_by` = ? and exists (select * from `assessments` where `grade_change_requests`.`assessment_id` = `assessments`.`id` and exists (select * from `asses"
+            },
+            {
+                "ms": 12.76,
+                "site": "app/Models/ReportRule.php:72",
+                "sql": "select `value` from `report_rules` where `key` = ? limit 1"
+            }
+        ]
+    }
+]

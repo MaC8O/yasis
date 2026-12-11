@@ -1,0 +1,286 @@
+[
+    {
+        "name": "principal dashboard",
+        "path": "/principal/dashboard",
+        "status": 200,
+        "page_ms": 11054,
+        "queries": 515,
+        "query_ms": 3034,
+        "repeated": [
+            {
+                "shape": "select `value` from `report_rules` where `key` = ? limit ?",
+                "count": 196,
+                "ms": 165.66000000000003,
+                "sites": {
+                    "app/Models/ReportRule.php:72": 196
+                }
+            },
+            {
+                "shape": "select `student_id`, `attendance_date`, `status` from `attendance_records` where `section_id` = ? and `term_id` in (\u2026)",
+                "count": 80,
+                "ms": 1371.7200000000007,
+                "sites": {
+                    "app/Services/AttendanceScoreService.php:81": 80
+                }
+            },
+            {
+                "shape": "select `student_id` from `enrollments` where `section_id` = ? and `status` != ?",
+                "count": 80,
+                "ms": 135.64999999999998,
+                "sites": {
+                    "app/Services/AttendanceScoreService.php:92": 80
+                }
+            },
+            {
+                "shape": "select `student_id` from `enrollments` where `section_id` = ? and `status` = ?",
+                "count": 80,
+                "ms": 134.89,
+                "sites": {
+                    "app/Services/ReportCardActionsService.php:32": 80
+                }
+            },
+            {
+                "shape": "select `id` from `terms` where `academic_year_id` = ? and `sequence` <= ?",
+                "count": 40,
+                "ms": 26.969999999999995,
+                "sites": {
+                    "app/Services/AttendanceScoreService.php:66": 40
+                }
+            },
+            {
+                "shape": "select `start_date`, `end_date` from `calendar_events` where `status` = ? and `event_type` in (\u2026) and date(`start_date`) <= ? and (date(`end_date`) >= ? or (`end_date` is null and date(`start_date`) >= ?))",
+                "count": 5,
+                "ms": 5.91,
+                "sites": {
+                    "app/Services/SchoolDays.php:77": 5
+                }
+            }
+        ],
+        "by_site": {
+            "app/Services/AttendanceScoreService.php:81": {
+                "n": 80,
+                "ms": 1371.7200000000007
+            },
+            "app/Http/Controllers/Principal/PrincipalDashboardController.php:33": {
+                "n": 2,
+                "ms": 496.13
+            },
+            "app/Http/Controllers/Principal/PrincipalDashboardController.php:52": {
+                "n": 1,
+                "ms": 356.72
+            },
+            "app/Http/Controllers/Principal/PrincipalDashboardController.php:30": {
+                "n": 1,
+                "ms": 215.37
+            },
+            "app/Models/ReportRule.php:72": {
+                "n": 196,
+                "ms": 165.66000000000003
+            },
+            "app/Services/AttendanceScoreService.php:92": {
+                "n": 80,
+                "ms": 135.64999999999998
+            }
+        },
+        "slowest": [
+            {
+                "ms": 469.85,
+                "site": "app/Http/Controllers/Principal/PrincipalDashboardController.php:33",
+                "sql": "select * from `grades`"
+            },
+            {
+                "ms": 356.72,
+                "site": "app/Http/Controllers/Principal/PrincipalDashboardController.php:52",
+                "sql": "select * from `attendance_records` where `attendance_date` >= ?"
+            },
+            {
+                "ms": 215.37,
+                "site": "app/Http/Controllers/Principal/PrincipalDashboardController.php:30",
+                "sql": "select * from `attendance_records` where date(`attendance_date`) = ?"
+            },
+            {
+                "ms": 75.1,
+                "site": "app/Services/AttendanceScoreService.php:81",
+                "sql": "select `student_id`, `attendance_date`, `status` from `attendance_records` where `section_id` = ? and `term_id` in (?, ?, ?, ?)"
+            },
+            {
+                "ms": 71.43,
+                "site": "app/Services/AttendanceScoreService.php:81",
+                "sql": "select `student_id`, `attendance_date`, `status` from `attendance_records` where `section_id` = ? and `term_id` in (?, ?, ?, ?)"
+            }
+        ]
+    },
+    {
+        "name": "vp dashboard",
+        "path": "/vp_academic/dashboard",
+        "status": 200,
+        "page_ms": 7704,
+        "queries": 484,
+        "query_ms": 2182,
+        "repeated": [
+            {
+                "shape": "select `value` from `report_rules` where `key` = ? limit ?",
+                "count": 174,
+                "ms": 161.25000000000009,
+                "sites": {
+                    "app/Models/ReportRule.php:72": 174
+                }
+            },
+            {
+                "shape": "select `student_id`, `attendance_date`, `status` from `attendance_records` where `section_id` = ? and `term_id` in (\u2026)",
+                "count": 80,
+                "ms": 1249.8399999999997,
+                "sites": {
+                    "app/Services/AttendanceScoreService.php:81": 80
+                }
+            },
+            {
+                "shape": "select `student_id` from `enrollments` where `section_id` = ? and `status` = ?",
+                "count": 80,
+                "ms": 82.93,
+                "sites": {
+                    "app/Services/ReportCardActionsService.php:32": 80
+                }
+            },
+            {
+                "shape": "select `student_id` from `enrollments` where `section_id` = ? and `status` != ?",
+                "count": 80,
+                "ms": 72.61,
+                "sites": {
+                    "app/Services/AttendanceScoreService.php:92": 80
+                }
+            },
+            {
+                "shape": "select `id` from `terms` where `academic_year_id` = ? and `sequence` <= ?",
+                "count": 40,
+                "ms": 22.869999999999994,
+                "sites": {
+                    "app/Services/AttendanceScoreService.php:66": 40
+                }
+            },
+            {
+                "shape": "select `start_date`, `end_date` from `calendar_events` where `status` = ? and `event_type` in (\u2026) and date(`start_date`) <= ? and (date(`end_date`) >= ? or (`end_date` is null and date(`start_date`) >= ?))",
+                "count": 5,
+                "ms": 4.67,
+                "sites": {
+                    "app/Services/SchoolDays.php:77": 5
+                }
+            }
+        ],
+        "by_site": {
+            "app/Services/AttendanceScoreService.php:81": {
+                "n": 80,
+                "ms": 1249.8399999999997
+            },
+            "app/Http/Controllers/VpAcademic/VpDashboardController.php:20": {
+                "n": 8,
+                "ms": 547.4499999999999
+            },
+            "app/Models/ReportRule.php:72": {
+                "n": 174,
+                "ms": 161.25000000000009
+            },
+            "app/Services/ReportCardActionsService.php:32": {
+                "n": 80,
+                "ms": 82.93
+            },
+            "app/Services/AttendanceScoreService.php:92": {
+                "n": 80,
+                "ms": 72.61
+            },
+            "app/Services/AttendanceScoreService.php:66": {
+                "n": 40,
+                "ms": 22.869999999999994
+            }
+        },
+        "slowest": [
+            {
+                "ms": 185.19,
+                "site": "app/Http/Controllers/VpAcademic/VpDashboardController.php:20",
+                "sql": "select * from `grades` where exists (select * from `students` where `grades`.`student_id` = `students`.`id` and `department_id` = ?)"
+            },
+            {
+                "ms": 183.41,
+                "site": "app/Http/Controllers/VpAcademic/VpDashboardController.php:20",
+                "sql": "select * from `grades` where exists (select * from `students` where `grades`.`student_id` = `students`.`id` and `department_id` = ?)"
+            },
+            {
+                "ms": 105.23,
+                "site": "app/Http/Controllers/VpAcademic/VpDashboardController.php:20",
+                "sql": "select * from `grades` where exists (select * from `students` where `grades`.`student_id` = `students`.`id` and `department_id` = ?)"
+            },
+            {
+                "ms": 104.84,
+                "site": "app/Services/AttendanceScoreService.php:81",
+                "sql": "select `student_id`, `attendance_date`, `status` from `attendance_records` where `section_id` = ? and `term_id` in (?, ?, ?, ?)"
+            },
+            {
+                "ms": 65.53,
+                "site": "app/Services/AttendanceScoreService.php:81",
+                "sql": "select `student_id`, `attendance_date`, `status` from `attendance_records` where `section_id` = ? and `term_id` in (?, ?, ?, ?)"
+            }
+        ]
+    },
+    {
+        "name": "admin dashboard",
+        "path": "/admin/dashboard",
+        "status": 200,
+        "page_ms": 209,
+        "queries": 20,
+        "query_ms": 47,
+        "repeated": [],
+        "by_site": {
+            "app/Http/Controllers/Admin/AdminDashboardController.php:28": {
+                "n": 1,
+                "ms": 6.73
+            },
+            "app/Http/Controllers/Admin/AdminDashboardController.php:22": {
+                "n": 1,
+                "ms": 5.96
+            },
+            "": {
+                "n": 2,
+                "ms": 4.37
+            },
+            "app/Models/SystemSetting.php:13": {
+                "n": 3,
+                "ms": 3.7800000000000002
+            },
+            "app/Http/Controllers/Admin/AdminDashboardController.php:40": {
+                "n": 1,
+                "ms": 3.32
+            },
+            "app/Http/Controllers/Admin/AdminDashboardController.php:26": {
+                "n": 2,
+                "ms": 3.25
+            }
+        },
+        "slowest": [
+            {
+                "ms": 6.73,
+                "site": "app/Http/Controllers/Admin/AdminDashboardController.php:28",
+                "sql": "select `roles`.*, (select count(*) from `users` inner join `model_has_roles` on `users`.`id` = `model_has_roles`.`model_id` where `roles`.`id` = `model_has_roles`.`role_id` and `model_has_roles`.`model_type` = ?) as `use"
+            },
+            {
+                "ms": 5.96,
+                "site": "app/Http/Controllers/Admin/AdminDashboardController.php:22",
+                "sql": "select count(*) as aggregate from `users` where `locked_until` > ?"
+            },
+            {
+                "ms": 3.59,
+                "site": "",
+                "sql": "select * from `sessions` where `id` = ? limit 1"
+            },
+            {
+                "ms": 3.32,
+                "site": "app/Http/Controllers/Admin/AdminDashboardController.php:40",
+                "sql": "select * from `audit_logs` where `action` = ? and `created_at` >= ?"
+            },
+            {
+                "ms": 2.99,
+                "site": "app/Http/Controllers/Admin/AdminDashboardController.php:73",
+                "sql": "select `action`, `entity_type` from `audit_logs` where `created_at` >= ?"
+            }
+        ]
+    }
+]

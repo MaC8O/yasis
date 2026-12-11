@@ -1,0 +1,61 @@
+
+
+  █ THRESHOLDS 
+
+    http_req_duration{kind:page}
+    ✓ 'p(95)<2000' p(95)=1.47s
+
+    http_req_failed
+    ✓ 'rate<0.01' rate=0.00%
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 285     4.124222/s
+    checks_succeeded...: 100.00% 285 out of 285
+    checks_failed......: 0.00%   0 out of 285
+
+    ✓ signed in
+    ✓ teacher dashboard 200
+    ✓ parent dashboard 200
+    ✓ teacher gradebook 200
+    ✓ parent results 200
+    ✓ marks saved
+    ✓ parent attendance 200
+    ✓ teacher attendance 200
+    ✓ parent fees 200
+    ✓ attendance saved
+    ✓ parent fee statement 200
+    ✓ parent notices 200
+    ✓ registrar dashboard 200
+    ✓ student dashboard 200
+    ✓ registrar student search 200
+    ✓ vp_academic dashboard 200
+    ✓ student results 200
+    ✓ registrar student page 200
+    ✓ student attendance 200
+    ✓ registrar guardians 200
+
+    CUSTOM
+    challenge_page.................: 0.00%  0 out of 230
+    lost_session...................: 0.00%  0 out of 230
+
+    HTTP
+    http_req_duration..............: avg=419.95ms min=22.26ms med=256.8ms  p(90)=1.05s  p(95)=1.42s  p(99)=2.29s  max=3.19s 
+      { expected_response:true }...: avg=419.95ms min=22.26ms med=256.8ms  p(90)=1.05s  p(95)=1.42s  p(99)=2.29s  max=3.19s 
+      { kind:page }................: avg=444.89ms min=22.26ms med=261.67ms p(90)=1.11s  p(95)=1.47s  p(99)=2.11s  max=3.19s 
+    http_req_failed................: 0.00%  0 out of 351
+    http_reqs......................: 351    5.079305/s
+
+    EXECUTION
+    iteration_duration.............: avg=8.63s    min=3.04s   med=9.39s    p(90)=12.15s p(95)=13.18s p(99)=13.83s max=14.19s
+    iterations.....................: 65     0.940612/s
+    vus............................: 3      min=0        max=11
+    vus_max........................: 11     min=11       max=11
+
+    NETWORK
+    data_received..................: 27 MB  385 kB/s
+    data_sent......................: 352 kB 5.1 kB/s
+
+
+

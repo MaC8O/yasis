@@ -1,0 +1,34 @@
+routes with a NOT REFUSED cell (admissions aside): 31 | of them with no record to fill: 31
+NOT REFUSED with a status other than 404: 0
+{'ok': 256, 'redirect': 146, 'allowed': 873, 'refused': 3518, 'skipped': 37, 'not found': 96, 'NOT REFUSED': 414}
+   GET behavior/reports/{report}
+   GET behavior/reports/{report}/edit
+   PUT behavior/reports/{report}
+   POST behavior/reports/{report}/void
+   POST behavior/reports/{report}/dismiss
+   POST behavior/reports/{report}/deduct
+   POST behavior/entries/{entry}/restore
+   GET behavior/cases/{case}
+   POST behavior/cases/{case}/decide
+   POST behavior/exit-requests/{exitRequest}/withdraw
+   DELETE dhsc-results/documents/{document}
+   GET dhsc-results/documents/{document}
+   GET lesson-plans/{lessonPlan}
+   PUT lesson-plans/{lessonPlan}
+   DELETE lesson-plans/{lessonPlan}
+   POST lesson-plans/{lessonPlan}/versions
+   POST lesson-plans/{lessonPlan}/reviews
+   GET lesson-plans/{lessonPlan}/versions/{version}/download
+   POST admin/curriculum/rows/{subjectOffering}/move/{direction}
+   POST admin/grade-levels/{gradeLevel}/move/{direction}
+   PUT admin/grading-schemes/{gradingScheme}/bands/{kind}
+   PUT registrar/statements-of-marks/{statement}
+   GET registrar/statements-of-marks/{statement}/preview
+   POST registrar/statements-of-marks/{statement}/print
+   POST teacher/gradebook/change-requests/{gradeChangeRequest}/cancel
+   POST treasurer/ledger/reviews/{review}/same
+   POST treasurer/ledger/reviews/{review}/relink
+   POST principal/approvals/grade-changes/{gradeChangeRequest}/approve
+   POST principal/approvals/grade-changes/{gradeChangeRequest}/reject
+   POST vp_academic/approvals/grade-changes/{gradeChangeRequest}/approve
+   POST vp_academic/approvals/grade-changes/{gradeChangeRequest}/reject

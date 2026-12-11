@@ -1,0 +1,61 @@
+# ZAP Automation Framework plan: a passive baseline (spider and passive rules only, no attacks).
+# Used for staging (signed out, and signed in as a teacher) and for the local copy.
+# Placeholders filled in by run-zap.sh into a temporary copy that is deleted afterwards:
+#   __TARGET__   the site      __AUTH__  the Authorization header (staging basic auth, or empty)
+#   __COOKIE__   a signed-in session cookie, or empty      __REPORT_DIR__ / __REPORT_NAME__
+env:
+  contexts:
+    - name: isms
+      urls: ["__TARGET__"]
+      includePaths: ["__TARGET__.*"]
+      excludePaths:
+        - ".*/logout.*"            # never sign out
+        - ".*/notifications/.+"    # opening a notification marks it read
+        - ".*(/pdf|\\.pdf|/download|/export).*"   # files: heavy and not HTML
+        - ".*/up$"
+        - ".*\\.(png|jpg|jpeg|gif|svg|woff2?|ico)$"
+  parameters:
+    failOnError: true
+    progressToStdout: true
+jobs:
+  - type: replacer
+    rules:
+      - description: "Basic auth (staging)"
+        url: ".*"
+        matchType: req_header
+        matchString: Authorization
+        replacementString: "__AUTH__"
+      - description: "Signed-in session"
+        url: ".*"
+        matchType: req_header
+        matchString: Cookie
+        replacementString: "__COOKIE__"
+  - type: passiveScan-config
+    parameters:
+      maxAlertsPerRule: 10
+      scanOnlyInScope: true
+  - type: spider
+    parameters:
+      context: isms
+      url: "__TARGET__/__START__"
+      maxDuration: __MINUTES__
+      maxDepth: 5
+      maxChildren: 20
+      threadCount: 1               # one request at a time: light, realistic load
+      processForm: false           # never fill in or submit forms
+      postForm: false
+      acceptCookies: false         # keep the session we were given
+      handleODataParametersVisited: false
+  - type: passiveScan-wait
+    parameters:
+      maxDuration: 10
+  - type: report
+    parameters:
+      template: traditional-json
+      reportDir: "__REPORT_DIR__"
+      reportFile: "__REPORT_NAME__"
+  - type: report
+    parameters:
+      template: traditional-md
+      reportDir: "__REPORT_DIR__"
+      reportFile: "__REPORT_NAME__"

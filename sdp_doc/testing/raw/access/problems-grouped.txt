@@ -1,0 +1,14 @@
+ 179 /admissions                404                                      e.g. GET /admissions/periods as guest: 404
+  72 /behavior                  404                                      e.g. GET /behavior/reports/{report} as treasurer: 404
+  42 /lesson-plans              404                                      e.g. GET /lesson-plans/{lessonPlan} as registrar: 404
+  27 /admin                     404                                      e.g. POST /admin/curriculum/rows/{subjectOffering}/move/{direction} as guest: 404
+  24 /registrar                 404                                      e.g. PUT /registrar/statements-of-marks/{statement} as admin: 404
+  16 /treasurer                 404                                      e.g. POST /treasurer/ledger/reviews/{review}/same as admin: 404
+  16 /principal                 404                                      e.g. POST /principal/approvals/grade-changes/{gradeChangeRequest}/approve as admin: 404
+  16 /vp_academic               404                                      e.g. POST /vp_academic/approvals/grade-changes/{gradeChangeRequest}/approve as admin: 404
+  14 /dhsc-results              404                                      e.g. DELETE /dhsc-results/documents/{document} as admin: 404
+   8 /teacher                   404                                      e.g. POST /teacher/gradebook/change-requests/{gradeChangeRequest}/cancel as admin: 404
+total 414
+non-admissions: 235 | without a {parameter}: 0
+distinct routes: 31
+json keys: <class 'list'>
