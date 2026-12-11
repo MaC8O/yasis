@@ -28,7 +28,7 @@ Load runs before and after (same data and steps; errors over the whole run): 47c
 - **SSL Labs grade A** on all 4 addresses; TLS 1.2 and 1.3 only; plain HTTP redirects to HTTPS.
 - **OWASP ZAP passive scans** (signed out, signed in, and from `/apply`): no high-confidence issue in the app; the remaining alerts are explained (Alpine.js needs `unsafe-eval` in the CSP; the CSRF cookie is readable by design).
 - **Audit trail:** the hash chain verified after every deploy and test (511 entries after the deploy, 605 after the staging load); a forged `X-Forwarded-For` did not change the logged address.
-- **Dependencies:** `npm audit` 0. **`composer audit`: 7 advisories published 7–9 December** (Laravel 12.75.0, guzzle 7.17.2). One may be reachable through the public `/apply` form; the update waits for a decision.
+- **Dependencies:** `npm audit` 0. **`composer audit`: 7 advisories published 7–9 December** (Laravel 12.75.0, guzzle 7.17.2). One may have been reachable through the public `/apply` form. Fixed by patch-level updates (Laravel 12.77.0, guzzle 7.17.5): `composer audit` now reports none.
 
 ## Deployment and data model
 

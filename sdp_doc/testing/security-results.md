@@ -13,7 +13,7 @@ The first checks ran on 47cce82 (10 December); the rechecks below ran on 496fd76
 | SSL Labs (results hidden from its boards) | **Grade A** on all 4 addresses (2 IPv4, 2 IPv6). TLS 1.2 and 1.3 only, no chain problems, forward secrecy, post-quantum key exchange offered. Certificate valid until 18 Feb 2027. |
 | HTTPS | Plain-HTTP addresses get a 301 to the same HTTPS address. |
 | X-Forwarded-For (from #93) | A wrong-password sign-in sent with a made-up `X-Forwarded-For: 203.0.113.77` was logged under the real address. No proxy is trusted, as intended. The audit chain still verified. |
-| `composer audit` | No advisories on 47cce82. **On 496fd76 (11 December): 7 new advisories**, published 7–9 December: 6 in laravel/framework 12.75.0 (fixed in 12.77.0) and 1 in guzzle 7.17.2 (fixed in 7.17.4). Not fixed yet; see below. `npm audit`: 0. |
+| `composer audit` | No advisories on 47cce82. **On 496fd76 (11 December): 7 new advisories**, published 7–9 December: 6 in laravel/framework 12.75.0 (fixed in 12.77.0) and 1 in guzzle 7.17.2 (fixed in 7.17.4). Fixed by updating laravel/framework to 12.77.0, guzzle to 7.17.5 and guzzlehttp/psr7 to 2.13.7 (patch-level updates; no other package changed): **no advisories** (`raw/audit/composer-audit-after-update.txt`). `npm audit`: 0. |
 | `npm audit` | Production packages: none. Build tools: 12 (1 critical, 11 high) on 47cce82. Fixed: 0 after the security PR (below). |
 
 ## Fixed because of these checks (security PR)
@@ -46,7 +46,7 @@ These alerts are expected and stay as they are:
 
 ## Rechecked on 496fd76 (11 December)
 
-### New dependency advisories (found 11 December, waiting for a decision)
+### New dependency advisories (found 11 December, fixed)
 
 `composer audit` on 496fd76 lists 7 advisories that were published after the first check (`raw/audit/composer-audit-496fd76.txt`). Which of them this app can reach, from reading its code:
 
@@ -58,7 +58,7 @@ These alerts are expected and stay as they are:
 | Open redirect bypass in `RedirectResponse::enforceSameOrigin()` | medium | Not called by the app's code. |
 | guzzle reads some response header lines as separate headers | low | The app's code makes no outgoing HTTP requests. |
 
-The fix would be `composer update laravel/framework guzzlehttp/guzzle` within the current constraints (12.75.0 → 12.77.0 or later, 7.17.2 → 7.17.4 or later), with the full test suite and a deploy. It has not been made: it waits for the owner's decision.
+The fix would be `composer update laravel/framework guzzlehttp/guzzle` within the current constraints (12.75.0 → 12.77.0 or later, 7.17.2 → 7.17.4 or later), with the full test suite and a deploy. Approved and made: laravel/framework 12.75.0 → 12.77.0, guzzlehttp/guzzle 7.17.2 → 7.17.5 and guzzlehttp/psr7 2.13.6 → 2.13.7 (guzzle 7.17.4 and later needs it). These three are the only lines changed in `composer.lock`, and no version constraint changed. Afterwards `composer audit` reports no advisories, `npm audit` reports 0, and the full test suite passes (1,005 tests).
 
 - **ZAP signed out from `/apply` on staging** (`raw/zap/zap-staging-apply-signed-out-496fd76.*`): see the summary table. Checked by hand as well: `/apply` and `/apply/status` answer with `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN` and `Strict-Transport-Security: max-age=31536000`.
 - **The access matrix**: `access-matrix-results.md`.
