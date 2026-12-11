@@ -60,3 +60,39 @@ Fixed in its own PR: an open checks without a lock first and returns when the gr
   | Class 3, subject 3 | 465 ms, 128 queries | 379 ms, 127 queries |
 
 Raw: `raw/k6/load-fix-f362c39.*`.
+
+## Load run on the final code (496fd76, 11 December), same steps
+
+The same profile, data and laptop, on the code now on staging (#99 to #109). The table is per hold level: the 3 minutes at each level, ramps left out (`scripts/k6/holds.py`; the two earlier runs, counted the same way, are in `raw/k6/*-holds.md`, so their figures differ slightly from the tables above, which counted by the number of active users).
+
+| Users (hold) | Requests/s | Median | p95 | Errors | 47cce82: p95, errors | f362c39: p95, errors |
+|---:|---:|---:|---:|---:|---|---|
+| 10 | 2.2 | 0.15 s | 0.9 s | 0% | 0.5 s, 0% | 0.4 s, 0% |
+| 25 | 5.3 | 0.16 s | 0.8 s | 0% | 0.6 s, 0% | 0.5 s, 0% |
+| 50 | 10.1 | 0.22 s | 1.2 s | 0% | 1.2 s, 0.11% | 1.6 s, 0% |
+| 100 | 17.0 | 0.82 s | 3.8 s | 0% | 8.5 s, 0.12% | 12.0 s, 0% |
+| 150 | 16.8 | 2.1 s | 15.4 s | 0.40% | 22.9 s, 0.72% | 40.3 s, 2.75% |
+| 200 | 17.4 | 2.7 s | 29.3 s | 1.63% | 45.0 s, 2.90% | 52.3 s, 3.93% |
+| **Whole run** | 10.9 | 0.97 s | 13.2 s | **0.45%** | 19.7 s, 0.79% | 24.6 s, 1.35% |
+
+- **16,405 requests, no server error** (0 HTTP 500s, empty app log). The 74 failures were all 60-second timeouts at 150–200 users, spread over 21 kinds of page (teacher attendance 8, teacher and parent dashboards 7 each, …; `raw/k6/load-final-496fd76-timeouts.txt`): the laptop's limit, not one slow page.
+- **Throughput** levels off at about **17 requests per second** (about 14 on 47cce82), and the 100-user p95 fell from 8.5 s to 3.8 s.
+- **Marks and attendance saves** worked throughout: every "marks saved" and "attendance saved" check that got an answer passed.
+- **Lockout under load:** 5 wrong passwords were answered as wrong and the 6th found the account locked; after 15 unknown names from one address, the per-IP limit answered the next 5 ("ip throttled").
+- The slowest pages are still the whole-school summaries: Principal dashboard median 7.7 s and VP 6.0 s over the whole run (`performance-notes.md`).
+
+Raw: `raw/k6/load-final-496fd76.*` (k6 summary, per-request CSV, analysis, holds, timeouts, the app's error log).
+
+## Staging: 25 users, read only (496fd76, 11 December)
+
+Five minutes against `isms.morgan-dev.site`: 1 minute ramping to 25 users, 3 minutes at 25, 1 minute down. Each user signs in once with a demo account from the password file (read by k6 at start, never written anywhere) and only opens pages, 5–10 s apart. The role weights are the local ones (teachers 40%, parents 35%, Registrar 10%, students 10%, Admin, Principal and VP 5%); each teacher user takes a different teacher account.
+
+| Requests | Requests/s | Median | p95 | Max | Errors |
+|---:|---:|---:|---:|---:|---:|
+| 946 | 3.0 | 0.13 s | 0.43 s | 0.94 s | 16 (1.7%) |
+
+- **Every page's p95 was under 0.7 s**; the slowest was the parent fee statement (PDF data, median 0.46 s). Every user signed in. The host's "Checking your browser" page never appeared and no session was lost.
+- **The 16 errors were all one teacher account** with no teaching assignments: its Gradebook and Class Attendance pages answer 403 ("No subject assignments this school year." / "No classes assigned."), 8 times each. That refusal is in the code on purpose; the other 15 active teachers get 200 on both pages (checked on the server for all 16). See the summary for the decision it raises.
+- **Afterwards:** `laravel.log` unchanged, the audit chain verified (605 entries). The run added 26 "Logged in", 25 "Viewed student record" and 30 "Downloaded guardian fee statement" entries, which the app records for every such view, and 13 "Moved gradebook onto the template": opening a gradebook that has no categories yet gives it the template's five empty categories (nothing renamed, moved or archived, no marks touched). A teacher opening those gradebooks would have done the same.
+
+Raw: `raw/k6/staging-25-496fd76.*`.

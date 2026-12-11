@@ -21,11 +21,11 @@ $db = DB::connection()->getDatabaseName();
 $migrations = DB::table('migrations')->count();
 
 $modules = [
-    'People and accounts' => ['users', 'staff_profiles', 'students', 'guardians', 'student_guardian', 'issued_student_ids', 'roles', 'permissions', 'model_has_roles', 'model_has_permissions', 'role_has_permissions', 'password_reset_tokens', 'password_reset_codes', 'sessions'],
+    'People and accounts' => ['users', 'staff_profiles', 'students', 'guardians', 'student_guardian', 'issued_student_ids', 'roles', 'permissions', 'model_has_roles', 'model_has_permissions', 'role_has_permissions', 'password_reset_tokens', 'password_reset_codes', 'sessions', 'archived_accounts'],
     'School structure' => ['academic_years', 'terms', 'departments', 'grade_levels', 'sections', 'subjects', 'subject_offerings', 'student_tracks', 'student_electives', 'teaching_assignments', 'enrollments', 'calendar_events'],
     'Admissions and online registration' => ['admission_periods', 'admission_period_grade_levels', 'admission_applications', 'admission_application_contacts', 'admission_application_documents', 'admission_application_checklist', 'admission_application_events', 'admission_application_signoffs'],
     'Attendance' => ['attendance_records', 'absence_notices', 'staff_attendance'],
-    'Gradebook and results' => ['assessment_categories', 'assessments', 'grades', 'gradebook_template_categories', 'grade_change_requests', 'grading_schemes', 'grading_scheme_bands', 'grade_scale_bands', 'report_rules', 'result_freezes', 'result_freeze_schemes', 'student_results', 'student_subject_results', 'subject_statuses', 'dhsc_results', 'dhsc_result_subjects'],
+    'Gradebook and results' => ['assessment_categories', 'assessments', 'grades', 'gradebook_template_categories', 'grade_change_requests', 'grading_schemes', 'grading_scheme_bands', 'grade_scale_bands', 'report_rules', 'result_freezes', 'result_freeze_schemes', 'student_results', 'student_subject_results', 'subject_statuses', 'dhsc_results', 'dhsc_result_subjects', 'dhsc_result_documents'],
     'Report cards, promotion and documents' => ['report_card_comments', 'personality_ratings', 'report_acknowledgements', 'promotion_batches', 'promotion_batch_items', 'document_requests', 'statements_of_marks', 'student_exit_requests'],
     'Behaviour' => ['behavior_categories', 'behavior_reports', 'behavior_report_versions', 'behavior_ledger_entries', 'behavior_flags', 'behavior_cases', 'behavior_case_decisions'],
     'Lesson plans' => ['lesson_plans', 'lesson_plan_versions', 'lesson_plan_reviews'],

@@ -1,0 +1,20 @@
+5xx anywhere: 0
+   3060 refused      403
+    873 allowed      None
+    458 refused      302
+    414 NOT REFUSED  404
+    256 ok           200
+    146 redirect     302
+     96 not found    404
+     37 skipped      None
+per role (refused / ok / redirect / allowed-not-sent / not found / NOT REFUSED):
+  guest         422    9   12   61    3   26
+  admin         306   38   18  121   13   34
+  principal     348   39   13   78   14   38
+  vp_academic   356   30   14   79   14   37
+  registrar     285   46   16  138   20   25
+  teacher       351   21   13   92    9   44
+  treasurer     321   22   21  111    7   48
+  hr_office     371   19   13   69    4   54
+  guardian      377   16   13   64    6   54
+  student       381   16   13   60    6   54

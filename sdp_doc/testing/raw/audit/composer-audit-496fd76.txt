@@ -1,0 +1,63 @@
+Found 7 security vulnerability advisories affecting 2 packages:
+Package: guzzlehttp/guzzle
+Severity: low
+Advisory ID: PKSA-3vmw-783p-b41f
+CVE: NO CVE
+Title: Response header lines misread as separate headers in guzzlehttp/guzzle
+URL: https://github.com/guzzle/guzzle/security/advisories/GHSA-q8xj-qg45-4pvq
+Affected versions: <7.17.4|>=8.0.0,<8.6.4
+Reported at: 2026-12-07T03:07:02+00:00
+--------
+Package: laravel/framework
+Severity: medium
+Advisory ID: PKSA-t3j2-z489-s8s7
+CVE: NO CVE
+Title: Operator injection in the two-argument form of whereRelation(), wherePivot() and whereNot()
+URL: https://github.com/laravel/framework/security/advisories/GHSA-4829-mfp9-g3rr
+Affected versions: >=13.0.0,<13.46.0|<12.77.0
+Reported at: 2026-12-09T09:22:01+00:00
+--------
+Package: laravel/framework
+Severity: medium
+Advisory ID: PKSA-3hwq-8887-7jyg
+CVE: NO CVE
+Title: TrustProxies accepts non-path X-Forwarded-Prefix values, allowing generated URLs and password reset links to point to another host
+URL: https://github.com/laravel/framework/security/advisories/GHSA-mgcq-m6gm-6rf9
+Affected versions: <12.76.0|>=13.0.0,<13.46.0
+Reported at: 2026-12-09T00:00:00+00:00
+--------
+Package: laravel/framework
+Severity: medium
+Advisory ID: PKSA-5dj2-fd25-jhbd
+CVE: NO CVE
+Title: Memory exhaustion in validation message formatting via placeholders in wildcard array keys
+URL: https://github.com/laravel/framework/security/advisories/GHSA-95r9-r7qm-3h5q
+Affected versions: <12.76.0|>=13.0.0,<13.46.0
+Reported at: 2026-12-09T00:00:00+00:00
+--------
+Package: laravel/framework
+Severity: medium
+Advisory ID: PKSA-wc5q-4dzj-9kcd
+CVE: NO CVE
+Title: Unvalidated X-Forwarded-Prefix from trusted proxies allows URL injection into generated URLs and password-reset mail
+URL: https://github.com/laravel/framework/security/advisories/GHSA-584h-q53v-xhgf
+Affected versions: <12.76.0|>=13.0.0,<13.46.0
+Reported at: 2026-12-09T00:00:00+00:00
+--------
+Package: laravel/framework
+Severity: medium
+Advisory ID: PKSA-xdzw-wz88-g4fr
+CVE: NO CVE
+Title: Unescaped Vite asset tag attributes with trusted X-Forwarded-Prefix allow HTML injection in framework
+URL: https://github.com/laravel/framework/security/advisories/GHSA-ghf7-h74p-xxrm
+Affected versions: <12.76.0|>=13.0.0,<13.46.0
+Reported at: 2026-12-09T00:00:00+00:00
+--------
+Package: laravel/framework
+Severity: medium
+Advisory ID: PKSA-h3t8-9js4-fnmt
+CVE: NO CVE
+Title: Open redirect bypass in RedirectResponse::enforceSameOrigin() via backslash URL parser mismatch
+URL: https://github.com/laravel/framework/security/advisories/GHSA-fm9p-5jp3-v552
+Affected versions: <12.76.0|>=13.0.0,<13.46.0
+Reported at: 2026-12-09T00:00:00+00:00
