@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\HelpController;
 use App\Mail\MailTestMail;
 use App\Models\AuditLog;
 use App\Models\Guardian;
@@ -12,6 +13,7 @@ use App\Services\ResetCodeService;
 use App\Support\LoginLookup;
 use App\Support\MailSetup;
 use App\Support\PhoneNumber;
+use App\Support\SchoolProfile;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Log\Events\MessageLogged;
@@ -577,6 +579,53 @@ class LoginAndResetCodeTest extends TestCase
             ->assertSee('I have a reset code');
     }
 
+    public function test_without_mail_the_login_page_has_one_link_to_the_reset_code_page(): void
+    {
+        $this->assertFalse(MailSetup::configured());
+        $html = $this->get('/login')->assertOk()
+            ->assertSee('Forgot password? Ask the office for a reset code')
+            ->assertDontSee('Forgot your password?')
+            ->assertDontSee('I have a reset code')
+            ->getContent();
+        $this->assertSame(1, substr_count($html, 'data-reset-code-link'));
+        $this->assertMatchesRegularExpression('#<a href="'.preg_quote(route('password.code'), '#').'"[^>]*data-reset-code-link>#', $html);
+        $this->assertStringNotContainsString('href="'.route('password.request').'"', $html);
+
+        $this->get('/login?lang=my');
+        $this->get('/login')->assertOk()
+            ->assertSee('စကားဝှက် မေ့နေပါသလား။ ပြန်လည်သတ်မှတ်ရန် ကုဒ်ကို ကျောင်းရုံးတွင် တောင်းပါ')
+            ->assertDontSee('ပြန်လည်သတ်မှတ်ရန် ကုဒ် ရှိပါသည်');
+    }
+
+    public function test_with_real_mail_the_login_page_keeps_both_links(): void
+    {
+        $this->useRealMail();
+        $html = $this->get('/login')->assertOk()
+            ->assertSee('Forgot your password?')
+            ->assertSee('I have a reset code')
+            ->assertDontSee('Ask the office for a reset code')
+            ->getContent();
+        $this->assertStringContainsString('href="'.route('password.request').'"', $html);
+        $this->assertMatchesRegularExpression('#<a href="'.preg_quote(route('password.code'), '#').'"[^>]*data-reset-code-link>#', $html);
+    }
+
+    public function test_forgot_password_opened_directly_has_the_same_footer_as_the_reset_code_page(): void
+    {
+        $this->assertFalse(MailSetup::configured());
+        $year = now()->year;
+        $help = HelpController::urlFor('sign-in');
+        foreach (['/forgot-password', '/reset-code'] as $path) {
+            $html = $this->get($path)->assertOk()
+                ->assertSee('data-reset-code-form', false)
+                ->assertSee('© '.$year.' '.SchoolProfile::current()->nameEn(), false)
+                ->getContent();
+            $this->assertMatchesRegularExpression('#<a href="'.preg_quote($help, '#').'"[^>]*data-help-link>#', $html, $path);
+        }
+        // The office note and "when you have the code" are one block.
+        $this->get('/forgot-password')->assertSee('data-contact-office', false)
+            ->assertSeeInOrder(['Contact the school office for a reset code.', 'When you have the code, enter it below']);
+    }
+
     public function test_with_real_mail_forgot_password_still_sends_the_link(): void
     {
         $this->useRealMail();
@@ -700,7 +749,7 @@ class LoginAndResetCodeTest extends TestCase
         $this->get('/login?lang=my')->assertRedirect('/login');
         $this->get('/login')->assertOk()->assertSee('<html lang="my">', false)
             ->assertSee('သင့်အကောင့်သို့ ဝင်ပါ')->assertSee('ပေါင်းစပ် ကျောင်းစီမံခန့်ခွဲမှုစနစ်')
-            ->assertSee('ပြန်လည်သတ်မှတ်ရန် ကုဒ် ရှိပါသည်')->assertDontSee('Sign in to your account');
+            ->assertSee('စကားဝှက် မေ့နေပါသလား။ ပြန်လည်သတ်မှတ်ရန် ကုဒ်ကို ကျောင်းရုံးတွင် တောင်းပါ')->assertDontSee('Sign in to your account');
 
         // Error messages too: empty fields, wrong password, a disabled account.
         $this->from('/login')->post('/login', ['email' => '', 'password' => ''])

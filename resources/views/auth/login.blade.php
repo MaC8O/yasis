@@ -43,14 +43,19 @@
                 </button>
             </div>
         </div>
-        <div class="flex items-center justify-between">
-            <label class="flex items-center gap-2 text-sm text-neutral-600">
+        <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <label class="flex shrink-0 items-center gap-2 text-sm text-neutral-600">
                 <input type="checkbox" name="remember" value="1" class="rounded border-neutral-300">
                 {{ __('login.remember') }}
             </label>
-            <span class="flex flex-col items-end gap-1 text-right">
-                <a href="{{ route('password.request') }}" class="text-sm text-neutral-500 hover:text-neutral-800 underline">{{ __('login.forgot') }}</a>
-                <a href="{{ route('password.code') }}" class="text-sm text-neutral-500 hover:text-neutral-800 underline" data-reset-code-link>{{ __('login.have_code') }}</a>
+            {{-- While mail isn't set up, both pages would show the same reset code form: one link, to it. --}}
+            <span class="ml-auto flex flex-col items-end gap-1 text-right">
+                @if (\App\Support\MailSetup::configured())
+                    <a href="{{ route('password.request') }}" class="text-sm text-neutral-500 hover:text-neutral-800 underline">{{ __('login.forgot') }}</a>
+                    <a href="{{ route('password.code') }}" class="text-sm text-neutral-500 hover:text-neutral-800 underline" data-reset-code-link>{{ __('login.have_code') }}</a>
+                @else
+                    <a href="{{ route('password.code') }}" class="text-sm text-neutral-500 hover:text-neutral-800 underline" data-reset-code-link>{{ __('login.forgot_ask_office') }}</a>
+                @endif
             </span>
         </div>
         <button type="submit"
