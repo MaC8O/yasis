@@ -13,6 +13,7 @@ return [
     'remember' => 'Remember me',
     'forgot' => 'Forgot your password?',
     'have_code' => 'I have a reset code',
+    'forgot_ask_office' => 'Forgot password? Ask the office for a reset code',
     'submit' => 'Sign in',
     'new_title' => 'New to the school?',
     'apply' => 'Apply for admission online',

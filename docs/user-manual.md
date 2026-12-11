@@ -51,14 +51,14 @@ A new account starts as "Pending". You make it active in one of two ways:
 
 ### Forgot your password (parents, students and staff)
 
-1. On the login page, choose "Forgot your password?". The page says to contact the school office for a reset code. It is in English and Myanmar (the switch at the top).
+1. On the login page, choose "Forgot password? Ask the office for a reset code". It opens the "I have a reset code" page, in English and Myanmar (the switch at the top).
 2. Contact the school office: parents and students call the Registrar; staff ask the Admin.
 3. Answer the office's questions, so they know it's you:
    - Parents: your child's name, your child's student ID and date of birth. Call from the phone number the school has for you.
    - Students: your full name, your student ID and your date of birth.
    - Staff: the Admin knows you or calls you back on the phone on file, and checks your school email.
 4. The office reads you an 8-character code by phone or Viber, for example ABCD-EFGH.
-5. Back on "Forgot your password?" (or "I have a reset code" on the login page), enter:
+5. Back on "I have a reset code" (the same link on the login page), enter:
    - your sign-in: student ID (students), phone number (parents) or staff email (staff). A parent who signs in with an email can enter that;
    - the code (the dash and capitals don't matter);
    - your new password twice.
@@ -66,7 +66,7 @@ A new account starts as "Pending". You make it active in one of two ways:
 
 A code works once and for 24 hours. After five wrong tries it stops working, and you need a new one from the office. A new code cancels the old one. Never share a code with anyone except the person it was issued for.
 
-When the school has email set up, "Forgot your password?" also lets someone with an email address get a reset link by email instead.
+When the school has email set up, the login page shows two links instead: "Forgot your password?", which also lets someone with an email address get a reset link by email, and "I have a reset code".
 
 ### Issuing a reset code (Registrar and Admin)
 
@@ -256,6 +256,7 @@ SUPW has no marks. Choose Pass or Incomplete for each student. When an Incomplet
 
 - Student IDs: each ID is given once and never again, even after the student leaves or the record is erased. "a050" and "A050" count as the same ID. An ID is saved as you type it. The school's IDs are a letter and three digits (A050); any other form is saved with a warning so you can check it. The same rule applies on Register Student, the Principal's assisted registration, the CSV import (an ID already given is skipped) and Create student from an application.
 - Student sign-in: on the student's page, under Portal login, choose "Create sign-in and temporary password" (an e-mail is optional). The temporary password is shown once: give it to the student in person. The student signs in with their student ID and must choose their own password the first time. If it is lost, issue a reset code from the student's account.
+- Register Student and Edit Student ask for the same information as the school's student list: the student's details (with admission number and church), the father and the mother (name and occupation), the family's address and contact e-mail, and the phone numbers, each with a Viber tick. Parents are added as records only; tick "Give this parent a sign-in" if they need one now. Choose an existing guardian instead when a brother or sister is already at the school. The form refuses a phone number or e-mail in the wrong form, so correct it there. A number the list import couldn't read shows on Edit Student and must be corrected or removed before the page can be saved.
 - Register Student, the student pages and the old CSV import ("CSV import (old)"; use Student List Import for the school's list) hold the student's details, including the name in Myanmar, nationality, last school and the private fields (religion, ethnicity, blood type, baptism date, NRC), which only you and the Principal see.
 - Guardians: add or edit a guardian, link them to students, and set the primary guardian. Each guardian has a record number such as G-123. On a student's page each parent's name opens their page, and "Give a sign-in" goes straight to the sign-in part of it.
 - On Register Student, fields marked * are required. The DHSC page shows one eligibility line per student (tap it for the reasons) and a key for the subject codes.
@@ -285,7 +286,7 @@ Admissions, for each application:
 
 - Results Review: after the Principal locks a term, check each class's marks and positions, then mark the class as reviewed. Results can't be released until every class is reviewed. A review no longer counts if the term is unlocked and locked again.
 - Top three: the 1st, 2nd and 3rd places in each class for a term or the year. Tied students share a place, and failed students aren't ranked.
-- DHSC Results (Grade 10): enter each student's MYUM marks per subject when the result arrives in May. Letters, points, total and class are worked out from the Grade 10 scale. You can set the class by hand, with a reason, if MYUM's sheet differs. Eligibility to sit the exam is shown for each student: at least 40 in every counted subject's year mark. What you enter here fills the Final column of the student's Grade 10 report card (the mark per subject, and the total and class in the G.P.A row); until then that column is blank with a note.
+- DHSC Results (Grade 10): enter each student's MYUM marks per subject when the result arrives in May. Letters, points, total and class are worked out from the Grade 10 scale. You can set the class by hand, with a reason, if MYUM's sheet differs. Eligibility to sit the exam is shown for each student: at least 40 in every counted subject's year mark. For the whole class at once, choose "Upload results from a file": download the template (every Grade 10 student of the year with ID, name, class and track, and a column per DHSC subject), fill in the marks, upload it and check the preview. Nothing is saved until you press Save. The preview lists new results, results that would change (saved only if you tick them), and refused rows with the reason (unknown ID, a mark over 100, a missing mark, a subject the student doesn't take, or no track). You can also attach MYUM's official result document (PDF, JPG or PNG) for the year; the VP and the Principal can download it. What you enter here fills the Final column of the student's Grade 10 report card (the mark per subject, and the total and class in the G.P.A row); until then that column is blank with a note.
 - Promotion: prepare the batch for each class. Each student has a recommendation (Promote, Retain, Hold for SUPW Incomplete, or waiting for the DHSC result). A different decision needs a reason. The VP and Principal approve. Held students appear in a follow-up batch.
 - Documents: prepare a Statement of Marks for a locked year. If the student's fees are owing, a warning shows the balance, and you decide whether to continue.
 
@@ -354,7 +355,7 @@ For each school year: the yearly fee, tuition and its four instalments with due 
 
 If the new listing no longer has some lines that an earlier import brought in, Ledger Review says how many, on how many accounts, and their total, and lists them under "Lines missing from the latest file". They stay in ISMS, but they would not be on the families' statements. **Missing lines usually mean the printout is incomplete** (for example, printed for only some periods or some accounts): print the full listing again from Sun and import that before publishing. Only if Sun's listing really is right without them (the lines were removed in Sun on purpose), tick "I've checked these lines" and publish; the check is recorded in the audit log. On the Import page, such an import shows "Check and publish on Ledger Review" instead of Publish.
 
-Two settings, in the "Ledger settings" fold at the end of Ledger Review: the Student Control account code (currently not set, waiting for the school's answer) and what to do when an account's printed name changes (warn, by default).
+Two settings, in the "Ledger settings" fold at the end of Ledger Review: the Student Control account code (left empty on purpose: each student keeps one Sun account code for their whole time at the school, as the school confirmed in December 2026) and what to do when an account's printed name changes (warn, by default).
 
 ### Student accounts
 
@@ -395,7 +396,13 @@ Each account page shows the ledger lines with Debit, Credit and Balance (in Ks, 
 - A school year's start and end dates: under Edit, "School year starts on" and "School year ends on". Both are optional: without a start date the year starts with its first term. They must hold the year's terms, start in the year the name starts with (2026-2027 starts in 2026) and not overlap another year. The leave year follows these dates, so a change that would move an existing leave request into another leave year isn't saved.
 - Curriculum, grading schemes and report card rules: the subjects per grade, the grading bands and classes of pass, and the rules the school confirmed (for example: excused absences count, three lates are one absence, the Registrar must review before release). Each rule still waiting for the school's answer is marked with its question number.
 - Registration Periods (while online registration is on) and Leave Settings: the same pages as the Registrar and HR.
-- Mail Test: shows whether email is set up (never the password) and sends one test email to an address you type. Until email is set up, the system sends no links. People use reset codes from the office instead.
+- System Settings, in five sections:
+  - School profile: the school's name in English and Myanmar, address, phone, email and logo. The logo appears in the browser tab, the menu, the sign-in page, the error pages and the PDF headers. Upload a PNG or JPG (up to 4 MB); without one, a plain default icon is shown.
+  - Security: wrong passwords before a lockout (3 to 10), lockout length (5 to 60 minutes), failed sign-ins per minute from one address, idle sign-out, minimum password length, and the password rules. Values outside the limits are refused.
+  - Email: whether email is set up (never the password), and a test email to an address you type. Until email is set up, the system sends no links. People use reset codes from the office instead.
+  - System information: the version, PHP and database versions, the last deploy, storage use and the audit log's check, with "Check now".
+  - Backups: when the last database backup was made, and its size.
+- Every change is recorded in the audit log with the old and new value.
 - Data & Backup: retention and erasure. Erasing a named student or guardian is also in the "Data Retention" fold at the end of Users. Find a guardian by email, phone or record number (G-123) before erasing. Erasing clears personal details and keeps amounts and history.
 - Audit log: every change in the system, with who, which role and when, the IP address and a short browser and device description (for example "Chrome on Android"). The device comes from what the browser reports, so treat it as a hint, not proof. No location is looked up from the IP. A wrong password on an existing account is listed as "Failed sign-in"; what was typed is never stored. Attempts with a sign-in name that has no account are only counted, not listed.
 
@@ -406,7 +413,7 @@ Each account page shows the ledger lines with Debit, Credit and Balance (in Ks, 
 | "Checking your browser" when opening the site | Wait a few seconds. It's the host's protection and only appears on the first visit |
 | Locked out after wrong passwords | Wait a few minutes, or ask the office for a reset code |
 | "Student ID ... was already issued" | IDs are never given twice, even for a student who left or was erased. Choose another ID, or find the returning student's old record |
-| Forgot your password | "Forgot your password?" on the login page, then contact the school office for a reset code |
+| Forgot your password | Contact the school office for a reset code, then choose "Forgot password? Ask the office for a reset code" on the login page |
 | A reset code doesn't work | Check the sign-in you entered (student ID, phone number or staff email). The code may be used, older than 24 hours, replaced by a newer one, or cancelled after 5 wrong tries. Ask for a new one |
 | A student or parent can't sign in after the new school year started | Their account was deactivated because the student isn't enrolled in the new year (see Archived accounts). Enrolling the student in a class brings the student's and the guardians' accounts back; or the Registrar reactivates the account by hand |
 | A teacher can't see a class | The Registrar checks the teacher's assignment for this school year |

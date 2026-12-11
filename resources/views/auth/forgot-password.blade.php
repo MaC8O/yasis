@@ -43,8 +43,9 @@
             <a href="{{ route('login') }}" class="text-sm text-neutral-500 hover:text-neutral-800 underline">{{ __('reset_code.back') }}</a>
         </p>
     @else
-        <div class="mt-3 text-sm text-neutral-800 bg-gold/10 border border-gold rounded-lg px-3 py-2" data-contact-office>{{ __('forgot_password.office') }}</div>
-        <p class="text-sm text-neutral-500 mt-3 mb-6">{{ __('forgot_password.then_enter') }}</p>
+        <div class="mt-3 mb-6 text-sm text-neutral-800 bg-gold/10 border border-gold rounded-lg px-3 py-2" data-contact-office>
+            {{ __('forgot_password.office') }} {{ __('forgot_password.then_enter') }}
+        </div>
 
         @include('auth.partials.reset-code-form')
 
