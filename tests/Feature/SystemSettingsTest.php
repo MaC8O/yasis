@@ -144,11 +144,25 @@ class SystemSettingsTest extends TestCase
         $this->get('/branding/secret.png')->assertNotFound();
     }
 
+    public function test_every_page_icon_is_a_branding_png_so_no_page_needs_favicon_ico(): void
+    {
+        foreach (['/login' => null, '/dashboard' => $this->admin] as $path => $user) {
+            $html = ($user ? $this->actingAs($user) : $this)->get($path === '/dashboard' ? route('admin.dashboard') : $path)->assertOk()->getContent();
+            $this->assertStringNotContainsString('favicon.ico', $html, $path);
+            $this->assertStringContainsString('<link rel="shortcut icon" href="'.e(SchoolLogo::url('icon-32.png')).'" type="image/png">', $html, $path);
+        }
+        // The old address still answers, for a browser that asks for it anyway.
+        $this->get('/favicon.ico')->assertOk();
+    }
+
     public function test_an_upload_is_resized_its_icons_are_served_and_it_is_audited(): void
     {
         $this->actingAs($this->admin)->post(route('admin.settings.logo'), ['logo' => $this->png(1200, 800)])->assertSessionHasNoErrors();
 
         $this->assertTrue(SchoolLogo::hasUpload());
+        if (PHP_OS_FAMILY !== 'Windows') { // Windows has no Unix modes
+            $this->assertSame('700', substr(sprintf('%o', fileperms($this->brandingDir)), -3), 'private, like the other upload folders');
+        }
         [$w, $h] = getimagesize($this->brandingDir.'/logo.png');
         $this->assertSame([512, 341], [$w, $h], 'fitted within 512 px, proportions kept');
         foreach (['icon-16.png' => 16, 'icon-32.png' => 32, 'apple-touch-icon.png' => 180, 'icon-192.png' => 192, 'icon-512.png' => 512] as $file => $size) {

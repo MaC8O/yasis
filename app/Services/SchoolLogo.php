@@ -91,7 +91,7 @@ class SchoolLogo
         $old = self::hasUpload() ? hash_file('sha256', self::uploadedDir().'/logo.png') : null;
         $work = self::uploadedDir().'.new';
         File::deleteDirectory($work);
-        File::ensureDirectoryExists($work, 0750);
+        File::ensureDirectoryExists($work, 0700); // private, like the other upload folders
         self::writeAll($image, $work);
         imagedestroy($image);
         $new = hash_file('sha256', $work.'/logo.png');
