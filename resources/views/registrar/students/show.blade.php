@@ -58,7 +58,15 @@
                     <div>
                         {{-- REG-3: the parent's own page is one tap away, and so is giving a sign-in. --}}
                         <p class="font-semibold"><a href="{{ route('registrar.guardians.show', $guardian) }}" class="text-brand hover:underline" data-guardian-link>{{ $guardian->displayName() }}</a></p>
-                        <p class="text-neutral-500">{{ collect([$guardian->relationship, $guardian->occupation, $guardian->hasLogin() ? $guardian->user->loginLabel() : 'no sign-in', $guardian->phone ? $guardian->phone.($guardian->viber === $guardian->phone ? ' (Viber)' : '') : null])->filter()->implode(' · ') }}
+                        @php
+                            // Acceptance test 8: a parent who signs in with their own phone number has it listed once.
+                            $loginPhone = $guardian->hasLogin() ? $guardian->user->login_phone : null;
+                            $samePhone = $loginPhone && $guardian->phone
+                                && \App\Support\PhoneNumber::normalize($loginPhone) === \App\Support\PhoneNumber::normalize($guardian->phone);
+                            $signIn = ! $guardian->hasLogin() ? 'no sign-in' : ($samePhone ? $guardian->user->email : $guardian->user->loginLabel());
+                            $phoneNotes = collect([$samePhone ? 'sign-in' : null, $guardian->viber === $guardian->phone ? 'Viber' : null])->filter()->implode(', ');
+                        @endphp
+                        <p class="text-neutral-500">{{ collect([$guardian->relationship, $guardian->occupation, $signIn, $guardian->phone ? $guardian->phone.($phoneNotes !== '' ? ' ('.$phoneNotes.')' : '') : null])->filter()->implode(' · ') }}
                             @unless ($guardian->hasLogin())
                                 · <a href="{{ route('registrar.guardians.show', $guardian) }}#sign-in" class="font-semibold text-brand hover:underline" data-give-sign-in>Give a sign-in</a>
                             @endunless
@@ -149,7 +157,7 @@
                 @forelse ($student->documentRequests as $doc)
                     <tr class="border-b border-neutral-100 last:border-0">
                         <td class="py-2.5">{{ $doc->type }}</td>
-                        <td class="py-2.5"><x-badge color="yellow">{{ $doc->status }}</x-badge></td>
+                        <td class="py-2.5"><x-badge color="yellow">{{ $doc->statusLabel() }}</x-badge></td>
                         <td class="py-2.5 text-neutral-500">{{ $doc->created_at->format('j M Y') }}</td>
                         <td class="py-2.5 text-right"><a href="{{ route('registrar.documents.index') }}" class="text-xs font-semibold text-brand hover:underline">Manage</a></td>
                     </tr>

@@ -10,6 +10,8 @@
     $rule = $page['rule'];
     $term = $page['term'];
     $period = $term?->name ?? ($page['year']?->year_label ?? 'This school year');
+    // Acceptance test 3: every figure says which period it counts (the rule box may count the year on a term tab).
+    $span = $term ? 'this term' : 'this school year';
     $statusColor = ['Present' => 'bg-[#2E8B57] text-white', 'Tardy' => 'bg-[#E5C04B] text-ink', 'Excused' => 'bg-[#2E5AAC] text-white', 'Absent' => 'bg-[#B0392B] text-white'];
 @endphp
 
@@ -24,8 +26,8 @@
 </nav>
 
 <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4" data-attendance-figures>
-    <x-stat-tile label="Attendance rate" color="blue">{{ $figures['rate'] !== null ? $figures['rate'].'%' : '—' }}</x-stat-tile>
-    <x-stat-tile label="Days absent" color="pink"><span data-days-absent>{{ $figures['days_absent'] }}</span></x-stat-tile>
+    <x-stat-tile :label="'Attendance rate, '.$span" color="blue">{{ $figures['rate'] !== null ? $figures['rate'].'%' : '—' }}</x-stat-tile>
+    <x-stat-tile :label="'Days absent, '.$span" color="pink"><span data-days-absent>{{ $figures['days_absent'] }}</span></x-stat-tile>
     <x-stat-tile label="Present" color="green">{{ $figures['present'] }}</x-stat-tile>
     <x-stat-tile label="Late" color="yellow">{{ $figures['late'] }}</x-stat-tile>
     <x-stat-tile label="Excused" color="blue">{{ $figures['excused'] }}</x-stat-tile>
@@ -48,12 +50,16 @@
         </p>
         <p class="mt-1">
             The school's rule: at least {{ $rule['minimum'] }}% attendance {{ $rule['yearly'] ? 'over the school year' : 'in each term' }} to sit the examinations.
-            @if ($rule['pct'] !== null) Attendance counted so far: {{ $rule['pct'] }}%. @endif
+            @php $ruleSpan = $rule['yearly'] ? 'this school year' : 'this term'; @endphp
+            @if ($rule['pct'] !== null) Attendance counted so far {{ $ruleSpan }}: {{ $rule['pct'] }}%. @endif
             @if ($rule['allowed'] !== null)
-                Absences so far: {{ $rule['absences'] }}, out of at most {{ $rule['allowed'] }} in the {{ $rule['period_days'] }} school days of the {{ $rule['yearly'] ? 'year' : 'term' }}.
+                Absences so far {{ $ruleSpan }}: {{ $rule['absences'] }}, out of at most {{ $rule['allowed'] }} in the {{ $rule['period_days'] }} school days of the {{ $rule['yearly'] ? 'year' : 'term' }}.
             @endif
             The school decides what happens; nothing is blocked automatically.
         </p>
+        @if ($term && $rule['yearly'])
+            <p class="mt-1" data-rule-counts-year>The rule counts the whole school year, so these figures differ from {{ $term->name }}'s figures above.</p>
+        @endif
     </div>
 @endif
 

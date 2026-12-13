@@ -217,7 +217,7 @@
                         <p class="text-ink font-medium truncate">{{ $doc->type }}</p>
                         <p class="text-xs text-neutral-500">Requested {{ $doc->created_at?->format('j M Y') }}</p>
                     </div>
-                    <x-badge color="yellow" class="shrink-0 !px-2 !py-0.5 !text-[11px]">{{ $doc->status }}</x-badge>
+                    <x-badge color="yellow" class="shrink-0 !px-2 !py-0.5 !text-[11px]">{{ $doc->statusLabel() }}</x-badge>
                 </li>
             @empty
                 <li class="px-4 py-4 text-neutral-400">No documents requested yet.</li>

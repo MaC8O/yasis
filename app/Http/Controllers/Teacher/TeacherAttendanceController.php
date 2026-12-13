@@ -12,6 +12,7 @@ use App\Services\AttendanceScoreService;
 use App\Services\AuditService;
 use App\Services\NotificationService;
 use App\Services\TeacherScope;
+use App\Support\AttendanceRowMessages;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -91,7 +92,10 @@ class TeacherAttendanceController extends Controller
             'statuses.*.student_id' => ['required', 'exists:students,id'],
             'statuses.*.status' => ['required', Rule::in(['Present', 'Absent', 'Tardy', 'Excused'])],
             'statuses.*.remark' => ['nullable', 'string', 'max:150'],
-        ]);
+        ], AttendanceRowMessages::for($request->input('statuses'), 'student_id', \App\Models\Student::query()
+            ->whereKey(AttendanceRowMessages::ids($request->input('statuses'), 'student_id'))->get()
+            ->mapWithKeys(fn (\App\Models\Student $s) => [$s->id => $s->name])->all(),
+            'Present, Absent, Late or Excused', 'student'));
 
         abort_unless($sections->contains('id', (int) $data['section_id']), 403, 'You can only take attendance for your classes this school year.');
         // The term must be one of the class's own school year.

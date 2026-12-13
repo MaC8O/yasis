@@ -85,7 +85,7 @@
                                     @endif
                                 @endif
                             </td>
-                            <td class="py-2.5 pr-3"><x-badge :color="in_array($doc->status, ['Printed', 'Ready']) ? 'blue' : (in_array($doc->status, ['Pending Approval', 'Approved']) ? 'yellow' : 'green')">{{ $statement && $statement->isIssued() ? 'Issued' : $doc->status }}</x-badge>@if ($doc->status === 'Returned' && $doc->return_reason)<span class="block text-xs text-neutral-700 mt-1" data-return-reason><span class="font-semibold">Principal's reason:</span> {{ $doc->return_reason }}</span>@endif</td>
+                            <td class="py-2.5 pr-3"><x-badge :color="in_array($doc->status, ['Printed', 'Ready']) ? 'blue' : (in_array($doc->status, ['Pending Approval', 'Approved']) ? 'yellow' : 'green')">{{ $statement && $statement->isIssued() ? 'Issued' : $doc->statusLabel() }}</x-badge>@if ($doc->status === 'Returned' && $doc->return_reason)<span class="block text-xs text-neutral-700 mt-1" data-return-reason><span class="font-semibold">Principal's reason:</span> {{ $doc->return_reason }}</span>@endif</td>
                             <td class="py-2.5 pr-3 text-neutral-500 hidden sm:table-cell">{{ $doc->preparedBy->user->name ?? '—' }}</td>
                             <td class="py-2.5 text-right">
                                 @if ($statement)
@@ -123,7 +123,7 @@
                                         <button type="submit" class="text-xs font-semibold text-brand hover:underline">Submit for approval</button>
                                     </form>
                                 @elseif ($doc->type === 'Transcript' && ! in_array($doc->status, ['Ready', 'Printed']))
-                                    <span class="text-xs text-neutral-400">Awaiting two-key approval</span>
+                                    <span class="text-xs text-neutral-400" data-pdf-after-approval>PDF after the VP and the Principal approve</span>
                                 @else
                                     <a href="{{ route('registrar.documents.download', $doc) }}" target="_blank" class="text-xs font-semibold text-brand hover:underline">
                                         {{ $doc->status === 'Printed' ? 'Re-print PDF' : 'Generate PDF' }}

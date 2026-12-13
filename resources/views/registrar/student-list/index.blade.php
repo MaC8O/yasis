@@ -197,7 +197,7 @@
                                             <p class="mt-1 text-neutral-500">Fills empty fields: {{ collect(array_keys($row['fills']))->map(fn ($f) => StudentListImport::FIELDS[$f])->implode(', ') }}.</p>
                                         @endif
                                         @if ($row['warnings'] !== [])
-                                            <p class="mt-1 text-warning">{{ ucfirst(implode('; ', array_unique($row['warnings']))) }}.</p>
+                                            <p class="mt-1 text-warning">{{ \Illuminate\Support\Str::finish(ucfirst(implode('; ', array_unique($row['warnings']))), '.') }}</p>
                                         @endif
                                     </li>
                                 @endforeach

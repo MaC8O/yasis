@@ -30,6 +30,9 @@
 
     <x-card title="Report cards" subtitle="Open a released report card to read it, download it, and acknowledge it.">
         <div class="flex flex-wrap gap-3">
+            @if (! $hasClass)
+                <p class="text-sm text-neutral-500" data-no-class>{{ $child->name }} has no class this school year yet, so there is no report card.</p>
+            @else
             @forelse ($releasedTerms as $released)
                 <a href="{{ route('guardian.report-cards.show', ['term' => $released->id, 'child' => $child->id]) }}"
                     class="inline-flex items-center min-h-[44px] border border-brand text-brand font-semibold rounded-lg px-4 py-2 text-sm hover:bg-brand/5 transition-colors">
@@ -38,6 +41,7 @@
             @empty
                 <p class="text-sm text-neutral-400">No terms have been released for report cards yet.</p>
             @endforelse
+            @endif
         </div>
     </x-card>
 </x-app-layout>

@@ -8,6 +8,7 @@ use App\Models\StaffAttendance;
 use App\Models\StaffProfile;
 use App\Services\AuditService;
 use App\Services\StaffAttendanceSummary;
+use App\Support\AttendanceRowMessages;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -59,7 +60,10 @@ class HrStaffAttendanceController extends Controller
             'statuses.*.staff_id' => ['required', 'exists:staff_profiles,id'],
             'statuses.*.status' => ['required', Rule::in(['Present', 'Absent', 'Tardy', 'On-Leave'])],
             'statuses.*.remark' => ['nullable', 'string', 'max:150'],
-        ]);
+        ], AttendanceRowMessages::for($request->input('statuses'), 'staff_id', StaffProfile::with('user')
+            ->whereKey(AttendanceRowMessages::ids($request->input('statuses'), 'staff_id'))->get()
+            ->mapWithKeys(fn (StaffProfile $s) => [$s->id => $s->user?->name ?? 'one staff member'])->all(),
+            'Present, Absent, Late or On leave', 'staff member'));
 
         $hr = $request->user()->staffProfile;
 
