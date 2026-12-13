@@ -22,6 +22,7 @@ The design in the IT483 report was followed, but several things changed during i
 | DHSC (Grade 10 exam) | Marks entered by hand | Entered by hand or uploaded from a template. The eligibility rule is at least 40% in every subject's term average. |
 | Languages | English | English for signed-in pages. The public pages (sign-in, password reset, online application) are also in Myanmar. |
 | Schedule | IT484 submission in September, defence in October 2026 | Implementation ran into December 2026 because of the scope added above and the school's later answers |
+| AI coding assistant | Not mentioned | Claude Code, used for implementation under my review. Every change went through a pull request that I reviewed, tested and merged. |
  
 ## 4.4 Testing
  
@@ -57,7 +58,7 @@ Bugs were tracked through GitHub pull requests. Each fix has its own pull reques
 | #100 | ZAP scan | One page had no security headers, and the PHP version was visible | Confirmed fixed on the host |
 | #111 | composer audit | 7 published advisories in Laravel and guzzle | Updated, no advisories left |
 | #113 | Test user | Two sign-in links led to the same form | One link while mail is off |
-| (fix PR after the acceptance test) | Acceptance test | A report card link gave "page not found" for a child with no class, "0 Ks Ks" on fee pages, and smaller text problems | See 4.4.4.3 |
+| #115 | Acceptance test | A report card link gave "page not found" for a child with no class, "0 Ks Ks" on fee pages, and smaller text problems | See 4.4.4.3 |
  
 ### 4.4.3 Integration tests
  
@@ -142,7 +143,7 @@ Most unchecked functions depend on where the test data was in the school year ra
  
 Table 6 (completion of the eight specific objectives in section 1.1.2) was not filled in by the test users, because the importance of each objective is for the stakeholders and the committee to decide. Without table 6 the grand total from table 7 cannot be calculated yet. Tables 4 and 5 alone give a = 91.0% and b = 88.1%, so the grand total will pass the 80% requirement if the objectives are rated at about 90% complete or more (c × 89.5% ≥ 80%).
  
-The testers reported one failed function and some smaller defects. All were fixed in one pull request after the test:
+The testers reported one failed function and some smaller defects. All were fixed in one pull request after the test (#115):
  
 | Defect | Fix |
 |---|---|
@@ -220,7 +221,7 @@ What I learned: problems with locking and speed do not show up with one user, so
 - Importing DHSC results directly from the file MYUM sends, once the school confirms its format.
 - A data retention page where the Admin sets how long records are kept.
 - Turning on online admissions when the school is ready. It is built and switched off.
-- Connecting e-mail through System Settings, which brings back the e-mail reset form and e-mail notices.
+- Connecting e-mail: adding the school's mailbox to the server's settings and testing it in System Settings, which brings back the e-mail reset form and e-mail notices.
  
 ## 6. Appendix
  
@@ -289,7 +290,7 @@ Input and output files:
  
 Printed outputs follow the school year: report cards after the Principal releases each term, DHSC results in May, promotion and Statements of Marks at the end of the year, and fee statements whenever a family asks.
  
-E-mail lists: none. Mail is not set up on the test site, so notices appear inside the system. When the Admin enters a mail account in System Settings, notices are also sent by e-mail.
+E-mail lists: none. Mail is not set up on the test site, so notices appear inside the system. When the school's mailbox is added to the server's settings (and tested in System Settings), notices are also sent by e-mail.
  
 Security requirements: HTTPS only, nine roles with access checked on every route, passwords of at least 8 characters with upper and lower case letters and a number, a forced password change at the first sign-in, account lockout after 5 wrong passwords, encrypted sessions, security headers on every page, reset codes only after an identity check, the tamper-evident audit log, and a database backup before every update, kept outside the web folder, as well as the host's own backups.
  
