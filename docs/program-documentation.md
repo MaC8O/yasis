@@ -32,7 +32,7 @@ The system has nine roles:
 | Guardian (`guardian`) | A parent's view of their children |
 | Student (`student`) | A student's own records |
 
-A user has one role. Staff details are in `staff_profiles` (one row per staff user), guardians in `guardians`, students in `students`.
+Most users have one role. A user can hold more than one (a teacher who is also a parent has `teacher` and `guardian`), and `YearStartAccounts` leaves such accounts alone at the start of a year. Staff details are in `staff_profiles` (one row per staff user), guardians in `guardians`, students in `students`.
 
 ## Folder layout
 
@@ -138,7 +138,7 @@ erDiagram
     users ||--o{ audit_logs : "acts in"
 ```
 
-Reference data that the system needs (subjects per grade, grade levels, default settings and rules, behaviour categories) is inserted by migrations, so a fresh `php artisan migrate` gives a working empty system. The seeders only add invented demo data.
+Most reference data (subjects per grade, grade levels, fee categories, grading schemes, default settings and rules, behaviour categories) is inserted by migrations. Three things are not: the nine roles, the departments and the leave types. `DatabaseSeeder` creates them together with the invented demo data, and there is no page for departments or leave types. For an empty system without demo data, the operations manual gives the two commands that create them, then `yasis:create-admin`.
 
 Settings that staff can change (rules, thresholds, the school profile) are rows in `system_settings`, read through `SystemSetting::get()` and helpers such as `SchoolProfile` and `SecurityPolicy`. Rules the school had not confirmed when the code was written are settings with a default, and the pages show their question number (for example "L6") until the school answers.
 

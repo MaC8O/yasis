@@ -450,7 +450,7 @@ The system is operationally feasible. The school administration formally request
 #### 3.10.4 Schedule feasibility (UCP-based estimation)
 To objectively size the system, a Use Case Points (UCP) estimation was performed following the method of Karner (1993). For estimation purposes the 72 granular use cases listed in Section 3.6 are consolidated into **32 functional use cases** aligned with the system's modules; this avoids inflating the estimate through CRUD decomposition while preserving the true functional scope. Relative to v1.3, the estimate grows to reflect the ninth actor (HR Office) and twelve new functional use cases (Manage Staff Records, Record Staff Attendance, Leave Management, Guardian Absence Notice, Admin Credential Management, Data-Retention/Erasure, Principal Governance Controls, Announcements Publishing, Student Exit & Certificates, Section & Homeroom Management, Gradebook Setup, and Import Batch Management & Reconciliation).
 
-**Step 1: Unadjusted Actor Weight (UAW)**
+**Step 1: Unadjusted actor weight (UAW)**
 
 All nine system actors are human users interacting through a graphical user interface and are therefore classified as *complex* actors (weight 3).
 
@@ -459,7 +459,7 @@ All nine system actors are human users interacting through a graphical user inte
 | Complex (human actor via GUI) | 3 | 9 | 27 |
 | **UAW** | | | **27** |
 
-**Step 2: Unadjusted Use Case Weight (UUCW)**
+**Step 2: Unadjusted use case weight (UUCW)**
 
 Use cases are classified by the number of transactions they contain: simple (≤3 transactions, weight 5), average (4–7, weight 10), and complex (>7, weight 15).
 
@@ -470,11 +470,11 @@ Use cases are classified by the number of transactions they contain: simple (≤
 | Complex (student registration, bulk promotion, attendance with notification, grade entry with GPA calc, school-wide dashboard analytics, Principal two-key approval workflow, **leave-management workflow**, **guardian absence-notice workflow**) | 15 | 8 | 120 |
 | **UUCW** | | **32** | **340** |
 
-**Step 3: Unadjusted Use Case Points (UUCP)**
+**Step 3: Unadjusted use case points (UUCP)**
 
 UUCP = UAW + UUCW = 27 + 340 = **367**
 
-**Step 4: Technical Complexity Factor (TCF)**
+**Step 4: Technical complexity factor (TCF)**
 
 | Factor | Description | Weight | Value (0–5) | Extended |
 |---|---|---|---|---|
@@ -495,7 +495,7 @@ UUCP = UAW + UUCW = 27 + 340 = **367**
 
 TCF = 0.6 + (0.01 × TFactor) = 0.6 + (0.01 × 41.0) = **1.01**
 
-**Step 5: Environmental Complexity Factor (ECF)**
+**Step 5: Environmental complexity factor (ECF)**
 
 | Factor | Description | Weight | Value (0–5) | Extended |
 |---|---|---|---|---|
@@ -511,11 +511,11 @@ TCF = 0.6 + (0.01 × TFactor) = 0.6 + (0.01 × 41.0) = **1.01**
 
 ECF = 1.4 + (-0.03 × EFactor) = 1.4 + (-0.03 × 18.0) = **0.86**
 
-**Step 6: Use Case Points (UCP)**
+**Step 6: Use case points (UCP)**
 
 UCP = UUCP × TCF × ECF = 367 × 1.01 × 0.86 ≈ **318.8**
 
-**Step 7: Productivity Factor (PF) derivation**
+**Step 7: Productivity factor (PF) derivation**
 
 Following the Schneider & Winters (1998) heuristic, the productivity factor is derived from the environmental factors: count the E1–E6 factors rated below 3 and the E7–E8 factors rated above 3.
 
@@ -527,14 +527,14 @@ Following the Schneider & Winters (1998) heuristic, the productivity factor is d
 
 A combined total of **1** (≤ 2) corresponds to a productivity factor of **20 hours per UCP**, the nominal rate for a low-risk environmental profile, driven primarily by stable requirements (E6) and high motivation (E5).
 
-**Step 8: Nominal Effort Estimation**
+**Step 8: Nominal effort estimation**
 
 | Metric | Formula | Calculation | Value |
 |---|---|---|---|
 | Effort (hours) | UCP × PF | 318.8 × 20 | **≈ 6,376 hrs** |
 | Effort (person-months) | Effort ÷ 160 | 6,376 ÷ 160 | **≈ 39.9 PM** |
 
-**Step 9: Interpretation and Reconciliation with the Academic Schedule**
+**Step 9: Interpretation and reconciliation with the academic schedule**
 
 The figure of approximately 40 person-months must be interpreted correctly. UCP is calibrated against *from-scratch, full-lifecycle professional development* and is well documented in the estimation literature to **overestimate** small, framework-based CRUD applications, because it gives no credit for the large body of reusable infrastructure such systems inherit. It is therefore used here in its most reliable role, as a **size-and-complexity benchmark**, rather than as a literal calendar predictor. At ≈319 UCP (up from ≈203 in v1.3), the result confirms that the ISMS, now spanning the HR module, the full administration surface, the Principal governance/communication tools, the complete Registrar records-and-certificates lifecycle, the teacher gradebook-setup workflow, and the treasurer import-reconciliation workflow, is a substantial, non-trivial system that comfortably clears the FIT minimum-complexity threshold (BIT 2019-05).
 
@@ -576,7 +576,7 @@ The preliminary investigation confirms that the project is technically, legally,
 ### 3.11 Planning
 
 #### 3.11.1 Project schedule
-**Project Schedule: January – October 2026**
+**Project schedule: January to October 2026**
 > ⚠ **Note:** SDP2 (IT484) begins only after a successful SDP1 (IT483) defence at Weeks 16–19. All task weeks reference the official FIT Senior Project schedule.
 
 ```mermaid
@@ -1494,7 +1494,7 @@ Controllers remain thin and delegate to services, so business rules live in one 
 #### 4.3.6 Sequence diagrams
 The following sequence diagrams trace the system's most critical workflows, including the two new v1.4 cross-role flows.
 
-**4.3.6.1 Record Attendance with Guardian Notification**
+**4.3.6.1 Record attendance with guardian notification**
 
 ```mermaid
 sequenceDiagram
@@ -1518,7 +1518,7 @@ sequenceDiagram
     Ctrl-->>Teacher: Confirmation
 ```
 
-**4.3.6.2 Import Fee Records (Bulk Upload)**
+**4.3.6.2 Import fee records (bulk upload)**
 
 ```mermaid
 sequenceDiagram
@@ -1537,7 +1537,7 @@ sequenceDiagram
     Ctrl-->>Treasurer: Import report
 ```
 
-**4.3.6.3 Enter Grades with GPA Calculation**
+**4.3.6.3 Enter grades with GPA calculation**
 
 ```mermaid
 sequenceDiagram
@@ -1557,7 +1557,7 @@ sequenceDiagram
     Ctrl-->>Teacher: Confirmation + computed GPA
 ```
 
-**4.3.6.4 Teacher Leave Request (new)**
+**4.3.6.4 Teacher leave request**
 
 ```mermaid
 sequenceDiagram
@@ -1581,7 +1581,7 @@ sequenceDiagram
     DB-->>Teacher: Status updated
 ```
 
-**4.3.6.5 Guardian Absence Notice (new)**
+**4.3.6.5 Guardian absence notice**
 
 The notice is a **notification**, so it is accepted on submission and never "approved" or "declined". It raises a flag on the homeroom roster; the day is classified *Excused* only when the teacher actually takes attendance.
 
@@ -1619,7 +1619,7 @@ sequenceDiagram
 #### 4.3.7 Swimlane diagrams (use case process flows)
 Swimlane (activity) diagrams show how a process moves across roles.
 
-**4.3.7.1 Fee-Record Import and Visibility**
+**4.3.7.1 Fee-record import and visibility**
 
 ```mermaid
 flowchart TD
@@ -1649,7 +1649,7 @@ flowchart TD
     S4 --> S5 --> V1 --> End
 ```
 
-**4.3.7.2 Teacher Leave Request (new)**
+**4.3.7.2 Teacher leave request**
 
 ```mermaid
 flowchart TD
@@ -1679,7 +1679,7 @@ flowchart TD
     S3 --> End
 ```
 
-**4.3.7.3 Guardian Absence Notice: Notify, Acknowledge, Classify at Attendance (new)**
+**4.3.7.3 Guardian absence notice: notify, acknowledge, classify at attendance**
 
 ```mermaid
 flowchart TD
@@ -1819,18 +1819,18 @@ High-fidelity wireframes for all **nine** role portals are produced in the UX/UI
 | **Attendance Entry** | Teacher | Date selector, section roster with Present/Absent/Tardy/Excused, submit, consecutive-absence flag, **guardian absence-notice flag with one-tap Excused default**. |
 | **Gradebook Setup** | Teacher | Manage assessment categories with weights (must total 100%), create assessments per category, per section-subject-term. |
 | **Grade Entry** | Teacher | Assessment selector, score grid per student, auto-computed grade/GPA preview, **homeroom report-card comment**, save action. |
-| **Teacher Leave Request** *(new)* | Teacher | Leave-balance strip, submit form (type, dates, reason), "My requests" list with Edit/Cancel while Pending and locked-when-decided. |
+| **Teacher Leave Request** | Teacher | Leave-balance strip, submit form (type, dates, reason), "My requests" list with Edit/Cancel while Pending and locked-when-decided. |
 | **Fee-Record Import** | Treasurer | Excel/CSV upload, import preview with matched/unmatched rows, validation messages. |
 | **Import History & Reconciliation** | Treasurer | Batch list (who/when/rows/period), **revert a batch**, and **resolve unmatched rows** by mapping each to the correct student. |
 | **Fee Reports & Charts** | Treasurer | Per-student and summary fee views, fee-status donut, outstanding-by-department bar, collection-rate trend, download/print (PDF). |
 | **Leadership Finance View** | Principal / VP Academic / Registrar | Read-only imported fee status and outstanding balances; no editing. |
 | **Principal Dashboard** *(new detail)* | Principal | Whole-school KPIs, enrollment by department, **read-only staff/HR summary (headcount, on-leave today, pending leave)**, **two-key approval queue**, registration-assist, read-only finance, Board reports, **Announcements composer**, **Governance Controls (promotion window, grade lock, transcript issuance, results release)**. |
-| **HR Dashboard** *(new)* | HR Office | Staff-by-department headcount, active/on-leave today, staff attendance rate, pending leave requests. |
-| **HR: Staff Records** *(new)* | HR Office | Searchable/filterable roster, add-staff form, per-staff profile with status change and offboarding. |
-| **HR: Staff Attendance** *(new)* | HR Office | Daily staff roster with Present/Absent/Tardy/On-Leave, mark-all, submit. |
-| **HR: Leave Management** *(new)* | HR Office | Pending/Approved/Rejected tabs, approve/reject, per-staff leave-balance table. |
+| **HR Dashboard** | HR Office | Staff-by-department headcount, active/on-leave today, staff attendance rate, pending leave requests. |
+| **HR: Staff Records** | HR Office | Searchable/filterable roster, add-staff form, per-staff profile with status change and offboarding. |
+| **HR: Staff Attendance** | HR Office | Daily staff roster with Present/Absent/Tardy/On-Leave, mark-all, submit. |
+| **HR: Leave Management** | HR Office | Pending/Approved/Rejected tabs, approve/reject, per-staff leave-balance table. |
 | **Guardian Portal** | Guardian | Child selector, attendance rate, latest grades, current fee balance, notification feed. |
-| **Guardian: Notify School of Absence** *(new)* | Guardian | Child selector, "the school will be notified; your homeroom teacher will see this" note, submit form, "My notices" history (Submitted / Acknowledged) with Edit/Cancel while upcoming. |
+| **Guardian: Notify School of Absence** | Guardian | Child selector, "the school will be notified; your homeroom teacher will see this" note, submit form, "My notices" history (Submitted / Acknowledged) with Edit/Cancel while upcoming. |
 | **Student Portal** | Student | Current grades/GPA, attendance history, class schedule, upcoming assessments, downloadable report card. |
 
 ---

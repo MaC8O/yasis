@@ -294,6 +294,30 @@ def heading(m):
 
 doc = re.sub(r'(?m)^(#{1,6}) (.+)$', heading, doc)
 
+# Bold lines that work as headings (and become figure captions): sentence case, no "(new)".
+LABELS = {
+    'Step 1: Unadjusted Actor Weight (UAW)': 'Step 1: Unadjusted actor weight (UAW)',
+    'Step 2: Unadjusted Use Case Weight (UUCW)': 'Step 2: Unadjusted use case weight (UUCW)',
+    'Step 3: Unadjusted Use Case Points (UUCP)': 'Step 3: Unadjusted use case points (UUCP)',
+    'Step 4: Technical Complexity Factor (TCF)': 'Step 4: Technical complexity factor (TCF)',
+    'Step 5: Environmental Complexity Factor (ECF)': 'Step 5: Environmental complexity factor (ECF)',
+    'Step 6: Use Case Points (UCP)': 'Step 6: Use case points (UCP)',
+    'Step 7: Productivity Factor (PF) derivation': 'Step 7: Productivity factor (PF) derivation',
+    'Step 8: Nominal Effort Estimation': 'Step 8: Nominal effort estimation',
+    'Step 9: Interpretation and Reconciliation with the Academic Schedule':
+        'Step 9: Interpretation and reconciliation with the academic schedule',
+    'Project Schedule: January – October 2026': 'Project schedule: January to October 2026',
+    '4.3.6.1 Record Attendance with Guardian Notification': '4.3.6.1 Record attendance with guardian notification',
+    '4.3.6.2 Import Fee Records (Bulk Upload)': '4.3.6.2 Import fee records (bulk upload)',
+    '4.3.6.3 Enter Grades with GPA Calculation': '4.3.6.3 Enter grades with GPA calculation',
+    '4.3.6.4 Teacher Leave Request (new)': '4.3.6.4 Teacher leave request',
+    '4.3.6.5 Guardian Absence Notice (new)': '4.3.6.5 Guardian absence notice',
+    '4.3.7.1 Fee-Record Import and Visibility': '4.3.7.1 Fee-record import and visibility',
+    '4.3.7.2 Teacher Leave Request (new)': '4.3.7.2 Teacher leave request',
+    '4.3.7.3 Guardian Absence Notice: Notify, Acknowledge, Classify at Attendance (new)':
+        '4.3.7.3 Guardian absence notice: notify, acknowledge, classify at attendance',
+}
+
 # ---------------------------------------------------------------- no em dashes
 
 
@@ -325,6 +349,11 @@ def no_em_dashes(text):
 
 doc = no_em_dashes(doc)
 assert '—' not in doc
+
+for old, new in LABELS.items():
+    assert doc.count('**%s**' % old) == 1, old
+    doc = doc.replace('**%s**' % old, '**%s**' % new)
+doc = re.sub(r' \*\(new\)\*', '', doc)  # wireframe table markers
 
 io.open(OUT, 'w', encoding='utf-8', newline='\n').write(doc)
 print('written', OUT, '| lines', doc.count('\n'), '| mermaid blocks', doc.count('```mermaid'),

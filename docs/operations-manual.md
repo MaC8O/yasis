@@ -48,7 +48,7 @@ These steps make a working copy on a PC, for example with XAMPP.
    DB_PASSWORD='<database-password>'
    ```
 
-   Put the password in single quotes. Laravel reads a `$` inside double quotes or without quotes as the start of a variable, so a password containing `$` would be read wrongly. Inside single quotes it is read exactly as written.
+   Put the password in single quotes. Without quotes or inside double quotes, Laravel replaces `${NAME}` with the value of another setting, so a password containing `${` would be read wrongly. Inside single quotes every character is read exactly as written, so single quotes are the safe choice for any password.
 
 4. Build the tables. This also adds the subjects, grade levels and default settings the system needs:
 
@@ -67,7 +67,15 @@ These steps make a working copy on a PC, for example with XAMPP.
      php artisan yasis:create-admin "<Full name>" <email@school>
      ```
 
-     `yasis:create-admin` prints a strong random password once. Keep it somewhere safe, for example in a password manager. Then sign in and add the school year, its terms and the staff accounts from the Admin pages.
+     Then add the departments and leave types. There is no page for these, so they are added once from the command line. The names below are the school's structure from the report (section 3.2); change them if the school's structure differs:
+
+     ```bash
+     php artisan tinker --execute="foreach (['High School'=>'Secondary','Middle School'=>'Secondary','Elementary'=>'Primary','Pre-School'=>'Early Years','Administration'=>'Administrative','Finance'=>'Administrative','Human Resource'=>'Administrative'] as \$n => \$l) { App\Models\Department::firstOrCreate(['name' => \$n], ['level' => \$l]); } App\Models\LeaveType::firstOrCreate(['name' => 'Personal'], ['is_paid' => true, 'default_days' => 5]); App\Models\LeaveType::firstOrCreate(['name' => 'Sick'], ['is_paid' => true, 'default_days' => 5]); App\Models\LeaveType::firstOrCreate(['name' => 'Unpaid'], ['is_paid' => false]);"
+     ```
+
+     The levels `Secondary`, `Primary` and `Early Years` hold classes; `Administrative` departments are for staff only. Personal and sick leave give five days a year each, as the school decided.
+
+     `yasis:create-admin` printed a strong random password once. Keep it somewhere safe, for example in a password manager. Then sign in and add the school year (with its terms) and the staff accounts from the Admin pages.
 
 6. Start it: `php artisan serve`, then open http://localhost:8000.
 
@@ -119,7 +127,7 @@ DBP=$(php artisan tinker --execute="echo config('database.connections.mysql.pass
 | Guardian | Their children's results, attendance, fees and notices; reports absences |
 | Student | Their own results, attendance, fees, behaviour and subjects |
 
-Each person has one role. Staff sign in with their school e-mail, students with their student ID, and parents with an e-mail or a phone number.
+Most people have one role; a staff member who is also a parent has both (for example Teacher and Guardian). Staff sign in with their school e-mail, students with their student ID, and parents with an e-mail or a phone number.
 
 ## Backups
 
