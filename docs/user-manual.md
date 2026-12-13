@@ -1,6 +1,6 @@
 # ISMS user manual
 
-As of 4 December 2026.
+As of 13 December 2026.
 
 ## About this manual
 

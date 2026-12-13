@@ -58,7 +58,7 @@
                             </form>
                         @else
                             <p class="text-xs text-neutral-400 mt-1">
-                                {{ $notice->status === 'Cancelled' ? 'Withdrawn before the date.' : 'Locked — date has passed.' }}
+                                {{ $notice->status === 'Cancelled' ? 'Withdrawn before the date.' : 'Locked: the absence has started.' }}
                             </p>
                         @endif
                         <hr class="mt-4 border-neutral-100">

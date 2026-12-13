@@ -19,6 +19,19 @@ class DocumentRequest extends Model
         return ['approved_at' => 'datetime', 'principal_approved_at' => 'datetime', 'generated_at' => 'datetime'];
     }
 
+    /**
+     * The status in words, the same everywhere (acceptance test 4): a transcript the VP approved
+     * still waits for the Principal, so it isn't shown as "Approved".
+     */
+    public function statusLabel(): string
+    {
+        return match ($this->status) {
+            'Pending Approval' => 'Awaiting VP approval',
+            'Approved' => $this->type === 'Transcript' ? 'Awaiting Principal approval' : 'Approved',
+            default => (string) $this->status,
+        };
+    }
+
     public function student()
     {
         return $this->belongsTo(Student::class);
