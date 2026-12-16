@@ -1205,7 +1205,7 @@ The full suite passes (632).
 
 **Deploy (staging), when asked:** one migration and an asset build.
 
-**Open for the school:** L18 (entitlements and the leave year), L19 (logins for non-teaching staff).
+**Open for the school:** L18 (entitlements and the leave year), L19 (logins for non-teaching staff). Later (16 December 2026, leave beyond the rules): L20 (Unpaid leave) and L21 (carry-over), see Open questions.
 
 ## Round 2 of the school's answers: settings and data (merged)
 
@@ -1702,6 +1702,10 @@ The school's answers are in [YASIS_School_Answers.md](YASIS_School_Answers.md). 
 - FQ9. Can a student's account code be given to a new student after they leave? (8b-2 handles either answer.)
 
 **Sent on 2 December (the follow-up letter, see below):** Q19 (replaced by L6), Q20 (L7), Q21 (L8), and FQ1-FQ9 (L1-L4, L11-L15). **Answered on 3 December**, see the L table below. **Applied in the results PR:** L3, L5, L7 (Q19 and Q20 cleared). **Online registration (sent 3 December, open):** M6 to M12, defaults in the table above; M10 now reads "a parent or guardian" (owner, 3 December). **New question:** the Myanmar 3.6 spelling (see the R2 section). **Answered on 9 December** ([YASIS_School_Answers_3.md](YASIS_School_Answers_3.md)): L6 (eligibility as built; the Grade 10 Final column becomes MYUM's DHSC result), L18 (the leave year is the school year), T12 (one code per student; the control setting stays empty), double periods (allowed). **Still open:** Q2 (never asked), Q10, L2 (subject attendance, now with double periods) to build. **L17 (payroll) is Future Works** (owner, 10 December): the school's template, salaries seen only by HR, the Treasurer and the staff member, and the Rice Loan removed; recorded in the Future works section of [YASIS_School_Answers_3.md](YASIS_School_Answers_3.md).
+
+**Leave beyond the rules (16 December 2026, after a defence question; not sent yet).** Each default keeps today's behaviour and is flagged on the staff pages until the school answers:
+- L20. Unpaid leave: may staff take leave past their balance (for example a long illness) as unpaid leave, and does it reduce pay? Default: an Unpaid type with no limit, on where it already existed (staging), off on a new install; HR or the Admin turns it on in Leave Settings. A request over the balance is still refused; while Unpaid is on, the message offers the rest as Unpaid and both requests can be made in one step. Leave Balances and its CSV show the unpaid days taken (for payroll later). Flag: `leave_types.pending_question` = L20 on Unpaid.
+- L21. Carry-over: may unused Personal or Sick days be carried into the next school year, and how many? Default 0 (nothing carried, as before; balances start again each school year). Flag: the `leave_carry_over_confirmed` setting.
 
 ### Question numbers: letter to the school vs rules file
 The letter sent to the school left out Q2 (Nursery), so from Q2 onwards each letter number is one less than the rules file's number. **The rules file's numbers are the ones used in the code, the data (`pending_question`) and this file.**

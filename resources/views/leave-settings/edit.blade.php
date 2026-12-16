@@ -19,6 +19,44 @@
             </div>
         </x-card>
 
+        {{-- Leave beyond the rules (L21): unused days carried into the next school year, default 0. --}}
+        <x-card title="Carry-over" subtitle="Unused days of a type carried into the next school year, added when a staff member's new balance is made. 0 carries nothing (each year starts again).">
+            <div class="space-y-3">
+                @foreach ($types as $t)
+                    <div class="flex flex-wrap items-center gap-3" data-carry-over="{{ $t->name }}">
+                        <label for="carry-{{ $t->id }}" class="w-28 font-semibold text-sm">{{ $t->name }}</label>
+                        <input id="carry-{{ $t->id }}" type="number" name="carry_over[{{ $t->id }}]" min="0" max="366" value="{{ $t->carry_over_days }}" required class="w-24 rounded-lg border border-neutral-200 px-3 py-2 text-sm min-h-[44px]">
+                        <span class="text-sm text-neutral-500">days carried into the next school year, at most</span>
+                    </div>
+                @endforeach
+            </div>
+            <p class="mt-2 text-xs text-neutral-500">A new balance carries what was left of the year before (allocated − taken − pending), up to this number, and shows it as "5 + 2 carried". Balances already made don't change. Leave asked for ahead of time, for a school year that hasn't started, gets its carried days when that year starts.</p>
+            @unless ($carryOverConfirmed)
+                <p class="mt-2 flex flex-wrap items-center gap-2">
+                    <span class="rounded-full bg-tint-yellow px-2 py-0.5 text-[11px] font-semibold text-tint-yellow-ink" data-question="L21">Waiting on the school · L21</span>
+                    <label class="flex items-center gap-1.5 text-xs"><input type="checkbox" name="carry_over_confirmed" value="1" class="w-4 h-4"> The school confirmed this</label>
+                </p>
+            @endunless
+        </x-card>
+
+        {{-- Leave beyond the rules (L20): leave with no limit, for days past the balance. --}}
+        @foreach ($noLimitTypes as $t)
+            <x-card :title="$t->name.' leave'" subtitle="No yearly limit and no balance. While it is on, staff can ask for it, and a request longer than what is left of another type offers the rest as {{ $t->name }} leave.">
+                <input type="hidden" name="unpaid_on_form" value="1">
+                <label class="flex items-center gap-2 text-sm font-semibold" data-unpaid-switch>
+                    <input type="checkbox" name="unpaid_enabled" value="1" @checked($t->enabled) class="w-5 h-5"> Staff can request {{ $t->name }} leave
+                </label>
+                <p class="mt-2 text-xs text-neutral-500">Turning it off stops new {{ mb_strtolower($t->name) }} requests; requests already made stay, and HR can still decide them. Leave Balances shows the {{ mb_strtolower($t->name) }} days each person has taken.</p>
+                @if ($t->pending_question)
+                    <p class="mt-2 flex flex-wrap items-center gap-2">
+                        <span class="rounded-full bg-tint-yellow px-2 py-0.5 text-[11px] font-semibold text-tint-yellow-ink" data-question="{{ $t->pending_question }}">Waiting on the school · {{ $t->pending_question }}</span>
+                        <label class="flex items-center gap-1.5 text-xs"><input type="checkbox" name="confirmed[]" value="{{ $t->id }}" class="w-4 h-4"> The school confirmed this</label>
+                    </p>
+                @endif
+            </x-card>
+            @break
+        @endforeach
+
         <x-card title="Leave year">
             <fieldset class="space-y-2">
                 <legend class="sr-only">Leave year</legend>

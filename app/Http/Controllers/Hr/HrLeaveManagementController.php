@@ -11,19 +11,18 @@ use App\Models\StaffAttendance;
 use App\Models\StaffProfile;
 use App\Services\AuditService;
 use App\Services\LeaveEntitlementService;
+use App\Services\LeaveRequestService;
 use App\Services\NotificationService;
 use App\Support\LeaveYear;
-use Carbon\Carbon;
 use Carbon\CarbonPeriod;
 use Illuminate\Http\Request;
-use Illuminate\Validation\ValidationException;
 
 class HrLeaveManagementController extends Controller
 {
     public function index(Request $request)
     {
         $tab = $request->string('tab')->value() ?: 'Pending';
-        $requests = LeaveRequest::where('status', $tab)->with(['staff.user.roles', 'leaveType', 'submittedBy.user'])->latest('created_at')->get();
+        $requests = LeaveRequest::where('status', $tab)->with(['staff.user.roles', 'leaveType', 'submittedBy.user', 'splitOf.leaveType', 'splitPart.leaveType'])->latest('created_at')->get();
 
         // HR-2: each waiting request shows the balance of its own leave type and leave year.
         $requestBalances = $tab === 'Pending' ? $requests->mapWithKeys(fn (LeaveRequest $r) => [$r->id => LeaveBalance::where([
@@ -42,16 +41,13 @@ class HrLeaveManagementController extends Controller
             'balances' => LeaveBalance::where('year', LeaveYear::current())->with(['staff.user', 'leaveType'])->get()->groupBy('staff_id'),
             // HR-3: alphabetical, like every other list.
             'staffList' => StaffProfile::with('user')->whereIn('status', ['Active', 'On Leave', 'Probation'])->get()->sortBy(fn ($m) => mb_strtolower($m->user->name))->values(),
-            'leaveTypes' => LeaveType::all(),
+            // Switched-off types (Unpaid until turned on, L20) can't be entered.
+            'leaveTypes' => LeaveType::enabled()->orderBy('id')->get(),
+            'splitOffer' => session(LeaveRequestService::SPLIT_OFFER),
         ]);
     }
 
-    protected function days(string $from, string $to): int
-    {
-        return Carbon::parse($from)->diffInDays(Carbon::parse($to)) + 1;
-    }
-
-    public function submitOnBehalf(Request $request, AuditService $audit, LeaveEntitlementService $entitlements)
+    public function submitOnBehalf(Request $request, LeaveRequestService $requests)
     {
         $data = $request->validate([
             'staff_id' => ['required', 'exists:staff_profiles,id'],
@@ -59,36 +55,15 @@ class HrLeaveManagementController extends Controller
             'from_date' => ['required', 'date'],
             'to_date' => ['required', 'date', 'after_or_equal:from_date'],
             'reason' => ['nullable', 'string', 'max:255'],
+            'split' => ['nullable', 'boolean'],
         ]);
 
-        $hr = $request->user()->staffProfile;
-        $leaveType = LeaveType::findOrFail($data['leave_type_id']);
-        $days = $this->days($data['from_date'], $data['to_date']);
+        $made = $requests->submit((int) $data['staff_id'], LeaveType::findOrFail($data['leave_type_id']), $data, $request->user()->staffProfile->id,
+            $request->user(), $request->boolean('split'), 'Submitted leave on behalf of staff');
 
-        if ($leaveType->keepsBalance()) {
-            // Phase 10c: the leave year of the start date, starting from the type's default.
-            $balance = $entitlements->balance((int) $data['staff_id'], $leaveType, LeaveYear::of($data['from_date']));
-
-            if ($balance->allocated - $balance->used - $balance->pending < $days) {
-                throw ValidationException::withMessages(['from_date' => $leaveType->shortfallMessage($balance->allocated - $balance->used - $balance->pending, $days)]);
-            }
-            $balance->increment('pending', $days);
-        }
-
-        $leaveRequest = LeaveRequest::create([
-            'staff_id' => $data['staff_id'],
-            'leave_type_id' => $leaveType->id,
-            'from_date' => $data['from_date'],
-            'to_date' => $data['to_date'],
-            'days' => $days,
-            'reason' => $data['reason'] ?? null,
-            'status' => 'Pending',
-            'submitted_by' => $hr->id,
-        ]);
-
-        $audit->log($request->user(), 'Submitted leave on behalf of staff', 'LeaveRequest', $leaveRequest->id);
-
-        return back()->with('status', 'Leave request entered on behalf of staff.');
+        return back()->with('status', count($made) > 1
+            ? 'Two leave requests entered on behalf of staff ('.$made[0]->leaveType->name.' and '.$made[1]->leaveType->name.').'
+            : 'Leave request entered on behalf of staff.');
     }
 
     public function approve(Request $request, LeaveRequest $leaveRequest, AuditService $audit, NotificationService $notifier, LeaveEntitlementService $entitlements)

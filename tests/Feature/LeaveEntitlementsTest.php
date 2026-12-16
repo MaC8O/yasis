@@ -152,9 +152,9 @@ class LeaveEntitlementsTest extends TestCase
 
         $csv = $this->actingAs($this->hr->user)->get("/hr_office/leave/balances.csv?type={$this->annual->id}")->assertOk()->streamedContent();
         $lines = array_values(array_filter(explode("\n", trim($csv))));
-        $this->assertSame('"Staff ID",Name,"Job title",Department,Login,"Leave type",Allocated,Taken,Pending,Remaining,"Low balance"', $lines[0]);
-        $this->assertContains("{$cleaner->staff_id_number},\"Example Cleaner\",Cleaner,Administration,no,Personal,12,11,0,1,yes", $lines);
-        $this->assertContains("{$this->teacher->staff_id_number},\"Teacher Test User\",Teacher,,yes,Personal,12,3,2,7,no", $lines);
+        $this->assertSame('"Staff ID",Name,"Job title",Department,Login,"Leave type",Allocated,Taken,Pending,Remaining,"Low balance",Carried,"Unpaid days taken"', $lines[0]);
+        $this->assertContains("{$cleaner->staff_id_number},\"Example Cleaner\",Cleaner,Administration,no,Personal,12,11,0,1,yes,0,0", $lines);
+        $this->assertContains("{$this->teacher->staff_id_number},\"Teacher Test User\",Teacher,,yes,Personal,12,3,2,7,no,0,0", $lines);
         $this->assertSame(1, AuditLog::where('action', 'Exported leave balances')->count());
     }
 

@@ -112,6 +112,7 @@ class LeaveBalanceTest extends TestCase
         $teacher = $this->makeStaff('teacher', 'Teacher', 'teacher@test.local');
         $hr = $this->makeStaff('hr_office', 'HR_Office', 'hr@test.local');
         $unpaid = LeaveType::where('name', 'Unpaid')->firstOrFail();
+        $unpaid->update(['enabled' => true]); // off on a new install (L20)
 
         $this->actingAs($teacher->user)->post('/teacher/leave', [
             'leave_type_id' => $unpaid->id,

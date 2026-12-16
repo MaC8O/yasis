@@ -51,7 +51,7 @@ class LeaveYearSwitch
         // No school year at all (a fresh install) is not a stop: any request would be "before every
         // school year" below, and with none the switch only turns the setting on.
 
-        $types = DB::table('leave_types')->where('name', '!=', 'Unpaid')->pluck('default_days', 'id');
+        $types = self::limitedTypes(DB::table('leave_types'))->pluck('default_days', 'id');
         $requests = DB::table('leave_requests as r')->join('staff_profiles as s', 's.id', '=', 'r.staff_id')
             ->whereIn('r.status', array_keys(self::COUNTED))->whereIn('r.leave_type_id', $types->keys())
             ->orderBy('r.from_date')->get(['r.id', 'r.staff_id', 'r.leave_type_id', 'r.from_date', 'r.days', 'r.status', 's.staff_id_number']);
@@ -224,7 +224,7 @@ class LeaveYearSwitch
 
         return DB::table('leave_requests as r')->join('leave_types as t', 't.id', '=', 'r.leave_type_id')
             ->leftJoin('staff_profiles as s', 's.id', '=', 'r.staff_id')
-            ->whereIn('r.status', array_keys(self::COUNTED))->where('t.name', '!=', 'Unpaid')->orderBy('r.id')
+            ->whereIn('r.status', array_keys(self::COUNTED))->tap(fn ($q) => self::limitedTypes($q, 't.'))->orderBy('r.id')
             ->get(['r.id', 'r.from_date', 'r.status', 's.staff_id_number'])->keyBy('id')
             ->map(function ($r) use ($school) {
                 $date = Carbon::parse($r->from_date)->startOfDay();
@@ -233,6 +233,17 @@ class LeaveYearSwitch
                 return ['key' => $schoolYear ?? $date->year, 'outside' => $school && $schoolYear === null,
                     'status' => $r->status, 'staff' => $r->staff_id_number, 'from' => $date->toDateString()];
             })->all();
+    }
+
+    /**
+     * Leave types that keep a balance: `limited` (leave beyond the rules). Before that column
+     * exists (the 2027_03_30 migration runs this service), every type but Unpaid.
+     */
+    private static function limitedTypes($query, string $prefix = '')
+    {
+        return \Illuminate\Support\Facades\Schema::hasColumn('leave_types', 'limited')
+            ? $query->where($prefix.'limited', true)
+            : $query->where($prefix.'name', '!=', 'Unpaid');
     }
 
     /** In the school leave year: start years shared by two or more school years, with those years. */
