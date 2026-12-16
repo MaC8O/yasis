@@ -124,7 +124,7 @@ class SchoolAnswersRound2MigrationTest extends TestCase
     {
         $annual = LeaveType::create(['name' => 'Annual', 'is_paid' => true, 'default_days' => 12, 'pending_question' => 'L18']);
         $sick = LeaveType::create(['name' => 'Sick', 'is_paid' => true, 'default_days' => 10, 'pending_question' => 'L18']);
-        $unpaid = LeaveType::create(['name' => 'Unpaid', 'is_paid' => false]);
+        $unpaid = LeaveType::firstOrCreate(['name' => 'Unpaid'], ['is_paid' => false, 'limited' => false]); // made by the 2027_06_15 migration
         $year = LeaveYear::current();
         $a = $this->makeStaff('teacher', 'Teacher', 'a@test.local');
         $b = $this->makeStaff('teacher', 'Teacher', 'b@test.local');

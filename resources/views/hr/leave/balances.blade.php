@@ -40,6 +40,8 @@
             "Low balance" means {{ $lowDays }} {{ Str::plural('day', $lowDays) }} or fewer left ({{ $lowCount }} {{ Str::plural('staff member', $lowCount) }}).
             Staff with a login get a notice when an approval brings them that low; staff without a login (non-teaching staff, whose documents HR prints) can't be reminded, so tell them in person.
             Figures in grey are the type's default: nothing is recorded for that year yet.
+            "5 + 2 carried" is the year's own days plus the unused days carried from the year before (Leave Settings, carry-over).
+            @if ($hasNoLimitType) Unpaid days are approved unpaid leave in this leave year; they keep no balance. @endif
             <a href="{{ route('leave-settings.edit') }}" class="font-semibold text-brand underline">Leave settings</a>
         </p>
     </x-card>
@@ -71,10 +73,13 @@
                                             <p class="font-semibold">{{ $r['name'] }}</p>
                                             <p class="text-xs text-neutral-500">{{ $r['staff']->job_title }}{{ $r['staff']->department ? ' · '.$r['staff']->department->name : '' }}</p>
                                             @unless ($r['hasLogin'])<span class="inline-block mt-0.5 rounded-full bg-neutral-100 px-2 py-0.5 text-[11px] font-semibold text-neutral-600" data-no-login>No login</span>@endunless
+                                            @if ($hasNoLimitType)<p class="text-xs text-neutral-600 mt-0.5" data-unpaid-taken>Unpaid taken: {{ $r['unpaid'] }} {{ Str::plural('day', $r['unpaid']) }}</p>@endif
                                         @endif
                                     </td>
                                     <td class="py-2 pr-3">{{ $c['type']->name }}</td>
-                                    <td class="py-2 px-2 text-right tabular-nums {{ $c['default'] ? 'text-neutral-400' : '' }}">{{ $c['allocated'] }}</td>
+                                    <td class="py-2 px-2 text-right tabular-nums {{ $c['default'] ? 'text-neutral-400' : '' }}">
+                                        @if ($c['carried'] > 0)<span data-carried>{{ $c['allocated'] - $c['carried'] }} + {{ $c['carried'] }} carried</span>@else{{ $c['allocated'] }}@endif
+                                    </td>
                                     <td class="py-2 px-2 text-right tabular-nums">{{ $c['used'] }}</td>
                                     <td class="py-2 px-2 text-right tabular-nums">{{ $c['pending'] }}</td>
                                     <td class="py-2 px-2 text-right tabular-nums font-semibold" data-remaining>
@@ -100,13 +105,14 @@
                             </div>
                             @unless ($r['hasLogin'])<span class="shrink-0 rounded-full bg-neutral-100 px-2 py-0.5 text-[11px] font-semibold text-neutral-600">No login</span>@endunless
                         </div>
+                        @if ($hasNoLimitType)<p class="text-xs text-neutral-600 mt-0.5">Unpaid taken: {{ $r['unpaid'] }} {{ Str::plural('day', $r['unpaid']) }}</p>@endif
                         @foreach ($r['cells'] as $c)
                             <div class="mt-2 border-t border-neutral-100 pt-2">
                                 <div class="flex justify-between gap-2 text-sm">
                                     <span class="font-semibold">{{ $c['type']->name }}</span>
                                     <span class="tabular-nums font-semibold">{{ $c['remaining'] }} left @if ($c['low'])<span class="text-[11px] text-warning">· Low balance</span>@endif</span>
                                 </div>
-                                <p class="text-xs text-neutral-500 tabular-nums">Allocated <span class="{{ $c['default'] ? 'text-neutral-400' : '' }}">{{ $c['allocated'] }}</span> · taken {{ $c['used'] }} · pending {{ $c['pending'] }}</p>
+                                <p class="text-xs text-neutral-500 tabular-nums">Allocated <span class="{{ $c['default'] ? 'text-neutral-400' : '' }}">{{ $c['carried'] > 0 ? ($c['allocated'] - $c['carried']).' + '.$c['carried'].' carried' : $c['allocated'] }}</span> · taken {{ $c['used'] }} · pending {{ $c['pending'] }}</p>
                                 <div class="mt-1">@include('hr.leave.partials.balance-actions', ['r' => $r, 'c' => $c, 'prefix' => 'c'])</div>
                             </div>
                         @endforeach

@@ -75,7 +75,8 @@ trait SeedsCoreData
     protected function seedLeaveTypes(): void
     {
         foreach ([['Personal', true], ['Sick', true], ['Unpaid', false]] as [$name, $isPaid]) {
-            LeaveType::firstOrCreate(['name' => $name], ['is_paid' => $isPaid]);
+            // Unpaid: made by the 2027_06_15 migration (no limit, switched off, L20).
+            LeaveType::firstOrCreate(['name' => $name], ['is_paid' => $isPaid, 'limited' => $isPaid]);
         }
     }
 }

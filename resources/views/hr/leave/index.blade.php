@@ -1,5 +1,6 @@
 <x-app-layout title="Leave Management" subtitle="Requests, approvals, and leave balances. HR can enter leave on behalf of non-portal staff." badge="{{ $counts['Pending'] }} pending" role="hr_office">
     <x-card title="Enter leave on behalf of staff" subtitle="For non-portal staff (receptionist, maintenance, canteen, etc.) who can't submit their own request.">
+        @include('leave.partials.split-offer', ['offer' => $splitOffer, 'action' => route('hr_office.leave.submit-on-behalf'), 'withStaff' => true])
         <form method="POST" action="{{ route('hr_office.leave.submit-on-behalf') }}" class="grid grid-cols-1 sm:grid-cols-5 gap-4 items-end">
             @csrf
             <div>
@@ -55,6 +56,9 @@
                                 </div>
                                 <x-badge color="blue">{{ $req->leaveType->name }} leave</x-badge>
                             </div>
+                            @if ($partner = $req->splitPartner())
+                                <p class="text-xs text-neutral-500 mt-1" data-split>Part of a split request, with {{ $partner->leaveType->name }} leave ({{ $partner->from_date->format('j M') }} – {{ $partner->to_date->format('j M') }}, {{ $partner->status }}). Decide each on its own.</p>
+                            @endif
                             <p class="text-sm text-neutral-600 mt-2">
                                 {{ $req->reason ?? 'No reason given' }}
                                 @if ($req->submitted_by !== $req->staff_id)
@@ -67,7 +71,9 @@
                             @if ($tab === 'Pending')
                                 @php $bal = $requestBalances[$req->id] ?? null; @endphp
                                 <p class="text-sm mt-1 {{ $bal && $bal->allocated - $bal->used - $bal->pending < 0 ? 'text-danger' : 'text-neutral-700' }}" data-request-balance>
-                                    @if ($bal)
+                                    @if (! $req->leaveType->keepsBalance())
+                                        {{ $req->leaveType->name }} leave: no limit and no balance; this request is {{ $req->days }} {{ Str::plural('day', $req->days) }}.
+                                    @elseif ($bal)
                                         {{ $req->leaveType->name }} leave: {{ $bal->allocated - $bal->used - ($bal->pending - $req->days) }} of {{ $bal->allocated }} {{ Str::plural('day', $bal->allocated) }} left; this request is {{ $req->days }} {{ Str::plural('day', $req->days) }}.
                                     @else
                                         No {{ mb_strtolower($req->leaveType->name) }} leave balance for this leave year.

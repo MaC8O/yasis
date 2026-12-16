@@ -58,6 +58,20 @@ class LeaveYear
         return self::of(today());
     }
 
+    /**
+     * The leave year before this one (for carry-over): the calendar year before, or the school
+     * year that starts before this one. Null when there is none (the earliest school year).
+     */
+    public static function previous(int $year): ?int
+    {
+        if (self::mode() === 'calendar') {
+            return $year - 1;
+        }
+        $earlier = self::schoolYearStarts()->map(fn (array $y) => $y['start']->year)->filter(fn (int $key) => $key < $year);
+
+        return $earlier->isEmpty() ? null : $earlier->max();
+    }
+
     /** "2026" for a calendar year, "2026-2027" for a school year. */
     public static function label(int $year): string
     {

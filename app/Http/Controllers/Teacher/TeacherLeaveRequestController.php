@@ -8,8 +8,8 @@ use App\Models\LeaveRequest;
 use App\Models\LeaveType;
 use App\Services\AuditService;
 use App\Services\LeaveEntitlementService;
+use App\Services\LeaveRequestService;
 use App\Support\LeaveYear;
-use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
@@ -26,58 +26,40 @@ class TeacherLeaveRequestController extends Controller
         $teacher = $request->user()->staffProfile;
         $year = LeaveYear::current();
 
-        $leaveTypes = LeaveType::all();
-        $balances = $leaveTypes->mapWithKeys(fn ($type) => [$type->id => $this->entitlements->balance($teacher->id, $type, $year)]);
+        // Switched-off types (Unpaid until HR turns it on, L20) can't be asked for.
+        $leaveTypes = LeaveType::enabled()->orderBy('id')->get();
+        $balances = $leaveTypes->filter->keepsBalance()->mapWithKeys(fn ($type) => [$type->id => $this->entitlements->balance($teacher->id, $type, $year)]);
 
         return view('teacher.leave.index', [
             'leaveTypes' => $leaveTypes,
             'balances' => $balances,
-            'requests' => LeaveRequest::where('staff_id', $teacher->id)->with('leaveType')->latest()->get(),
+            'requests' => LeaveRequest::where('staff_id', $teacher->id)->with(['leaveType', 'splitOf.leaveType', 'splitPart.leaveType'])->latest()->get(),
+            'splitOffer' => session(LeaveRequestService::SPLIT_OFFER),
         ]);
     }
 
     protected function days(string $from, string $to): int
     {
-        return Carbon::parse($from)->diffInDays(Carbon::parse($to)) + 1;
+        return LeaveRequestService::days($from, $to);
     }
 
-    public function store(Request $request, AuditService $audit)
+    public function store(Request $request, LeaveRequestService $requests)
     {
         $data = $request->validate([
             'leave_type_id' => ['required', 'exists:leave_types,id'],
             'from_date' => ['required', 'date'],
             'to_date' => ['required', 'date', 'after_or_equal:from_date'],
             'reason' => ['nullable', 'string', 'max:255'],
+            'split' => ['nullable', 'boolean'],
         ]);
 
         $teacher = $request->user()->staffProfile;
-        $leaveType = LeaveType::findOrFail($data['leave_type_id']);
-        $days = $this->days($data['from_date'], $data['to_date']);
+        $made = $requests->submit($teacher->id, LeaveType::findOrFail($data['leave_type_id']), $data, $teacher->id, $request->user(),
+            $request->boolean('split'), 'Submitted leave request');
 
-        if ($leaveType->keepsBalance()) {
-            $balance = $this->entitlements->balance($teacher->id, $leaveType, LeaveYear::of($data['from_date']));
-
-            if ($balance->allocated - $balance->used - $balance->pending < $days) {
-                throw ValidationException::withMessages(['from_date' => $leaveType->shortfallMessage($balance->allocated - $balance->used - $balance->pending, $days)]);
-            }
-
-            $balance->increment('pending', $days);
-        }
-
-        $leaveRequest = LeaveRequest::create([
-            'staff_id' => $teacher->id,
-            'leave_type_id' => $leaveType->id,
-            'from_date' => $data['from_date'],
-            'to_date' => $data['to_date'],
-            'days' => $days,
-            'reason' => $data['reason'] ?? null,
-            'status' => 'Pending',
-            'submitted_by' => $teacher->id,
-        ]);
-
-        $audit->log($request->user(), 'Submitted leave request', 'LeaveRequest', $leaveRequest->id);
-
-        return redirect()->route('teacher.leave.index')->with('status', 'Leave request submitted — routed to HR.');
+        return redirect()->route('teacher.leave.index')->with('status', count($made) > 1
+            ? 'Two leave requests submitted ('.$made[0]->leaveType->name.' and '.$made[1]->leaveType->name.') — routed to HR.'
+            : 'Leave request submitted — routed to HR.');
     }
 
     public function update(Request $request, LeaveRequest $leaveRequest, AuditService $audit)

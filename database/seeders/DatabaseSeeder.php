@@ -93,7 +93,9 @@ class DatabaseSeeder extends Seeder
         $leaveTypes = [
             ['name' => 'Personal', 'is_paid' => true, 'default_days' => 5, 'pending_question' => null],
             ['name' => 'Sick', 'is_paid' => true, 'default_days' => 5, 'pending_question' => null],
-            ['name' => 'Unpaid', 'is_paid' => false],
+            // No limit, switched off on a new install until HR or the Admin turns it on (L20). The
+            // 2027_06_15 migration already makes this row; firstOrCreate leaves it as it is.
+            ['name' => 'Unpaid', 'is_paid' => false, 'limited' => false, 'enabled' => false, 'pending_question' => 'L20'],
         ];
         foreach ($leaveTypes as $type) {
             LeaveType::firstOrCreate(['name' => $type['name']], $type);

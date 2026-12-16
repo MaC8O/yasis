@@ -42,13 +42,55 @@ class LeaveEntitlementService
         return \App\Support\MailSetup::configured();
     }
 
-    /** The balance row for a staff member, type and leave year, created from the type's default the first time. */
+    /**
+     * The balance row for a staff member, type and leave year, created from the type's default the
+     * first time, plus the days carried in from the leave year before (L21, up to the type's
+     * carry_over_days, default 0). A row made before its leave year starts (a request ahead of
+     * time) carries nothing yet: `carried` stays null and the carry is added once the year starts.
+     */
     public function balance(int $staffId, LeaveType $type, int $year): LeaveBalance
     {
-        return LeaveBalance::firstOrCreate(
-            ['staff_id' => $staffId, 'leave_type_id' => $type->id, 'year' => $year],
-            ['allocated' => (int) ($type->default_days ?? 0), 'pending' => 0, 'used' => 0],
-        );
+        $key = ['staff_id' => $staffId, 'leave_type_id' => $type->id, 'year' => $year];
+        $started = $year <= LeaveYear::current();
+        $balance = LeaveBalance::where($key)->first();
+        if ($balance === null) {
+            $carried = $started ? $this->carryFor($staffId, $type, $year) : 0;
+
+            return LeaveBalance::firstOrCreate($key, ['allocated' => (int) ($type->default_days ?? 0) + $carried, 'carried' => $started ? $carried : null, 'pending' => 0, 'used' => 0]);
+        }
+        if ($balance->carried === null && $started) {
+            $balance = DB::transaction(function () use ($balance, $staffId, $type, $year) {
+                $row = LeaveBalance::lockForUpdate()->findOrFail($balance->id);
+                if ($row->carried === null) {
+                    $carried = $this->carryFor($staffId, $type, $year);
+                    $row->update(['carried' => $carried, 'allocated' => $row->allocated + $carried]);
+                }
+
+                return $row;
+            });
+        }
+
+        return $balance;
+    }
+
+    /** The days a new balance for this leave year would carry in from the leave year before. */
+    public function carryFor(int $staffId, LeaveType $type, int $year): int
+    {
+        if (! $type->keepsBalance() || (int) $type->carry_over_days <= 0 || ($previous = LeaveYear::previous($year)) === null) {
+            return 0;
+        }
+
+        return $this->carryFrom(LeaveBalance::where(['staff_id' => $staffId, 'leave_type_id' => $type->id, 'year' => $previous])->first(), $type);
+    }
+
+    /** The unused days of last year's balance (allocated − used − pending), up to the type's carry-over number. */
+    public function carryFrom(?LeaveBalance $previous, LeaveType $type): int
+    {
+        if ($previous === null || ! $type->keepsBalance()) {
+            return 0;
+        }
+
+        return max(0, min($previous->remaining, (int) $type->carry_over_days));
     }
 
     /** A new staff member: every type with a default gets its balance for the current leave year. */
@@ -81,6 +123,10 @@ class LeaveEntitlementService
                 throw new ActionRefused('Nothing was changed.');
             }
             $balance->allocated = $allocated;
+            // Carried days are part of the allocation: an allocation below them leaves only what is allocated.
+            if ($balance->carried !== null && $balance->carried > $allocated) {
+                $balance->carried = $allocated;
+            }
             // Back above the low-balance number: the next drop reminds again.
             if ($balance->remaining > self::lowBalanceDays()) {
                 $balance->low_balance_notified_at = null;
@@ -142,18 +188,43 @@ class LeaveEntitlementService
     }
 
     /**
-     * The Admin or HR saves the defaults, the leave year and the low-balance number.
+     * The Admin or HR saves the defaults, the leave year and the low-balance number, and (leave
+     * beyond the rules) Unpaid leave on or off (L20) and each type's carry-over (L21).
      *
      * @param  array<int, ?int>  $defaults  leave type id => days (null: no default)
-     * @param  list<int>  $confirmed  leave type ids whose default the school has confirmed (clears L18)
+     * @param  list<int>  $confirmed  leave type ids whose question the school has answered (clears L18, or L20 on Unpaid)
+     * @param  ?bool  $unpaidEnabled  null: not on the form, left as it is
+     * @param  array<int, int>  $carryOver  leave type id => days carried into the next leave year
      */
-    public function saveSettings(array $defaults, string $leaveYear, int $lowBalanceDays, array $confirmed, bool $leaveYearConfirmed, User $actor): array
+    public function saveSettings(array $defaults, string $leaveYear, int $lowBalanceDays, array $confirmed, bool $leaveYearConfirmed, User $actor,
+        ?bool $unpaidEnabled = null, array $carryOver = [], bool $carryOverConfirmed = false): array
     {
         // C3: switching the leave year moves requests between leave years, so it goes through the leave guard.
-        return app(LeaveYearSwitch::class)->guard(function () use ($defaults, $leaveYear, $lowBalanceDays, $confirmed, $leaveYearConfirmed, $actor) {
+        return app(LeaveYearSwitch::class)->guard(function () use ($defaults, $leaveYear, $lowBalanceDays, $confirmed, $leaveYearConfirmed, $actor, $unpaidEnabled, $carryOver, $carryOverConfirmed) {
             $changes = [];
+            $carryChanges = [];
             foreach (LeaveType::all() as $type) {
-                if (! array_key_exists($type->id, $defaults) || ! $type->keepsBalance()) {
+                if (! $type->keepsBalance()) {
+                    // L20: a no-limit type is switched on or off, and its question confirmed.
+                    $flag = in_array($type->id, $confirmed, true) ? null : $type->pending_question;
+                    if ($unpaidEnabled !== null && $type->enabled !== $unpaidEnabled) {
+                        $type->update(['enabled' => $unpaidEnabled]);
+                        $changes["{$type->name} on"] = ['from' => ! $unpaidEnabled, 'to' => $unpaidEnabled];
+                        $this->audit->log($actor, $unpaidEnabled ? "Turned {$type->name} leave on" : "Turned {$type->name} leave off", 'LeaveType', $type->id,
+                            ['leave_type' => $type->name, 'flag' => $flag]);
+                    }
+                    if ($type->pending_question !== $flag) {
+                        $changes["{$type->name} question"] = ['from' => $type->pending_question, 'to' => $flag];
+                        $type->update(['pending_question' => $flag]);
+                    }
+
+                    continue;
+                }
+                if (array_key_exists($type->id, $carryOver) && (int) $type->carry_over_days !== $carryOver[$type->id]) {
+                    $carryChanges[$type->name] = ['from' => (int) $type->carry_over_days, 'to' => $carryOver[$type->id]];
+                    $type->update(['carry_over_days' => $carryOver[$type->id]]);
+                }
+                if (! array_key_exists($type->id, $defaults)) {
                     continue;
                 }
                 $days = $defaults[$type->id];
@@ -163,6 +234,18 @@ class LeaveEntitlementService
                     $type->update(['default_days' => $days, 'pending_question' => $flag]);
                 }
             }
+            // L21: carry-over is audited on its own, with its question flag.
+            $carryWas = SystemSetting::get(LeaveType::CARRY_OVER_CONFIRMED, '0');
+            $carryNow = $carryWas === '1' || $carryOverConfirmed ? '1' : '0';
+            if ($carryChanges || $carryWas !== $carryNow) {
+                SystemSetting::set(LeaveType::CARRY_OVER_CONFIRMED, $carryNow);
+                $details = ['changes' => $carryChanges, 'flag' => $carryNow === '1' ? null : LeaveType::CARRY_OVER_QUESTION];
+                if ($carryWas !== $carryNow) {
+                    $details['confirmed'] = true;
+                }
+                $this->audit->log($actor, 'Changed leave carry-over', 'LeaveType', null, $details);
+                $changes['carry_over'] = $details;
+            }
             foreach ([LeaveYear::SETTING => [LeaveYear::mode(), $leaveYear], self::LOW_BALANCE_SETTING => [(string) self::lowBalanceDays(), (string) $lowBalanceDays],
                 self::LEAVE_YEAR_CONFIRMED => [$was = SystemSetting::get(self::LEAVE_YEAR_CONFIRMED, '0'), $was === '1' || $leaveYearConfirmed ? '1' : '0']] as $key => [$from, $to]) {
                 if ($from !== $to) {
@@ -170,8 +253,10 @@ class LeaveEntitlementService
                     SystemSetting::set($key, $to);
                 }
             }
-            if ($changes) {
-                $this->audit->log($actor, 'Updated leave settings', 'LeaveType', null, ['changes' => $changes]);
+            // On/off and carry-over have their own audit entries; the rest goes in one.
+            $logged = array_filter($changes, fn ($v, $k) => $k !== 'carry_over' && ! str_ends_with($k, ' on'), ARRAY_FILTER_USE_BOTH);
+            if ($logged) {
+                $this->audit->log($actor, 'Updated leave settings', 'LeaveType', null, ['changes' => $logged]);
             }
 
             return $changes;

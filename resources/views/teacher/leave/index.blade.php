@@ -4,13 +4,18 @@
         <p class="text-sm text-neutral-600 mb-3" data-leave-year>Leave year {{ LeaveYear::describe(LeaveYear::current()) }}. A request counts in the leave year of its first day.</p>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
             @foreach ($leaveTypes as $type)
-                @php $balance = $balances[$type->id]; @endphp
-                <div class="rounded-2xl border border-neutral-200 px-5 py-4 {{ $type->name === 'Personal' ? 'bg-tint-green' : ($type->name === 'Sick' ? 'bg-tint-blue' : 'bg-neutral-50') }}">
-                    <p class="font-semibold text-sm">{{ $type->name }} leave</p>
-                    @if ($type->name === 'Unpaid')
-                        <p class="text-xs text-neutral-500 mt-1">No cap</p>
+                @php $balance = $balances[$type->id] ?? null; @endphp
+                <div class="rounded-2xl border border-neutral-200 px-5 py-4 {{ $type->name === 'Personal' ? 'bg-tint-green' : ($type->name === 'Sick' ? 'bg-tint-blue' : 'bg-neutral-50') }}" data-leave-card="{{ $type->name }}">
+                    <p class="font-semibold text-sm">{{ $type->name }} leave
+                        @if (! $type->keepsBalance() && $type->pending_question)
+                            <span class="ml-1 rounded-full bg-tint-yellow px-2 py-0.5 text-[11px] font-semibold text-tint-yellow-ink" title="Waiting on the school's answer" data-question="{{ $type->pending_question }}">{{ $type->pending_question }}</span>
+                        @endif
+                    </p>
+                    @if (! $balance)
+                        <p class="text-xs text-neutral-500 mt-1">No limit{{ $type->is_paid ? '' : ', not paid' }}</p>
                     @else
-                        <p class="text-xs text-neutral-500 mt-1">{{ $balance->allocated - $balance->used - $balance->pending }} of {{ $balance->allocated }} days left
+                        <p class="text-xs text-neutral-500 mt-1">{{ $balance->remaining }} of {{ $balance->allocated }} days left
+                            @if ($balance->carried > 0) <span data-carried>({{ $balance->own_days }} + {{ $balance->carried }} carried)</span> @endif
                             @if ($balance->pending > 0) · {{ $balance->pending }} reserved @endif
                         </p>
                     @endif
@@ -21,6 +26,7 @@
 
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <x-card title="New leave request" subtitle="Requests route to HR. Pending days are reserved against your balance until decided.">
+            @include('leave.partials.split-offer', ['offer' => $splitOffer, 'action' => route('teacher.leave.store'), 'withStaff' => false])
             <form method="POST" action="{{ route('teacher.leave.store') }}" class="space-y-4">
                 @csrf
                 <div>
@@ -57,6 +63,9 @@
                         <div class="flex items-center justify-between">
                             <div>
                                 <p class="font-semibold text-sm">{{ $req->leaveType->name }} leave</p>
+                                @if ($partner = $req->splitPartner())
+                                    <p class="text-xs text-neutral-500" data-split>Part of a split request, with {{ $partner->leaveType->name }} leave ({{ $partner->days }} {{ Str::plural('day', $partner->days) }})</p>
+                                @endif
                                 <p class="text-xs text-neutral-500">{{ $req->from_date->format('j M') }} – {{ $req->to_date->format('j M') }} · {{ $req->days }} day(s) · applied {{ $req->created_at->format('j M') }}</p>
                             </div>
                             <x-badge :color="$req->status === 'Approved' ? 'green' : ($req->status === 'Rejected' ? 'pink' : ($req->status === 'Cancelled' ? 'blue' : 'yellow'))">

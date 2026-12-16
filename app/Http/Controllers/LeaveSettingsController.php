@@ -21,6 +21,9 @@ class LeaveSettingsController extends Controller
         return view('leave-settings.edit', [
             'role' => $request->user()->getRoleNames()->first(),
             'types' => LeaveType::orderBy('id')->get()->filter->keepsBalance()->values(),
+            // Leave beyond the rules: no-limit types (Unpaid, L20) and carry-over (L21).
+            'noLimitTypes' => LeaveType::where('limited', false)->orderBy('id')->get(),
+            'carryOverConfirmed' => LeaveType::carryOverConfirmed(),
             'leaveYear' => LeaveYear::mode(),
             'leaveYearConfirmed' => SystemSetting::get(LeaveEntitlementService::LEAVE_YEAR_CONFIRMED, '0') === '1',
             'lowDays' => LeaveEntitlementService::lowBalanceDays(),
@@ -41,10 +44,19 @@ class LeaveSettingsController extends Controller
             'leave_year' => ['required', Rule::in(array_keys(LeaveYear::MODES))],
             'leave_year_confirmed' => ['nullable', 'boolean'],
             'low_balance_days' => ['required', 'integer', 'min:0', 'max:60'],
+            'unpaid_on_form' => ['nullable', 'boolean'],
+            'unpaid_enabled' => ['nullable', 'boolean'],
+            'carry_over' => ['array'],
+            'carry_over.*' => ['required', 'integer', 'min:0', 'max:366'],
+            'carry_over_confirmed' => ['nullable', 'boolean'],
         ]);
         $defaults = collect($data['defaults'] ?? [])->mapWithKeys(fn ($v, $id) => [(int) $id => $v === null || $v === '' ? null : (int) $v])->all();
         $changes = $entitlements->saveSettings($defaults, $data['leave_year'], (int) $data['low_balance_days'],
-            array_map('intval', $data['confirmed'] ?? []), $request->boolean('leave_year_confirmed'), $request->user());
+            array_map('intval', $data['confirmed'] ?? []), $request->boolean('leave_year_confirmed'), $request->user(),
+            // The on/off box only counts when the form showed it (an unticked box isn't sent).
+            $request->boolean('unpaid_on_form') ? $request->boolean('unpaid_enabled') : null,
+            collect($data['carry_over'] ?? [])->mapWithKeys(fn ($v, $id) => [(int) $id => (int) $v])->all(),
+            $request->boolean('carry_over_confirmed'));
 
         return back()->with('status', $changes ? 'Leave settings saved.' : 'Nothing was changed.');
     }
