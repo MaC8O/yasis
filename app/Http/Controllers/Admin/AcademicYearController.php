@@ -8,6 +8,7 @@ use App\Models\Term;
 use App\Services\AuditService;
 use App\Services\LeaveYearSwitch;
 use App\Services\YearStartAccounts;
+use App\Support\TermDates;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
@@ -60,6 +61,8 @@ class AcademicYearController extends Controller
                     'end_date' => $termEnd,
                 ]);
             }
+            // The generated terms follow each other; the shared check keeps every path to terms the same.
+            TermDates::check($year);
 
             return $year;
         });
@@ -120,6 +123,8 @@ class AcademicYearController extends Controller
                 $term = $academicYear->terms()->findOrFail($termData['id']);
                 $term->update(['start_date' => $termData['start_date'], 'end_date' => $termData['end_date']]);
             }
+            // Terms in order, not overlapping, within the year's dates: every problem at once.
+            TermDates::check($academicYear->fresh());
             $this->checkDates($academicYear->fresh());
         });
 
@@ -142,27 +147,23 @@ class AcademicYearController extends Controller
         };
     }
 
-    /** C3: the school year's own dates must hold its terms, match its name and not overlap another year. */
+    /**
+     * C3: the school year's own dates must match its name, end after they start and not overlap
+     * another year. That they hold every term is TermDates' check, which runs first.
+     */
     private function checkDates(AcademicYear $year): void
     {
         $first = $year->terms()->min('start_date');
-        $last = $year->terms()->max('end_date');
         $starts = $year->starts_on;
         $ends = $year->ends_on;
         $fail = fn (string $field, string $message) => throw ValidationException::withMessages([$field => $message]);
 
-        if ($starts && $first && $starts->gt(Carbon::parse($first))) {
-            $fail('starts_on', "The school year can't start after its first term (".Carbon::parse($first)->format('j M Y').').');
-        }
         if ($starts && preg_match('/^(\d{4})-(\d{4})$/', $year->year_label, $m) && $starts->year !== (int) $m[1]) {
             $fail('starts_on', "{$year->year_label} must start in {$m[1]}.");
         }
         $effectiveStart = $starts ?? ($first ? Carbon::parse($first) : null);
         if ($ends && $effectiveStart && $ends->lte($effectiveStart)) {
             $fail('ends_on', 'The school year must end after it starts.');
-        }
-        if ($ends && $last && $ends->lt(Carbon::parse($last))) {
-            $fail('ends_on', "The school year can't end before its last term (".Carbon::parse($last)->format('j M Y').').');
         }
         if (! $starts && ! $ends) {
             return;

@@ -184,8 +184,9 @@ class LeaveYearSwitchTest extends TestCase
     /** The edit form as the Admin's page sends it: label, the year's own dates, and its terms. */
     private function editYear(AcademicYear $year, array $changes = [], array $termChanges = []): \Illuminate\Testing\TestResponse
     {
-        $terms = $year->terms()->orderBy('sequence')->get()->values()->map(fn ($t) => ['id' => $t->id,
-            'start_date' => $termChanges['start_date'] ?? $t->start_date->toDateString(), 'end_date' => $t->end_date->toDateString()])->all();
+        // $termChanges moves the first term only (terms must stay in order, TermDates).
+        $terms = $year->terms()->orderBy('sequence')->get()->values()->map(fn ($t, $i) => ['id' => $t->id,
+            'start_date' => ($i === 0 ? $termChanges['start_date'] ?? null : null) ?? $t->start_date->toDateString(), 'end_date' => $t->end_date->toDateString()])->all();
 
         return $this->actingAs($this->admin())->from(route('admin.academic-year.index'))->put(route('admin.academic-year.update', $year), $changes + [
             'year_label' => $year->year_label, 'starts_on' => $year->starts_on?->toDateString(), 'ends_on' => $year->ends_on?->toDateString(), 'terms' => $terms,
