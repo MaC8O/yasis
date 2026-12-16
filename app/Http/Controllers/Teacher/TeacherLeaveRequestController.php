@@ -73,6 +73,9 @@ class TeacherLeaveRequestController extends Controller
             'reason' => ['nullable', 'string', 'max:255'],
         ]);
 
+        // No day shared with another of the teacher's Pending or Approved requests (the other half of a split included).
+        app(LeaveRequestService::class)->assertNoOverlap($teacher->id, $data['from_date'], $data['to_date'], $leaveRequest->id);
+
         $newDays = $this->days($data['from_date'], $data['to_date']);
 
         if ($leaveRequest->leaveType->keepsBalance()) {

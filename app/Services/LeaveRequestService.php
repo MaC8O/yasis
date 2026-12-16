@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\LeaveBalance;
 use App\Models\LeaveRequest;
 use App\Models\LeaveType;
+use App\Models\StaffProfile;
 use App\Models\User;
 use App\Support\LeaveYear;
 use Illuminate\Support\Carbon;
@@ -19,6 +20,9 @@ use Illuminate\Validation\ValidationException;
  * form can send both in one step (`split`): the first days go to the limited type, the rest to
  * Unpaid, so the two requests never cover the same day. The Unpaid half points at the other
  * (`split_of_id`). Each half is then decided, edited or cancelled on its own.
+ *
+ * A request whose days overlap another of the person's Pending or Approved requests is refused
+ * (new, edited, or entered by HR). The two halves of a split never overlap: their dates are split.
  */
 class LeaveRequestService
 {
@@ -44,6 +48,9 @@ class LeaveRequestService
         $days = self::days($data['from_date'], $data['to_date']);
 
         return DB::transaction(function () use ($staffId, $type, $data, $submittedBy, $actor, $split, $auditAction, $days) {
+            // One request at a time per person: the staff row is locked while the overlap is checked.
+            StaffProfile::whereKey($staffId)->lockForUpdate()->first();
+            $this->assertNoOverlap($staffId, $data['from_date'], $data['to_date']);
             if (! $type->keepsBalance()) {
                 $request = $this->create($staffId, $type, $data['from_date'], $data['to_date'], $days, $data, $submittedBy);
                 $this->audit->log($actor, $auditAction, 'LeaveRequest', $request->id);
@@ -91,6 +98,25 @@ class LeaveRequestService
 
             return array_values(array_filter([$first, $second]));
         });
+    }
+
+    /**
+     * Refuses dates that share a day with another of the person's Pending or Approved requests
+     * (Cancelled and Rejected ones don't count). $ignoreId: the request being edited. The message
+     * names the other request's type and dates.
+     */
+    public function assertNoOverlap(int $staffId, string $from, string $to, ?int $ignoreId = null): void
+    {
+        $other = LeaveRequest::with('leaveType')->where('staff_id', $staffId)->whereIn('status', ['Pending', 'Approved'])
+            ->whereDate('from_date', '<=', $to)->whereDate('to_date', '>=', $from)
+            ->when($ignoreId, fn ($q) => $q->whereKeyNot($ignoreId))
+            ->orderBy('from_date')->first();
+        if ($other) {
+            $dates = $other->from_date->equalTo($other->to_date)
+                ? $other->from_date->format('j M Y')
+                : $other->from_date->format('j M Y').' to '.$other->to_date->format('j M Y');
+            throw ValidationException::withMessages(['from_date' => "These dates overlap another leave request: {$other->leaveType->name} leave, {$dates} ({$other->status}). Choose other dates, or have that request cancelled first."]);
+        }
     }
 
     /** "You can request 2 days as Sick leave and 3 days as Unpaid leave." */
