@@ -97,7 +97,7 @@ class ResultFreezeTest extends TestCase
 
     private function unlockTerm()
     {
-        return $this->actingAs($this->principal->user)->post("/principal/governance/terms/{$this->terms[0]->id}/unlock");
+        return $this->actingAs($this->principal->user)->post("/principal/governance/terms/{$this->terms[0]->id}/unlock", ['reason' => 'A mark was entered in the wrong column (invented reason).']);
     }
 
     private function governance(array $fields)

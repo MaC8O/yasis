@@ -17,11 +17,20 @@
                     @else
                         <p class="text-sm text-warning">Locked before frozen results existed: run the freeze-locked-terms command so this term's results are stored.</p>
                     @endif
-                    <form method="POST" action="{{ route('principal.governance.unlock-term', $currentTerm) }}" class="mt-4"
-                        onsubmit="return confirm('Unlock {{ $currentTerm->name }}? Teachers can change its marks again until you lock it.')">
-                        @csrf
-                        <button type="submit" class="border border-neutral-300 text-neutral-800 font-semibold rounded-lg px-5 py-2.5 text-sm min-h-[44px] hover:bg-neutral-50">Unlock {{ $currentTerm->name }}</button>
-                    </form>
+                    @if ($currentTerm->results_released)
+                        <p class="mt-4 text-sm text-neutral-600" data-unlock-refused>{{ $currentTerm->name }}'s results are released, so it can't be unlocked. Families keep the report card they were given.</p>
+                    @else
+                        <form method="POST" action="{{ route('principal.governance.unlock-term', $currentTerm) }}" class="mt-4 space-y-3"
+                            onsubmit="return confirm('Unlock {{ $currentTerm->name }}? Teachers can change its marks again until you lock it.')">
+                            @csrf
+                            <div>
+                                <label for="unlock-reason" class="block text-sm font-semibold mb-1">Why unlock {{ $currentTerm->name }}? (required, kept in the audit log)</label>
+                                <textarea id="unlock-reason" name="reason" rows="2" maxlength="1000" required class="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm">{{ old('reason') }}</textarea>
+                            </div>
+                            <button type="submit" class="border border-neutral-300 text-neutral-800 font-semibold rounded-lg px-5 py-2.5 text-sm min-h-[44px] hover:bg-neutral-50">Unlock {{ $currentTerm->name }}</button>
+                        </form>
+                    @endif
+                    <x-correct-after-lock :term="$currentTerm" class="mt-4" />
                 @else
                     <form method="POST" action="{{ route('principal.governance.lock-term', $currentTerm) }}" class="space-y-3"
                         onsubmit="return confirm('{{ $early ? $currentTerm->name.' ends '.$currentTerm->end_date->format('j M Y').'. Lock it now?' : 'Lock '.$currentTerm->name.' now?' }} Its marks are frozen and teachers can no longer change them.')">

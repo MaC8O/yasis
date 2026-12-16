@@ -209,7 +209,7 @@ Each class and subject has a gradebook with the school's five categories and wei
 2. Add items inside a category, for example "Quiz 1, out of 20", under "Categories & items" (below the scores).
 3. Enter each student's marks in "Enter scores", right under the class picker, and press Save scores. To fill one item from a spreadsheet, open "Bulk import scores from a file". A category's score is the marks earned divided by the marks possible. A mark above the item's maximum turns red with "over 20" (for an item out of 20), the row's result shows "Over max" instead of a figure, and the save is refused until it is corrected.
 
-The Attendance column fills itself in and is read-only. Once the Principal locks a term, its marks are frozen. A change after that needs a grade change request, approved by the VP and the Principal.
+The Attendance column fills itself in and is read-only. Once the Principal locks a term, its marks are frozen. To correct one mark after that, send a grade change request from the locked gradebook, with a reason: the VP approves it, then the Principal, and the class's results are frozen again. For anything else (several marks, comments, ratings), ask the Principal. The locked gradebook has a "How to correct results after a lock" note that says the same.
 
 If a class is moved to another teacher during the year, you can still open what you entered under "Earlier this year (read-only)", but you can't save.
 
@@ -287,7 +287,8 @@ Admissions, for each application:
 
 ### Results and documents
 
-- Results Review: after the Principal locks a term, check each class's marks and positions, then mark the class as reviewed. Results can't be released until every class is reviewed. A review no longer counts if the term is unlocked and locked again.
+- Results Review: after the Principal locks a term, check each class's marks and positions, then mark the class as reviewed. Results can't be released until every class is reviewed. A review no longer counts if the term is unlocked and locked again. A locked term's page has a "How to correct results after a lock" note.
+- Absence Corrections: change a day's attendance (for example Absent to Excused when a family's notice was missed). Every correction is in the audit log. In a locked term the change is still saved, with a warning: the report card keeps the days absent frozen with the term until the class's results are frozen again.
 - Top three: the 1st, 2nd and 3rd places in each class for a term or the year. Tied students share a place, and failed students aren't ranked.
 - DHSC Results (Grade 10): enter each student's MYUM marks per subject when the result arrives in May. Letters, points, total and class are worked out from the Grade 10 scale. You can set the class by hand, with a reason, if MYUM's sheet differs. Eligibility to sit the exam is shown for each student: at least 40 in every counted subject's year mark. For the whole class at once, choose "Upload results from a file": download the template (every Grade 10 student of the year with ID, name, class and track, and a column per DHSC subject), fill in the marks, upload it and check the preview. Nothing is saved until you press Save. The preview lists new results, results that would change (saved only if you tick them), and refused rows with the reason (unknown ID, a mark over 100, a missing mark, a subject the student doesn't take, or no track). You can also attach MYUM's official result document (PDF, JPG or PNG) for the year; the VP and the Principal can download it. What you enter here fills the Final column of the student's Grade 10 report card (the mark per subject, and the total and class in the G.P.A row); until then that column is blank with a note.
 - Promotion: prepare the batch for each class. Each student has a recommendation (Promote, Retain, Hold for SUPW Incomplete, or waiting for the DHSC result). A different decision needs a reason. The VP and Principal approve. Held students appear in a follow-up batch.
@@ -314,7 +315,9 @@ On Setup & Controls:
 2. Wait for each homeroom teacher to confirm their class's report cards and for the Registrar to review each class. The page lists the classes still missing either.
 3. Release the term's results. Families can then see the report cards. Release is refused until the Registrar has reviewed every class.
 
-If a term must be changed after locking, use "Unlock" in the same section and lock it again, either keeping the rules it was frozen with or recalculating with the current rules, with a reason. Every such step is recorded.
+If a term must be changed after locking and its results aren't released yet, use "Unlock" in the same section. Unlock asks why, and the reason is kept in the audit log. Lock it again afterwards, either keeping the rules it was frozen with or recalculating with the current rules, with a reason. Every such step is recorded.
+
+Once the results are released, the term can't be unlocked: families keep the report card they were given. One wrong mark is corrected with a grade change request (the teacher asks, the VP approves, then you). The section has a "How to correct results after a lock" note.
 
 ### Approvals
 
@@ -424,7 +427,7 @@ Each account page shows the ledger lines with Debit, Credit and Balance (in Ks, 
 | A reset code doesn't work | Check the sign-in you entered (student ID, phone number or staff email). The code may be used, older than 24 hours, replaced by a newer one, or cancelled after 5 wrong tries. Ask for a new one |
 | A student or parent can't sign in after the new school year started | Their account was deactivated because the student isn't enrolled in the new year (see Archived accounts). Enrolling the student in a class brings the student's and the guardians' accounts back; or the Registrar reactivates the account by hand |
 | A teacher can't see a class | The Registrar checks the teacher's assignment for this school year |
-| Marks can't be saved | The term is locked. Ask for a grade change through the VP and Principal |
+| Marks can't be saved | The term is locked. For one mark, send a grade change request from the gradebook (the VP, then the Principal, approve it). For more, ask the Principal |
 | A report card isn't visible to a family | The Principal hasn't released the term yet |
 | "Release" is refused | Some classes aren't confirmed by their homeroom teacher or reviewed by the Registrar. The page lists them |
 | A promotion can't be applied for a student | SUPW is still Incomplete. Record Complete first, or hold the student |

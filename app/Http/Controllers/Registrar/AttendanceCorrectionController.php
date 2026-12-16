@@ -19,7 +19,7 @@ class AttendanceCorrectionController extends Controller
 {
     public function index(Request $request)
     {
-        $query = AttendanceRecord::with(['student', 'section', 'absenceNotice', 'recordedBy.user'])
+        $query = AttendanceRecord::with(['student', 'section', 'absenceNotice', 'recordedBy.user', 'term'])
             ->orderByDesc('attendance_date');
 
         $from = $request->date('from') ?? today()->subDays(14);
@@ -85,6 +85,13 @@ class AttendanceCorrectionController extends Controller
             $attendanceRecord->id
         );
 
-        return back()->with('status', "Classification corrected: {$attendanceRecord->student->name}, {$attendanceRecord->attendance_date->format('j M')} — {$original} → {$data['status']}.");
+        $response = back()->with('status', "Classification corrected: {$attendanceRecord->student->name}, {$attendanceRecord->attendance_date->format('j M')} — {$original} → {$data['status']}.");
+        $term = $attendanceRecord->term;
+        if ($term?->is_locked) {
+            // Decision 4 (defence follow-up): allowed, but the days absent frozen with the term don't change.
+            $response->with('warning', "{$term->name} is locked, so the report card keeps the days absent frozen with the term until the class's results are frozen again.");
+        }
+
+        return $response;
     }
 }
