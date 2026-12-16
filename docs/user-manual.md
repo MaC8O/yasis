@@ -1,6 +1,6 @@
 # ISMS user manual
 
-As of 16 December 2026.
+As of 17 December 2026.
 
 ## About this manual
 
@@ -400,6 +400,7 @@ Each account page shows the ledger lines with Debit, Credit and Balance (in Ks, 
 - Activating the next school year ("Set as active") first shows a preview of what happens to accounts, with a count by kind (students, guardians) and the names in a fold. Student accounts whose student has no enrolment in the new year, and guardian accounts with no child enrolled in it, are deactivated: never deleted, and listed under Archived accounts. Left alone: any account with a staff role (for example a teacher who is also a parent), erased accounts, accounts already inactive, students admitted but not yet placed in a class (and their guardians), and guardians with no linked child. Going back to an earlier year changes no account.
 - The preview compares the new year's enrolments with the year before. If the new year has fewer than half, it warns "Enrolment may not be finished" with both numbers: finish promotions and class lists first, or tick the box to confirm. If the numbers change between the preview and your click, nothing happens and you are asked to check again. One audit entry records the switch, the accounts and the numbers.
 - A school year's start and end dates: under Edit, "School year starts on" and "School year ends on". Both are optional: without a start date the year starts with its first term. They must hold the year's terms, start in the year the name starts with (2026-2027 starts in 2026) and not overlap another year. The leave year follows these dates, so a change that would move an existing leave request into another leave year isn't saved.
+- Term dates: under Edit, each term must end after it starts, start after the term before it ends (Term 1, then Term 2, and so on, with no overlap), and fall within the school year's start and end dates when those are set. If any term doesn't, nothing is saved and the message lists every term to fix with its dates, for example "Term 2 (1 Jul 2026 to 31 Oct 2026) overlaps Term 1 (1 Jun 2026 to 30 Nov 2026). Term 2 must start after 30 Nov 2026." The form saves all the terms together, so a year whose terms already clash has to be fixed before any other change to it (even its name) is saved.
 - Curriculum, grading schemes and report card rules: the subjects per grade, the grading bands and classes of pass, and the rules the school confirmed (for example: excused absences count, three lates are one absence, the Registrar must review before release). Each rule still waiting for the school's answer is marked with its question number.
 - Registration Periods (while online registration is on) and Leave Settings: the same pages as the Registrar and HR.
 - System Settings, in five sections:
