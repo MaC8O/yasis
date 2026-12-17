@@ -95,6 +95,7 @@ return [
             ['label' => 'Guardians', 'route' => 'registrar.guardians.index', 'icon' => 'users'],
             ['label' => 'Classes', 'route' => 'registrar.sections.index', 'icon' => 'layers'],
             ['label' => 'Timetable Settings', 'route' => 'registrar.timetable-settings.index', 'icon' => 'clock'],
+            ['label' => 'Timetables', 'route' => 'registrar.timetables.index', 'icon' => 'calendar'],
             ['label' => 'Class Placement', 'route' => 'registrar.placement.index', 'icon' => 'users'],
             ['label' => 'Student Photos', 'route' => 'registrar.student-photos.bulk', 'icon' => 'camera'],
             ['label' => 'Student List Import', 'route' => 'registrar.student-list.index', 'icon' => 'upload'],

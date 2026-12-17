@@ -72,6 +72,7 @@ class TeachingAssignmentService
                 $assignment = TeachingAssignment::create([
                     'section_id' => $section->id, 'subject_id' => $subject->id, 'teacher_id' => $teacherId, 'starts_on' => $startsOn,
                 ]);
+                $this->checkTimetable($section, $subject->id, $teacherId, $startsOn);
                 $this->audit->log($actor, 'Assigned teacher to section/subject', 'TeachingAssignment', $assignment->id, [
                     'section' => $section->name, 'subject' => $subject->name, 'teacher' => $this->teacherName($teacherId), 'starts_on' => $startsOn,
                 ]);
@@ -115,6 +116,7 @@ class TeachingAssignmentService
         return DB::transaction(function () use ($assignment, $teacherId, $today, $details, $actor) {
             if ($assignment->starts_on->toDateString() > $today) {
                 $assignment->update(['teacher_id' => $teacherId]);
+                $this->checkTimetable($assignment->section, $assignment->subject_id, $teacherId, $assignment->starts_on->toDateString());
                 $this->audit->log($actor, 'Changed teacher for section/subject', 'TeachingAssignment', $assignment->id, $details + ['from_date' => $assignment->starts_on->toDateString()]);
 
                 return $assignment;
@@ -124,6 +126,7 @@ class TeachingAssignmentService
             $new = TeachingAssignment::create([
                 'section_id' => $assignment->section_id, 'subject_id' => $assignment->subject_id, 'teacher_id' => $teacherId, 'starts_on' => $today,
             ]);
+            $this->checkTimetable($assignment->section, $assignment->subject_id, $teacherId, $today);
             $this->audit->log($actor, 'Changed teacher for section/subject', 'TeachingAssignment', $new->id, $details + ['from_date' => $today, 'ended_assignment' => $assignment->id]);
 
             return $new;
@@ -238,6 +241,21 @@ class TeachingAssignmentService
         });
 
         return $counts;
+    }
+
+    /**
+     * Timetable PR 2: the teacher from the date must not be due in two classes at once in the published
+     * timetables. Runs after the change is written, inside its transaction, so a refusal undoes it.
+     */
+    private function checkTimetable(Section $section, int $subjectId, int $teacherId, string $from): void
+    {
+        $clashes = app(TimetableClock::class)->assignmentClashes($section, $subjectId, $teacherId, \Illuminate\Support\Carbon::parse($from)->startOfDay());
+        if ($clashes) {
+            throw ValidationException::withMessages(['teacher_id' => array_merge(
+                ["{$this->teacherName($teacherId)} can't take this from ".\Illuminate\Support\Carbon::parse($from)->format('j M Y').': the published timetables would put them in two classes at once.'],
+                $clashes,
+            )]);
+        }
     }
 
     private function teacherName(int $teacherId): ?string

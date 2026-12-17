@@ -413,6 +413,19 @@ Route::middleware(['auth', 'role:registrar'])->prefix('registrar')->name('regist
     Route::post('/timetable-settings/schedules/{bellSchedule}/end', [\App\Http\Controllers\TimetableSettingsController::class, 'endSchedule'])->name('timetable-settings.schedules.end');
     Route::put('/timetable-settings/periods/{gradeLevel}', [\App\Http\Controllers\TimetableSettingsController::class, 'updatePeriods'])->name('timetable-settings.periods.update');
     Route::put('/timetable-settings/rules', [\App\Http\Controllers\TimetableSettingsController::class, 'updateRules'])->name('timetable-settings.rules.update');
+    // Timetable PR 2: the timetable builder.
+    Route::get('/timetables', [\App\Http\Controllers\Registrar\TimetableController::class, 'index'])->name('timetables.index');
+    Route::get('/timetables/{section}', [\App\Http\Controllers\Registrar\TimetableController::class, 'show'])->name('timetables.show');
+    Route::post('/timetables/{section}/draft', [\App\Http\Controllers\Registrar\TimetableController::class, 'startDraft'])->name('timetables.draft');
+    Route::post('/timetables/{section}/copy', [\App\Http\Controllers\Registrar\TimetableController::class, 'copy'])->name('timetables.copy');
+    Route::delete('/timetables/{section}/draft', [\App\Http\Controllers\Registrar\TimetableController::class, 'discard'])->name('timetables.discard');
+    Route::post('/timetables/{section}/publish', [\App\Http\Controllers\Registrar\TimetableController::class, 'publish'])->name('timetables.publish');
+    Route::post('/timetables/{section}/entries', [\App\Http\Controllers\Registrar\TimetableController::class, 'place'])->name('timetables.entries.store');
+    Route::put('/timetables/entries/{entry}/move', [\App\Http\Controllers\Registrar\TimetableController::class, 'move'])->name('timetables.entries.move');
+    Route::post('/timetables/entries/{entry}/double', [\App\Http\Controllers\Registrar\TimetableController::class, 'double'])->name('timetables.entries.double');
+    Route::post('/timetables/entries/{entry}/split', [\App\Http\Controllers\Registrar\TimetableController::class, 'split'])->name('timetables.entries.split');
+    Route::put('/timetables/entries/{entry}/room', [\App\Http\Controllers\Registrar\TimetableController::class, 'room'])->name('timetables.entries.room');
+    Route::delete('/timetables/entries/{entry}', [\App\Http\Controllers\Registrar\TimetableController::class, 'remove'])->name('timetables.entries.destroy');
 
     Route::get('/students', [StudentController::class, 'index'])->name('students.index');
     Route::get('/students/create', [StudentController::class, 'create'])->name('students.create');

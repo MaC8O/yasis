@@ -254,7 +254,7 @@ class TimetableSettingsTest extends TestCase
         $log = AuditLog::where('action', 'Updated timetable rules')->sole();
         $this->assertEqualsCanonicalizing(['rooms value', 'families_see_teacher pending_question'], array_column($log->details['changes'], 'field'));
 
-        $this->actingAs($this->principal->user)->get('/principal/timetable-settings')->assertOk()->assertSee('No rooms')->assertSee('Used by the timetable builder (next part).');
+        $this->actingAs($this->principal->user)->get('/principal/timetable-settings')->assertOk()->assertSee('No rooms')->assertSee('Used by the timetable builder (Registrar → Timetables).');
         $this->assertSame('L22', ReportRule::firstWhere('key', 'school_week')->pending_question);
         $this->actingAs($this->admin->user)->get('/admin/report-rules')->assertOk()->assertSee('Question L22 in the rules file', false);
     }
