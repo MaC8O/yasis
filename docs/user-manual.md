@@ -259,6 +259,22 @@ SUPW has no marks. Choose Pass or Incomplete for each student. When an Incomplet
   - "End assignment" appears for every other assignment. It ends the assignment today and keeps it, so the record of who taught the class stays.
 - Tracks (Grades 10 to 12): set each student's track, Science or Arts, for the year.
 
+### Timetable settings
+
+Timetable Settings (in the menu) holds what the class timetables will be built on. Choose the school year at the top. A year that is over is shown read-only.
+
+- **Bell schedules:** the day's periods, breaks, lunch and any assembly, with their times.
+  - A year starts with no schedule. "Start from the defaults" gives it 8 periods of 45 minutes from 08:00, a break from 10:15 to 10:30 after period 3, lunch from 12:00 to 12:45 after period 5, and the day ending at 15:00, every school day the same. These wait for the school's answers and are flagged L23, L24 and L26.
+  - "Change times" opens the rows. Each row is a period, break, lunch or assembly, with a start and an end. Leave the period numbers empty to number them in time order. Tick days only for a row that isn't on every school day, for example a shorter Friday. On each day the periods must be numbered 1, 2, 3 in time order.
+  - Every problem is listed at once and nothing is saved until all are fixed: a row that ends before it starts, rows that overlap, a day the school doesn't meet, or periods out of number.
+  - "Takes effect from": on the day the schedule starts, it is changed in place. From a later day, the current times end the day before and stay under "Earlier times", so the bell times of any past day can still be found. Changes take effect from today or later (L29).
+  - "Give some grades their own times" adds a schedule for chosen grades from a date, starting as a copy of the whole-school times. A grade can follow only one such schedule at a time. "Stop" sends its grades back to the whole-school times from a date; one that hasn't started by then is removed.
+- **Periods a week:** for each grade, how many periods each subject gets a week. The timetable will check it before publishing. A subject left empty isn't checked and is flagged L25.
+- **Timetable rules:** six rules, each flagged until the school answers (L27 to L32), each saying which part of the timetable uses it. Tick "Confirmed by the school" to clear a flag.
+- **School days** are shown at the top. The Admin sets them on Report Card Rules (flagged L22).
+
+Every change is in the audit log. The Principal and the VP Academic see the same page read-only.
+
 ### Students and guardians
 
 - Student IDs: each ID is given once and never again, even after the student leaves or the record is erased. "a050" and "A050" count as the same ID. An ID is saved as you type it. The school's IDs are a letter and three digits (A050); any other form is saved with a warning so you can check it. The same rule applies on Register Student, the Principal's assisted registration, the CSV import (an ID already given is skipped) and Create student from an application.
@@ -309,6 +325,7 @@ Admissions, for each application:
 - The dashboard counts what waits for you: promotion batches, transcripts, grade changes, lesson plans and behaviour reports, each with a link.
 - Lesson plans and announcements: review teachers' lesson plans and post announcements.
 - Admissions (while online registration is on): sign the VP Academic box on an application under review. DHSC results are read-only for you.
+- Timetable Settings: the bell times, periods a week and timetable rules the Registrar sets, read-only.
 
 ## Principal
 
@@ -351,7 +368,7 @@ While online registration is on: on an application under review, sign the Princi
 
 ### Oversight
 
-Read-only views of rules (grading schemes, report card rules, fee schedule), Results Review, Top three, DHSC results, fees and staff leave, and the dashboard charts.
+Read-only views of rules (grading schemes, report card rules, timetable settings, fee schedule), Results Review, Top three, DHSC results, fees and staff leave, and the dashboard charts.
 
 Staff Attendance (in the menu): every current staff member with the attendance rate, present, late, absent, on leave and days recorded, for this year or a term. Click a name for that person's calendar and recorded days. It is read-only, and HR's remarks are not shown. You can see the private student fields that only you and the Registrar see.
 

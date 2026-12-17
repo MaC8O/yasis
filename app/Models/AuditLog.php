@@ -72,6 +72,8 @@ class AuditLog extends Model
         'TeachingAssignment' => 'Academic Records',
         'AcademicYear' => 'Academic Records',
         'Term' => 'Academic Records',
+        'BellSchedule' => 'Academic Records',
+        'TimetableRule' => 'Academic Records',
         'PromotionBatch' => 'Academic Records',
         'DocumentRequest' => 'Academic Records',
         'AdmissionPeriod' => 'Academic Records',

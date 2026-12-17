@@ -1707,6 +1707,19 @@ The school's answers are in [YASIS_School_Answers.md](YASIS_School_Answers.md). 
 - L20. Unpaid leave: may staff take leave past their balance (for example a long illness) as unpaid leave, and does it reduce pay? Default: an Unpaid type with no limit, on where it already existed (staging), off on a new install; HR or the Admin turns it on in Leave Settings. A request over the balance is still refused; while Unpaid is on, the message offers the rest as Unpaid and both requests can be made in one step. Leave Balances and its CSV show the unpaid days taken (for payroll later). Flag: `leave_types.pending_question` = L20 on Unpaid.
 - L21. Carry-over: may unused Personal or Sick days be carried into the next school year, and how many? Default 0 (nothing carried, as before; balances start again each school year). Flag: the `leave_carry_over_confirmed` setting.
 
+**Timetable (17 December 2026, timetable PR 1; not sent yet).** Each becomes a setting with the default shown, flagged on the staff pages until the school answers:
+- L22. Which days does the school meet: Monday to Friday? Default: Monday to Friday, the current setting (`report_rules.school_week`, flagged L22 on Report Card Rules).
+- L23. How many periods are there a day, how long is each, and when does the first start? Default: 8 periods of 45 minutes from 8:00; the day ends at 15:00 (the bell schedule's "Start from the defaults", flagged L23).
+- L24. When are the breaks and lunch, and does any grade or section (Middle School, High School) have different times? Default for the whole school: break 10:15-10:30, after period 3; lunch 12:00-12:45, after period 5 (flagged L24; a grade can be given its own times).
+- L25. How many periods a week does each subject get, in each grade? Default: not set, so the count check is skipped and each subject is flagged (`subject_offerings.periods_per_week` empty).
+- L26. Is any day different, such as a shorter Friday, or a Monday assembly or homeroom period? Default: every day the same, no assembly row (flagged L26 on the bell schedule).
+- L27. Can a double period run across a break or lunch? Default: no (`timetable_rules.double_across_break`).
+- L28. Should the Principal and VP see a timetable while it's still a draft? Default: yes, read-only (`leaders_see_drafts`).
+- L29. Can a timetable change take effect from a past date, for corrections? Default: no, today or later (`past_effective_dates`; applies to bell schedules now).
+- L30. In Grades 10-12, do the science and arts groups have their track subjects at the same time, with different teachers? Default: yes, two track subjects can share a period (`track_subjects_share_period`).
+- L31. Should families see the teacher's name on the timetable? Default: yes (`families_see_teacher`).
+- L32. Do classes have a fixed home room, and do specialist rooms need booking? Default: an optional room text box, not checked (`rooms`).
+
 ### Question numbers: letter to the school vs rules file
 The letter sent to the school left out Q2 (Nursery), so from Q2 onwards each letter number is one less than the rules file's number. **The rules file's numbers are the ones used in the code, the data (`pending_question`) and this file.**
 
