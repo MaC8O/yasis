@@ -180,7 +180,7 @@ class TimetableController extends Controller
         $draft = $this->builder->draft($section) ?? abort(404);
         $version = $this->builder->publish($draft, $data['effective_from'], $data['note'] ?? null, $request->user());
 
-        return redirect()->route('registrar.timetables.show', $section)->with('status', "{$section->name}'s timetable is published from {$version->effective_from->format('j M Y')}.");
+        return redirect()->route('registrar.timetables.show', $section)->with('status', "{$section->name}'s timetable is published from {$version->effective_from->format('j M Y')}. {$this->builder->noticesSent} notice(s) sent to its students, their guardians and its teachers.");
     }
 
     public function discard(Request $request, Section $section)

@@ -1,8 +1,14 @@
-<x-app-layout title="My Schedule" subtitle="Subjects and teachers for your enrolled section." :badge="$student->name" role="student">
-    <x-card>
-        <p class="text-xs text-neutral-400 mb-4">
-            A period-by-period weekly timetable isn't part of this release — this lists your assigned subjects and teachers instead.
-        </p>
+<x-app-layout title="My Schedule" :subtitle="$section ? $section->name.' · your week, then your subjects and teachers.' : 'Your week, then your subjects and teachers.'" :badge="$student->name" role="student">
+    <x-card title="My week" :subtitle="$track ? 'Your subjects and the '.ucfirst($track).' track\'s.' : null">
+        @include('timetables.partials.week-nav', ['route' => 'student.schedule.index'])
+        @if ($week)
+            <x-timetable-week :week="$week" />
+        @else
+            <p class="text-sm text-neutral-500">You aren't in a class this school year yet.</p>
+        @endif
+    </x-card>
+
+    <x-card title="Subjects and teachers" class="mt-4">
         <table class="rt w-full text-sm">
             <thead>
                 <tr class="text-left text-neutral-500 border-b border-neutral-200">

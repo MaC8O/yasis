@@ -317,8 +317,12 @@
                         @if ($g->offerings->isEmpty())
                             <p class="mt-2 text-sm text-neutral-500">No subjects in this grade's curriculum yet.</p>
                         @else
+                            @unless ($readOnly)
                             <form method="POST" action="{{ route('registrar.timetable-settings.periods.update', $g) }}" class="mt-3">
                                 @csrf @method('PUT')
+                            @else
+                            <div class="mt-3">
+                            @endunless
                                 <div class="mb-3 flex flex-wrap items-center gap-2 text-sm">
                                     <label for="ppw-grade-{{ $g->id }}" class="font-semibold">Every subject in {{ $g->name }}:</label>
                                     @if ($readOnly)
@@ -349,7 +353,7 @@
                                 @unless ($readOnly)
                                     <button type="submit" class="mt-3 w-full sm:w-auto bg-brand text-white font-semibold rounded-lg px-5 py-2.5 text-sm min-h-[44px] hover:bg-brand-dark">Save {{ $g->name }}</button>
                                 @endunless
-                            </form>
+                            @if ($readOnly)</div>@else</form>@endif
                         @endif
                     </details>
                 @endforeach

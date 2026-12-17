@@ -33,6 +33,12 @@ class SubjectOffering extends Model
         ];
     }
 
+    protected static function booted(): void
+    {
+        // Suggestion H: a subject joining a grade keeps a colour distinct from that grade's subjects.
+        static::created(fn (self $offering) => $offering->subject()->first()?->keepColourDistinct());
+    }
+
     public function scopeActive($query)
     {
         return $query->whereNull('archived_at');

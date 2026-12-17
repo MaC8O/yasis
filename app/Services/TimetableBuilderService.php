@@ -33,7 +33,47 @@ use Illuminate\Validation\ValidationException;
  */
 class TimetableBuilderService
 {
+    /** How many in-app notices the last publish sent (suggestion F). */
+    public int $noticesSent = 0;
+
     public function __construct(private AuditService $audit, private TimetableClock $clock) {}
+
+    /**
+     * Suggestion F: tells the class's students, their guardians and the teachers of its subjects on the
+     * start date that the timetable was published, each with a link to their own week.
+     *
+     * @return int notices sent
+     */
+    private function notifyPublished(TimetableVersion $version, Section $section, Carbon $date): int
+    {
+        $title = "{$section->name} has a new timetable from {$date->format('j M Y')}";
+        $week = $date->toDateString();
+        $sent = 0;
+        $students = \App\Models\Student::with(['user', 'guardians.user'])
+            ->whereHas('enrollments', fn ($q) => $q->where('section_id', $section->id)->where('status', 'Active'))->get();
+        foreach ($students as $student) {
+            if ($student->user) {
+                $student->user->notify(new \App\Notifications\TimetableNotice($title, 'Your week is on My Schedule.', route('student.schedule.index', ['week' => $week])));
+                $sent++;
+            }
+            foreach ($student->guardians as $guardian) {
+                if ($guardian->user) {
+                    $guardian->user->notify(new \App\Notifications\TimetableNotice($title, "{$student->name}'s week is on Schedule.", route('guardian.schedule.index', ['child' => $student->id, 'week' => $week])));
+                    $sent++;
+                }
+            }
+        }
+        $teacherIds = $version->entries()->pluck('subject_id')->unique()
+            ->map(fn ($subjectId) => $this->clock->teacherOn($section->id, $subjectId, $date))->filter()->unique();
+        foreach (\App\Models\StaffProfile::with('user')->whereIn('id', $teacherIds)->get() as $teacher) {
+            if ($teacher->user) {
+                $teacher->user->notify(new \App\Notifications\TimetableNotice($title, 'Your periods are on My Timetable.', route('teacher.timetable.index', ['week' => $week])));
+                $sent++;
+            }
+        }
+
+        return $sent;
+    }
 
     /** The class's live timetable: the one in force today, else the next to start, else the last one. */
     public function live(Section $section): ?TimetableVersion
@@ -428,8 +468,9 @@ class TimetableBuilderService
             $draft->forceFill(['status' => 'published', 'effective_from' => $date->toDateString(), 'note' => $note ? trim($note) : null,
                 'published_by' => $actor->id, 'published_at' => now()])->save();
 
+            $this->noticesSent = $this->notifyPublished($draft, $section, $date);
             $this->audit->log($actor, 'Published timetable', 'TimetableVersion', $draft->id, array_filter([
-                'class' => $section->name, 'from' => $date->toDateString(), 'note' => $draft->note,
+                'class' => $section->name, 'from' => $date->toDateString(), 'note' => $draft->note, 'notices' => $this->noticesSent,
                 'replaces' => $ended->map(fn ($v) => "#{$v->id}, now until {$v->effective_until->toDateString()}")->merge($withdrawn->map(fn ($v) => "#{$v->id}, withdrawn"))->values()->all() ?: null,
                 'changes' => $this->diff($before?->entries ?? collect(), $draft->entries()->with('subject')->get()),
             ], fn ($v) => $v !== null));
@@ -613,7 +654,7 @@ class TimetableBuilderService
         $room = $room === null ? null : trim($room);
         $rule = TimetableRule::value('rooms');
 
-        return $rule === 'none' || $room === '' || ($rule === 'home_room' && $track === null) ? null : mb_substr($room, 0, 40);
+        return $rule === 'none' || $room === null || $room === '' || ($rule === 'home_room' && $track === null) ? null : mb_substr($room, 0, 40);
     }
 
     private function log(User $actor, string $action, TimetableVersion $draft, array $changes): void

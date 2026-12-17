@@ -142,6 +142,10 @@ After signing in, the dashboard lists your children. If you have more than one c
 - If the school corrects a report card after you have seen it, the card says "Revised on" with the date and which report it replaces. You get a notice under My notifications, and "I acknowledge this report" shows again.
 - The dashboard and Grades open on the latest term whose results are released (before any release, the term in progress). The Grade snapshot names the term it shows. Choose another term on Grades.
 
+### Schedule
+
+Schedule shows the chosen child's week: each period's subject, teacher and room, with the breaks and lunch. In Grades 10 to 12, only the subjects for everyone and your child's own track (Science or Arts) are shown. On a phone, one day is shown at a time: tap a day at the top (today is chosen first). On a wider screen, the whole week is shown as a grid. "Previous week" and "Next week" move through the weeks. Each subject keeps the same colour everywhere, and its name is always shown. A day the school calendar marks as a holiday or a term break shows "No school" with its name. When the Registrar publishes a new timetable for the class, you get a notice with a link to it.
+
 ### Attendance
 
 Shows this school year's days present, absent, late and excused, the share of days present or late, and the days absent. Three late arrivals in the same term count as one absence, and an excused absence (one you reported) still counts as an absence, so the days absent are the same as on the report card. The dashboard tile "Present or late" is that share.
@@ -178,11 +182,17 @@ Sign in with your student ID and the temporary password the Registrar gives you;
 - Behaviour reports and notices about you. These are shown before any review, so you know what was reported.
 - Notifications from your teachers and the school.
 
+**My Schedule** shows your week: each period's subject, teacher and room, with the breaks and lunch, then the list of your subjects and teachers. In Grades 10 to 12, only the subjects for everyone and your own track are shown. On a phone, one day is shown at a time: tap a day at the top (today is chosen first). On a wider screen, the whole week is shown as a grid. "Previous week" and "Next week" move through the weeks. Each subject keeps the same colour everywhere, and its name is always shown. A day the school calendar marks as a holiday or a term break shows "No school" with its name. When a new timetable is published for your class, you get a notice.
+
 If something looks wrong, speak to your homeroom teacher or the school office.
 
 ## Teachers
 
 Your Dashboard and My Classes show only this school year's classes: your homeroom class and the classes and subjects the Registrar assigned to you. You can save marks and attendance only for those. If a class is missing, ask the Registrar to check your assignment.
+
+### My Timetable
+
+My Timetable shows every period you teach in the week, in time order: the class, the subject, the period and the room. The breaks and lunch of the classes you teach that day are shown too. When those classes follow different times (for example Middle School and High School), each break says whose it is. On a phone, one day is shown at a time: tap a day at the top (today is chosen first). On a wider screen, the whole week is shown as a grid. "Previous week" and "Next week" move through the weeks. Each subject keeps the same colour everywhere, and its name is always shown. A day the school calendar marks as a holiday or a term break shows "No school" with its name. When a timetable with your periods is published, you get a notice.
 
 ### Attendance
 
@@ -306,6 +316,7 @@ Timetables (in the menu) lists each class of the school year with its timetable:
 - **Teachers are never in two places at once.** The teacher isn't typed on the timetable: it comes from Teacher Assignment on the day shown. A period is refused when its teacher already teaches another class at an overlapping time, in any published timetable from the earliest day the draft could take effect, including one that starts later. Classes on different bell times are compared by the clock. Another class's draft at the same time only gives a warning. A teacher assignment is refused for the same reason: changing or adding a teacher is refused when the published timetables would put them in two classes at once, and the message names the periods.
 - **Publishing:** "Before publishing" lists every problem: a subject with more or fewer periods than planned, a period with no teacher on the day it takes effect, a teacher clash, or a period whose day or period no longer exists. Choose "Takes effect from" (today or later, L29) and Publish; nothing is published until every problem is fixed. The timetable in force before that day ends the day before, and one published to start on or after it is withdrawn.
 - **"Discard draft"** removes the draft. The live timetable stays as it was.
+- **Notices:** publishing sends an in-app notice to the class's students, their guardians and the teachers of its subjects on the start date, each with a link to their own week. The message after publishing says how many were sent.
 - **History:** every published timetable stays listed with its dates. "Timetable on" shows the one in force on any day, with that day's bell times and teachers.
 
 Every change is in the audit log, under Academic Records.
@@ -361,6 +372,7 @@ Admissions, for each application:
 - Lesson plans and announcements: review teachers' lesson plans and post announcements.
 - Admissions (while online registration is on): sign the VP Academic box on an application under review. DHSC results are read-only for you.
 - Timetable Settings: the bell times, periods a week and timetable rules the Registrar sets, read-only.
+- Timetables: read-only. "Timetable on" picks a day. "Whole school" shows every class that day, one table for each set of bell times in use (for example a division's own times). Choose a class to see its week, or a teacher to see theirs. A class with an unpublished draft shows "Draft waiting"; "Look at the draft" shows it as if it were in force, marked as a draft. Holidays show "No school".
 
 ## Principal
 
@@ -384,6 +396,10 @@ For more than one mark, use "Reopen for corrections" on Setup & Controls, before
 4. Press Freeze again (or "Close: no changes"). The classes are frozen again with the rules they were frozen with. Cards that changed after release are marked "Revised" and their families are asked to acknowledge them again; class teachers confirm the changed cards again. A changed promotion outcome isn't applied to the promotion: the Registrar and the VP get a notice to review those students.
 
 Every step is in the audit log. An applied grade change marks a released card "Revised" in the same way.
+
+### Timetables
+
+- Timetables: read-only. "Timetable on" picks a day. "Whole school" shows every class that day, one table for each set of bell times in use (for example a division's own times). Choose a class to see its week, or a teacher to see theirs. A class with an unpublished draft shows "Draft waiting"; "Look at the draft" shows it as if it were in force, marked as a draft. Holidays show "No school".
 
 ### Approvals
 

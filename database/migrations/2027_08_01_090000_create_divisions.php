@@ -42,7 +42,9 @@ return new class extends Migration
         Schema::table('bell_schedules', function (Blueprint $table) {
             $table->foreignId('division_id')->nullable()->after('academic_year_id')->constrained('divisions')->restrictOnDelete();
         });
-        if ($skipped = $this->seedDivisions()) {
+        $skipped = $this->seedDivisions();
+        // A dry run (migrate --pretend) runs no lookups, so every grade would look missing: say nothing then.
+        if ($skipped && ! DB::connection()->pretending()) {
             \Illuminate\Support\Facades\Log::warning('Divisions: grade levels not found, skipped: '.implode(', ', $skipped));
         }
     }
