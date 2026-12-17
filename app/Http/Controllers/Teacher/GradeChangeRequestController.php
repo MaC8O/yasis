@@ -41,6 +41,13 @@ class GradeChangeRequestController extends Controller
                 'assessment_id' => "{$term->name} is not locked — edit the score directly in the gradebook instead.",
             ]);
         }
+        if ($open = \App\Models\TermReopening::openFor($category->section_id, $term->id)) {
+            throw ValidationException::withMessages([
+                'assessment_id' => $open->status === \App\Models\TermReopening::APPROVED
+                    ? "This class is reopened for corrections: change the score directly in the gradebook."
+                    : "A reopen of this class is waiting for the VP Academic. If it is approved, you correct the score directly in the gradebook.",
+            ]);
+        }
 
         if ($data['new_score'] > (float) $assessment->max_score) {
             throw ValidationException::withMessages([

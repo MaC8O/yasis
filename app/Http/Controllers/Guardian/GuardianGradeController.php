@@ -41,7 +41,7 @@ class GuardianGradeController extends Controller
             'term' => $term,
             'report' => $report,
             'breakdown' => $report?->section ? $grades->categoryBreakdown($report->section, $term, $child) : [],
-            'comment' => $term ? ReportCardComment::where('student_id', $child->id)->where('term_id', $term->id)->first() : null,
+            'comment' => $term ? ReportCardComment::where('student_id', $child->id)->where('term_id', $term->id)->whereNotNull('comment')->first() : null,
             // Acceptance test 1: without a class this school year there is no report card to open.
             'hasClass' => $term === null || $report?->section !== null,
             'releasedTerms' => $term === null || $report?->section !== null ? $terms->where('results_released', true) : collect(),

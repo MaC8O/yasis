@@ -46,7 +46,11 @@ class SubjectStatusService
      */
     public function save(Section $section, Subject $subject, Term $term, array $words, User $actor): int
     {
-        return DB::transaction(function () use ($section, $subject, $term, $words, $actor) {
+        // PR B: while the class is reopened, words change as in an open term; freezing again stores them.
+        $reopening = $term->is_locked ? \App\Models\TermReopening::approvedFor($section->id, $term->id) : null;
+        $locked = $term->is_locked && ! $reopening;
+
+        return DB::transaction(function () use ($section, $subject, $term, $words, $actor, $reopening, $locked) {
             $roster = $this->roster($section)->all();
             $existing = SubjectStatus::where('term_id', $term->id)->where('subject_id', $subject->id)
                 ->whereIn('student_id', $roster)->lockForUpdate()->get()->keyBy('student_id');
@@ -65,14 +69,14 @@ class SubjectStatusService
                 if ($row?->status === $word) {
                     continue;
                 }
-                if ($term->is_locked && ! ($row?->status === 'Incomplete' && $word === 'Complete')) {
+                if ($locked && ! ($row?->status === 'Incomplete' && $word === 'Complete')) {
                     throw new ActionRefused("{$term->name} is locked: only Incomplete can still change, to Complete.");
                 }
 
                 $changes[] = ['student_id' => $studentId, 'from' => $row?->status, 'to' => $word];
                 $row ??= new SubjectStatus(['student_id' => $studentId, 'subject_id' => $subject->id, 'term_id' => $term->id]);
                 $row->fill(['section_id' => $section->id, 'status' => $word, 'recorded_by' => $actor->id])->save();
-                if ($term->is_locked) {
+                if ($locked) {
                     $completedLate[] = $studentId;
                 }
             }
@@ -86,9 +90,9 @@ class SubjectStatusService
                 $frozen[$studentId] = $this->completeFrozen($section, $subject, $term, $studentId);
             }
 
-            $this->audit->log($actor, $term->is_locked ? 'Completed SUPW after the term was locked' : 'Recorded SUPW words', 'Section', $section->id, [
+            $this->audit->log($actor, $locked ? 'Completed SUPW after the term was locked' : 'Recorded SUPW words', 'Section', $section->id, [
                 'subject' => $subject->code, 'term' => $term->name, 'changes' => $changes,
-            ] + ($frozen ? ['frozen_rows_updated' => $frozen] : []));
+            ] + ($frozen ? ['frozen_rows_updated' => $frozen] : []) + ($reopening ? ['reopening' => $reopening->id] : []));
 
             return count($changes);
         });

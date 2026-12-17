@@ -193,6 +193,8 @@ class StatementOfMarksService
     /** Prepare a statement as a Draft, with the two dates the Registrar enters. Audited. */
     public function prepare(Student $student, AcademicYear $year, string $examinationDate, string $issueDate, User $actor): StatementOfMarks
     {
+        TermReopeningService::refuseIfOpen(\App\Models\TermReopening::openForStudent($student->id, $year->id), "{$student->name}'s Statement of Marks");
+
         return DB::transaction(function () use ($student, $year, $examinationDate, $issueDate, $actor) {
             ['section' => $section, 'level' => $level] = $this->source($student, $year);
 

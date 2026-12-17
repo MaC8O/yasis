@@ -1,7 +1,8 @@
 @php
     $max = (float) $assessment->max_score;
     $maxLabel = rtrim(rtrim(number_format($max, 2), '0'), '.');
-    $locked = (bool) $term?->is_locked;
+    // PR B: an approved reopen of this class opens its scores (not its items).
+    $locked = (bool) $term?->is_locked && ! \App\Models\TermReopening::approvedFor($category->section_id, $term->id);
     $initial = $roster->mapWithKeys(fn ($s) => [$s->id => old('scores.'.$s->id, $grades->get($s->id)?->score !== null ? rtrim(rtrim(number_format((float) $grades->get($s->id)->score, 2), '0'), '.') : '')]);
 @endphp
 <x-app-layout :title="$assessment->name"

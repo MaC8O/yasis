@@ -19,6 +19,8 @@ class VpApprovalController extends Controller
             'gradeChanges' => GradeChangeRequest::where('status', 'Pending')
                 ->with(['assessment.category.section', 'assessment.category.subject', 'student', 'term', 'requestedBy.user'])
                 ->latest()->get(),
+            'reopenings' => \App\Models\TermReopening::where('status', \App\Models\TermReopening::REQUESTED)
+                ->with(['term', 'sections.section', 'requestedBy'])->oldest('id')->get(),
         ]);
     }
 
@@ -49,6 +51,7 @@ class VpApprovalController extends Controller
     public function approvePromotion(Request $request, PromotionBatch $promotionBatch, AuditService $audit)
     {
         abort_unless($promotionBatch->status === 'Pending', 403);
+        \App\Services\TermReopeningService::refuseIfOpen(\App\Models\TermReopening::openFor($promotionBatch->from_section_id), 'This promotion batch');
 
         $vp = $request->user()->staffProfile;
         $promotionBatch->update(['status' => 'VP_Approved', 'vp_approved_by' => $vp->id, 'vp_approved_at' => now()]);
@@ -73,6 +76,7 @@ class VpApprovalController extends Controller
     public function approveTranscript(Request $request, DocumentRequest $documentRequest, AuditService $audit)
     {
         abort_unless($documentRequest->type === 'Transcript' && $documentRequest->status === 'Pending Approval', 403);
+        \App\Services\TermReopeningService::refuseIfOpen(\App\Models\TermReopening::openForStudent($documentRequest->student_id), "{$documentRequest->student->name}'s transcript");
 
         $vp = $request->user()->staffProfile;
         $documentRequest->update(['status' => 'Approved', 'approved_by' => $vp->id, 'approved_at' => now()]);

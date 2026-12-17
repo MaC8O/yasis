@@ -81,6 +81,13 @@
         </div>
     </x-card>
 
+    @php $ratingsOpen = ! $term->is_locked || $openReopening?->status === \App\Models\TermReopening::APPROVED; @endphp
+    @if ($openReopening)
+        <div class="bg-tint-blue border border-tint-blue-ink/30 text-tint-blue-ink text-sm rounded-xl px-5 py-3" data-reopened-banner>
+            <p class="font-semibold">{{ $openReopening->banner() }}</p>
+            <p>Confirming the reports waits until the Principal freezes the class again. Rating changes made now are shown to families then.</p>
+        </div>
+    @endif
     @if ($isHomeroom)
         <x-card title="Confirm {{ $term->name }} reports" subtitle="Your name and the date are printed where the class teacher signs.">
             @php $allConfirmed = $roster->isNotEmpty() && $roster->every(fn ($s) => in_array($s->id, $confirmed)); @endphp
@@ -89,6 +96,8 @@
                 @if (! $term->is_locked)
                     <button type="submit" disabled aria-describedby="confirm-reason" class="bg-neutral-300 text-neutral-600 font-semibold rounded-lg px-5 py-2.5 text-sm min-h-[44px] cursor-not-allowed">Confirm reports</button>
                     <p id="confirm-reason" class="mt-2 text-sm text-neutral-500">You can confirm once the Principal has locked {{ $term->name }}, so you confirm the final figures.</p>
+                @elseif ($openReopening)
+                    <button type="submit" disabled class="bg-neutral-300 text-neutral-600 font-semibold rounded-lg px-5 py-2.5 text-sm min-h-[44px] cursor-not-allowed">Confirm reports</button>
                 @elseif ($allConfirmed)
                     <p class="text-sm text-success">Every report in {{ $section->name }} is confirmed.</p>
                 @else
@@ -106,7 +115,7 @@
             @endif
         </x-card>
         @else
-        <x-card :title="'Personality record · '.($onceAYear ? 'the year' : $term->name)" :subtitle="$term->is_locked ? 'Locked: these ratings can no longer change.' : ($onceAYear ? 'Rated once a year. Rate each trait A, B or C; the ratings print on the final report.' : 'Rate each trait A, B or C. Saved ratings print on the card.')">
+        <x-card :title="'Personality record · '.($onceAYear ? 'the year' : $term->name)" :subtitle="! $ratingsOpen ? 'Locked: these ratings can no longer change.' : ($term->is_locked ? 'Reopened: changes are saved and shown to families when the class is frozen again.' : ($onceAYear ? 'Rated once a year. Rate each trait A, B or C; the ratings print on the final report.' : 'Rate each trait A, B or C. Saved ratings print on the card.'))">
             <form method="POST" action="{{ route('report-cards.personality', [$section, $term]) }}">
                 @csrf @method('PUT')
                 <div class="space-y-4">
@@ -118,7 +127,7 @@
                                     @php $current = $ratings[$student->id][$key] ?? null; @endphp
                                     <div>
                                         <label for="r-{{ $student->id }}-{{ $key }}" class="block text-xs font-semibold mb-1">{{ ucwords(strtolower($label)) }}</label>
-                                        <select id="r-{{ $student->id }}-{{ $key }}" name="ratings[{{ $student->id }}][{{ $key }}]" @disabled($term->is_locked)
+                                        <select id="r-{{ $student->id }}-{{ $key }}" name="ratings[{{ $student->id }}][{{ $key }}]" @disabled(! $ratingsOpen)
                                                 class="w-full rounded-lg border border-neutral-200 bg-white px-2 py-2 text-sm min-h-[40px]">
                                             <option value="">—</option>
                                             @foreach (\App\Models\PersonalityRating::RATINGS as $r)
@@ -131,9 +140,9 @@
                         </fieldset>
                     @endforeach
                 </div>
-                @unless ($term->is_locked)
+                @if ($ratingsOpen)
                     <button type="submit" class="mt-4 w-full sm:w-auto bg-brand text-white font-semibold rounded-lg px-5 py-2.5 text-sm min-h-[44px] hover:bg-brand-dark">Save ratings</button>
-                @endunless
+                @endif
             </form>
         </x-card>
         @endif

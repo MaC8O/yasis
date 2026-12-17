@@ -78,6 +78,7 @@ class RegistrarReviewService
             if ($this->status($section, $term)['current']) {
                 throw new ActionRefused("{$section->name}'s {$term->name} results are already reviewed.");
             }
+            TermReopeningService::refuseIfOpen(\App\Models\TermReopening::openFor($section->id, $term->id), "Reviewing {$section->name}'s results");
             $note = trim((string) $note) ?: null;
             $row = ReportAcknowledgement::create([
                 'term_id' => $term->id, 'section_id' => $section->id, 'role' => ReportAcknowledgement::REGISTRAR,

@@ -18,7 +18,8 @@ class PersonalityRating extends Model
 
     public const RATINGS = ['A', 'B', 'C'];
 
-    protected $fillable = ['student_id', 'term_id', 'trait', 'rating', 'rated_by'];
+    /** `pending_rating`: an edit made while the class is reopened, published when it is frozen again. */
+    protected $fillable = ['student_id', 'term_id', 'trait', 'rating', 'pending_rating', 'rated_by'];
 
     public function term()
     {

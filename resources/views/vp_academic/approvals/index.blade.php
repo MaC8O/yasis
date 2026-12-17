@@ -82,4 +82,29 @@
             @endforelse
         </div>
     </x-card>
+
+    <x-card title="Reopen requests" subtitle="The Principal asks to reopen classes of a locked term to correct mistakes. While reopened, their teachers can correct marks, SUPW words, comments and ratings; the Principal then freezes them again." data-vp-reopenings>
+        <div class="space-y-4">
+            @forelse ($reopenings as $r)
+                <div class="border-b border-neutral-100 last:border-0 pb-4 space-y-2">
+                    <p class="font-semibold text-sm">{{ $r->term->name }}: {{ $r->sections->pluck('section.name')->sort()->implode(', ') }}</p>
+                    <p class="text-xs text-neutral-500">Requested by {{ $r->requestedBy?->name }} on {{ $r->requested_at->format('j M Y') }} · Reason: {{ $r->reason }}</p>
+                    <form method="POST" action="{{ route('vp_academic.approvals.reopenings.approve', $r) }}" class="inline">
+                        @csrf
+                        <button type="submit" class="bg-brand text-white font-semibold rounded-lg px-4 py-2 text-sm min-h-[44px] hover:bg-brand-dark transition-colors">Approve</button>
+                    </form>
+                    <form method="POST" action="{{ route('vp_academic.approvals.reopenings.reject', $r) }}" class="flex flex-wrap items-end gap-2">
+                        @csrf
+                        <div class="flex-1 min-w-[12rem]">
+                            <label for="reject-note-{{ $r->id }}" class="block text-xs font-semibold mb-1">To reject, say why</label>
+                            <input id="reject-note-{{ $r->id }}" type="text" name="note" maxlength="1000" class="w-full rounded-lg border border-neutral-200 px-3 py-2 text-sm min-h-[44px]">
+                        </div>
+                        <button type="submit" class="border border-danger-line text-danger font-semibold rounded-lg px-4 py-2 text-sm min-h-[44px] hover:bg-danger-soft transition-colors">Reject</button>
+                    </form>
+                </div>
+            @empty
+                <p class="text-sm text-neutral-400">No reopen requests awaiting your review.</p>
+            @endforelse
+        </div>
+    </x-card>
 </x-app-layout>

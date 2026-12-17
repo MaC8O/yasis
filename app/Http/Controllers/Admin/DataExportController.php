@@ -41,7 +41,7 @@ class DataExportController extends Controller
         'leave_balances' => ['id', 'staff_id', 'leave_type_id', 'year', 'allocated', 'carried', 'pending', 'used'],
         'staff_attendance' => ['id', 'staff_id', 'attendance_date', 'status', 'remark', 'leave_request_id', 'recorded_by'],
         'absence_notices' => ['id', 'student_id', 'guardian_id', 'from_date', 'to_date', 'reason', 'status', 'acknowledged_by', 'acknowledged_at'],
-        'report_card_comments' => ['id', 'student_id', 'term_id', 'staff_id', 'comment'],
+        'report_card_comments' => ['id', 'student_id', 'term_id', 'staff_id', 'comment', 'pending_comment'],
         'promotion_batches' => ['id', 'from_section_id', 'prepared_by', 'status', 'vp_approved_by', 'vp_approved_at', 'principal_approved_by', 'principal_approved_at', 'applied_at'],
         'promotion_batch_items' => ['id', 'promotion_batch_id', 'student_id', 'action', 'to_section_id'],
         'document_requests' => ['id', 'student_id', 'type', 'status', 'prepared_by', 'approved_by', 'approved_at', 'principal_approved_by', 'principal_approved_at', 'generated_at'],

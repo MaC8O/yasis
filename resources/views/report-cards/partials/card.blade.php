@@ -19,6 +19,13 @@
         </dl>
     </div>
 
+    @if ($card['revision'] ?? null)
+        <div class="rounded-xl border border-tint-blue-ink/30 bg-tint-blue px-4 py-3 text-sm text-tint-blue-ink" data-revised>
+            <span class="font-semibold">Revised on {{ $card['revision']['revised'] }}.</span>
+            This report replaces the one issued{{ $card['revision']['issued'] ? ' on '.$card['revision']['issued'] : '' }}.
+        </div>
+    @endif
+
     @if ($card['provisional'])
         <div class="rounded-xl border border-warning-line bg-warning-soft px-4 py-3 text-sm text-warning" data-provisional>
             <span class="font-semibold">Provisional.</span> At least one term on this report is not locked yet, so its figures can still change.

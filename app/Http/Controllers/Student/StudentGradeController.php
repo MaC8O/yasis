@@ -34,7 +34,7 @@ class StudentGradeController extends Controller
             'term' => $term,
             'report' => $report,
             'breakdown' => $report?->section ? $grades->categoryBreakdown($report->section, $term, $student) : [],
-            'comment' => $term ? ReportCardComment::where('student_id', $student->id)->where('term_id', $term->id)->first() : null,
+            'comment' => $term ? ReportCardComment::where('student_id', $student->id)->where('term_id', $term->id)->whereNotNull('comment')->first() : null,
             // Acceptance test 1: without a class this school year there is no report card to open.
             'hasClass' => $term === null || $report?->section !== null,
             'releasedTerms' => $term === null || $report?->section !== null ? $terms->where('results_released', true) : collect(),

@@ -13,11 +13,13 @@ use App\Models\GradingScheme;
 use App\Models\ResultFreeze;
 use App\Models\SystemSetting;
 use App\Models\Term;
+use App\Models\TermReopening;
 use App\Services\AuditService;
 use App\Services\GradebookTemplateService;
 use App\Services\RegistrarReviewService;
 use App\Services\ReportCardActionsService;
 use App\Services\ResultFreezeService;
+use App\Services\TermReopeningService;
 use App\Support\OnlineRegistration;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -58,6 +60,11 @@ class GovernanceController extends Controller
                 'principal_may_assist_registration' => SystemSetting::get('principal_may_assist_registration', '1'),
             ],
             'onlineRegistration' => OnlineRegistration::enabled(),
+            // PR B: the controlled reopen.
+            'reopenTerms' => $activeYear ? $activeYear->terms()->where('is_locked', true)->orderBy('sequence')->get() : collect(),
+            'yearSections' => $activeYear ? \App\Models\Section::where('academic_year_id', $activeYear->id)->orderBy('name')->get() : collect(),
+            'reopenings' => $activeYear ? TermReopening::with('term')->withCount('sections')
+                ->whereHas('term', fn ($q) => $q->where('academic_year_id', $activeYear->id))->latest('id')->limit(10)->get() : collect(),
         ]);
     }
 
@@ -69,6 +76,9 @@ class GovernanceController extends Controller
 
         $currentTerm = $this->currentTerm();
 
+        if ($currentTerm && $request->boolean('results_released') !== (bool) $currentTerm->results_released) {
+            TermReopeningService::refuseIfOpen(TermReopening::open()->where('term_id', $currentTerm->id)->latest('id')->first(), "Changing {$currentTerm->name}'s release");
+        }
         $releasing = $currentTerm && $request->boolean('results_released') && ! $currentTerm->results_released;
         $unconfirmed = $releasing ? $reports->unconfirmedSections($currentTerm) : [];
         $unreviewed = $releasing ? app(RegistrarReviewService::class)->unreviewedSections($currentTerm) : [];

@@ -42,8 +42,15 @@
             @else
                 <p class="text-sm text-neutral-600">Not reviewed yet.</p>
             @endif
+            @php $openReopening = \App\Models\TermReopening::with('requestedBy', 'decidedBy')->open()->where('term_id', $term->id)
+                ->whereHas('sections', fn ($q) => $q->where('section_id', $section->id))->latest('id')->first(); @endphp
+            @if ($openReopening)
+                <p class="mt-2 text-sm text-tint-blue-ink" data-reopened-banner>{{ $openReopening->banner() }}. Review it after the Principal freezes the class again.</p>
+            @endif
             @if ($canReview)
-                @if ($term->is_locked)
+                @if ($term->is_locked && $openReopening)
+                    <button type="button" disabled class="mt-3 bg-neutral-300 text-neutral-600 font-semibold rounded-lg px-5 py-2.5 text-sm min-h-[44px] cursor-not-allowed">Mark as reviewed</button>
+                @elseif ($term->is_locked)
                     <form method="POST" action="{{ route('results-review.store', [$section, $term]) }}" class="mt-3 space-y-2">@csrf
                         <label for="rr-note" class="block text-sm font-semibold">Note (optional)</label>
                         <textarea id="rr-note" name="note" rows="2" maxlength="500" class="w-full rounded-lg border border-neutral-200 px-3 py-2 text-sm" placeholder="Anything you checked or want the Principal to know">{{ old('note') }}</textarea>

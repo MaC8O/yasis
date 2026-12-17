@@ -536,6 +536,7 @@ Route::middleware(['auth', 'role:teacher'])->prefix('teacher')->name('teacher.')
     Route::post('/gradebook/comments/all', [TeacherGradebookController::class, 'saveComments'])->name('gradebook.comments.store-all');
     Route::put('/gradebook/words', [TeacherGradebookController::class, 'saveWords'])->name('gradebook.words.save');
     Route::post('/gradebook/change-requests', [GradeChangeRequestController::class, 'store'])->name('gradebook.change-requests.store');
+    Route::post('/gradebook/reopenings/{reopening}/done', [\App\Http\Controllers\TermReopeningController::class, 'done'])->name('gradebook.reopenings.done');
     Route::post('/gradebook/change-requests/{gradeChangeRequest}/cancel', [GradeChangeRequestController::class, 'cancel'])->name('gradebook.change-requests.cancel');
 
     Route::get('/announcements', [TeacherAnnouncementController::class, 'index'])->name('announcements.index');
@@ -664,6 +665,11 @@ Route::middleware(['auth', 'role:principal'])->prefix('principal')->name('princi
     Route::post('/governance/terms/{term}/lock-late', [GovernanceController::class, 'lockLate'])->name('governance.lock-late');
     Route::post('/governance/terms/{term}/lock', [GovernanceController::class, 'lockTerm'])->name('governance.lock-term');
     Route::post('/governance/terms/{term}/unlock', [GovernanceController::class, 'unlockTerm'])->name('governance.unlock-term');
+    // PR B: controlled reopen of a locked term's classes.
+    Route::post('/reopenings', [\App\Http\Controllers\TermReopeningController::class, 'store'])->name('reopenings.store');
+    Route::get('/reopenings/{reopening}', [\App\Http\Controllers\TermReopeningController::class, 'show'])->name('reopenings.show');
+    Route::post('/reopenings/{reopening}/cancel', [\App\Http\Controllers\TermReopeningController::class, 'cancel'])->name('reopenings.cancel');
+    Route::post('/reopenings/{reopening}/close', [\App\Http\Controllers\TermReopeningController::class, 'close'])->name('reopenings.close');
 
     Route::get('/registration/create', [PrincipalRegistrationController::class, 'create'])->name('registration.create');
     Route::post('/registration', [PrincipalRegistrationController::class, 'store'])->name('registration.store');
@@ -684,6 +690,8 @@ Route::middleware(['auth', 'role:vp_academic'])->prefix('vp_academic')->name('vp
     Route::post('/approvals/transcripts/{documentRequest}/approve', [VpApprovalController::class, 'approveTranscript'])->name('approvals.transcripts.approve');
     Route::post('/approvals/transcripts/{documentRequest}/reject', [VpApprovalController::class, 'rejectTranscript'])->name('approvals.transcripts.reject');
     Route::post('/approvals/grade-changes/{gradeChangeRequest}/approve', [VpApprovalController::class, 'approveGradeChange'])->name('approvals.grade-changes.approve');
+    Route::post('/approvals/reopenings/{reopening}/approve', [\App\Http\Controllers\TermReopeningController::class, 'approve'])->name('approvals.reopenings.approve');
+    Route::post('/approvals/reopenings/{reopening}/reject', [\App\Http\Controllers\TermReopeningController::class, 'reject'])->name('approvals.reopenings.reject');
     Route::post('/approvals/grade-changes/{gradeChangeRequest}/reject', [VpApprovalController::class, 'rejectGradeChange'])->name('approvals.grade-changes.reject');
 
     Route::get('/subjects', [SubjectCatalogController::class, 'index'])->name('subjects.index');

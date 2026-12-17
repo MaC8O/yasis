@@ -6,7 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class ReportCardComment extends Model
 {
-    protected $fillable = ['student_id', 'term_id', 'staff_id', 'comment'];
+    /** `pending_comment`: an edit made while the class is reopened, published when it is frozen again. */
+    protected $fillable = ['student_id', 'term_id', 'staff_id', 'comment', 'pending_comment'];
 
     public function student()
     {

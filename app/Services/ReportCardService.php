@@ -173,6 +173,7 @@ class ReportCardService
             'provisional' => collect($columns)->contains(fn ($c) => $c['shown'] && ! $c['frozen']),
             'personality' => $this->personality($student, $term, $terms),
             'acknowledgements' => $this->acknowledgements($student, $terms, $term),
+            'revision' => $this->revision($student, $term),
             'placement' => $term->sequence === $terms->max('sequence') ? $this->placement($student, $section->id) : null,
             // L3: the year passed with SUPW still Incomplete, so promotion is held.
             'promotionHeld' => $term->sequence === $terms->max('sequence') && (bool) collect($columns)->first(fn ($c) => $c['year'])['result']?->isHeld(),
@@ -267,13 +268,31 @@ class ReportCardService
         };
 
         foreach ($candidates as $t) {
-            $ratings = PersonalityRating::where('student_id', $student->id)->where('term_id', $t->id)->pluck('rating', 'trait');
+            $ratings = PersonalityRating::where('student_id', $student->id)->where('term_id', $t->id)->whereNotNull('rating')->pluck('rating', 'trait');
             if ($ratings->isNotEmpty()) {
                 return ['term' => $t, 'ratings' => $ratings->all()];
             }
         }
 
         return ['term' => null, 'ratings' => []];
+    }
+
+    /**
+     * PR B: the card's latest revision after release (a reopen frozen again or a grade change), with
+     * the date the report was first issued (the Principal's release). Null when it never changed.
+     *
+     * @return ?array{revised: string, issued: ?string}
+     */
+    private function revision(Student $student, Term $term): ?array
+    {
+        $latest = \App\Models\ReportCardRevision::where('term_id', $term->id)->where('student_id', $student->id)->latest('revised_at')->latest('id')->first();
+        if (! $latest || ! $term->results_released) {
+            return null;
+        }
+        $issued = ReportAcknowledgement::where('term_id', $term->id)->where('role', ReportAcknowledgement::PRINCIPAL)->whereNull('student_id')
+            ->oldest('acknowledged_at')->value('acknowledged_at');
+
+        return ['revised' => $latest->revised_at->format('j M Y'), 'issued' => $issued ? \Illuminate\Support\Carbon::parse($issued)->format('j M Y') : null];
     }
 
     /** For each term up to the report's: the guardian, class teacher and Principal signatures (name and date). */

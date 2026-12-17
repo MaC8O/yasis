@@ -86,6 +86,7 @@
                     GRADE: <strong>{{ $card['gradeName'] }}</strong><br>
                     SCHOOL YEAR: <strong>{{ $card['schoolYear'] }}</strong><br>
                     CLASS TEACHER: <strong>{{ $card['classTeacher'] ?? '' }}</strong>
+                    @if ($card['revision'] ?? null)<br><strong>REVISED ON {{ mb_strtoupper($card['revision']['revised']) }}</strong>{{ $card['revision']['issued'] ? ' (replaces the report issued on '.$card['revision']['issued'].')' : '' }}@endif
                 </div>
                 <p class="note">This progress report is sent to you once in every nine week of the school year. This is to report to you and get your acknowledgement of your child's performance in the class. Please check the record carefully, and if you feel that your child needs help, or if you do not fully understand this report, contact the teacher in order to plan ways of promoting your child's progress.</p>
                 @if ($card['provisional'])<p class="prov">PROVISIONAL: a term on this report is not locked yet.</p>@endif

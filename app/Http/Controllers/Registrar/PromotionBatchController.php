@@ -34,6 +34,7 @@ class PromotionBatchController extends Controller
     public function create(Section $section, ResultService $results)
     {
         abort_unless($this->promotionWindowOpen(), 403, 'The promotion window is currently closed by the Principal.');
+        \App\Services\TermReopeningService::refuseIfOpen(\App\Models\TermReopening::openFor($section->id), "A promotion batch for {$section->name}");
 
         // L3: after a batch has been applied, a new one is for the students it held (SUPW Incomplete).
         $held = PromotionBatch::heldStudentIds($section->id);
@@ -51,6 +52,7 @@ class PromotionBatchController extends Controller
     public function store(PreparePromotionBatchRequest $request, Section $section, AuditService $audit)
     {
         abort_unless($this->promotionWindowOpen(), 403, 'The promotion window is currently closed by the Principal.');
+        \App\Services\TermReopeningService::refuseIfOpen(\App\Models\TermReopening::openFor($section->id), "A promotion batch for {$section->name}");
 
         $data = $request->validated();
         $recommendations = $request->recommendations();
