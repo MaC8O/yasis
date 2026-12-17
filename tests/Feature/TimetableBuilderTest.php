@@ -415,6 +415,8 @@ class TimetableBuilderTest extends TestCase
         $clock = app(\App\Services\TimetableClock::class);
         $this->assertSame('Daw Thida', collect($clock->on($nineA, today())['periods'])->firstWhere('entry.subject_id', $maths)['teacher']);
         $this->assertSame('U Aung', collect($clock->on($nineA, today()->addDays(4))['periods'])->firstWhere('entry.subject_id', $maths)['teacher']);
+
+        $this->assertAuditPagesShow(['Published timetable', 'Started timetable draft']);
     }
 
     public function test_discard_removes_only_the_draft(): void
@@ -480,5 +482,61 @@ class TimetableBuilderTest extends TestCase
         $log = AuditLog::where('action', 'Copied timetable')->latest('id')->first();
         $this->assertSame(3, $log->details['dropped']);
         $this->assertStringContainsString('Grade 9-C', $log->details['copied_from']);
+
+        $this->asRegistrar($nineC)->delete("/registrar/timetables/{$nineC->id}/draft")->assertSessionHasNoErrors();
+        $this->assertAuditPagesShow(['Copied timetable', 'Discarded timetable draft', 'Published timetable']);
+    }
+
+    /** The Admin's audit log page and its CSV both load and show the actions (#131: no detail breaks them). */
+    private function assertAuditPagesShow(array $actions): void
+    {
+        $admin = StaffProfile::whereHas('user', fn ($q) => $q->where('email', 'admin@test.local'))->first() ?? $this->makeStaff('admin', 'Admin', 'admin@test.local');
+        $page = $this->actingAs($admin->user)->get('/admin/audit-logs?per_page=all')->assertOk();
+        $csv = $this->actingAs($admin->user)->get('/admin/audit-logs/export')->assertOk()->streamedContent();
+        foreach ($actions as $action) {
+            $page->assertSee($action);
+            $this->assertStringContainsString($action, $csv);
+        }
+    }
+
+    public function test_a_period_the_bell_schedule_no_longer_has_is_kept_listed_at_publish_and_not_shown(): void
+    {
+        $nineA = $this->section('9', 'A');
+        $maths = $this->subjects('9')[0];
+        $this->assign($nineA, $maths, $this->thida);
+        $this->asRegistrar($nineA)->post("/registrar/timetables/{$nineA->id}/draft");
+        $this->place($nineA, 5, 8, $maths)->assertSessionHasNoErrors(); // Fri period 8
+        $entry = $this->entry($nineA, 5, 8);
+
+        // A shorter Friday from today: period 8 now meets Monday to Thursday only.
+        $rows = $this->bells->slots()->get()->map(fn ($s) => ['kind' => $s->kind, 'period_number' => $s->period_number, 'label' => $s->label,
+            'starts_at' => $s->start(), 'ends_at' => $s->end(), 'days' => $s->kind === 'period' && $s->period_number === 8 ? [1, 2, 3, 4] : []])->all();
+        app(TimetableSettingsService::class)->saveSchedule($this->bells, $rows, today()->toDateString(), false, $this->registrar->user);
+
+        $this->assertNotNull($entry->fresh());
+        $this->actingAs($this->registrar->user)->get("/registrar/timetables/{$nineA->id}")->assertOk()
+            ->assertSee('Not shown: Fri period 8')->assertSee('has no period 8 that day');
+        $this->asRegistrar($nineA)->post("/registrar/timetables/{$nineA->id}/publish", ['effective_from' => today()->toDateString()])->assertSessionHasErrors('publish');
+        $this->assertStringContainsString('Fri period 8', implode(' ', session('errors')->get('publish')));
+        $this->assertNotNull($entry->fresh());
+    }
+
+    public function test_a_class_or_subject_on_a_timetable_is_refused_deletion_not_failed(): void
+    {
+        $nineA = $this->section('9', 'A');
+        $maths = $this->subjects('9')[0];
+        $this->asRegistrar($nineA)->post("/registrar/timetables/{$nineA->id}/draft");
+        $this->draft($nineA)->entries()->create(['day' => 1, 'period_number' => 1, 'subject_id' => $maths]);
+        $this->assertContains('1 timetable', app(\App\Services\SectionService::class)->deleteBlockers($nineA));
+
+        $subject = \App\Models\Subject::findOrFail($maths);
+        $this->assertTrue(\App\Models\TimetableEntry::where('subject_id', $subject->id)->exists());
+        $vp = $this->makeStaff('vp_academic', 'VP_Academic', 'vp@test.local');
+        $route = collect(app('router')->getRoutes()->getRoutes())->first(fn ($r) => str_contains($r->getActionName(), 'SubjectCatalogController@destroySubject'));
+        $this->assertNotNull($route);
+        $this->actingAs($vp->user)->from('/')->delete('/'.str_replace('{subject}', (string) $subject->id, $route->uri()))
+            ->assertSessionHasErrors('subject');
+        $this->assertStringContainsString('on a class timetable', session('errors')->first('subject'));
+        $this->assertNotNull($subject->fresh());
     }
 }

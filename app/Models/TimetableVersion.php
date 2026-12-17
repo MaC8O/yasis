@@ -63,7 +63,7 @@ class TimetableVersion extends Model
     }
 
     /** Published and in force on some day from the date onward. */
-    public function scopeFrom($query, Carbon|string $date)
+    public function scopeInForceFrom($query, Carbon|string $date)
     {
         $d = Carbon::parse($date)->toDateString();
 

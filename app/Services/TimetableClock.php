@@ -147,7 +147,7 @@ class TimetableClock
     public function publishedSegments(Carbon $from, Carbon $to, array $exceptSectionIds = [], ?int $teacherId = null): array
     {
         $out = [];
-        $versions = TimetableVersion::with(['section', 'entries'])->from($from)->whereDate('effective_from', '<=', $to->toDateString())
+        $versions = TimetableVersion::with(['section', 'entries'])->inForceFrom($from)->whereDate('effective_from', '<=', $to->toDateString())
             ->when($exceptSectionIds, fn ($q) => $q->whereNotIn('section_id', $exceptSectionIds))->get();
         foreach ($versions as $version) {
             foreach ($this->segments($version, $version->entries, $from, $to) as $segment) {
@@ -227,7 +227,7 @@ class TimetableClock
         $far = Carbon::create(2999, 12, 31);
         $mine = [];
         foreach (TimetableVersion::with(['section', 'entries' => fn ($q) => $q->where('subject_id', $subjectId)->with('subject')])
-            ->where('section_id', $section->id)->from($from)->get() as $version) {
+            ->where('section_id', $section->id)->inForceFrom($from)->get() as $version) {
             foreach ($this->segments($version, $version->entries, $from, $far) as $segment) {
                 if ($segment['teacher'] === $teacherId) {
                     $mine[] = $segment;
