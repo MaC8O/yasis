@@ -122,7 +122,10 @@ class TimetableBuilderTest extends TestCase
         $this->asRegistrar($nineA)->post("/registrar/timetables/{$nineA->id}/draft")->assertSessionHasNoErrors();
         $this->asRegistrar($nineA)->post("/registrar/timetables/{$nineA->id}/draft")->assertSessionHas('warning', fn ($w) => str_contains($w, 'already has a draft'));
 
-        $this->place($nineA, 1, 1, $maths, ['room' => 'Room 9'])->assertSessionHasNoErrors();
+        // L32: the class's home room; a room typed on a non-track subject isn't kept.
+        $nineA->update(['home_room' => 'Room 9']);
+        $this->place($nineA, 1, 1, $maths, ['room' => 'Lab 2'])->assertSessionHasNoErrors();
+        $this->assertNull($this->entry($nineA, 1, 1)->room);
         $this->place($nineA, 1, 1, $english)->assertSessionHasErrors('cell');
         $this->place($nineA, 6, 1, $maths)->assertSessionHasErrors('cell'); // Saturday: the school doesn't meet
         $this->place($nineA, 1, 9, $maths)->assertSessionHasErrors('cell'); // no period 9
@@ -132,7 +135,7 @@ class TimetableBuilderTest extends TestCase
         }
         $this->place($nineA, 2, 1, $english)->assertSessionHasNoErrors();
 
-        $page = $this->actingAs($this->registrar->user)->get("/registrar/timetables/{$nineA->id}")->assertOk()->assertSee('Room 9')->assertSee('Daw Thida')->assertSee('No teacher assigned');
+        $page = $this->actingAs($this->registrar->user)->get("/registrar/timetables/{$nineA->id}")->assertOk()->assertSee('Home room:')->assertSee('Room 9')->assertDontSee('Lab 2')->assertSee('Daw Thida')->assertSee('No teacher assigned');
         $page->assertSee('no teacher is assigned on', false);
 
         // Planned periods a week: one placed against five planned is listed with both counts.
@@ -194,7 +197,7 @@ class TimetableBuilderTest extends TestCase
         $this->asRegistrar($nineA)->post("/registrar/timetables/entries/{$second->id}/double")->assertSessionHas('warning', fn ($w) => str_contains($w, 'already a double'));
         $this->place($nineA, 2, 3, $science)->assertSessionHasNoErrors();
         $p3 = $this->entry($nineA, 2, 3);
-        $this->asRegistrar($nineA)->post("/registrar/timetables/entries/{$p3->id}/double")->assertSessionHas('warning', fn ($w) => str_contains($w, 'across break') && str_contains($w, 'L27'));
+        $this->asRegistrar($nineA)->post("/registrar/timetables/entries/{$p3->id}/double")->assertSessionHas('warning', fn ($w) => str_contains($w, 'across lunch') && str_contains($w, 'L27'));
         TimetableRule::where('key', 'double_across_break')->update(['value' => 'yes']);
         $this->asRegistrar($nineA)->post("/registrar/timetables/entries/{$p3->id}/double")->assertSessionHasNoErrors();
         $this->assertTrue($this->entry($nineA, 2, 4)->joins_previous);
@@ -213,6 +216,10 @@ class TimetableBuilderTest extends TestCase
         $this->assertFalse($this->entry($nineA, 2, 4)->joins_previous);
 
         $room = $this->entry($nineA, 1, 2);
+        $this->asRegistrar($nineA)->put("/registrar/timetables/entries/{$room->id}/room", ['room' => 'Lab 1'])
+            ->assertSessionHas('warning', fn ($w) => str_contains($w, 'Only track subjects name another room'));
+        $this->assertNull($room->fresh()->room);
+        TimetableRule::where('key', 'rooms')->update(['value' => 'text']);
         $this->asRegistrar($nineA)->put("/registrar/timetables/entries/{$room->id}/room", ['room' => 'Lab 1'])->assertSessionHasNoErrors();
         $this->assertSame('Lab 1', $room->fresh()->room);
 
@@ -266,7 +273,7 @@ class TimetableBuilderTest extends TestCase
         $mathsEight = $this->subjects('8')[0];
         $this->assign($nineA, $maths, $this->thida);
         $this->assign($eightA, $mathsEight, $this->thida);
-        $this->publishWith($nineA, [[1, 1, $maths]], today()->toDateString()); // Mon 08:00-08:45
+        $this->publishWith($nineA, [[1, 1, $maths]], today()->toDateString()); // Mon 09:00-09:45
 
         // Grade 8 runs on its own bell schedule: period 1 is 08:20-09:05, so Mon period 1 overlaps.
         $settings = app(TimetableSettingsService::class);
@@ -279,7 +286,7 @@ class TimetableBuilderTest extends TestCase
         $this->place($eightA, 1, 1, $mathsEight)->assertSessionHasErrors('teacher');
         $message = implode(' ', session('errors')->get('teacher'));
         $this->assertStringContainsString('Daw Thida already teaches Grade 9-A', $message);
-        $this->assertStringContainsString('Mon 08:00-08:45', $message);
+        $this->assertStringContainsString('Mon 09:00-09:45', $message);
         // Period 2 there is 09:05-09:50: clear of 9-A's period 1 (different period numbers are compared by time).
         $this->place($eightA, 1, 2, $mathsEight)->assertSessionHasNoErrors();
         $this->place($eightA, 2, 1, $mathsEight)->assertSessionHasNoErrors();
@@ -353,7 +360,7 @@ class TimetableBuilderTest extends TestCase
         $errors = implode(' ', session('errors')->get('teacher_id'));
         $this->assertStringContainsString("Daw Thida can't take this from ".today()->format('j M Y'), $errors);
         $this->assertStringContainsString('Grade 9-B', $errors);
-        $this->assertStringContainsString('Mon 08:00-08:45', $errors);
+        $this->assertStringContainsString('Mon 09:00-09:45', $errors);
         $this->assertStringContainsString('already teaches Grade 9-A', $errors);
         $this->assertSame($this->aung->id, $english9B->fresh()->teacher_id);
         $this->assertNull($english9B->fresh()->ended_on);
@@ -367,8 +374,8 @@ class TimetableBuilderTest extends TestCase
             ->post('/registrar/teaching-assignments', ['section_id' => $nineB->id, 'subject_id' => $science, 'teacher_id' => $this->thida->id])
             ->assertSessionHasErrors('teacher_id');
         $errors = implode(' ', session('errors')->get('teacher_id'));
-        $this->assertStringContainsString('Wed 08:00-08:45', $errors);
-        $this->assertStringNotContainsString('Thu 08:00-08:45: ', $errors);
+        $this->assertStringContainsString('Wed 09:00-09:45', $errors);
+        $this->assertStringNotContainsString('Thu 09:00-09:45: ', $errors);
         $this->assertSame(0, TeachingAssignment::where('section_id', $nineB->id)->where('subject_id', $science)->count());
 
         // Without a clash, the same change goes through.
@@ -505,19 +512,19 @@ class TimetableBuilderTest extends TestCase
         $maths = $this->subjects('9')[0];
         $this->assign($nineA, $maths, $this->thida);
         $this->asRegistrar($nineA)->post("/registrar/timetables/{$nineA->id}/draft");
-        $this->place($nineA, 5, 8, $maths)->assertSessionHasNoErrors(); // Fri period 8
-        $entry = $this->entry($nineA, 5, 8);
+        $this->place($nineA, 1, 7, $maths)->assertSessionHasNoErrors(); // Mon period 7
+        $entry = $this->entry($nineA, 1, 7);
 
-        // A shorter Friday from today: period 8 now meets Monday to Thursday only.
+        // From today period 7 meets Tuesday to Thursday only.
         $rows = $this->bells->slots()->get()->map(fn ($s) => ['kind' => $s->kind, 'period_number' => $s->period_number, 'label' => $s->label,
-            'starts_at' => $s->start(), 'ends_at' => $s->end(), 'days' => $s->kind === 'period' && $s->period_number === 8 ? [1, 2, 3, 4] : []])->all();
+            'starts_at' => $s->start(), 'ends_at' => $s->end(), 'days' => $s->kind === 'period' && $s->period_number === 7 ? [2, 3, 4] : []])->all();
         app(TimetableSettingsService::class)->saveSchedule($this->bells, $rows, today()->toDateString(), false, $this->registrar->user);
 
         $this->assertNotNull($entry->fresh());
         $this->actingAs($this->registrar->user)->get("/registrar/timetables/{$nineA->id}")->assertOk()
-            ->assertSee('Not shown: Fri period 8')->assertSee('has no period 8 that day');
+            ->assertSee('Not shown: Mon period 7')->assertSee('has no period 7 that day');
         $this->asRegistrar($nineA)->post("/registrar/timetables/{$nineA->id}/publish", ['effective_from' => today()->toDateString()])->assertSessionHasErrors('publish');
-        $this->assertStringContainsString('Fri period 8', implode(' ', session('errors')->get('publish')));
+        $this->assertStringContainsString('Mon period 7', implode(' ', session('errors')->get('publish')));
         $this->assertNotNull($entry->fresh());
     }
 

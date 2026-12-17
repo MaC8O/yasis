@@ -15,16 +15,19 @@ class BellSchedule extends Model
 {
     public const KINDS = ['period' => 'Period', 'break' => 'Break', 'lunch' => 'Lunch', 'assembly' => 'Assembly'];
 
-    /** The defaults (L23 periods and times, L24 breaks and lunch, L26 every day the same). */
+    /**
+     * The defaults, from the school's timetable copy of 17 December 2026: 45-minute periods from 09:00,
+     * lunch after period 3, no breaks, Friday with 6 periods. Still flagged L23 (periods and times),
+     * L24 (breaks and lunch) and L26 (Friday's exact times) until the school says which is official.
+     */
     public const DEFAULT_QUESTIONS = 'L23, L24, L26';
 
-    /** @var list<array{0: string, 1: string, 2: string}> kind, start, end */
+    /** @var list<array{0: string, 1: string, 2: string, 3?: list<int>}> kind, start, end, days (none: every school day) */
     public const DEFAULT_SLOTS = [
-        ['period', '08:00', '08:45'], ['period', '08:45', '09:30'], ['period', '09:30', '10:15'],
-        ['break', '10:15', '10:30'],
-        ['period', '10:30', '11:15'], ['period', '11:15', '12:00'],
-        ['lunch', '12:00', '12:45'],
-        ['period', '12:45', '13:30'], ['period', '13:30', '14:15'], ['period', '14:15', '15:00'],
+        ['period', '09:00', '09:45'], ['period', '09:45', '10:30'], ['period', '10:30', '11:15'],
+        ['lunch', '11:15', '11:45'],
+        ['period', '11:45', '12:30'], ['period', '12:30', '13:15'], ['period', '13:15', '14:00'],
+        ['period', '14:00', '14:45', [1, 2, 3, 4]],
     ];
 
     protected $fillable = ['academic_year_id', 'name', 'effective_from', 'effective_until', 'replaces_id', 'pending_question', 'created_by'];

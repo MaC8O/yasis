@@ -41,7 +41,7 @@ class CurriculumController extends Controller
             'level' => $level,
             'offerings' => $offerings,
             'addable' => $level && $portal === 'admin'
-                ? Subject::whereNotIn('id', $offerings->pluck('subject_id'))->orderByRaw('department_id IS NOT NULL')->orderBy('name')->get()
+                ? Subject::where('timetable_only', false)->whereNotIn('id', $offerings->pluck('subject_id'))->orderByRaw('department_id IS NOT NULL')->orderBy('name')->get()
                 : collect(),
         ]);
     }

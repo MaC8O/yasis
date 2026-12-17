@@ -160,7 +160,7 @@ class TimetableBuilderService
             }
             $this->checkCell($draft, $day, $period);
             $entry = new TimetableEntry(['timetable_version_id' => $draft->id, 'day' => $day, 'period_number' => $period, 'subject_id' => $subjectId,
-                'track' => $offering->track, 'joins_previous' => false, 'room' => $this->room($room)]);
+                'track' => $offering->track, 'joins_previous' => false, 'room' => $this->room($room, $offering->track)]);
             $entry->setRelation('subject', $offering->subject);
             $this->checkSharing($draft, $entry);
             $warnings = $this->checkTeacher($draft, [$entry]);
@@ -247,9 +247,12 @@ class TimetableBuilderService
             if (! $first || ! $second) {
                 throw new ActionRefused("There is no period after {$entry->cell()} to join.");
             }
-            if (! TimetableRule::allows('double_across_break')) {
+            $rule = TimetableRule::value('double_across_break');
+            if ($rule !== 'yes') {
                 $rows = TimetableClock::rowsOn($schedule, $entry->day);
-                $between = $rows->filter(fn (BellSlot $s) => $s->sequence > $first->sequence && $s->sequence < $second->sequence);
+                // L27: "short_breaks" lets a double cross a break, never lunch or an assembly.
+                $between = $rows->filter(fn (BellSlot $s) => $s->sequence > $first->sequence && $s->sequence < $second->sequence
+                    && ! ($rule === 'short_breaks' && $s->kind === 'break'));
                 if ($between->isNotEmpty()) {
                     throw new ActionRefused('A double period can\'t run across '.strtolower($between->first()->name()).' (L27).');
                 }
@@ -306,7 +309,11 @@ class TimetableBuilderService
         DB::transaction(function () use ($entry, $room, $actor) {
             $draft = $this->lockDraft($entry->version);
             $entry = $draft->entries()->with('subject')->findOrFail($entry->id);
-            $room = $this->room($room);
+            $typed = trim((string) $room);
+            $room = $this->room($room, $entry->track);
+            if ($room === null && $typed !== '' && TimetableRule::value('rooms') === 'home_room') {
+                throw new ActionRefused('Only track subjects name another room; the others use the class\'s home room (L32).');
+            }
             if ($room === $entry->room) {
                 throw new ActionRefused('Nothing was changed.');
             }
@@ -355,7 +362,7 @@ class TimetableBuilderService
             }
             if (! $offerings->has($e->subject_id)) {
                 $problems[] = "{$where}: the subject is no longer in {$section->gradeLevel?->name}'s curriculum. Remove it.";
-            } elseif (! $this->clock->teacherOn($section->id, $e->subject_id, $from)) {
+            } elseif (! $offerings[$e->subject_id]->timetable_only && ! $this->clock->teacherOn($section->id, $e->subject_id, $from)) {
                 $problems[] = "{$where}: no teacher is assigned on {$from->format('j M Y')}. Assign one on the class's page.";
             }
         }
@@ -364,13 +371,14 @@ class TimetableBuilderService
                 $problems[] = "{$cell->first()->cell()}: ".$cell->map(fn ($e) => $this->label($e))->implode(' and ').' share the cell. Only subjects of different tracks can.';
             }
         }
-        foreach ($offerings as $offering) {
+        foreach ($offerings->reject(fn ($o) => $o->timetable_only) as $offering) {
             $placed = $entries->where('subject_id', $offering->subject_id)->count();
             $name = $offering->report_label ?: $offering->subject?->name;
-            if ($offering->periods_per_week === null) {
+            $planned = $this->planned($offering, $section);
+            if ($planned === null) {
                 $notes[] = "{$name}: {$placed} placed; periods a week not planned yet (L25).";
-            } elseif ($placed !== (int) $offering->periods_per_week) {
-                $problems[] = "{$name}: {$placed} placed, {$offering->periods_per_week} planned a week.";
+            } elseif ($placed !== $planned) {
+                $problems[] = "{$name}: {$placed} placed, {$planned} planned a week.";
             }
         }
         $mine = $this->clock->segments($draft, $entries, $from, $yearEnd);
@@ -448,12 +456,31 @@ class TimetableBuilderService
         return $lines;
     }
 
-    /** The class's grade's active subjects. */
+    /**
+     * What can be placed in the class's timetable: its grade's active subjects, then the timetable-only
+     * subjects (Chapel, L26), which need no teacher and aren't counted against the periods a week.
+     */
     public function offerings(Section $section): Collection
     {
-        return $section->grade_level_id
+        $curriculum = $section->grade_level_id
             ? SubjectOffering::with('subject')->active()->ordered()->where('grade_level_id', $section->grade_level_id)->get()
             : collect();
+        $extra = Subject::where('timetable_only', true)->whereNotIn('id', $curriculum->pluck('subject_id'))->orderBy('name')->get()
+            ->map(fn (Subject $s) => (new SubjectOffering)->forceFill(['subject_id' => $s->id, 'report_label' => $s->name, 'track' => null, 'periods_per_week' => null])
+                ->setRelation('subject', $s));
+
+        return $curriculum->each(fn ($o) => $o->timetable_only = false)->concat($extra->each(fn ($o) => $o->timetable_only = true))->values();
+    }
+
+    /** The periods a week planned for a subject: its own number, else its grade's (L25), else null. */
+    public function planned(SubjectOffering $offering, Section $section): ?int
+    {
+        if ($offering->timetable_only) {
+            return null;
+        }
+        $own = $offering->periods_per_week ?? $section->gradeLevel?->periods_per_week;
+
+        return $own === null ? null : (int) $own;
     }
 
     /** The bell schedule the draft is built on: the class's on the earliest day it could take effect. */
@@ -580,11 +607,13 @@ class TimetableBuilderService
         }
     }
 
-    private function room(?string $room): ?string
+    /** The room kept on a period: none when rooms are off, and with home rooms (L32) only on track subjects. */
+    private function room(?string $room, ?string $track): ?string
     {
         $room = $room === null ? null : trim($room);
+        $rule = TimetableRule::value('rooms');
 
-        return TimetableRule::value('rooms') === 'none' || $room === '' ? null : mb_substr($room, 0, 40);
+        return $rule === 'none' || $room === '' || ($rule === 'home_room' && $track === null) ? null : mb_substr($room, 0, 40);
     }
 
     private function log(User $actor, string $action, TimetableVersion $draft, array $changes): void

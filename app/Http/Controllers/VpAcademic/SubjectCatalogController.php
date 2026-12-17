@@ -41,6 +41,9 @@ class SubjectCatalogController extends Controller
         if ($subject->teachingAssignments()->exists() || $subject->assessmentCategories()->exists()) {
             return back()->withErrors(['subject' => "{$subject->code} has teaching assignments or gradebook data and cannot be removed. Remove its assignments first."]);
         }
+        if ($subject->timetable_only) {
+            return back()->withErrors(['subject' => "{$subject->code} is a timetable-only subject the Registrar places on timetables, so it stays in the catalogue."]);
+        }
         if (\App\Models\TimetableEntry::where('subject_id', $subject->id)->exists()) {
             return back()->withErrors(['subject' => "{$subject->code} is on a class timetable and cannot be removed."]);
         }

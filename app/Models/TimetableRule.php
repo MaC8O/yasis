@@ -14,8 +14,9 @@ class TimetableRule extends Model
     /** key => [label, allowed values (value => description), used by] */
     public const RULES = [
         'double_across_break' => ['A double period can run across a break or lunch', [
+            'short_breaks' => 'Across a short break, but not lunch or an assembly',
             'no' => 'No: the two halves follow each other with no break or lunch between',
-            'yes' => 'Yes',
+            'yes' => 'Yes, across a break or lunch',
         ], 'the timetable builder (Registrar → Timetables)'],
         'leaders_see_drafts' => ['The Principal and the VP see a timetable while it is still a draft', [
             'yes' => 'Yes, read-only',
@@ -34,9 +35,14 @@ class TimetableRule extends Model
             'no' => 'No',
         ], 'the student, guardian and teacher pages (third part)'],
         'rooms' => ['Rooms on the timetable', [
+            'home_room' => 'Each class has a fixed home room; only track subjects name another room. No booking',
             'text' => 'An optional room on each period, not checked for clashes',
             'none' => 'No rooms',
         ], 'the timetable builder (Registrar → Timetables)'],
+        'periods_per_week_basis' => ['Periods a week', [
+            'same' => 'Every subject in a grade has the same number (set per grade; a subject can still differ)',
+            'per_subject' => 'Each subject has its own number',
+        ], 'the periods-a-week check when a timetable is published'],
     ];
 
     protected $fillable = ['key', 'value', 'pending_question'];

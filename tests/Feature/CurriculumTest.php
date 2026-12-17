@@ -167,7 +167,7 @@ class CurriculumTest extends TestCase
             $this->assertStringContainsString('not rolling back', $e->getMessage());
         }
         $this->assertSame(139, SubjectOffering::count());
-        $this->assertSame(18, Subject::whereNull('department_id')->count());
+        $this->assertSame(18, Subject::whereNull('department_id')->where('timetable_only', false)->count()); // Chapel (timetable-only) isn't part of the seed
     }
 
     // ------------------------------------------------------------------ Admin page

@@ -28,7 +28,7 @@ class GradeLevel extends Model
 
     protected function casts(): array
     {
-        return ['sort_order' => 'integer', 'archived_at' => 'datetime'];
+        return ['sort_order' => 'integer', 'periods_per_week' => 'integer', 'archived_at' => 'datetime'];
     }
 
     /** Levels that can be chosen for a section (not retired). */
