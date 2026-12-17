@@ -57,8 +57,7 @@ class TimetableClock
         $this->schedules[$yearId] ??= BellSchedule::with(['gradeLevels', 'slots'])->where('academic_year_id', $yearId)->orderByDesc('effective_from')->get();
         $inEffect = $this->schedules[$yearId]->filter(fn (BellSchedule $s) => $s->effective_from->lte($date) && (! $s->effective_until || $s->effective_until->gte($date)));
 
-        return ($gradeLevelId ? $inEffect->first(fn (BellSchedule $s) => $s->gradeLevels->contains('id', $gradeLevelId)) : null)
-            ?? $inEffect->first(fn (BellSchedule $s) => $s->gradeLevels->isEmpty());
+        return BellSchedule::pick($inEffect, $gradeLevelId);
     }
 
     /** The schedule's period row for the day and number, or null if that period doesn't meet that day. */

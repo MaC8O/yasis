@@ -30,7 +30,7 @@ class BellSchedule extends Model
         ['period', '14:00', '14:45', [1, 2, 3, 4]],
     ];
 
-    protected $fillable = ['academic_year_id', 'name', 'effective_from', 'effective_until', 'replaces_id', 'pending_question', 'created_by'];
+    protected $fillable = ['academic_year_id', 'division_id', 'name', 'effective_from', 'effective_until', 'replaces_id', 'pending_question', 'created_by'];
 
     protected function casts(): array
     {
@@ -57,9 +57,15 @@ class BellSchedule extends Model
         return $this->belongsTo(self::class, 'replaces_id');
     }
 
+    public function division()
+    {
+        return $this->belongsTo(Division::class);
+    }
+
+    /** The whole school's schedule: no division and no grades of its own. */
     public function isWholeSchool(): bool
     {
-        return $this->gradeLevels->isEmpty();
+        return $this->division_id === null && $this->gradeLevels->isEmpty();
     }
 
     public function pendingQuestions(): array
@@ -83,7 +89,19 @@ class BellSchedule extends Model
     {
         $inEffect = self::with(['gradeLevels', 'slots'])->where('academic_year_id', $academicYearId)->on($date)->orderByDesc('effective_from')->get();
 
+        return self::pick($inEffect, $gradeLevelId);
+    }
+
+    /**
+     * The one rule for which schedule a grade follows, among those in effect on a day: the division
+     * or grade schedule whose dated grade list covers it, else the whole school's. Used by every
+     * lookup (settings, the builder, the clash check, the history).
+     *
+     * @param  \Illuminate\Support\Collection<int, self>  $inEffect
+     */
+    public static function pick($inEffect, ?int $gradeLevelId): ?self
+    {
         return ($gradeLevelId ? $inEffect->first(fn (self $s) => $s->gradeLevels->contains('id', $gradeLevelId)) : null)
-            ?? $inEffect->first(fn (self $s) => $s->gradeLevels->isEmpty());
+            ?? $inEffect->first(fn (self $s) => $s->isWholeSchool());
     }
 }
