@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\AcademicYear;
 use App\Models\Term;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 
@@ -54,6 +55,28 @@ class TermDates
         }
 
         return $problems;
+    }
+
+    /**
+     * The four terms a year is given by default: back-to-back nine-week terms from its start date,
+     * the way a new year is created. When the year has an end date, Term 4 ends on it instead of after
+     * nine weeks (owner, 17 December 2026). No start date, no suggestion.
+     *
+     * @return list<array{name: string, sequence: int, start_date: Carbon, end_date: Carbon}>
+     */
+    public static function suggest(?Carbon $start, ?Carbon $end = null): array
+    {
+        if (! $start) {
+            return [];
+        }
+        $terms = [];
+        for ($i = 1; $i <= 4; $i++) {
+            $termStart = $start->copy()->startOfDay()->addWeeks(($i - 1) * 9);
+            $termEnd = $i === 4 && $end ? $end->copy()->startOfDay() : $termStart->copy()->addWeeks(9)->subDay();
+            $terms[] = ['name' => "Term {$i}", 'sequence' => $i, 'start_date' => $termStart, 'end_date' => $termEnd];
+        }
+
+        return $terms;
     }
 
     /** Refuses the save (rolling back what the transaction changed) when the year's terms have any problem. */

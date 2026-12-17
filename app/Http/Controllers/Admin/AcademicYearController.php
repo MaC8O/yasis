@@ -48,18 +48,8 @@ class AcademicYearController extends Controller
                 'is_active' => false,
             ]);
 
-            $start = Carbon::parse($data['start_date']);
-            for ($i = 1; $i <= 4; $i++) {
-                $termStart = $start->copy()->addWeeks(($i - 1) * 9);
-                $termEnd = $termStart->copy()->addWeeks(9)->subDay();
-
-                Term::create([
-                    'academic_year_id' => $year->id,
-                    'name' => "Term {$i}",
-                    'sequence' => $i,
-                    'start_date' => $termStart,
-                    'end_date' => $termEnd,
-                ]);
+            foreach (TermDates::suggest(Carbon::parse($data['start_date'])) as $term) {
+                Term::create(['academic_year_id' => $year->id] + $term);
             }
             // The generated terms follow each other; the shared check keeps every path to terms the same.
             TermDates::check($year);
@@ -134,6 +124,46 @@ class AcademicYearController extends Controller
         $audit->log($request->user(), 'Edited academic year', 'AcademicYear', $academicYear->id, $changes ? ['dates' => $changes] : null);
 
         return redirect()->route('admin.academic-year.index')->with('status', "{$academicYear->year_label} updated.");
+    }
+
+    /**
+     * A year with no terms (a planned year from "Create the next school year") gets its four terms
+     * here, in one save, with the same checks as editing them: in order, no overlaps, within the
+     * year's dates, the year not overlapping another, and no leave request moved.
+     */
+    public function storeTerms(Request $request, AcademicYear $academicYear, AuditService $audit, LeaveYearSwitch $leaveYear)
+    {
+        if ($academicYear->terms()->exists()) {
+            throw new \App\Exceptions\ActionRefused("{$academicYear->year_label} already has its terms. Change their dates with Edit.");
+        }
+        $data = $request->validate([
+            'terms' => ['required', 'array', 'size:4'],
+            'terms.*.start_date' => ['required', 'date'],
+            'terms.*.end_date' => ['required', 'date'],
+        ], [
+            'terms.*.start_date.required' => 'Give every term a start date.',
+            'terms.*.end_date.required' => 'Give every term an end date.',
+        ]);
+
+        $leaveYear->guard(function () use ($academicYear, $data) {
+            foreach (array_values($data['terms']) as $i => $term) {
+                Term::create([
+                    'academic_year_id' => $academicYear->id,
+                    'name' => 'Term '.($i + 1),
+                    'sequence' => $i + 1,
+                    'start_date' => $term['start_date'],
+                    'end_date' => $term['end_date'],
+                ]);
+            }
+            TermDates::check($academicYear->fresh());
+            $this->checkDates($academicYear->fresh());
+        });
+
+        $terms = $academicYear->terms()->orderBy('sequence')->get()
+            ->map(fn (Term $t) => ['term' => $t->name, 'start' => $t->start_date->toDateString(), 'end' => $t->end_date->toDateString()])->all();
+        $audit->log($request->user(), 'Added terms to academic year', 'AcademicYear', $academicYear->id, ['terms' => $terms]);
+
+        return redirect()->route('admin.academic-year.index')->with('status', "{$academicYear->year_label} now has 4 terms.");
     }
 
     private const LABEL_MESSAGES = ['year_label.regex' => 'Write the school year as two years with a hyphen, the second one after the first, for example 2027-2028.'];
