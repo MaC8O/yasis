@@ -343,6 +343,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::get('/academic-year/{academicYear}/activate', [AcademicYearController::class, 'activatePreview'])->name('academic-year.activate.preview');
     Route::post('/academic-year/{academicYear}/activate', [AcademicYearController::class, 'activate'])->name('academic-year.activate');
     Route::put('/academic-year/{academicYear}', [AcademicYearController::class, 'update'])->name('academic-year.update');
+    Route::post('/academic-year/{academicYear}/terms', [AcademicYearController::class, 'storeTerms'])->name('academic-year.terms.store');
     Route::delete('/academic-year/{academicYear}', [AcademicYearController::class, 'destroy'])->name('academic-year.destroy');
 
     Route::get('/calendar', [AcademicCalendarController::class, 'index'])->name('calendar.index');

@@ -57,6 +57,45 @@
                     @if ($year->ends_on) to {{ $year->ends_on->format('j M Y') }} @endif
                 </p>
 
+                @if ($year->terms->isEmpty())
+                    @php
+                        $suggested = \App\Support\TermDates::suggest($year->starts_on, $year->ends_on);
+                        $fromOld = old('terms') && (int) old('terms_year') === $year->id;
+                    @endphp
+                    <form method="POST" action="{{ route('admin.academic-year.terms.store', $year) }}" class="space-y-4 mb-4 border border-info-line rounded-xl p-4 bg-info-soft" data-add-terms="{{ $year->id }}">
+                        @csrf
+                        <input type="hidden" name="terms_year" value="{{ $year->id }}">
+                        <div>
+                            <p class="text-sm font-semibold">Add its terms</p>
+                            <p class="text-xs text-neutral-600 mt-0.5">
+                                {{ $year->year_label }} has no terms yet.
+                                @if ($suggested)
+                                    Filled in like a new year: nine-week terms back to back from {{ $year->starts_on->format('j M Y') }}@if ($year->ends_on), with Term 4 ending on the school year's last day ({{ $year->ends_on->format('j M Y') }})@endif. Change any date before saving.
+                                @else
+                                    Set the school year's start date with Edit to have them filled in, or enter the dates here.
+                                @endif
+                                Terms must be in order, must not overlap, and must fall within the school year's dates.
+                            </p>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-4 gap-4">
+                            @for ($i = 0; $i < 4; $i++)
+                                <div>
+                                    <p class="text-sm font-semibold mb-1">Term {{ $i + 1 }}</p>
+                                    <label for="nt-{{ $year->id }}-{{ $i }}-s" class="block text-xs text-neutral-500 mb-0.5">Start</label>
+                                    <input id="nt-{{ $year->id }}-{{ $i }}-s" type="date" name="terms[{{ $i }}][start_date]" required
+                                        value="{{ $fromOld ? old("terms.{$i}.start_date") : (isset($suggested[$i]) ? $suggested[$i]['start_date']->toDateString() : '') }}"
+                                        class="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm mb-2">
+                                    <label for="nt-{{ $year->id }}-{{ $i }}-e" class="block text-xs text-neutral-500 mb-0.5">End</label>
+                                    <input id="nt-{{ $year->id }}-{{ $i }}-e" type="date" name="terms[{{ $i }}][end_date]" required
+                                        value="{{ $fromOld ? old("terms.{$i}.end_date") : (isset($suggested[$i]) ? $suggested[$i]['end_date']->toDateString() : '') }}"
+                                        class="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm">
+                                </div>
+                            @endfor
+                        </div>
+                        <button type="submit" class="bg-brand text-white font-semibold rounded-lg px-5 py-2.5 text-sm hover:bg-brand-dark transition-colors">Add the 4 terms</button>
+                    </form>
+                @endif
+
                 <div x-show="editing" x-cloak>
                     <form method="POST" action="{{ route('admin.academic-year.update', $year) }}" class="space-y-4 mb-4 border border-neutral-200 rounded-xl p-4 bg-neutral-50">
                         @csrf @method('PUT')
