@@ -382,6 +382,52 @@ class TermReopeningTest extends TestCase
         $this->assertSame(0, ReportAcknowledgement::current()->where('role', ReportAcknowledgement::CLASS_TEACHER)->where('student_id', $this->pupil->id)->count());
     }
 
+    /**
+     * Comment and rating are nullable since this PR: a comment or rating first written while a class
+     * is reopened exists only as a pending edit. Families' pages and the card must show nothing for
+     * it (never the pending text, never "null"), and the PDF must still build.
+     */
+    public function test_pending_only_comments_and_ratings_are_never_shown_to_families(): void
+    {
+        $last = $this->terms[3];
+        foreach ([1, 2, 3] as $i) {
+            app(ResultFreezeService::class)->lock($this->terms[$i], $this->principal->user);
+        }
+        foreach ($this->terms as $t) {
+            $t->refresh();
+            $t->update(['results_released' => true]);
+        }
+        foreach ([$this->terms[0], $last] as $t) {
+            ReportCardComment::create(['student_id' => $this->pupil->id, 'term_id' => $t->id, 'staff_id' => $this->teacher->id,
+                'comment' => null, 'pending_comment' => 'Unpublished comment']);
+        }
+        PersonalityRating::create(['student_id' => $this->pupil->id, 'term_id' => $last->id, 'trait' => 'character',
+            'rating' => null, 'pending_rating' => 'A', 'rated_by' => $this->teacher->user->id]);
+        $studentUser = User::create(['name' => 'Pupil Account', 'email' => 'pupil@test.local', 'password' => Hash::make('password'), 'status' => 'Active']);
+        $studentUser->assignRole('student');
+        $this->pupil->update(['user_id' => $studentUser->id]);
+
+        $clean = function ($response) {
+            $body = $response->assertOk()->getContent();
+            $this->assertStringNotContainsString('Unpublished comment', $body);
+            $this->assertDoesNotMatchRegularExpression('/>\s*null\s*</i', $body);
+        };
+        foreach ([$this->terms[0], $last] as $t) {
+            $clean($this->actingAs($this->guardian)->get("/guardian/grades?child={$this->pupil->id}&term={$t->id}"));
+            $clean($this->actingAs($studentUser)->get("/student/grades?term={$t->id}"));
+            $clean($this->actingAs($this->guardian)->get("/guardian/report-cards/{$t->id}?child={$this->pupil->id}"));
+            $clean($this->actingAs($studentUser)->get("/student/report-cards/{$t->id}"));
+            $clean($this->actingAs($this->principal->user)->get("/report-cards/{$this->section->id}/{$t->id}/{$this->pupil->id}"));
+            // The PDF builds (its text is compressed, so only that is checked).
+            $this->actingAs($this->guardian)->get("/guardian/grades/report-card?child={$this->pupil->id}&term={$t->id}")
+                ->assertOk()->assertHeader('content-type', 'application/pdf');
+            $this->actingAs($this->principal->user)->get("/report-cards/{$this->section->id}/{$t->id}/{$this->pupil->id}/pdf")
+                ->assertOk()->assertHeader('content-type', 'application/pdf');
+        }
+        // The card's personality block has no rating for the unpublished trait.
+        $this->assertSame([], app(ReportCardService::class)->build($this->pupil, $last)['personality']['ratings']);
+    }
+
     public function test_a_new_year_cant_be_activated_while_a_reopen_is_open(): void
     {
         $id = $this->openAndApprove()->id;
