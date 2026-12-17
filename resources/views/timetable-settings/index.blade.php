@@ -1,0 +1,294 @@
+@php
+    $flag = fn (?string $q) => $q
+        ? '<span class="ml-1 inline-block rounded-full bg-tint-yellow text-tint-yellow-ink px-2.5 py-0.5 text-xs font-semibold" title="Question '.e($q).' in the rules file">Needs confirmation ('.e($q).')</span>'
+        : '';
+    $dayNames = \App\Models\BellSlot::DAY_NAMES;
+    $canEdit = ! $readOnly && $editable;
+@endphp
+<x-app-layout title="Timetable Settings" :subtitle="$readOnly
+        ? 'The bell times, periods a week and timetable rules. Set by the Registrar; shown here read-only.'
+        : 'The bell times, periods a week and timetable rules behind the class timetables. Each default awaiting the school is flagged.'"
+    :badge="$readOnly ? ($portal === 'principal' ? 'Principal' : 'VP Academic') : 'Registrar'" :role="$portal">
+
+    @if ($years->isEmpty())
+        <x-card><p class="text-sm text-neutral-500">No school year yet.</p></x-card>
+    @else
+        <form method="GET" class="mb-4 flex flex-wrap items-end gap-3">
+            <div>
+                <label for="tt-year" class="block text-sm font-semibold mb-1">School year</label>
+                <select id="tt-year" name="year" class="rounded-lg border border-neutral-200 bg-white px-3 py-2.5 text-sm" onchange="this.form.submit()">
+                    @foreach ($years as $y)
+                        <option value="{{ $y->id }}" @selected($y->id === $year->id)>{{ $y->year_label }}{{ $y->is_active ? ' (active)' : '' }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <noscript><button type="submit" class="rounded-lg border border-neutral-200 px-4 py-2.5 text-sm font-semibold">Show</button></noscript>
+            @if (! $readOnly && ! $editable)
+                <p class="text-xs text-neutral-500 pb-3">{{ $year->year_label }} is over, so its settings are shown read-only.</p>
+            @endif
+        </form>
+
+        <x-card title="School days">
+            <p class="text-sm">
+                The school meets <span class="font-semibold">{{ implode(', ', array_map(fn ($d) => $dayNames[$d], $schoolDays)) }}</span>.
+                {!! $flag($schoolWeek?->pending_question) !!}
+            </p>
+            <p class="mt-1 text-xs text-neutral-500">Set by the Admin on Report Card Rules, where it also counts school days for attendance.</p>
+        </x-card>
+
+        <x-card title="Bell schedules" subtitle="The day's periods, breaks and lunch. One for the whole school; a grade can have its own. A change to a schedule already in effect starts from a date, and the earlier times stay in the history.">
+            @if ($current->isEmpty() && $earlier->isEmpty())
+                <p class="text-sm text-neutral-500">{{ $year->year_label }} has no bell schedule yet.</p>
+                @if ($canEdit)
+                    <form method="POST" action="{{ route('registrar.timetable-settings.defaults', $year) }}" class="mt-3">
+                        @csrf
+                        <p class="text-xs text-neutral-500 mb-2">The defaults: 8 periods of 45 minutes from 08:00, a break 10:15-10:30 after period 3, lunch 12:00-12:45 after period 5, the day ending at 15:00, every school day the same. They wait for the school's answers (L23, L24, L26).</p>
+                        <button type="submit" class="bg-brand text-white font-semibold rounded-lg px-5 py-2.5 text-sm min-h-[44px] hover:bg-brand-dark">Start from the defaults</button>
+                    </form>
+                @endif
+            @endif
+
+            <div class="space-y-6">
+                @foreach ($current as $schedule)
+                    @php
+                        $rows = $schedule->slots->map(fn ($s) => ['kind' => $s->kind, 'period_number' => $s->period_number, 'label' => $s->label, 'starts_at' => $s->start(), 'ends_at' => $s->end(), 'days' => array_map('strval', $s->days ?? [])])->values()->all();
+                        if ((int) old('_schedule') === $schedule->id && is_array(old('slots'))) {
+                            $rows = array_values(array_map(fn ($r) => ['kind' => $r['kind'] ?? 'period', 'period_number' => $r['period_number'] ?? '', 'label' => $r['label'] ?? '', 'starts_at' => $r['starts_at'] ?? '', 'ends_at' => $r['ends_at'] ?? '', 'days' => array_values((array) ($r['days'] ?? []))], old('slots')));
+                        }
+                        $upcoming = $schedule->effective_from->gt(today());
+                    @endphp
+                    <section class="rounded-xl border border-neutral-200 p-4" data-bell-schedule="{{ $schedule->id }}" x-data="{ editing: {{ (int) old('_schedule') === $schedule->id ? 'true' : 'false' }} }">
+                        <div class="flex flex-wrap items-start justify-between gap-3 mb-3">
+                            <div>
+                                <h3 class="font-semibold">{{ $schedule->name }}
+                                    <span class="font-normal text-neutral-500">· {{ $schedule->isWholeSchool() ? 'Whole school' : $schedule->gradeLevels->pluck('name')->implode(', ') }}</span>
+                                </h3>
+                                <p class="text-xs text-neutral-500">
+                                    {{ $upcoming ? 'Starts' : 'In effect from' }} {{ $schedule->effective_from->format('j M Y') }}@if ($schedule->effective_until), until {{ $schedule->effective_until->format('j M Y') }}@endif
+                                    {!! $flag($schedule->pending_question) !!}
+                                </p>
+                            </div>
+                            @if ($canEdit && ! $schedule->effective_until)
+                                <button type="button" @click="editing = !editing" class="text-sm font-semibold text-info hover:underline min-h-[44px]">
+                                    <span x-text="editing ? 'Close editor' : 'Change times'"></span>
+                                </button>
+                            @endif
+                        </div>
+
+                        <table class="rt w-full text-sm">
+                            <thead><tr class="text-left text-neutral-500 border-b border-neutral-200"><th class="py-2 font-semibold">Row</th><th class="py-2 font-semibold">Time</th><th class="py-2 font-semibold">Days</th></tr></thead>
+                            <tbody>
+                                @foreach ($schedule->slots as $slot)
+                                    <tr class="border-b border-neutral-100 last:border-0 {{ $slot->kind === 'period' ? '' : 'bg-neutral-50 text-neutral-500' }}">
+                                        <td data-label="Row" class="py-2 {{ $slot->kind === 'period' ? 'font-semibold' : '' }}">{{ $slot->name() }}</td>
+                                        <td data-label="Time" class="py-2">{{ $slot->start() }}-{{ $slot->end() }}</td>
+                                        <td data-label="Days" class="py-2">{{ $slot->days ? implode(', ', array_map(fn ($d) => $dayNames[$d] ?? $d, $slot->days)) : 'Every school day' }}</td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+
+                        @if ($canEdit && ! $schedule->effective_until)
+                            <form x-show="editing" x-cloak method="POST" action="{{ route('registrar.timetable-settings.schedules.update', $schedule) }}"
+                                class="mt-4 rounded-xl border border-neutral-200 bg-neutral-50 p-4 space-y-3"
+                                x-data="{ rows: @js($rows), blank() { return { kind: 'period', period_number: '', label: '', starts_at: '', ends_at: '', days: [] } } }">
+                                @csrf @method('PUT')
+                                <input type="hidden" name="_schedule" value="{{ $schedule->id }}">
+                                <p class="text-xs text-neutral-500">Rows are put in time order when saved. Leave the period numbers empty to number them in order. Tick days only for a row that isn't on every school day (for example a shorter Friday); a day's periods must be numbered 1, 2, 3... in time order.</p>
+                                <template x-for="(row, i) in rows" :key="i">
+                                    <div class="grid grid-cols-2 sm:grid-cols-12 gap-2 items-end border-b border-neutral-200 pb-3">
+                                        <div class="sm:col-span-2">
+                                            <label class="block text-xs text-neutral-500 mb-0.5" :for="`sl-{{ $schedule->id }}-${i}-k`">Kind</label>
+                                            <select :id="`sl-{{ $schedule->id }}-${i}-k`" :name="`slots[${i}][kind]`" x-model="row.kind" class="w-full rounded-lg border border-neutral-200 bg-white px-2 py-2 text-sm">
+                                                @foreach (\App\Models\BellSchedule::KINDS as $k => $kLabel)<option value="{{ $k }}">{{ $kLabel }}</option>@endforeach
+                                            </select>
+                                        </div>
+                                        <div class="sm:col-span-1">
+                                            <label class="block text-xs text-neutral-500 mb-0.5" :for="`sl-{{ $schedule->id }}-${i}-n`">No.</label>
+                                            <input :id="`sl-{{ $schedule->id }}-${i}-n`" type="number" min="1" max="20" :name="`slots[${i}][period_number]`" x-model="row.period_number" :disabled="row.kind !== 'period'" class="w-full rounded-lg border border-neutral-200 bg-white px-2 py-2 text-sm">
+                                        </div>
+                                        <div class="sm:col-span-2">
+                                            <label class="block text-xs text-neutral-500 mb-0.5" :for="`sl-{{ $schedule->id }}-${i}-l`">Label (optional)</label>
+                                            <input :id="`sl-{{ $schedule->id }}-${i}-l`" type="text" maxlength="40" :name="`slots[${i}][label]`" x-model="row.label" class="w-full rounded-lg border border-neutral-200 bg-white px-2 py-2 text-sm">
+                                        </div>
+                                        <div class="sm:col-span-2">
+                                            <label class="block text-xs text-neutral-500 mb-0.5" :for="`sl-{{ $schedule->id }}-${i}-s`">Starts</label>
+                                            <input :id="`sl-{{ $schedule->id }}-${i}-s`" type="time" :name="`slots[${i}][starts_at]`" x-model="row.starts_at" class="w-full rounded-lg border border-neutral-200 bg-white px-2 py-2 text-sm">
+                                        </div>
+                                        <div class="sm:col-span-2">
+                                            <label class="block text-xs text-neutral-500 mb-0.5" :for="`sl-{{ $schedule->id }}-${i}-e`">Ends</label>
+                                            <input :id="`sl-{{ $schedule->id }}-${i}-e`" type="time" :name="`slots[${i}][ends_at]`" x-model="row.ends_at" class="w-full rounded-lg border border-neutral-200 bg-white px-2 py-2 text-sm">
+                                        </div>
+                                        <fieldset class="col-span-2 sm:col-span-2">
+                                            <legend class="block text-xs text-neutral-500 mb-0.5">Only on</legend>
+                                            <div class="flex flex-wrap gap-x-2">
+                                                @foreach ($schoolDays as $d)
+                                                    <label class="inline-flex items-center gap-1 text-xs min-h-[32px]"><input type="checkbox" :name="`slots[${i}][days][]`" value="{{ $d }}" x-model="row.days" class="rounded border-neutral-300 text-brand">{{ $dayNames[$d] }}</label>
+                                                @endforeach
+                                            </div>
+                                        </fieldset>
+                                        <div class="sm:col-span-1">
+                                            <button type="button" @click="rows.splice(i, 1)" class="text-sm font-semibold text-danger hover:underline min-h-[44px]">Remove</button>
+                                        </div>
+                                    </div>
+                                </template>
+                                <button type="button" @click="rows.push(blank())" class="text-sm font-semibold text-info hover:underline min-h-[44px]">Add a row</button>
+                                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+                                    <div>
+                                        <label for="sl-{{ $schedule->id }}-from" class="block text-sm font-semibold mb-1">Takes effect from</label>
+                                        <input id="sl-{{ $schedule->id }}-from" type="date" name="effective_from" required value="{{ (int) old('_schedule') === $schedule->id ? old('effective_from') : max($defaultFrom, $schedule->effective_from->toDateString()) }}" class="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2.5 text-sm">
+                                    </div>
+                                    <p class="sm:col-span-2 text-xs text-neutral-500">On {{ $schedule->effective_from->format('j M Y') }}, the day it starts, the schedule is changed in place. From a later day, the current times end the day before and stay in the history.</p>
+                                </div>
+                                @if ($schedule->pending_question)
+                                    <label class="flex items-center gap-2 text-sm min-h-[44px]">
+                                        <input type="hidden" name="confirmed" value="0">
+                                        <input type="checkbox" name="confirmed" value="1" class="rounded border-neutral-300 text-brand">
+                                        Confirmed by the school (clears the {{ $schedule->pending_question }} flag)
+                                    </label>
+                                @endif
+                                <button type="submit" class="w-full sm:w-auto bg-brand text-white font-semibold rounded-lg px-5 py-2.5 text-sm min-h-[44px] hover:bg-brand-dark">Save the schedule</button>
+                            </form>
+
+                            @if (! $schedule->isWholeSchool() || $schedule->replaces_id)
+                                <form method="POST" action="{{ route('registrar.timetable-settings.schedules.end', $schedule) }}" class="mt-3 flex flex-wrap items-end gap-2">
+                                    @csrf
+                                    <div>
+                                        <label for="end-{{ $schedule->id }}" class="block text-xs text-neutral-500 mb-0.5">{{ $schedule->isWholeSchool() ? 'Cancel this upcoming change' : 'Stop using it from' }}</label>
+                                        <input id="end-{{ $schedule->id }}" type="date" name="effective_from" required value="{{ max($defaultFrom, $schedule->effective_from->toDateString()) }}" class="rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm">
+                                    </div>
+                                    <button type="submit" class="text-sm font-semibold text-danger hover:underline min-h-[44px]">{{ $upcoming ? 'Cancel it' : 'Stop' }}</button>
+                                    <p class="w-full text-xs text-neutral-500">{{ $schedule->isWholeSchool() ? 'The times it replaced stay in effect.' : 'Its grades go back to the whole-school times. Not started by that day: it is removed.' }}</p>
+                                </form>
+                            @endif
+                        @endif
+                    </section>
+                @endforeach
+            </div>
+
+            @if ($canEdit && $current->contains(fn ($s) => $s->isWholeSchool()))
+                <details class="mt-6 rounded-xl border border-neutral-200 p-4" @if (old('name')) open @endif>
+                    <summary class="text-sm font-semibold text-info cursor-pointer">Give some grades their own times</summary>
+                    <form method="POST" action="{{ route('registrar.timetable-settings.grade-schedules.store', $year) }}" class="mt-3 space-y-3">
+                        @csrf
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label for="gs-name" class="block text-sm font-semibold mb-1">Name</label>
+                                <input id="gs-name" type="text" name="name" maxlength="80" required value="{{ old('name') }}" placeholder="Middle School" class="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2.5 text-sm">
+                            </div>
+                            <div>
+                                <label for="gs-from" class="block text-sm font-semibold mb-1">From</label>
+                                <input id="gs-from" type="date" name="effective_from" required value="{{ old('effective_from', $defaultFrom) }}" class="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2.5 text-sm">
+                            </div>
+                        </div>
+                        <fieldset>
+                            <legend class="text-sm font-semibold mb-1">Grades</legend>
+                            <div class="flex flex-wrap gap-x-4">
+                                @foreach ($grades as $g)
+                                    <label class="inline-flex items-center gap-2 text-sm min-h-[44px]"><input type="checkbox" name="grades[]" value="{{ $g->id }}" @checked(in_array($g->id, (array) old('grades', []))) class="rounded border-neutral-300 text-brand">{{ $g->name }}</label>
+                                @endforeach
+                            </div>
+                        </fieldset>
+                        <p class="text-xs text-neutral-500">It starts as a copy of the whole-school times; change its rows after adding it.</p>
+                        <button type="submit" class="bg-brand text-white font-semibold rounded-lg px-5 py-2.5 text-sm min-h-[44px] hover:bg-brand-dark">Add the schedule</button>
+                    </form>
+                </details>
+            @endif
+
+            @if ($earlier->isNotEmpty())
+                <details class="mt-6">
+                    <summary class="text-sm font-semibold text-neutral-600 cursor-pointer">Earlier times ({{ $earlier->count() }})</summary>
+                    <ul class="mt-2 space-y-2 text-sm">
+                        @foreach ($earlier as $old)
+                            <li data-earlier-schedule="{{ $old->id }}">
+                                <span class="font-semibold">{{ $old->name }}</span>, {{ $old->effective_from->format('j M Y') }} to {{ $old->effective_until->format('j M Y') }}:
+                                <span class="text-neutral-500">{{ $old->slots->map(fn ($s) => $s->name().' '.$s->start().'-'.$s->end())->implode(' · ') }}</span>
+                            </li>
+                        @endforeach
+                    </ul>
+                </details>
+            @endif
+        </x-card>
+
+        <x-card title="Periods a week" subtitle="How many periods each subject gets a week, per grade. The timetable checks it before publishing. A subject left empty isn't checked and is flagged (L25).">
+            <div class="space-y-3">
+                @foreach ($grades as $g)
+                    @php $unplanned = $g->offerings->whereNull('periods_per_week')->count(); @endphp
+                    <details class="rounded-xl border border-neutral-200 p-4" data-periods-grade="{{ $g->id }}">
+                        <summary class="cursor-pointer text-sm"><span class="font-semibold">{{ $g->name }}</span>
+                            <span class="text-neutral-500">· {{ $g->offerings->count() }} subject(s), {{ $g->offerings->sum('periods_per_week') }} period(s) a week planned</span>
+                            @if ($unplanned) {!! $flag('L25') !!} <span class="text-xs text-neutral-500">{{ $unplanned }} not planned</span> @endif
+                        </summary>
+                        @if ($g->offerings->isEmpty())
+                            <p class="mt-2 text-sm text-neutral-500">No subjects in this grade's curriculum yet.</p>
+                        @else
+                            <form method="POST" action="{{ route('registrar.timetable-settings.periods.update', $g) }}" class="mt-3">
+                                @csrf @method('PUT')
+                                <table class="rt w-full text-sm">
+                                    <thead><tr class="text-left text-neutral-500 border-b border-neutral-200"><th class="py-2 font-semibold">Subject</th><th class="py-2 font-semibold">Periods a week</th></tr></thead>
+                                    <tbody>
+                                        @foreach ($g->offerings as $o)
+                                            <tr class="border-b border-neutral-100 last:border-0">
+                                                <td data-label="Subject" class="py-2">{{ $o->report_label ?: $o->subject?->name }}@if ($o->track) <span class="text-xs text-neutral-500">({{ $o->track }} track)</span>@endif</td>
+                                                <td data-label="Periods a week" class="py-2">
+                                                    @if ($readOnly)
+                                                        {{ $o->periods_per_week ?? '—' }}
+                                                    @else
+                                                        <label for="ppw-{{ $o->id }}" class="sr-only">Periods a week for {{ $o->report_label ?: $o->subject?->name }}</label>
+                                                        <input id="ppw-{{ $o->id }}" type="number" min="0" max="40" name="periods[{{ $o->id }}]" value="{{ old('periods.'.$o->id, $o->periods_per_week) }}" class="w-24 rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm">
+                                                    @endif
+                                                </td>
+                                            </tr>
+                                        @endforeach
+                                    </tbody>
+                                </table>
+                                @unless ($readOnly)
+                                    <button type="submit" class="mt-3 w-full sm:w-auto bg-brand text-white font-semibold rounded-lg px-5 py-2.5 text-sm min-h-[44px] hover:bg-brand-dark">Save {{ $g->name }}</button>
+                                @endunless
+                            </form>
+                        @endif
+                    </details>
+                @endforeach
+            </div>
+        </x-card>
+
+        <x-card title="Timetable rules" subtitle="Each one waits for the school's answer; it says which part of the timetable uses it.">
+            @if ($readOnly)
+                <dl class="divide-y divide-neutral-100 text-sm">
+                    @foreach ($rules as $rule)
+                        @php [$label, $options, $usedBy] = \App\Models\TimetableRule::RULES[$rule->key] ?? [$rule->key, [], '']; @endphp
+                        <div class="py-3">
+                            <dt class="text-neutral-500">{{ $label }}</dt>
+                            <dd class="font-semibold">{{ $options[$rule->value] ?? $rule->value }} {!! $flag($rule->pending_question) !!}</dd>
+                            <dd class="text-xs text-neutral-500">Used by {{ $usedBy }}.</dd>
+                        </div>
+                    @endforeach
+                </dl>
+            @else
+                <form method="POST" action="{{ route('registrar.timetable-settings.rules.update') }}" class="space-y-4">
+                    @csrf @method('PUT')
+                    @foreach ($rules as $rule)
+                        @php [$label, $options, $usedBy] = \App\Models\TimetableRule::RULES[$rule->key] ?? [$rule->key, [], '']; @endphp
+                        <div class="rounded-xl border border-neutral-200 p-4" data-timetable-rule="{{ $rule->key }}">
+                            <label for="tr-{{ $rule->key }}" class="block text-sm font-semibold mb-1">{{ $label }}</label>
+                            <select id="tr-{{ $rule->key }}" name="values[{{ $rule->key }}]" class="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2.5 text-sm">
+                                @foreach ($options as $value => $text)
+                                    <option value="{{ $value }}" @selected(old('values.'.$rule->key, $rule->value) === $value)>{{ $text }}</option>
+                                @endforeach
+                            </select>
+                            <p class="mt-1 text-xs text-neutral-500">Used by {{ $usedBy }}.</p>
+                            @if ($rule->pending_question)
+                                <p class="mt-2 text-xs">{!! $flag($rule->pending_question) !!}</p>
+                                <label class="mt-1 flex items-center gap-2 text-sm min-h-[44px]">
+                                    <input type="checkbox" name="confirmed[]" value="{{ $rule->key }}" class="rounded border-neutral-300 text-brand">
+                                    Confirmed by the school (clears the {{ $rule->pending_question }} flag)
+                                </label>
+                            @endif
+                        </div>
+                    @endforeach
+                    <button type="submit" class="w-full sm:w-auto bg-brand text-white font-semibold rounded-lg px-5 py-2.5 text-sm min-h-[44px] hover:bg-brand-dark">Save rules</button>
+                </form>
+            @endif
+        </x-card>
+    @endif
+</x-app-layout>

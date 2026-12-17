@@ -405,6 +405,15 @@ Route::middleware(['auth', 'role:registrar'])->prefix('registrar')->name('regist
     Route::get('/fees/{student}', [FeeVisibilityController::class, 'show'])->name('fees.show');
     Route::get('/fee-schedule', [FeeScheduleController::class, 'index'])->name('fee-schedule.index');
 
+    // Timetable PR 1: the settings behind the timetable.
+    Route::get('/timetable-settings', [\App\Http\Controllers\TimetableSettingsController::class, 'index'])->name('timetable-settings.index');
+    Route::post('/timetable-settings/years/{academicYear}/defaults', [\App\Http\Controllers\TimetableSettingsController::class, 'startDefaults'])->name('timetable-settings.defaults');
+    Route::post('/timetable-settings/years/{academicYear}/grade-schedules', [\App\Http\Controllers\TimetableSettingsController::class, 'storeGradeSchedule'])->name('timetable-settings.grade-schedules.store');
+    Route::put('/timetable-settings/schedules/{bellSchedule}', [\App\Http\Controllers\TimetableSettingsController::class, 'updateSchedule'])->name('timetable-settings.schedules.update');
+    Route::post('/timetable-settings/schedules/{bellSchedule}/end', [\App\Http\Controllers\TimetableSettingsController::class, 'endSchedule'])->name('timetable-settings.schedules.end');
+    Route::put('/timetable-settings/periods/{gradeLevel}', [\App\Http\Controllers\TimetableSettingsController::class, 'updatePeriods'])->name('timetable-settings.periods.update');
+    Route::put('/timetable-settings/rules', [\App\Http\Controllers\TimetableSettingsController::class, 'updateRules'])->name('timetable-settings.rules.update');
+
     Route::get('/students', [StudentController::class, 'index'])->name('students.index');
     Route::get('/students/create', [StudentController::class, 'create'])->name('students.create');
     Route::post('/students', [StudentController::class, 'store'])->name('students.store');
@@ -661,6 +670,7 @@ Route::middleware(['auth', 'role:principal'])->prefix('principal')->name('princi
     Route::get('/grading-schemes', [GradingSchemeController::class, 'index'])->name('grading-schemes.index');
     Route::get('/gradebook-template', [GradebookTemplateController::class, 'index'])->name('gradebook-template.index');
     Route::get('/report-rules', [ReportRulesController::class, 'index'])->name('report-rules.index');
+    Route::get('/timetable-settings', [\App\Http\Controllers\TimetableSettingsController::class, 'index'])->name('timetable-settings.index');
     Route::put('/governance', [GovernanceController::class, 'update'])->name('governance.update');
     Route::put('/governance/online-registration', [GovernanceController::class, 'onlineRegistration'])->name('governance.online-registration');
     Route::post('/governance/terms/{term}/lock-late', [GovernanceController::class, 'lockLate'])->name('governance.lock-late');
@@ -683,6 +693,7 @@ Route::middleware(['auth', 'role:principal'])->prefix('principal')->name('princi
 
 // --- VP ACADEMIC ---
 Route::middleware(['auth', 'role:vp_academic'])->prefix('vp_academic')->name('vp_academic.')->group(function () {
+    Route::get('/timetable-settings', [\App\Http\Controllers\TimetableSettingsController::class, 'index'])->name('timetable-settings.index');
     Route::get('/dashboard', [VpDashboardController::class, 'index'])->name('dashboard');
 
     Route::get('/approvals', [VpApprovalController::class, 'index'])->name('approvals.index');
