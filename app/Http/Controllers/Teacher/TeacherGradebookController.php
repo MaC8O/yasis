@@ -58,7 +58,7 @@ class TeacherGradebookController extends Controller
     {
         if ($term?->is_locked) {
             throw \Illuminate\Validation\ValidationException::withMessages([
-                'term' => "{$term->name} is locked by the Principal. Grade changes after finalisation require VP + Principal approval — contact the Registrar's office.",
+                'term' => "{$term->name} is locked by the Principal. To correct a mark, send a grade change request from this gradebook: the VP Academic approves it, then the Principal.",
             ]);
         }
     }

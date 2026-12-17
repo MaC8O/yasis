@@ -214,7 +214,10 @@ class GovernanceController extends Controller
         if ($term->id !== $this->currentTerm()?->id || ! $term->is_locked) {
             throw new ActionRefused("{$term->name} isn't the locked current term.");
         }
-        $freezes->unlock($term, $request->user());
+        // Decision 3 (defence follow-up): a reason, kept in the audit log; refused once released (the service checks).
+        $request->merge(['reason' => trim((string) $request->input('reason')) ?: null]);
+        $reason = $request->validate(['reason' => ['required', 'string', 'max:1000']], ['reason.required' => "Say why {$term->name} is being unlocked."])['reason'];
+        $freezes->unlock($term, $request->user(), $reason);
 
         return back()->with('status', "{$term->name} is unlocked: its results are calculated live again until it is locked.");
     }

@@ -50,13 +50,19 @@ class ResultFreezeService
         });
     }
 
-    /** Unlock a term: its freeze, and the year's if there is one, are lifted and kept. */
-    public function unlock(Term $term, User $actor): void
+    /**
+     * Unlock a term: its freeze, and the year's if there is one, are lifted and kept. Refused once the
+     * term's results are released: families have the report card, so it isn't recalculated live.
+     */
+    public function unlock(Term $term, User $actor, ?string $reason = null): void
     {
-        DB::transaction(function () use ($term, $actor) {
+        DB::transaction(function () use ($term, $actor, $reason) {
             $term = Term::lockForUpdate()->findOrFail($term->id);
             if (! $term->is_locked) {
                 throw new ActionRefused("{$term->name} is not locked.");
+            }
+            if ($term->results_released) {
+                throw new ActionRefused("{$term->name}'s results are released, so it can't be unlocked. A single mark is corrected with a grade change request.");
             }
 
             $term->update(['is_locked' => false]);
@@ -67,6 +73,7 @@ class ResultFreezeService
 
             $this->audit->log($actor, 'Unlocked term results', 'Term', $term->id, [
                 'term' => $term->name,
+                'reason' => $reason,
                 'freezes_lifted' => $lifted->pluck('id')->all(),
                 'year_freeze_lifted' => $year->pluck('id')->all(),
             ]);

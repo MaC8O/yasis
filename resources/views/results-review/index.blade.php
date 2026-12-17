@@ -62,6 +62,9 @@
         @if (! $results->frozen)
             <p class="mb-3 inline-block rounded-full bg-tint-yellow px-3 py-1 text-xs font-semibold text-tint-yellow-ink" data-provisional>Provisional</p>
         @endif
+        @if ($term->is_locked)
+            <x-correct-after-lock :term="$term" class="mb-3" />
+        @endif
         @if ($students->isEmpty())
             <p class="text-sm text-neutral-400">No students in this class.</p>
         @else

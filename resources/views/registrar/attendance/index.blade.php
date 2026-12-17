@@ -91,7 +91,7 @@
                                     {{ \App\Support\AttendanceStatus::label($record->status) }}
                                 </x-badge>
                             </td>
-                            <td class="py-2.5 text-neutral-500">{{ $record->absenceNotice ? 'Linked' : '—' }}</td>
+                            <td class="py-2.5 text-neutral-500">{{ $record->absenceNotice ? 'Linked' : '—' }}@if ($record->term?->is_locked)<span class="block text-xs text-warning" data-locked-term>{{ $record->term->name }} locked: the report card keeps its frozen days absent</span>@endif</td>
                             <td class="py-2.5 text-neutral-500">{{ $record->recordedBy?->user?->name ?? '—' }}</td>
                             <td class="py-2.5">
                                 <form method="POST" action="{{ route('registrar.attendance-corrections.update', $record) }}" class="flex gap-2 items-center">

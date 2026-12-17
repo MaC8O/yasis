@@ -25,6 +25,7 @@
             <span class="font-semibold">{{ $term->name }} is locked by the Principal.</span>
             Scores are read-only — use “Request a grade change” on the gradebook page for corrections.
         </div>
+        <x-correct-after-lock :term="$term" class="mt-3" />
     @endif
 
     <form method="POST" action="{{ route('teacher.gradebook.assessments.scores.save', $assessment) }}"

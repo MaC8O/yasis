@@ -67,6 +67,7 @@
             <span class="font-semibold">{{ $term->name }} is locked by the Principal.</span>
             This gradebook is read-only — submit a grade-change request below; it needs VP Academic review and Principal co-approval (two-key) before it is applied.
         </div>
+        <x-correct-after-lock :term="$term" />
 
         <x-card title="Request a grade change" subtitle="Two-key workflow: VP Academic reviews, the Principal co-approves, then the score is applied and audit-logged.">
             <form method="POST" action="{{ route('teacher.gradebook.change-requests.store') }}" class="grid grid-cols-1 sm:grid-cols-5 gap-4 items-end">

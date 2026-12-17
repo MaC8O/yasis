@@ -175,9 +175,11 @@ class GradebookFlexibleItemsTest extends TestCase
         $quiz = Assessment::create(['category_id' => $this->quizzes->id, 'name' => 'Quiz 1', 'max_score' => 20]);
         $this->term->update(['is_locked' => true]);
 
-        $this->asTeacher()->get("/teacher/gradebook/assessments/{$quiz->id}/scores")->assertOk()->assertSee('is locked by the Principal');
+        $this->asTeacher()->get("/teacher/gradebook/assessments/{$quiz->id}/scores")->assertOk()->assertSee('is locked by the Principal')
+            ->assertSee('How to correct results after a lock');
+        // The refusal points to the grade change request, not to the Registrar (defence follow-up).
         $this->asTeacher()->put("/teacher/gradebook/assessments/{$quiz->id}/scores", ['scores' => [$this->students[0]->id => 10]])
-            ->assertSessionHasErrors('term');
+            ->assertSessionHasErrors(['term' => 'Term 1 is locked by the Principal. To correct a mark, send a grade change request from this gradebook: the VP Academic approves it, then the Principal.']);
         $this->assertSame(0, Grade::count());
     }
 
