@@ -74,18 +74,25 @@
                             </td>
                             <td class="py-2.5">
                                 {{ $log->action }}
-                                @if (! empty($log->details['changes']))
-                                    <details class="mt-1">
-                                        <summary class="text-xs text-brand cursor-pointer select-none">{{ count($log->details['changes']) }} value change(s)</summary>
+                                @php $changeLines = $log->changeLines(); @endphp
+                                @if ($changeLines)
+                                    <details class="mt-1" data-change-lines="{{ $log->id }}">
+                                        <summary class="text-xs text-brand cursor-pointer select-none">{{ count($changeLines) }} value change(s)</summary>
                                         <ul class="mt-1 space-y-0.5 text-xs text-neutral-500">
-                                            @foreach ($log->details['changes'] as $change)
+                                            @foreach ($changeLines as $line)
                                                 <li>
-                                                    Assessment #{{ $change['assessment_id'] ?? '?' }}, student #{{ $change['student_id'] ?? '?' }}:
-                                                    <span class="font-mono">{{ $change['from'] ?? '—' }} → {{ $change['to'] ?? '—' }}</span>
+                                                    {{ $line['label'] }}:
+                                                    @if ($line['value'] !== null)
+                                                        <span class="font-mono">{{ $line['value'] }}</span>
+                                                    @else
+                                                        <span class="font-mono">{{ $line['from'] }} → {{ $line['to'] }}</span>
+                                                    @endif
                                                 </li>
                                             @endforeach
                                         </ul>
                                     </details>
+                                @elseif ($log->changeCount() > 0)
+                                    <p class="mt-1 text-xs text-neutral-500" data-change-count="{{ $log->id }}">{{ $log->changeCount() }} value change(s)</p>
                                 @endif
                             </td>
                             <td class="py-2.5 text-neutral-500">{{ $log->entity_type }}{{ $log->entity_id ? " #{$log->entity_id}" : '' }}</td>

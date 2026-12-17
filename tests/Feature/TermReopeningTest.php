@@ -428,6 +428,82 @@ class TermReopeningTest extends TestCase
         $this->assertSame([], app(ReportCardService::class)->build($this->pupil, $last)['personality']['ratings']);
     }
 
+    /**
+     * Staging, 17 December 2026: "Report card revised" stores `changes` as a number and the Admin audit
+     * log page counted it (500). The rows are hash-chained and can't change, so the page reads every
+     * shape. One row of every action this feature writes, from the real flow, on the page and in the
+     * CSV export.
+     */
+    public function test_the_admin_audit_log_shows_every_reopen_action(): void
+    {
+        $admin = $this->makeStaff('admin', 'Admin', 'admin@test.local');
+        // A rejected and a cancelled reopen.
+        $this->request()->assertSessionHasNoErrors();
+        $rejected = TermReopening::latest('id')->first();
+        $this->actingAs($this->vp->user)->post("/vp_academic/approvals/reopenings/{$rejected->id}/reject", ['note' => 'Use a grade change.'])->assertSessionHas('status');
+        $this->request()->assertSessionHasNoErrors();
+        $cancelled = TermReopening::latest('id')->first();
+        $this->actingAs($this->principal->user)->post("/principal/reopenings/{$cancelled->id}/cancel")->assertSessionHas('status');
+
+        // An approved one that changes a mark (pass to fail, in a class with an applied promotion), a
+        // comment and a rating, on a released and acknowledged card.
+        $batch = PromotionBatch::create(['from_section_id' => $this->section->id, 'prepared_by' => $this->registrar->id, 'status' => 'Applied', 'applied_at' => now()]);
+        PromotionBatchItem::create(['promotion_batch_id' => $batch->id, 'student_id' => $this->pupil->id, 'action' => 'Promote']);
+        ReportCardComment::create(['student_id' => $this->pupil->id, 'term_id' => $this->terms[0]->id, 'staff_id' => $this->teacher->id, 'comment' => 'Steady work.']);
+        $this->release();
+        $actions = app(ReportCardActionsService::class);
+        $actions->confirm($this->section, $this->terms[0], $this->teacher->user);
+        $actions->guardianAcknowledge($this->pupil, $this->terms[0], $this->guardian);
+        $reopening = $this->openAndApprove();
+        $this->saveMath($this->section, $this->pupil, 10)->assertSessionHasNoErrors();
+        $this->actingAs($this->teacher->user)->post('/teacher/gradebook/comments', ['student_id' => $this->pupil->id, 'term_id' => $this->terms[0]->id, 'comment' => 'Excellent work.'])
+            ->assertSessionHasNoErrors();
+        PersonalityRating::create(['student_id' => $this->pupil->id, 'term_id' => $this->terms[0]->id, 'trait' => 'character', 'rating' => 'B', 'pending_rating' => 'A', 'rated_by' => $this->teacher->user->id]);
+        $this->actingAs($this->teacher->user)->post("/teacher/gradebook/reopenings/{$reopening->id}/done", ['section_id' => $this->section->id, 'subject_id' => $this->subjectId('MATH')])
+            ->assertSessionHas('status');
+        $this->actingAs($this->principal->user)->post("/principal/reopenings/{$reopening->id}/close")->assertSessionHas('status');
+
+        $expected = ['Requested reopening', 'Rejected reopening', 'Cancelled reopening', 'Approved reopening', 'Marked corrections done',
+            'Re-froze section results', 'Published report-card comment after a reopening', 'Published personality ratings after a reopening',
+            'Withdrew report confirmations after a correction', 'Report card revised', 'Promotion outcomes to review after a correction', 'Closed reopening'];
+        foreach ($expected as $action) {
+            $this->assertGreaterThanOrEqual(1, AuditLog::where('action', $action)->count(), $action);
+        }
+        $revised = AuditLog::where('action', 'Report card revised')->where('entity_id', $this->pupil->id)->sole();
+        $this->assertIsInt($revised->details['changes']);
+
+        // The page: every action listed, each row sensible, no "Assessment #?" for rows without one.
+        $page = $this->actingAs($admin->user)->get('/admin/audit-logs?per_page=all')->assertOk();
+        foreach ($expected as $action) {
+            $page->assertSee($action);
+        }
+        $html = $page->getContent();
+        $this->assertStringNotContainsString('Assessment #?', $html);
+        $this->assertStringNotContainsString('student #?', $html);
+        $page->assertSee('data-change-count="'.$revised->id.'"', false)->assertSee($revised->details['changes'].' value change(s)');
+        $ratings = AuditLog::where('action', 'Published personality ratings after a reopening')->sole();
+        $page->assertSee('data-change-lines="'.$ratings->id.'"', false)
+            ->assertSee('Student #'.$this->pupil->id.', '.PersonalityRating::TRAITS['character'].':', false)->assertSee('B → A');
+        $this->assertSame([['label' => 'Student #'.$this->pupil->id.', '.PersonalityRating::TRAITS['character'], 'from' => 'B', 'to' => 'A', 'value' => null]], $ratings->changeLines());
+        $this->assertSame([], $revised->changeLines());
+        $this->assertSame('Grades & Assessment', AuditLog::where('action', 'Closed reopening')->sole()->category);
+        $this->actingAs($admin->user)->get('/admin/audit-logs?category='.urlencode('Grades & Assessment').'&per_page=all')->assertOk()->assertSee('Closed reopening');
+
+        // The CSV export has every action too.
+        $csv = $this->actingAs($admin->user)->get('/admin/audit-logs/export')->assertOk()->streamedContent();
+        foreach ($expected as $action) {
+            $this->assertStringContainsString($action, $csv, $action);
+        }
+
+        // Older shapes of `changes` still read: a field map with from/to, a field map of values, a list with a nested value.
+        $shapes = new AuditLog(['action' => 'x', 'details' => ['changes' => ['grace_days' => ['from' => 3, 'to' => 5], 'mode' => 'school', 'list' => [['label' => 'Fee', 'from' => ['a' => 1], 'to' => null]]]]]);
+        $this->assertSame([
+            ['label' => 'Grace days', 'from' => '3', 'to' => '5', 'value' => null],
+            ['label' => 'Mode', 'from' => null, 'to' => null, 'value' => 'school'],
+            ['label' => 'List', 'from' => null, 'to' => null, 'value' => '[{"label":"Fee","from":{"a":1},"to":null}]'],
+        ], $shapes->changeLines());
+    }
+
     public function test_a_new_year_cant_be_activated_while_a_reopen_is_open(): void
     {
         $id = $this->openAndApprove()->id;

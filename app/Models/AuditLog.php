@@ -84,6 +84,7 @@ class AuditLog extends Model
         'Assessment' => 'Grades & Assessment',
         'AssessmentCategory' => 'Grades & Assessment',
         'ReportCardComment' => 'Grades & Assessment',
+        'TermReopening' => 'Grades & Assessment',
         'AttendanceRecord' => 'Attendance & Leave',
         'StaffAttendance' => 'Attendance & Leave',
         'LeaveRequest' => 'Attendance & Leave',
@@ -101,6 +102,63 @@ class AuditLog extends Model
         'CalendarEvent' => 'System',
         'Announcement' => 'System',
     ];
+
+    /**
+     * The "value changes" an audit row lists, one line each, for the audit log page. `details.changes`
+     * comes in several shapes, written over time by different actions, and rows can never be rewritten
+     * (hash chain), so every shape is read here:
+     *
+     * - a list of score changes (assessment, student, from, to), the original shape;
+     * - a list of other changes (a student and a trait, a label, or a field), e.g. published ratings;
+     * - a map of field => from/to, or field => value (settings, sections, fee rules);
+     * - a number ("Report card revised" stores how many figures changed): no lines, see changeCount().
+     *
+     * A from/to that is itself a list or map is shown as JSON, never passed to the page as an array.
+     *
+     * @return list<array{label: string, from: ?string, to: ?string, value: ?string}>
+     */
+    public function changeLines(): array
+    {
+        $changes = $this->details['changes'] ?? null;
+        if (! is_array($changes)) {
+            return [];
+        }
+        $text = fn ($v) => $v === null ? null : (is_scalar($v) ? (is_bool($v) ? ($v ? 'yes' : 'no') : (string) $v) : json_encode($v, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+        $lines = [];
+        foreach ($changes as $key => $change) {
+            $field = is_string($key) ? str_replace('_', ' ', $key) : null;
+            if (! is_array($change)) {
+                $lines[] = ['label' => ucfirst($field ?? 'Change'), 'from' => null, 'to' => null, 'value' => $text($change) ?? '—'];
+
+                continue;
+            }
+            $parts = array_values(array_filter([
+                isset($change['assessment_id']) ? "Assessment #{$change['assessment_id']}" : null,
+                isset($change['student_id']) ? "student #{$change['student_id']}" : null,
+                isset($change['trait']) ? (PersonalityRating::TRAITS[$change['trait']] ?? (string) $change['trait']) : null,
+                isset($change['label']) && is_scalar($change['label']) ? (string) $change['label'] : null,
+                isset($change['field']) && is_scalar($change['field']) ? str_replace('_', ' ', (string) $change['field']) : null,
+                $field,
+            ]));
+            $label = $parts ? ucfirst(implode(', ', $parts)) : 'Change';
+            if (array_key_exists('from', $change) || array_key_exists('to', $change)) {
+                $lines[] = ['label' => $label, 'from' => $text($change['from'] ?? null) ?? '—', 'to' => $text($change['to'] ?? null) ?? '—', 'value' => null];
+            } else {
+                $rest = array_diff_key($change, array_flip(['assessment_id', 'student_id', 'trait', 'label', 'field']));
+                $lines[] = ['label' => $label, 'from' => null, 'to' => null, 'value' => $rest ? $text($rest) : '—'];
+            }
+        }
+
+        return $lines;
+    }
+
+    /** How many values the row says changed: the list's length, or the number some actions store. */
+    public function changeCount(): int
+    {
+        $changes = $this->details['changes'] ?? null;
+
+        return is_array($changes) ? count($changes) : (is_numeric($changes) ? (int) $changes : 0);
+    }
 
     /** Login/logout/lockout/password actions are Authentication regardless of entity. */
     public function getCategoryAttribute(): string
