@@ -88,6 +88,8 @@
             </x-card>
         @endif
 
+        @include('principal.governance.partials.reopen')
+
         <x-card title="Governance controls" subtitle="Principal-owned decisions that gate academic workflows.">
             <form method="POST" action="{{ route('principal.governance.update') }}" class="space-y-4">
                 @csrf @method('PUT')

@@ -64,6 +64,9 @@ class ResultFreezeService
             if ($term->results_released) {
                 throw new ActionRefused("{$term->name}'s results are released, so it can't be unlocked. A single mark is corrected with a grade change request.");
             }
+            if (\App\Models\TermReopening::open()->where('term_id', $term->id)->exists()) {
+                throw new ActionRefused("{$term->name} has a reopen waiting or in progress, so it can't be unlocked. Freeze the reopened classes again first.");
+            }
 
             $term->update(['is_locked' => false]);
             $now = now();
@@ -84,34 +87,77 @@ class ResultFreezeService
      * After a grade change on a locked term: replace that section's stored results (old rows kept,
      * superseded) using the freeze's own rules, and the year's rows too if the year is frozen.
      */
-    public function refreezeSection(Section $section, Term $term, User $actor, string $reason): void
+    public function refreezeSection(Section $section, Term $term, User $actor, string $reason, array $details = []): void
     {
-        DB::transaction(function () use ($section, $term, $actor, $reason) {
-            $freeze = ResultFreeze::active()->where('term_id', $term->id)->lockForUpdate()->first();
-            if (! $freeze) {
+        DB::transaction(function () use ($section, $term, $actor, $reason, $details) {
+            $done = $this->recalculate($section, $term, $reason);
+            if (! $done) {
                 return;
-            }
-
-            $this->supersede($freeze, $section, $reason);
-            $count = $this->store($freeze, $this->results->liveSectionTerm($section, $term, $this->snapshotResolver($freeze), final: true,
-                curriculumFor: $this->curriculumResolver($freeze), attendanceRules: $freeze->attendance_rules, resultRules: $freeze->result_rules),
-                $this->attendance->forSectionTerm($section, $term, $freeze->attendance_rules));
-
-            $year = ResultFreeze::active()->whereNull('term_id')->where('academic_year_id', $term->academic_year_id)->lockForUpdate()->first();
-            if ($year) {
-                $this->supersede($year, $section, $reason);
-                $this->store($year, $this->results->liveSectionYear($section, $this->snapshotResolver($year), $this->curriculumResolver($year), $year->result_rules));
             }
 
             $this->audit->log($actor, 'Re-froze section results', 'Term', $term->id, [
                 'term' => $term->name,
                 'section' => $section->name,
                 'reason' => $reason,
-                'freeze' => $freeze->id,
-                'year_freeze' => $year?->id,
-                'students' => $count,
-            ]);
+                'freeze' => $done['freeze'],
+                'year_freeze' => $done['year_freeze'],
+                'students' => $done['students'],
+            ] + $details);
         });
+    }
+
+    /**
+     * What freezing these classes again would store, without storing it: the recalculation runs in a
+     * transaction that is rolled back. $snapshot reads the stored figures (before, then after).
+     *
+     * @param  iterable<Section>  $sections
+     * @return array<int, array{before: array, after: array}> section id => snapshots
+     */
+    public function preview(iterable $sections, Term $term, callable $snapshot, ?callable $prepare = null): array
+    {
+        $out = [];
+        DB::beginTransaction();
+        try {
+            if ($prepare) {
+                $prepare();
+            }
+            foreach ($sections as $section) {
+                $before = $snapshot($section, $term);
+                $this->recalculate($section, $term, 'Preview');
+                $out[$section->id] = ['before' => $before, 'after' => $snapshot($section, $term)];
+            }
+        } finally {
+            DB::rollBack();
+        }
+
+        return $out;
+    }
+
+    /**
+     * Replace a section's stored term results (and the year's, if the year is frozen) with a fresh
+     * calculation under the freeze's own rules; the old rows are kept, superseded. Null when the term has no freeze.
+     *
+     * @return ?array{freeze: int, year_freeze: ?int, students: int}
+     */
+    private function recalculate(Section $section, Term $term, string $reason): ?array
+    {
+        $freeze = ResultFreeze::active()->where('term_id', $term->id)->lockForUpdate()->first();
+        if (! $freeze) {
+            return null;
+        }
+
+        $this->supersede($freeze, $section, $reason);
+        $count = $this->store($freeze, $this->results->liveSectionTerm($section, $term, $this->snapshotResolver($freeze), final: true,
+            curriculumFor: $this->curriculumResolver($freeze), attendanceRules: $freeze->attendance_rules, resultRules: $freeze->result_rules),
+            $this->attendance->forSectionTerm($section, $term, $freeze->attendance_rules));
+
+        $year = ResultFreeze::active()->whereNull('term_id')->where('academic_year_id', $term->academic_year_id)->lockForUpdate()->first();
+        if ($year) {
+            $this->supersede($year, $section, $reason);
+            $this->store($year, $this->results->liveSectionYear($section, $this->snapshotResolver($year), $this->curriculumResolver($year), $year->result_rules));
+        }
+
+        return ['freeze' => $freeze->id, 'year_freeze' => $year?->id, 'students' => $count];
     }
 
     /**

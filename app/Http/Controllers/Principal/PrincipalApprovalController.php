@@ -49,9 +49,14 @@ class PrincipalApprovalController extends Controller
                 'applied_at' => now(),
             ]);
 
-            // A locked term's stored results are re-frozen for that section, with the freeze's own rules.
+            // A locked term's stored results are re-frozen for that section, with the freeze's own rules;
+            // what changed is followed up as after a reopen (PR B): revisions, re-acknowledgement, promotion review.
             $category = $gradeChangeRequest->assessment->category;
+            $revisions = app(\App\Services\ResultRevisionService::class);
+            $before = $revisions->snapshot($category->section, $category->term);
             $freezes->refreezeSection($category->section, $category->term, $request->user(), "Grade change #{$gradeChangeRequest->id} applied");
+            $changes = $revisions->diff($before, $revisions->snapshot($category->section, $category->term));
+            $revisions->record($category->term, $category->section, $changes, $request->user(), gradeChange: $gradeChangeRequest);
 
             // Last, so the audit chain's turn isn't held during the recalculation above.
             $audit->log($request->user(), 'Principal co-approved and applied grade change', 'GradeChangeRequest', $gradeChangeRequest->id);
@@ -75,6 +80,7 @@ class PrincipalApprovalController extends Controller
     public function approvePromotion(Request $request, PromotionBatch $promotionBatch, AuditService $audit, ResultService $results)
     {
         abort_unless($promotionBatch->status === 'VP_Approved', 403);
+        \App\Services\TermReopeningService::refuseIfOpen(\App\Models\TermReopening::openFor($promotionBatch->from_section_id), 'This promotion batch');
 
         // L3: a student whose SUPW is still Incomplete is not promoted, whatever the batch says.
         $recommendations = $results->promotionRecommendations($promotionBatch->fromSection);
@@ -127,6 +133,7 @@ class PrincipalApprovalController extends Controller
     public function approveTranscript(Request $request, DocumentRequest $documentRequest, AuditService $audit)
     {
         abort_unless($documentRequest->type === 'Transcript' && $documentRequest->status === 'Approved', 403);
+        \App\Services\TermReopeningService::refuseIfOpen(\App\Models\TermReopening::openForStudent($documentRequest->student_id), "{$documentRequest->student->name}'s transcript");
 
         $principal = $request->user()->staffProfile;
         $documentRequest->update(['status' => 'Ready', 'principal_approved_by' => $principal->id, 'principal_approved_at' => now()]);

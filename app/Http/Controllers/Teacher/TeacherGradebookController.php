@@ -54,13 +54,36 @@ class TeacherGradebookController extends Controller
      * read-only for teachers — changes after finalisation require the VP + Principal
      * two-key path, so a mark cannot be quietly altered after report cards go out.
      */
-    protected function assertTermUnlocked(?Term $term): void
+    protected function assertTermUnlocked(?Term $term, ?int $sectionId = null): void
     {
         if ($term?->is_locked) {
+            // PR B: a reopened class's items and categories still stay as they were (decision 2).
+            if ($sectionId && \App\Models\TermReopening::approvedFor($sectionId, $term->id)) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'term' => "{$term->name} is reopened for corrections, but items and categories stay as they were. Only marks, SUPW words, comments and ratings can be corrected.",
+                ]);
+            }
             throw \Illuminate\Validation\ValidationException::withMessages([
                 'term' => "{$term->name} is locked by the Principal. To correct a mark, send a grade change request from this gradebook: the VP Academic approves it, then the Principal.",
             ]);
         }
+    }
+
+    /**
+     * Marks (and comments) can be written while the term is open, or while the Principal's reopen of
+     * this class is approved (PR B). Returns that reopen, for the audit row.
+     */
+    protected function assertScoresOpen(?Term $term, int $sectionId): ?\App\Models\TermReopening
+    {
+        if (! $term?->is_locked) {
+            return null;
+        }
+        $reopening = \App\Models\TermReopening::approvedFor($sectionId, $term->id);
+        if (! $reopening) {
+            $this->assertTermUnlocked($term);
+        }
+
+        return $reopening;
     }
 
     public function index(Request $request, ResultService $resultService, GradebookTemplateService $templates, AttendanceScoreService $attendanceScores)
@@ -89,6 +112,11 @@ class TeacherGradebookController extends Controller
         $current = \App\Http\Controllers\Principal\GovernanceController::currentTermFor();
         $term = $terms->firstWhere('id', $request->integer('term')) ?? $terms->firstWhere('id', $current?->id) ?? $terms->first();
 
+        // PR B: a reopen of this class (open: waiting or approved; approved: marks can be corrected).
+        $openReopening = $term ? \App\Models\TermReopening::with(['requestedBy', 'decidedBy'])->open()->where('term_id', $term->id)
+            ->whereHas('sections', fn ($q) => $q->where('section_id', $section->id))->latest('id')->first() : null;
+        $reopening = $openReopening?->status === \App\Models\TermReopening::APPROVED && $term->is_locked ? $openReopening : null;
+
         // SUPW (Grades 5-12) has a word per student, not a mark: no categories, no template (Q5).
         $section->loadMissing('gradeLevel');
         $offering = $section->gradeLevel
@@ -99,7 +127,7 @@ class TeacherGradebookController extends Controller
 
             return view('teacher.gradebook.completion', [
                 'assignments' => $assignments, 'earlier' => $earlier, 'readOnly' => $readOnly, 'section' => $section, 'subject' => $subject, 'terms' => $terms, 'term' => $term,
-                'offering' => $offering, 'roster' => $roster,
+                'offering' => $offering, 'roster' => $roster, 'openReopening' => $openReopening, 'reopening' => $reopening,
                 'words' => $term ? app(SubjectStatusService::class)->words($section, $subject->id, $term) : [],
             ]);
         }
@@ -162,6 +190,8 @@ class TeacherGradebookController extends Controller
 
         return view('teacher.gradebook.index', [
             'changeRequests' => $changeRequests,
+            'openReopening' => $openReopening,
+            'reopening' => $reopening,
             'assignments' => $assignments,
             'earlier' => $earlier,
             'readOnly' => $readOnly,
@@ -251,7 +281,7 @@ class TeacherGradebookController extends Controller
     public function destroyCategory(Request $request, AssessmentCategory $assessmentCategory, AuditService $audit, GradebookTemplateService $templates)
     {
         $this->assertTeaches($request, $assessmentCategory->section_id, $assessmentCategory->subject_id);
-        $this->assertTermUnlocked($assessmentCategory->term);
+        $this->assertTermUnlocked($assessmentCategory->term, $assessmentCategory->section_id);
         if ($assessmentCategory->isArchived()) {
             throw new ActionRefused("“{$assessmentCategory->name}” is already archived.");
         }
@@ -275,7 +305,7 @@ class TeacherGradebookController extends Controller
     public function restoreCategory(Request $request, AssessmentCategory $assessmentCategory, AuditService $audit, GradebookTemplateService $templates)
     {
         $this->assertTeaches($request, $assessmentCategory->section_id, $assessmentCategory->subject_id);
-        $this->assertTermUnlocked($assessmentCategory->term);
+        $this->assertTermUnlocked($assessmentCategory->term, $assessmentCategory->section_id);
         if (! $assessmentCategory->isArchived()) {
             throw new ActionRefused("“{$assessmentCategory->name}” is not archived.");
         }
@@ -305,7 +335,7 @@ class TeacherGradebookController extends Controller
 
         $category = AssessmentCategory::findOrFail($data['category_id']);
         $this->assertTeaches($request, $category->section_id, $category->subject_id);
-        $this->assertTermUnlocked($category->term);
+        $this->assertTermUnlocked($category->term, $category->section_id);
         if ($category->isAttendance()) {
             throw new ActionRefused('Attendance has no items: its score comes from the attendance records.');
         }
@@ -322,7 +352,7 @@ class TeacherGradebookController extends Controller
     public function updateAssessment(Request $request, Assessment $assessment, AuditService $audit)
     {
         $category = $this->assertTeachesAssessment($request, $assessment);
-        $this->assertTermUnlocked($category->term);
+        $this->assertTermUnlocked($category->term, $category->section_id);
         $this->refuseArchived($assessment);
 
         $data = $request->validate([
@@ -352,7 +382,7 @@ class TeacherGradebookController extends Controller
     public function destroyAssessment(Request $request, Assessment $assessment, AuditService $audit)
     {
         $category = $this->assertTeachesAssessment($request, $assessment);
-        $this->assertTermUnlocked($category->term);
+        $this->assertTermUnlocked($category->term, $category->section_id);
 
         // Archived, never deleted: its grades are kept but count in no mark.
         $assessment->update(['archived_at' => now()]);
@@ -366,7 +396,7 @@ class TeacherGradebookController extends Controller
     public function restoreAssessment(Request $request, Assessment $assessment, AuditService $audit)
     {
         $category = $this->assertTeachesAssessment($request, $assessment);
-        $this->assertTermUnlocked($category->term);
+        $this->assertTermUnlocked($category->term, $category->section_id);
         if (! $assessment->isArchived()) {
             throw new ActionRefused("“{$assessment->name}” is not archived.");
         }
@@ -395,7 +425,7 @@ class TeacherGradebookController extends Controller
     public function moveAssessment(Request $request, Assessment $assessment, AuditService $audit)
     {
         $from = $this->assertTeachesAssessment($request, $assessment);
-        $this->assertTermUnlocked($from->term);
+        $this->assertTermUnlocked($from->term, $from->section_id);
         $this->refuseArchived($assessment);
         $data = $request->validate(['category_id' => ['required', 'integer']]);
 
@@ -472,7 +502,7 @@ class TeacherGradebookController extends Controller
     public function importScores(Request $request, Assessment $assessment, AuditService $audit)
     {
         $category = $this->assertTeachesAssessment($request, $assessment);
-        $this->assertTermUnlocked($category->term);
+        $reopening = $this->assertScoresOpen($category->term, $category->section_id);
         $this->refuseArchived($assessment);
 
         $request->validate([
@@ -547,7 +577,7 @@ class TeacherGradebookController extends Controller
             $updated[] = "Row {$rowNum}: {$idNumber} — {$score}";
         }
 
-        $audit->log($request->user(), "Bulk-imported scores for assessment \"{$assessment->name}\" (".count($updated).' saved)', 'Assessment', $assessment->id, $changes ? ['changes' => $changes] : null);
+        $audit->log($request->user(), "Bulk-imported scores for assessment \"{$assessment->name}\" (".count($updated).' saved)', 'Assessment', $assessment->id, ($changes || $reopening ? array_filter(['changes' => $changes ?: null, 'reopening' => $reopening?->id]) : null));
 
         return back()
             ->with('status', count($updated).' score(s) imported, '.count($skipped).' skipped, '.count($errors).' error(s).')
@@ -565,11 +595,11 @@ class TeacherGradebookController extends Controller
         ]);
 
         $this->assertTeaches($request, (int) $data['section_id'], (int) $data['subject_id']);
-        $this->assertTermUnlocked(Term::find($data['term_id']));
+        $reopening = $this->assertScoresOpen(Term::find($data['term_id']), (int) $data['section_id']);
 
         $changes = $this->writeScores($request, (int) $data['section_id'], (int) $data['subject_id'], $data['scores'] ?? []);
 
-        $audit->log($request->user(), 'Entered grades', 'Section', $data['section_id'], $changes ? ['changes' => $changes] : null);
+        $audit->log($request->user(), 'Entered grades', 'Section', $data['section_id'], array_filter(['changes' => $changes ?: null, 'reopening' => $reopening?->id]) ?: null);
 
         return back()->with('status', 'Gradebook saved.');
     }
@@ -678,7 +708,7 @@ class TeacherGradebookController extends Controller
     public function saveItemScores(Request $request, Assessment $assessment, AuditService $audit)
     {
         $category = $this->assertTeachesAssessment($request, $assessment);
-        $this->assertTermUnlocked($category->term);
+        $reopening = $this->assertScoresOpen($category->term, $category->section_id);
         $this->refuseArchived($assessment);
 
         $data = $request->validate([
@@ -688,7 +718,7 @@ class TeacherGradebookController extends Controller
 
         $changes = $this->writeScores($request, $category->section_id, $category->subject_id, [$assessment->id => $data['scores'] ?? []]);
 
-        $audit->log($request->user(), "Entered scores for item \"{$assessment->name}\"", 'Assessment', $assessment->id, $changes ? ['changes' => $changes] : null);
+        $audit->log($request->user(), "Entered scores for item \"{$assessment->name}\"", 'Assessment', $assessment->id, array_filter(['changes' => $changes ?: null, 'reopening' => $reopening?->id]) ?: null);
 
         $saved = collect($data['scores'] ?? [])->filter(fn ($s) => $s !== null && $s !== '')->count();
 
@@ -703,23 +733,19 @@ class TeacherGradebookController extends Controller
             'comment' => ['required', 'string', 'max:500'],
         ]);
 
-        $this->assertTermUnlocked(Term::find($data['term_id']));
-
         $teacher = $request->user()->staffProfile;
 
         // Report-card comments are written by the student's homeroom teacher only, this school year.
-        $isHomeroomStudent = \App\Models\Enrollment::where('student_id', $data['student_id'])->where('status', 'Active')
-            ->whereIn('section_id', app(TeacherScope::class)->homerooms($teacher)->pluck('id'))->exists();
-        abort_unless($isHomeroomStudent, 403, 'Only the homeroom teacher can write this student\'s report-card comment.');
+        $homeroomSection = \App\Models\Enrollment::where('student_id', $data['student_id'])->where('status', 'Active')
+            ->whereIn('section_id', app(TeacherScope::class)->homerooms($teacher)->pluck('id'))->value('section_id');
+        abort_unless($homeroomSection, 403, 'Only the homeroom teacher can write this student\'s report-card comment.');
+        $reopening = $this->assertScoresOpen(Term::find($data['term_id']), (int) $homeroomSection);
 
-        $comment = ReportCardComment::updateOrCreate(
-            ['student_id' => $data['student_id'], 'term_id' => $data['term_id']],
-            ['staff_id' => $teacher->id, 'comment' => $data['comment']]
-        );
+        $comment = $this->writeComment((int) $data['student_id'], (int) $data['term_id'], $teacher->id, $data['comment'], $reopening);
 
-        $audit->log($request->user(), 'Saved report-card comment', 'ReportCardComment', $comment->id);
+        $audit->log($request->user(), 'Saved report-card comment', 'ReportCardComment', $comment->id, $reopening ? ['reopening' => $reopening->id, 'pending' => true] : null);
 
-        return back()->with('status', 'Comment saved.');
+        return back()->with('status', $reopening ? 'Comment saved. Families see it when the class is frozen again.' : 'Comment saved.');
     }
 
     /**
@@ -734,28 +760,51 @@ class TeacherGradebookController extends Controller
             'comments.*' => ['nullable', 'string', 'max:500'],
         ], ['comments.*.max' => 'A comment can be at most 500 characters.']);
 
-        $this->assertTermUnlocked(Term::find($data['term_id']));
+        $term = Term::find($data['term_id']);
         $teacher = $request->user()->staffProfile;
 
         $written = collect($data['comments'])->map(fn ($c) => trim((string) $c))->filter(fn ($c) => $c !== '');
-        $homeroomIds = \App\Models\Enrollment::where('status', 'Active')
+        $sectionOf = \App\Models\Enrollment::where('status', 'Active')
             ->whereIn('section_id', app(TeacherScope::class)->homerooms($teacher)->pluck('id'))
-            ->whereIn('student_id', $written->keys())->pluck('student_id')->map(fn ($id) => (int) $id);
-        abort_if($written->keys()->map(fn ($id) => (int) $id)->diff($homeroomIds)->isNotEmpty(), 403, 'Only the homeroom teacher can write these students\' report-card comments.');
+            ->whereIn('student_id', $written->keys())->pluck('section_id', 'student_id');
+        abort_if($written->keys()->map(fn ($id) => (int) $id)->diff($sectionOf->keys()->map(fn ($id) => (int) $id))->isNotEmpty(), 403, 'Only the homeroom teacher can write these students\' report-card comments.');
+        if ($sectionOf->isEmpty()) {
+            $this->assertTermUnlocked($term);
+        }
+        // Locked: every class written to must be reopened (PR B); its comments wait as pending edits.
+        $reopenings = $sectionOf->unique()->mapWithKeys(fn ($sectionId) => [$sectionId => $this->assertScoresOpen($term, (int) $sectionId)]);
 
         $changed = 0;
-        \Illuminate\Support\Facades\DB::transaction(function () use ($written, $data, $teacher, $request, $audit, &$changed) {
+        \Illuminate\Support\Facades\DB::transaction(function () use ($written, $data, $teacher, $request, $audit, $sectionOf, $reopenings, &$changed) {
             $existing = ReportCardComment::where('term_id', $data['term_id'])->whereIn('student_id', $written->keys())->get()->keyBy('student_id');
             foreach ($written as $studentId => $text) {
-                if ($existing->get($studentId)?->comment === $text) {
+                $reopening = $reopenings[$sectionOf[$studentId]] ?? null;
+                $row = $existing->get($studentId);
+                if (($reopening ? ($row?->pending_comment ?? $row?->comment) : $row?->comment) === $text) {
                     continue;
                 }
-                $comment = ReportCardComment::updateOrCreate(['student_id' => $studentId, 'term_id' => $data['term_id']], ['staff_id' => $teacher->id, 'comment' => $text]);
-                $audit->log($request->user(), 'Saved report-card comment', 'ReportCardComment', $comment->id);
+                $comment = $this->writeComment((int) $studentId, (int) $data['term_id'], $teacher->id, $text, $reopening);
+                $audit->log($request->user(), 'Saved report-card comment', 'ReportCardComment', $comment->id, $reopening ? ['reopening' => $reopening->id, 'pending' => true] : null);
                 $changed++;
             }
         });
 
-        return back()->with('status', $changed === 0 ? 'No comments changed.' : "{$changed} ".str('comment')->plural($changed).' saved.');
+        return back()->with('status', $changed === 0 ? 'No comments changed.' : "{$changed} ".str('comment')->plural($changed).' saved.'
+            .($reopenings->filter()->isNotEmpty() ? ' Families see them when the class is frozen again.' : ''));
+    }
+
+    /** Saves a comment, or while the class is reopened a pending edit published when it is frozen again. */
+    private function writeComment(int $studentId, int $termId, int $staffId, string $text, ?\App\Models\TermReopening $reopening): ReportCardComment
+    {
+        $row = ReportCardComment::firstOrNew(['student_id' => $studentId, 'term_id' => $termId]);
+        $row->staff_id = $staffId;
+        if ($reopening) {
+            $row->pending_comment = $text;
+        } else {
+            $row->comment = $text;
+        }
+        $row->save();
+
+        return $row;
     }
 }

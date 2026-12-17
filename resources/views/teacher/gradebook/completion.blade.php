@@ -37,7 +37,11 @@
         </div>
     @endif
 
-        @if ($term->is_locked && ! $readOnly)
+        @php $supwLocked = $term->is_locked && ! ($reopening ?? null); @endphp
+        @if (($openReopening ?? null) && ! $readOnly)
+            @include('teacher.gradebook.partials.reopened')
+        @endif
+        @if ($supwLocked && ! $readOnly && ! ($openReopening ?? null))
             <div class="bg-warning-soft border border-warning-line text-warning text-sm rounded-xl px-5 py-3" data-supw-locked>
                 <span class="font-semibold">{{ $term->name }} is locked.</span>
                 Only Incomplete can still change, to Complete, when the student finishes the work. The report card and, for the last term, the Statement of Marks show it straight away.
@@ -55,7 +59,7 @@
                     <input type="hidden" name="term_id" value="{{ $term->id }}">
                     <ul class="divide-y divide-neutral-100">
                         @foreach ($roster as $student)
-                            @php $current = $words[$student->id] ?? null; $locked = $readOnly || ($term->is_locked && $current !== 'Incomplete'); @endphp
+                            @php $current = $words[$student->id] ?? null; $locked = $readOnly || ($supwLocked && $current !== 'Incomplete'); @endphp
                             <li class="py-3 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4" data-supw-row="{{ $student->id }}">
                                 <label for="w-{{ $student->id }}" class="min-w-0 flex-1">
                                     <span class="font-semibold">{{ $student->name }}</span>
@@ -65,7 +69,7 @@
                                         class="w-full sm:w-48 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm min-h-[44px] disabled:opacity-60">
                                     <option value="">—</option>
                                     @foreach (\App\Models\SubjectStatus::STATUSES as $word)
-                                        @if (! $term->is_locked || $word === $current || ($current === 'Incomplete' && $word === 'Complete'))
+                                        @if (! $supwLocked || $word === $current || ($current === 'Incomplete' && $word === 'Complete'))
                                             <option value="{{ $word }}" @selected($current === $word)>{{ $word }}</option>
                                         @endif
                                     @endforeach
@@ -73,7 +77,7 @@
                             </li>
                         @endforeach
                     </ul>
-                    @if (! $readOnly && (! $term->is_locked || in_array('Incomplete', $words, true)))
+                    @if (! $readOnly && (! $supwLocked || in_array('Incomplete', $words, true)))
                         <button type="submit" class="mt-4 w-full sm:w-auto bg-brand text-white font-semibold rounded-lg px-5 py-2.5 text-sm min-h-[44px] hover:bg-brand-dark">Save</button>
                     @endif
                 </form>

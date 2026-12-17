@@ -38,6 +38,7 @@ class VpDashboardController extends Controller
             'pendingLessonPlans' => LessonPlan::where('status', LessonPlan::SUBMITTED)->count(),
             'pendingBehavior' => BehaviorReport::where('status', BehaviorReport::SUBMITTED)->count(),
             'pendingGradeChanges' => GradeChangeRequest::where('status', 'Pending')->count(),
+            'pendingReopenings' => \App\Models\TermReopening::where('status', \App\Models\TermReopening::REQUESTED)->count(),
         ]);
     }
 }

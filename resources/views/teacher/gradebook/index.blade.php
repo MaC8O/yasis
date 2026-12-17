@@ -62,7 +62,11 @@
         </div>
     @endif
 
-    @if ($term?->is_locked && ! $readOnly)
+    @if ($openReopening && ! $readOnly)
+        @include('teacher.gradebook.partials.reopened')
+    @endif
+
+    @if ($term?->is_locked && ! $readOnly && ! $openReopening)
         <div class="bg-warning-soft border border-warning-line text-warning text-sm rounded-xl px-5 py-3">
             <span class="font-semibold">{{ $term->name }} is locked by the Principal.</span>
             This gradebook is read-only — submit a grade-change request below; it needs VP Academic review and Principal co-approval (two-key) before it is applied.
@@ -170,7 +174,8 @@
                 }
             }
         }
-        $readonly = (bool) $term?->is_locked || $readOnly;
+        // Marks and comments: editable while the term is open, or while this class is reopened (PR B).
+        $readonly = ((bool) $term?->is_locked && ! $reopening) || $readOnly;
     @endphp
 
     <script>
@@ -505,7 +510,7 @@
                         <div>
                             <label for="comment-{{ $student->id }}" class="block text-xs font-semibold text-neutral-500 mb-1">{{ $student->name }}</label>
                             <input id="comment-{{ $student->id }}" type="text" name="comments[{{ $student->id }}]" maxlength="500"
-                                value="{{ old('comments.'.$student->id, $comments[$student->id]->comment ?? '') }}" placeholder="Consistent effort this term..." @if ($readonly) readonly @endif
+                                value="{{ old('comments.'.$student->id, ($comments[$student->id] ?? null)?->pending_comment ?? ($comments[$student->id] ?? null)?->comment ?? '') }}" placeholder="Consistent effort this term..." @if ($readonly) readonly @endif
                                 class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm @error('comments.'.$student->id) border-danger @enderror">
                         </div>
                     @endforeach

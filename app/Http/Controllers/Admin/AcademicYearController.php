@@ -89,6 +89,7 @@ class AcademicYearController extends Controller
     public function activate(Request $request, AcademicYear $academicYear, YearStartAccounts $accounts)
     {
         $data = $request->validate(['expected' => ['required', 'integer', 'min:0'], 'confirm_low_enrolment' => ['nullable', 'boolean']]);
+        \App\Services\TermReopeningService::refuseIfOpen(\App\Models\TermReopening::open()->latest('id')->first(), "Making {$academicYear->year_label} the active year");
         $result = $accounts->activate($request->user(), $academicYear, (int) $data['expected'], $request->boolean('confirm_low_enrolment'));
 
         $message = "{$academicYear->year_label} is now the active academic year.";

@@ -40,7 +40,9 @@ class ReportCardActionsService
      */
     public function savePersonality(Section $section, Term $term, array $ratings, User $actor): int
     {
-        if ($term->is_locked) {
+        // PR B: while the class is reopened, ratings are saved as pending edits, published when it is frozen again.
+        $reopening = $term->is_locked ? \App\Models\TermReopening::approvedFor($section->id, $term->id) : null;
+        if ($term->is_locked && ! $reopening) {
             throw new ActionRefused("{$term->name} is locked, so its personality ratings can no longer change.");
         }
         // Q14: rated once a year, on the last term.
@@ -49,7 +51,7 @@ class ReportCardActionsService
             throw new ActionRefused("Personality traits are rated once a year, on {$last->name}.");
         }
 
-        return DB::transaction(function () use ($section, $term, $ratings, $actor) {
+        return DB::transaction(function () use ($section, $term, $ratings, $actor, $reopening) {
             $roster = $this->roster($section)->all();
             $changes = [];
             foreach ($ratings as $studentId => $traits) {
@@ -61,15 +63,17 @@ class ReportCardActionsService
                         continue;
                     }
                     $row = PersonalityRating::firstOrNew(['student_id' => $studentId, 'term_id' => $term->id, 'trait' => $trait]);
-                    if ($row->rating === $rating) {
+                    $shown = $reopening ? ($row->pending_rating ?? $row->rating) : $row->rating;
+                    if ($shown === $rating) {
                         continue;
                     }
-                    $changes[] = ['student_id' => (int) $studentId, 'trait' => $trait, 'from' => $row->rating, 'to' => $rating];
-                    $row->fill(['rating' => $rating, 'rated_by' => $actor->id])->save();
+                    $changes[] = ['student_id' => (int) $studentId, 'trait' => $trait, 'from' => $shown, 'to' => $rating];
+                    $row->fill([$reopening ? 'pending_rating' : 'rating' => $rating, 'rated_by' => $actor->id])->save();
                 }
             }
             if ($changes) {
-                $this->audit->log($actor, 'Rated personality traits', 'Section', $section->id, ['term' => $term->name, 'changes' => $changes]);
+                $this->audit->log($actor, 'Rated personality traits', 'Section', $section->id, ['term' => $term->name, 'changes' => $changes]
+                    + ($reopening ? ['reopening' => $reopening->id, 'pending' => true] : []));
             }
 
             return count($changes);
@@ -82,6 +86,7 @@ class ReportCardActionsService
         if (! $term->is_locked) {
             throw new ActionRefused("Reports can be confirmed once the Principal has locked {$term->name}, so you confirm the final figures.");
         }
+        \App\Services\TermReopeningService::refuseIfOpen(\App\Models\TermReopening::openFor($section->id, $term->id), "Confirming {$section->name}'s reports");
 
         return DB::transaction(function () use ($section, $term, $actor) {
             $already = ReportAcknowledgement::current()->where('term_id', $term->id)->where('role', ReportAcknowledgement::CLASS_TEACHER)

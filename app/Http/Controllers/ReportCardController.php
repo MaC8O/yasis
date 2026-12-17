@@ -99,8 +99,11 @@ class ReportCardController extends Controller
             'subjectLimit' => ReportCardActionsService::subjectAbsenceLimit(),
             'confirmed' => $acks->where('role', ReportAcknowledgement::CLASS_TEACHER)->pluck('student_id')->all(),
             'guardianAcks' => $acks->where('role', ReportAcknowledgement::GUARDIAN)->pluck('student_id')->all(),
+            // The teacher sees a pending edit (made while the class is reopened, PR B) in place of the published rating.
             'ratings' => PersonalityRating::where('term_id', $term->id)->whereIn('student_id', $roster->pluck('id'))->get()->groupBy('student_id')
-                ->map(fn ($rows) => $rows->pluck('rating', 'trait')),
+                ->map(fn ($rows) => $rows->mapWithKeys(fn ($r) => [$r->trait => $r->pending_rating ?? $r->rating])),
+            'openReopening' => \App\Models\TermReopening::with(['requestedBy', 'decidedBy'])->open()->where('term_id', $term->id)
+                ->whereHas('sections', fn ($q) => $q->where('section_id', $section->id))->latest('id')->first(),
             'isHomeroom' => app(TeacherScope::class)->isHomeroom($request->user()->staffProfile ?? 0, $section->id),
         ]);
     }
