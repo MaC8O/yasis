@@ -43,6 +43,7 @@ return [
             ['label' => 'Gradebook Template', 'route' => 'principal.gradebook-template.index', 'icon' => 'list'],
             ['label' => 'Report Card Rules', 'route' => 'principal.report-rules.index', 'icon' => 'document'],
             ['label' => 'Timetable Settings', 'route' => 'principal.timetable-settings.index', 'icon' => 'clock'],
+            ['label' => 'Timetables', 'route' => 'principal.timetables.index', 'icon' => 'calendar'],
             ['label' => 'Report Cards', 'route' => 'report-cards.index', 'icon' => 'book'],
             ['label' => 'Results Review', 'route' => 'results-review.index', 'icon' => 'check-square'],
             ['label' => 'Top Three', 'route' => 'top-three.index', 'icon' => 'arrow-up'],
@@ -79,6 +80,7 @@ return [
             ['label' => 'Subjects & Teaching', 'route' => 'vp_academic.subjects.index', 'icon' => 'book'],
             ['label' => 'Classes & Teachers', 'route' => 'vp_academic.classes.index', 'icon' => 'layers'],
             ['label' => 'Timetable Settings', 'route' => 'vp_academic.timetable-settings.index', 'icon' => 'clock'],
+            ['label' => 'Timetables', 'route' => 'vp_academic.timetables.index', 'icon' => 'calendar'],
             ['label' => 'Announcements', 'route' => 'vp_academic.announcements.index', 'icon' => 'megaphone'],
             ['label' => 'Fee Records', 'route' => 'vp_academic.fees.index', 'icon' => 'money'],
             ['label' => 'Fee Schedule', 'route' => 'vp_academic.fee-schedule.index', 'icon' => 'list'],
@@ -122,6 +124,7 @@ return [
         'items' => [
             ['label' => 'Dashboard', 'route' => 'teacher.dashboard', 'icon' => 'home'],
             ['label' => 'My Classes', 'route' => 'teacher.classes.index', 'icon' => 'layers'],
+            ['label' => 'My Timetable', 'route' => 'teacher.timetable.index', 'icon' => 'clock'],
             ['label' => 'Class Attendance', 'route' => 'teacher.attendance.index', 'icon' => 'clipboard'],
             ['label' => 'Gradebook', 'route' => 'teacher.gradebook.index', 'icon' => 'book'],
             ['label' => 'Report Cards', 'route' => 'report-cards.index', 'icon' => 'document'],
@@ -167,6 +170,7 @@ return [
         'portal_label' => 'Guardian Portal',
         'items' => [
             ['label' => 'Dashboard', 'route' => 'guardian.dashboard', 'icon' => 'home'],
+            ['label' => 'Schedule', 'route' => 'guardian.schedule.index', 'icon' => 'clock'],
             ['label' => 'Attendance', 'route' => 'guardian.attendance.index', 'icon' => 'clipboard'],
             ['label' => 'Grades & Reports', 'route' => 'guardian.grades.index', 'icon' => 'book'],
             ['label' => 'Behavior', 'route' => 'guardian.behavior.index', 'icon' => 'flag'],

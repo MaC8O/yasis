@@ -70,15 +70,26 @@ class SchoolDays
     /** @return array<string, true> the dates published Holiday and Term Break events cover */
     private function closedDates(CarbonInterface $from, CarbonInterface $to): array
     {
+        return array_map(fn () => true, $this->closedOn($from, $to));
+    }
+
+    /**
+     * The days from $from to $to that published Holiday and Term Break events close (timetable PR 3:
+     * "No school" on the week views), with the event's title.
+     *
+     * @return array<string, string> date => title
+     */
+    public function closedOn(CarbonInterface $from, CarbonInterface $to): array
+    {
         $dates = [];
         $events = CalendarEvent::where('status', CalendarEvent::STATUS_PUBLISHED)->whereIn('event_type', self::CLOSED_TYPES)
             ->whereDate('start_date', '<=', $to)
             ->where(fn ($q) => $q->whereDate('end_date', '>=', $from)->orWhere(fn ($q) => $q->whereNull('end_date')->whereDate('start_date', '>=', $from)))
-            ->get(['start_date', 'end_date']);
+            ->orderBy('start_date')->get(['title', 'event_type', 'start_date', 'end_date']);
         foreach ($events as $event) {
             $end = Carbon::parse($event->end_date ?? $event->start_date);
             for ($day = Carbon::parse($event->start_date); $day->lte($end); $day->addDay()) {
-                $dates[$day->toDateString()] = true;
+                $dates[$day->toDateString()] ??= trim((string) $event->title) ?: $event->event_type;
             }
         }
 
