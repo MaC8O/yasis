@@ -173,11 +173,19 @@ class TermReopeningService
             $totals = ['changed' => 0, 'confirmations_withdrawn' => 0, 'revised' => 0, 'families_notified' => 0, 'promotion_review' => 0,
                 'comments_published' => 0, 'ratings_published' => 0];
 
+            // Every class is recalculated first; the audit rows (which take the chain's turn until
+            // commit) are written afterwards, so a whole-term freeze doesn't hold it during the work.
+            $done = [];
             foreach ($sections as $section) {
                 $before = $this->revisions->snapshot($section, $term);
-                $this->freezes->refreezeSection($section, $term, $principal, "Reopening #{$reopening->id}", ['reopening' => $reopening->id]);
+                $result = $this->freezes->recalculateSection($section, $term, "Reopening #{$reopening->id}");
                 $changes = $this->revisions->diff($before, $this->revisions->snapshot($section, $term));
-                $changes = $this->withPending($changes, $pending, $section);
+                $done[$section->id] = [$section, $result, $this->withPending($changes, $pending, $section)];
+            }
+            foreach ($done as [$section, $result, $changes]) {
+                if ($result) {
+                    $this->freezes->logRefreeze($principal, $term, $section, "Reopening #{$reopening->id}", $result, ['reopening' => $reopening->id]);
+                }
                 $counts = $this->revisions->record($term, $section, $changes, $principal, $reopening);
                 foreach ($counts as $k => $v) {
                     $totals[$k] += $v;

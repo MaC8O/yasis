@@ -91,19 +91,31 @@ class ResultFreezeService
     {
         DB::transaction(function () use ($section, $term, $actor, $reason, $details) {
             $done = $this->recalculate($section, $term, $reason);
-            if (! $done) {
-                return;
+            if ($done) {
+                $this->logRefreeze($actor, $term, $section, $reason, $done, $details);
             }
-
-            $this->audit->log($actor, 'Re-froze section results', 'Term', $term->id, [
-                'term' => $term->name,
-                'section' => $section->name,
-                'reason' => $reason,
-                'freeze' => $done['freeze'],
-                'year_freeze' => $done['year_freeze'],
-                'students' => $done['students'],
-            ] + $details);
         });
+    }
+
+    /**
+     * Freeze one class again without writing its audit row yet (the caller writes it with
+     * logRefreeze, after every class is recalculated, so the audit chain's turn is held briefly).
+     */
+    public function recalculateSection(Section $section, Term $term, string $reason): ?array
+    {
+        return DB::transaction(fn () => $this->recalculate($section, $term, $reason));
+    }
+
+    public function logRefreeze(User $actor, Term $term, Section $section, string $reason, array $done, array $details = []): void
+    {
+        $this->audit->log($actor, 'Re-froze section results', 'Term', $term->id, [
+            'term' => $term->name,
+            'section' => $section->name,
+            'reason' => $reason,
+            'freeze' => $done['freeze'],
+            'year_freeze' => $done['year_freeze'],
+            'students' => $done['students'],
+        ] + $details);
     }
 
     /**

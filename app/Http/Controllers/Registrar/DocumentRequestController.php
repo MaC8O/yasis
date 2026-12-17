@@ -72,6 +72,10 @@ class DocumentRequestController extends Controller
         $data['type'] = $data['document_type'];
 
         $student = Student::where('student_id_number', $data['document_student_id'])->firstOrFail();
+        if ($data['type'] === 'Transcript') {
+            // PR B: a transcript waits while one of the student's classes is reopened for corrections.
+            \App\Services\TermReopeningService::refuseIfOpen(\App\Models\TermReopening::openForStudent($student->id), "{$student->name}'s transcript");
+        }
 
         $doc = DocumentRequest::create([
             'student_id' => $student->id,

@@ -216,6 +216,9 @@ class TermReopeningTest extends TestCase
             ->assertSessionHas('warning', "Changing First's release waits until the reopen of First (#{$id}) is frozen again.");
         $this->assertFalse((bool) $this->terms[0]->fresh()->results_released);
         $this->actingAs($this->registrar->user)->get("/registrar/promotions/{$this->section->id}/create")->assertRedirect();
+        $this->actingAs($this->registrar->user)->post('/registrar/documents', ['document_student_id' => $this->pupil->student_id_number, 'document_type' => 'Transcript'])
+            ->assertSessionHas('warning', "Sample Pupil's transcript waits until the reopen of First (#{$id}) is frozen again.");
+        $this->assertSame(0, \App\Models\DocumentRequest::count());
         $this->assertSame(0, ReportAcknowledgement::count());
         $this->assertNotNull($actions);
     }
