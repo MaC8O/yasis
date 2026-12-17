@@ -216,6 +216,16 @@ class TimetableAnswersTest extends TestCase
         // Not offered to the Admin as a curriculum subject, and on a timetable it can't be removed from the catalogue.
         $admin = $this->makeStaff('admin', 'Admin', 'admin@test.local');
         $this->actingAs($admin->user)->get('/admin/curriculum?level=9')->assertOk()->assertSee('Add a subject', false)->assertDontSee('Chapel (CHAPEL');
+        $this->actingAs($this->registrar->user)->get('/registrar/teaching-assignments')->assertOk()->assertDontSee('Chapel');
+        $this->actingAs($this->registrar->user)->get('/registrar/timetable-settings')->assertOk()->assertDontSee('Chapel');
+
+        // The VP's subject catalogue lists it as timetable-only, with no Remove, and refuses removal.
+        $vp = $this->makeStaff('vp_academic', 'VP_Academic', 'vp@test.local');
+        $catalogue = $this->actingAs($vp->user)->get('/vp_academic/subjects')->assertOk()->assertSee('Timetable only');
+        $this->assertDoesNotMatchRegularExpression('#subjects/'.$chapel->id.'"#', $catalogue->getContent());
+        $this->actingAs($vp->user)->from('/vp_academic/subjects')->delete("/vp_academic/subjects/{$chapel->id}")
+            ->assertSessionHasErrors(['subject' => 'CHAPEL is a timetable-only subject the Registrar places on timetables, so it stays in the catalogue.']);
+        $this->assertNotNull($chapel->fresh());
         $this->assertSame(1, \App\Models\TimetableEntry::where('subject_id', $chapel->id)->count());
     }
 }

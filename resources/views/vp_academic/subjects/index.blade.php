@@ -17,10 +17,17 @@
                             <tr class="border-b border-neutral-100 last:border-0">
                                 <td class="py-2.5 font-mono text-xs">{{ $subject->code }}</td>
                                 <td class="py-2.5">{{ $subject->name }}</td>
-                                <td class="py-2.5 text-neutral-500">{{ $subject->department?->name ?? 'School-wide' }}</td>
+                                <td class="py-2.5 text-neutral-500">
+                                    @if ($subject->timetable_only)
+                                        <span data-timetable-only>Timetable only</span>
+                                        <span class="block text-xs">Placed on class timetables; in no curriculum, so never on report cards.</span>
+                                    @else
+                                        {{ $subject->department?->name ?? 'School-wide' }}
+                                    @endif
+                                </td>
                                 <td class="py-2.5">{{ $subject->teaching_assignments_count }}</td>
                                 <td class="py-2.5 text-right">
-                                    @if ($subject->teaching_assignments_count === 0)
+                                    @if ($subject->teaching_assignments_count === 0 && ! $subject->timetable_only)
                                         <form method="POST" action="{{ route('vp_academic.subjects.destroy', $subject) }}"
                                             onsubmit="return confirm('Remove {{ $subject->code }} from the catalogue?');">
                                             @csrf @method('DELETE')
