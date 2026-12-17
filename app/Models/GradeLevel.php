@@ -24,7 +24,7 @@ class GradeLevel extends Model
         'g11_12' => 'Grades 11 and 12',
     ];
 
-    protected $fillable = ['code', 'name', 'sort_order', 'grading_scheme_id', 'report_card_layout', 'statement_layout', 'archived_at'];
+    protected $fillable = ['code', 'name', 'division_id', 'sort_order', 'grading_scheme_id', 'report_card_layout', 'statement_layout', 'archived_at'];
 
     protected function casts(): array
     {
@@ -55,6 +55,11 @@ class GradeLevel extends Model
     public function gradingScheme()
     {
         return $this->belongsTo(GradingScheme::class);
+    }
+
+    public function division()
+    {
+        return $this->belongsTo(Division::class);
     }
 
     public function offerings()

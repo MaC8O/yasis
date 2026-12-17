@@ -1737,6 +1737,17 @@ The school's answers are in [YASIS_School_Answers.md](YASIS_School_Answers.md). 
 - **L31 confirmed:** parents see who teaches which subject (the school's latest answer; yes).
 - **L32 confirmed:** each class has a fixed home room (`sections.home_room`); only track subjects name another room; no booking (`rooms` = `home_room`).
 
+#### Divisions (timetable PR B)
+- **L33 (new, open):** which grades are in each division. The school has four divisions with different bell times. Defaults (2027_08_01 migration, each division flagged L33):
+  - Preschool: KG1, KG2;
+  - Elementary: Grades 1-4;
+  - Middle School: Grades 5-7;
+  - High School: Grades 8-12.
+
+  A grade that doesn't exist is skipped and named in the log at migration. The Registrar edits divisions on Timetable Settings and ticks "Confirmed by the school" to clear L33.
+- A division can have its own bell schedule (`bell_schedules.division_id`), with its own dated grade list. Moving a grade between divisions is dated whenever a division involved has its own times: later days follow the new lists, and earlier days keep theirs.
+- Teacher clashes across divisions are checked by clock time.
+
 ### Question numbers: letter to the school vs rules file
 The letter sent to the school left out Q2 (Nursery), so from Q2 onwards each letter number is one less than the rules file's number. **The rules file's numbers are the ones used in the code, the data (`pending_question`) and this file.**
 

@@ -413,6 +413,11 @@ Route::middleware(['auth', 'role:registrar'])->prefix('registrar')->name('regist
     Route::post('/timetable-settings/schedules/{bellSchedule}/end', [\App\Http\Controllers\TimetableSettingsController::class, 'endSchedule'])->name('timetable-settings.schedules.end');
     Route::put('/timetable-settings/periods/{gradeLevel}', [\App\Http\Controllers\TimetableSettingsController::class, 'updatePeriods'])->name('timetable-settings.periods.update');
     Route::put('/timetable-settings/rules', [\App\Http\Controllers\TimetableSettingsController::class, 'updateRules'])->name('timetable-settings.rules.update');
+    Route::post('/timetable-settings/divisions', [\App\Http\Controllers\TimetableSettingsController::class, 'storeDivision'])->name('timetable-settings.divisions.store');
+    Route::put('/timetable-settings/divisions/{division}', [\App\Http\Controllers\TimetableSettingsController::class, 'updateDivision'])->name('timetable-settings.divisions.update');
+    Route::put('/timetable-settings/divisions/{division}/grades', [\App\Http\Controllers\TimetableSettingsController::class, 'updateDivisionGrades'])->name('timetable-settings.divisions.grades');
+    Route::delete('/timetable-settings/divisions/{division}', [\App\Http\Controllers\TimetableSettingsController::class, 'destroyDivision'])->name('timetable-settings.divisions.destroy');
+    Route::post('/timetable-settings/years/{academicYear}/division-schedules', [\App\Http\Controllers\TimetableSettingsController::class, 'storeDivisionSchedule'])->name('timetable-settings.division-schedules.store');
     // Timetable PR 2: the timetable builder.
     Route::get('/timetables', [\App\Http\Controllers\Registrar\TimetableController::class, 'index'])->name('timetables.index');
     Route::get('/timetables/{section}', [\App\Http\Controllers\Registrar\TimetableController::class, 'show'])->name('timetables.show');

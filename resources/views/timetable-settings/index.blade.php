@@ -36,7 +36,72 @@
             <p class="mt-1 text-xs text-neutral-500">Set by the Admin on Report Card Rules, where it also counts school days for attendance.</p>
         </x-card>
 
-        <x-card title="Bell schedules" subtitle="The day's periods, breaks and lunch. One for the whole school; a grade can have its own. A change to a schedule already in effect starts from a date, and the earlier times stay in the history.">
+        <x-card title="Divisions" subtitle="Named groups of grades. A division can have its own bell times; a grade in no division follows the whole-school times. Which grades are in each waits for the school.">
+            <div class="space-y-4">
+                @foreach ($divisions as $division)
+                    <section class="rounded-xl border border-neutral-200 p-4" data-division="{{ $division->id }}">
+                        <div class="flex flex-wrap items-start justify-between gap-3">
+                            <div>
+                                <h3 class="font-semibold">{{ $division->name }} {!! $flag($division->pending_question) !!}</h3>
+                                <p class="text-sm text-neutral-600">{{ $division->gradeLevels->isEmpty() ? 'No grades yet.' : $division->gradeLevels->pluck('name')->implode(', ') }}</p>
+                                <p class="text-xs text-neutral-500">{{ $division->bell_schedules_count ? $division->bell_schedules_count.' bell schedule version(s), in any year' : 'Follows the whole-school times' }}</p>
+                            </div>
+                            @if (! $readOnly && $division->gradeLevels->isEmpty() && ! $division->bell_schedules_count)
+                                <form method="POST" action="{{ route('registrar.timetable-settings.divisions.destroy', $division) }}" onsubmit="return confirm('Delete {{ $division->name }}?');">
+                                    @csrf @method('DELETE')
+                                    <button type="submit" class="text-sm font-semibold text-danger hover:underline min-h-[44px]">Delete</button>
+                                </form>
+                            @endif
+                        </div>
+                        @unless ($readOnly)
+                            <details class="mt-2">
+                                <summary class="text-sm font-semibold text-info cursor-pointer">Change {{ $division->name }}</summary>
+                                <form method="POST" action="{{ route('registrar.timetable-settings.divisions.update', $division) }}" class="mt-3 flex flex-wrap items-end gap-3">
+                                    @csrf @method('PUT')
+                                    <div>
+                                        <label for="dv-name-{{ $division->id }}" class="block text-xs text-neutral-500 mb-0.5">Name</label>
+                                        <input id="dv-name-{{ $division->id }}" type="text" name="name" maxlength="60" required value="{{ $division->name }}" class="rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm">
+                                    </div>
+                                    @if ($division->pending_question)
+                                        <label class="inline-flex items-center gap-2 text-sm min-h-[44px]"><input type="checkbox" name="confirmed" value="1" class="rounded border-neutral-300 text-brand">Confirmed by the school ({{ $division->pending_question }})</label>
+                                    @endif
+                                    <button type="submit" class="rounded-lg border border-neutral-200 px-4 py-2 text-sm font-semibold min-h-[44px]">Save</button>
+                                </form>
+                                <form method="POST" action="{{ route('registrar.timetable-settings.divisions.grades', $division) }}" class="mt-3 space-y-2">
+                                    @csrf @method('PUT')
+                                    <fieldset>
+                                        <legend class="text-sm font-semibold mb-1">Grades</legend>
+                                        <div class="flex flex-wrap gap-x-4">
+                                            @foreach ($grades as $g)
+                                                <label class="inline-flex items-center gap-2 text-sm min-h-[44px]"><input type="checkbox" name="grades[]" value="{{ $g->id }}" @checked($g->division_id === $division->id) class="rounded border-neutral-300 text-brand">{{ $g->name }}@if ($g->division_id && $g->division_id !== $division->id)<span class="text-xs text-neutral-500">({{ $divisions->firstWhere('id', $g->division_id)?->name }})</span>@endif</label>
+                                            @endforeach
+                                        </div>
+                                    </fieldset>
+                                    <div>
+                                        <label for="dv-from-{{ $division->id }}" class="block text-xs text-neutral-500 mb-0.5">From (needed when a division involved has its own bell times)</label>
+                                        <input id="dv-from-{{ $division->id }}" type="date" name="effective_from" value="{{ $defaultFrom }}" class="rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm">
+                                    </div>
+                                    <p class="text-xs text-neutral-500">A grade ticked here leaves its other division. The divisions' own bell times follow from that day; earlier days keep the times they had.</p>
+                                    <button type="submit" class="rounded-lg border border-neutral-200 px-4 py-2 text-sm font-semibold min-h-[44px]">Save the grades</button>
+                                </form>
+                            </details>
+                        @endunless
+                    </section>
+                @endforeach
+            </div>
+            @unless ($readOnly)
+                <form method="POST" action="{{ route('registrar.timetable-settings.divisions.store') }}" class="mt-4 flex flex-wrap items-end gap-3">
+                    @csrf
+                    <div>
+                        <label for="dv-new" class="block text-sm font-semibold mb-1">Add a division</label>
+                        <input id="dv-new" type="text" name="name" maxlength="60" required placeholder="Name" class="rounded-lg border border-neutral-200 bg-white px-3 py-2.5 text-sm">
+                    </div>
+                    <button type="submit" class="rounded-lg border border-neutral-200 px-4 py-2.5 text-sm font-semibold min-h-[44px]">Add</button>
+                </form>
+            @endunless
+        </x-card>
+
+        <x-card title="Bell schedules" subtitle="The day's periods, breaks and lunch. One for the whole school; a division (or a grade) can have its own. A change to a schedule already in effect starts from a date, and the earlier times stay in the history.">
             @if ($current->isEmpty() && $earlier->isEmpty())
                 <p class="text-sm text-neutral-500">{{ $year->year_label }} has no bell schedule yet.</p>
                 @if ($canEdit)
@@ -61,7 +126,7 @@
                         <div class="flex flex-wrap items-start justify-between gap-3 mb-3">
                             <div>
                                 <h3 class="font-semibold">{{ $schedule->name }}
-                                    <span class="font-normal text-neutral-500">· {{ $schedule->isWholeSchool() ? 'Whole school' : $schedule->gradeLevels->pluck('name')->implode(', ') }}</span>
+                                    <span class="font-normal text-neutral-500">· {{ $schedule->isWholeSchool() ? 'Whole school' : ($schedule->division ? 'Division: ' : '').($schedule->gradeLevels->pluck('name')->implode(', ') ?: 'no grades') }}</span>
                                 </h3>
                                 <p class="text-xs text-neutral-500">
                                     {{ $upcoming ? 'Starts' : 'In effect from' }} {{ $schedule->effective_from->format('j M Y') }}@if ($schedule->effective_until), until {{ $schedule->effective_until->format('j M Y') }}@endif
@@ -165,6 +230,31 @@
                     </section>
                 @endforeach
             </div>
+
+            @if ($canEdit && $current->contains(fn ($s) => $s->isWholeSchool()) && $divisions->isNotEmpty())
+                <details class="mt-6 rounded-xl border border-neutral-200 p-4" @if (old('division_id')) open @endif>
+                    <summary class="text-sm font-semibold text-info cursor-pointer">Give a division its own times</summary>
+                    <form method="POST" action="{{ route('registrar.timetable-settings.division-schedules.store', $year) }}" class="mt-3 space-y-3">
+                        @csrf
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label for="ds-division" class="block text-sm font-semibold mb-1">Division</label>
+                                <select id="ds-division" name="division_id" required class="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2.5 text-sm">
+                                    @foreach ($divisions as $division)
+                                        <option value="{{ $division->id }}" @selected((int) old('division_id') === $division->id)>{{ $division->name }} ({{ $division->gradeLevels->pluck('name')->implode(', ') ?: 'no grades' }})</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div>
+                                <label for="ds-from" class="block text-sm font-semibold mb-1">From</label>
+                                <input id="ds-from" type="date" name="effective_from" required value="{{ old('effective_from', $defaultFrom) }}" class="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2.5 text-sm">
+                            </div>
+                        </div>
+                        <p class="text-xs text-neutral-500">It covers the division's grades and starts as a copy of the whole-school times; change its rows after adding it. Classes in different divisions are checked for teacher clashes by clock time.</p>
+                        <button type="submit" class="bg-brand text-white font-semibold rounded-lg px-5 py-2.5 text-sm min-h-[44px] hover:bg-brand-dark">Add the division's times</button>
+                    </form>
+                </details>
+            @endif
 
             @if ($canEdit && $current->contains(fn ($s) => $s->isWholeSchool()))
                 <details class="mt-6 rounded-xl border border-neutral-200 p-4" @if (old('name')) open @endif>

@@ -89,7 +89,7 @@ class TimetableSettingsService
             if (! $inPlace) {
                 $schedule->update(['effective_until' => $date->copy()->subDay()->toDateString()]);
                 $target = BellSchedule::create([
-                    'academic_year_id' => $schedule->academic_year_id, 'name' => $schedule->name, 'effective_from' => $date->toDateString(),
+                    'academic_year_id' => $schedule->academic_year_id, 'division_id' => $schedule->division_id, 'name' => $schedule->name, 'effective_from' => $date->toDateString(),
                     'replaces_id' => $schedule->id, 'pending_question' => $schedule->pending_question, 'created_by' => $actor->id,
                 ]);
                 $target->gradeLevels()->sync($schedule->gradeLevels->pluck('id'));
@@ -120,7 +120,7 @@ class TimetableSettingsService
     {
         return DB::transaction(function () use ($year, $name, $gradeIds, $from, $actor) {
             $date = Carbon::parse($from)->startOfDay();
-            $whole = BellSchedule::with(['gradeLevels', 'slots'])->where('academic_year_id', $year->id)->on($date)->get()->first(fn ($s) => $s->gradeLevels->isEmpty());
+            $whole = BellSchedule::with(['gradeLevels', 'slots'])->where('academic_year_id', $year->id)->on($date)->get()->first(fn ($s) => $s->isWholeSchool());
             if (! $whole) {
                 throw new ActionRefused("{$year->year_label} has no whole-school bell schedule on {$date->format('j M Y')}. Start it from the defaults first.");
             }
@@ -156,7 +156,7 @@ class TimetableSettingsService
             if ($schedule->effective_until) {
                 throw new ActionRefused("This version of {$schedule->name} has already ended.");
             }
-            if ($schedule->gradeLevels->isEmpty() && ! $schedule->replaces_id) {
+            if ($schedule->isWholeSchool() && ! $schedule->replaces_id) {
                 throw new ActionRefused('The whole-school schedule stays; change its times instead.');
             }
             $this->checkDate($schedule->academicYear, $date, null);
@@ -165,16 +165,16 @@ class TimetableSettingsService
                 if ($schedule->replaces_id) {
                     BellSchedule::whereKey($schedule->replaces_id)->update(['effective_until' => null]);
                 }
-                $this->audit->log($actor, $schedule->replaces_id ? 'Cancelled upcoming bell schedule change' : 'Removed grade bell schedule', 'BellSchedule', $schedule->id, $details);
+                $this->audit->log($actor, $schedule->replaces_id ? 'Cancelled upcoming bell schedule change' : ($schedule->division_id ? 'Removed division bell schedule' : 'Removed grade bell schedule'), 'BellSchedule', $schedule->id, $details);
                 $schedule->delete();
 
                 return;
             }
-            if ($schedule->gradeLevels->isEmpty()) {
+            if ($schedule->isWholeSchool()) {
                 throw new ActionRefused('The whole-school schedule stays; change its times instead.');
             }
             $schedule->update(['effective_until' => $date->copy()->subDay()->toDateString()]);
-            $this->audit->log($actor, 'Ended grade bell schedule', 'BellSchedule', $schedule->id, $details);
+            $this->audit->log($actor, $schedule->division_id ? 'Ended division bell schedule' : 'Ended grade bell schedule', 'BellSchedule', $schedule->id, $details);
         });
     }
 
@@ -334,6 +334,12 @@ class TimetableSettingsService
 
     /** The date is within the year, not before the schedule starts, and today or later unless L29 allows. */
     private function checkDate(AcademicYear $year, Carbon $date, ?Carbon $notBefore): void
+    {
+        self::checkScheduleDate($year, $date, $notBefore);
+    }
+
+    /** The same check, for division schedules (DivisionService). */
+    public static function checkScheduleDate(AcademicYear $year, Carbon $date, ?Carbon $notBefore): void
     {
         [$start, $end] = self::yearSpan($year);
         $problems = [];
