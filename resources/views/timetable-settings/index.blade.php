@@ -42,7 +42,7 @@
                 @if ($canEdit)
                     <form method="POST" action="{{ route('registrar.timetable-settings.defaults', $year) }}" class="mt-3">
                         @csrf
-                        <p class="text-xs text-neutral-500 mb-2">The defaults: 8 periods of 45 minutes from 08:00, a break 10:15-10:30 after period 3, lunch 12:00-12:45 after period 5, the day ending at 15:00, every school day the same. They wait for the school's answers (L23, L24, L26).</p>
+                        <p class="text-xs text-neutral-500 mb-2">The defaults, from the school's timetable copy: 7 periods of 45 minutes from 09:00, lunch 11:15-11:45 after period 3, the day ending at 14:45, and Friday with 6 periods (ending at 14:00). They wait for the school to confirm which schedule is official (L23, L24, L26).</p>
                         <button type="submit" class="bg-brand text-white font-semibold rounded-lg px-5 py-2.5 text-sm min-h-[44px] hover:bg-brand-dark">Start from the defaults</button>
                     </form>
                 @endif
@@ -210,13 +210,18 @@
             @endif
         </x-card>
 
-        <x-card title="Periods a week" subtitle="How many periods each subject gets a week, per grade. The timetable checks it before publishing. A subject left empty isn't checked and is flagged (L25).">
+        <x-card title="Periods a week" subtitle="Every subject in a grade has the same number of periods a week: set it once per grade. A subject can still have its own number. The timetable checks it before publishing; a subject with no number isn't checked.">
+            @php $basis = $rules->firstWhere('key', 'periods_per_week_basis'); @endphp
+            @if ($basis?->pending_question)<p class="mb-3 text-sm">The numbers wait for the school's confirmation. {!! $flag($basis->pending_question) !!}</p>@endif
             <div class="space-y-3">
                 @foreach ($grades as $g)
-                    @php $unplanned = $g->offerings->whereNull('periods_per_week')->count(); @endphp
+                    @php
+                        $own = fn ($o) => $o->periods_per_week ?? $g->periods_per_week;
+                        $unplanned = $g->offerings->filter(fn ($o) => $own($o) === null)->count();
+                    @endphp
                     <details class="rounded-xl border border-neutral-200 p-4" data-periods-grade="{{ $g->id }}">
                         <summary class="cursor-pointer text-sm"><span class="font-semibold">{{ $g->name }}</span>
-                            <span class="text-neutral-500">· {{ $g->offerings->count() }} subject(s), {{ $g->offerings->sum('periods_per_week') }} period(s) a week planned</span>
+                            <span class="text-neutral-500">· {{ $g->offerings->count() }} subject(s){{ $g->periods_per_week !== null ? ', '.$g->periods_per_week.' a week each' : '' }}, {{ $g->offerings->sum(fn ($o) => (int) $own($o)) }} period(s) a week planned</span>
                             @if ($unplanned) {!! $flag('L25') !!} <span class="text-xs text-neutral-500">{{ $unplanned }} not planned</span> @endif
                         </summary>
                         @if ($g->offerings->isEmpty())
@@ -224,15 +229,24 @@
                         @else
                             <form method="POST" action="{{ route('registrar.timetable-settings.periods.update', $g) }}" class="mt-3">
                                 @csrf @method('PUT')
+                                <div class="mb-3 flex flex-wrap items-center gap-2 text-sm">
+                                    <label for="ppw-grade-{{ $g->id }}" class="font-semibold">Every subject in {{ $g->name }}:</label>
+                                    @if ($readOnly)
+                                        <span>{{ $g->periods_per_week ?? '—' }}</span>
+                                    @else
+                                        <input id="ppw-grade-{{ $g->id }}" type="number" min="0" max="40" name="grade_periods" value="{{ old('grade_periods', $g->periods_per_week) }}" class="w-24 rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm">
+                                    @endif
+                                    <span class="text-xs text-neutral-500">periods a week</span>
+                                </div>
                                 <table class="rt w-full text-sm">
-                                    <thead><tr class="text-left text-neutral-500 border-b border-neutral-200"><th class="py-2 font-semibold">Subject</th><th class="py-2 font-semibold">Periods a week</th></tr></thead>
+                                    <thead><tr class="text-left text-neutral-500 border-b border-neutral-200"><th class="py-2 font-semibold">Subject</th><th class="py-2 font-semibold">Its own number (empty: the grade's)</th></tr></thead>
                                     <tbody>
                                         @foreach ($g->offerings as $o)
                                             <tr class="border-b border-neutral-100 last:border-0">
                                                 <td data-label="Subject" class="py-2">{{ $o->report_label ?: $o->subject?->name }}@if ($o->track) <span class="text-xs text-neutral-500">({{ $o->track }} track)</span>@endif</td>
                                                 <td data-label="Periods a week" class="py-2">
                                                     @if ($readOnly)
-                                                        {{ $o->periods_per_week ?? '—' }}
+                                                        {{ $o->periods_per_week ?? ($g->periods_per_week !== null ? $g->periods_per_week." (the grade's)" : '—') }}
                                                     @else
                                                         <label for="ppw-{{ $o->id }}" class="sr-only">Periods a week for {{ $o->report_label ?: $o->subject?->name }}</label>
                                                         <input id="ppw-{{ $o->id }}" type="number" min="0" max="40" name="periods[{{ $o->id }}]" value="{{ old('periods.'.$o->id, $o->periods_per_week) }}" class="w-24 rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm">

@@ -104,6 +104,8 @@ class TimetableController extends Controller
             'history' => $history,
             'sources' => $editable && ! $draft ? $this->sources($section) : collect(),
             'rooms' => TimetableRule::value('rooms') !== 'none',
+            'homeRooms' => TimetableRule::value('rooms') === 'home_room',
+            'planned' => $offerings->mapWithKeys(fn ($o) => [$o->subject_id => $this->builder->planned($o, $section)]),
         ]);
     }
 

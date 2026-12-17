@@ -46,6 +46,7 @@ class SectionRequest extends FormRequest
             'department_id' => [$required, 'required', Rule::exists('departments', 'id')],
             'homeroom_teacher_id' => ['nullable', $teacher],
             'capacity' => [$required, 'required', 'integer', 'min:1', 'max:100'],
+            'home_room' => ['nullable', 'string', 'max:40'],
         ];
     }
 

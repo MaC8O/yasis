@@ -47,8 +47,9 @@ class TimetableSettingsService
                 'pending_question' => BellSchedule::DEFAULT_QUESTIONS, 'created_by' => $actor->id,
             ]);
             $period = 0;
-            foreach (BellSchedule::DEFAULT_SLOTS as $i => [$kind, $from, $to]) {
-                $schedule->slots()->create(['sequence' => $i + 1, 'kind' => $kind, 'period_number' => $kind === 'period' ? ++$period : null, 'starts_at' => $from, 'ends_at' => $to]);
+            foreach (BellSchedule::DEFAULT_SLOTS as $i => $row) {
+                [$kind, $from, $to] = $row;
+                $schedule->slots()->create(['sequence' => $i + 1, 'kind' => $kind, 'period_number' => $kind === 'period' ? ++$period : null, 'starts_at' => $from, 'ends_at' => $to, 'days' => $row[3] ?? null]);
             }
             $this->audit->log($actor, 'Set up bell schedule', 'BellSchedule', $schedule->id, [
                 'year' => $year->year_label, 'schedule' => $schedule->name, 'from' => $schedule->effective_from->toDateString(),
@@ -178,14 +179,20 @@ class TimetableSettingsService
     }
 
     /**
-     * The planned periods a week for one grade's subjects (L25; empty = not planned yet).
+     * The planned periods a week for one grade: the grade's number for every subject ($gradeValue; false
+     * leaves it as it is), and any subject's own number (L25; a subject with neither isn't planned yet).
      *
      * @param  array<int, int|string|null>  $values  subject offering id => periods
      */
-    public function savePeriodsPerWeek(GradeLevel $grade, array $values, User $actor): int
+    public function savePeriodsPerWeek(GradeLevel $grade, array $values, User $actor, int|null|false $gradeValue = false): int
     {
-        return DB::transaction(function () use ($grade, $values, $actor) {
+        return DB::transaction(function () use ($grade, $values, $actor, $gradeValue) {
             $changes = [];
+            $grade = GradeLevel::lockForUpdate()->findOrFail($grade->id);
+            if ($gradeValue !== false && $gradeValue !== $grade->periods_per_week) {
+                $changes[] = ['label' => "{$grade->name}: every subject", 'from' => $grade->periods_per_week, 'to' => $gradeValue];
+                $grade->forceFill(['periods_per_week' => $gradeValue])->save();
+            }
             foreach (SubjectOffering::with('subject')->where('grade_level_id', $grade->id)->active()->ordered()->lockForUpdate()->get() as $offering) {
                 if (! array_key_exists($offering->id, $values)) {
                     continue;

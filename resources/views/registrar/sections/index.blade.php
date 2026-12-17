@@ -8,6 +8,7 @@
         'enrolled' => $s->enrollments->isNotEmpty(),
         'homeroom_teacher_id' => $s->homeroom_teacher_id,
         'capacity' => $s->capacity,
+        'home_room' => $s->home_room ?? '',
         'action' => route('registrar.sections.update', $s),
     ]]);
     // Re-open the drawer with the submitted values after a validation error.
@@ -261,6 +262,12 @@
                         <input id="d-cap" type="number" name="capacity" x-model="form.capacity" min="1" max="100" required
                                class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                     </div>
+                    <div>
+                        <label for="d-room" class="block text-sm font-semibold mb-1">Home room <span class="font-normal text-neutral-400">(optional)</span></label>
+                        <input id="d-room" name="home_room" x-model="form.home_room" maxlength="40" placeholder="e.g. Room 12"
+                               class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                        <p class="mt-1 text-xs text-neutral-400">The class's fixed room, shown on its timetable. Track subjects can name another room there.</p>
+                    </div>
 
                     <div class="flex flex-col-reverse sm:flex-row gap-3 pt-2">
                         <button type="button" @click="close()" class="w-full sm:w-auto border border-neutral-200 font-semibold rounded-lg px-5 py-2.5 text-sm min-h-[44px] hover:bg-neutral-50">Cancel</button>
@@ -273,14 +280,14 @@
 
     <script>
         function sectionDrawer(sections, reopen, old, levelNames, departmentsByLevel) {
-            const blank = { id: null, name: '', letter: '', enrolled: false, department_id: '', grade_level_id: '', had_level: false, academic_year_id: '{{ $yearId ?? $activeYear?->id }}', homeroom_teacher_id: '', capacity: 35 };
+            const blank = { id: null, name: '', letter: '', enrolled: false, department_id: '', grade_level_id: '', had_level: false, academic_year_id: '{{ $yearId ?? $activeYear?->id }}', homeroom_teacher_id: '', capacity: 35, home_room: '' };
             return {
                 open: false, mode: 'create', action: '{{ route('registrar.sections.store') }}', form: { ...blank },
                 init() {
                     if (!reopen) return;
                     if (reopen === 'create') { this.openCreate(); }
                     else if (reopen.startsWith('edit:') && sections[reopen.slice(5)]) { this.openEdit(reopen.slice(5)); }
-                    for (const k of ['letter', 'department_id', 'grade_level_id', 'academic_year_id', 'homeroom_teacher_id', 'capacity']) {
+                    for (const k of ['letter', 'department_id', 'grade_level_id', 'academic_year_id', 'homeroom_teacher_id', 'capacity', 'home_room']) {
                         if (old[k] !== undefined && old[k] !== null) this.form[k] = String(old[k]);
                     }
                 },

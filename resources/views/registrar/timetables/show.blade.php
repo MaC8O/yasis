@@ -3,6 +3,9 @@
     $teacherOf = collect($periods)->mapWithKeys(fn ($p) => [$p['entry']->id => $p['teacher']]);
     $label = fn ($e) => ($e->subject?->name ?? 'Subject').($e->track ? ' ('.$e->track.')' : '');
     $shareable = \App\Models\TimetableRule::allows('track_subjects_share_period');
+    $only = $offerings->filter(fn ($o) => $o->timetable_only)->pluck('subject_id')->all();
+    $teacherText = fn ($e) => in_array($e->subject_id, $only, true) ? 'No teacher needed' : (($isDraft ? $teachers[$e->subject_id] ?? null : $teacherOf[$e->id] ?? null) ?? 'No teacher assigned');
+    $roomBox = fn (?string $track) => $rooms && (! $homeRooms || $track);
     $joinsNext = fn ($e) => $entries->contains(fn ($o) => $o->day === $e->day && $o->period_number === $e->period_number + 1 && $o->subject_id === $e->subject_id && $o->joins_previous);
 @endphp
 <x-app-layout :title="'Timetable: '.$section->name" :subtitle="$section->academicYear?->year_label.' · Days across, the bell schedule\'s rows down. Teachers come from the class\'s teacher assignments on the day shown.'" badge="Registrar" role="registrar">
@@ -35,6 +38,9 @@
                         No timetable yet
                     @endif
                 </h2>
+                @if ($section->home_room)
+                    <p class="text-sm" data-home-room>Home room: <span class="font-semibold">{{ $section->home_room }}</span></p>
+                @endif
                 @if ($shown)
                     <p class="text-xs text-neutral-500">
                         Bell times and teachers as on {{ $date->format('j M Y') }}{{ $isDraft ? ' (the earliest day the draft could take effect)' : '' }}.
@@ -84,7 +90,7 @@
                                             @foreach ($cell as $e)
                                                 <div class="rounded-lg bg-brand-soft px-2 py-1.5 mb-1 {{ $e->joins_previous ? 'border-t-4 border-brand' : '' }}" data-entry="{{ $e->id }}">
                                                     <p class="font-semibold">{{ $label($e) }}</p>
-                                                    <p class="text-xs text-neutral-600">{{ ($isDraft ? $teachers[$e->subject_id] ?? null : $teacherOf[$e->id] ?? null) ?? 'No teacher assigned' }}@if ($e->room) · {{ $e->room }}@endif</p>
+                                                    <p class="text-xs text-neutral-600">{{ $teacherText($e) }}@if ($e->room) · {{ $e->room }}@elseif ($section->home_room) · {{ $section->home_room }}@endif</p>
                                                     @if ($e->joins_previous)<p class="text-xs text-brand">Double, second half</p>@elseif ($joinsNext($e))<p class="text-xs text-brand">Double, first half</p>@endif
                                                     @if ($canEdit && ! $moving)
                                                         <details class="mt-1 text-xs">
@@ -96,7 +102,7 @@
                                                                 @else
                                                                     <form method="POST" action="{{ route('registrar.timetables.entries.double', $e) }}">@csrf<button type="submit" class="text-info hover:underline">Make double</button></form>
                                                                 @endif
-                                                                @if ($rooms)
+                                                                @if ($roomBox($e->track))
                                                                     <form method="POST" action="{{ route('registrar.timetables.entries.room', $e) }}" class="flex gap-1">@csrf @method('PUT')
                                                                         <input name="room" value="{{ $e->room }}" maxlength="40" placeholder="Room" aria-label="Room" class="w-20 rounded border border-neutral-200 px-1 py-0.5">
                                                                         <button type="submit" class="text-info hover:underline">Save</button>
@@ -123,11 +129,11 @@
                                                             <option value="">Subject…</option>
                                                             @foreach ($offerings as $o)
                                                                 @if ($cell->isEmpty() || ($o->track && ! $cell->contains('track', $o->track)))
-                                                                    <option value="{{ $o->subject_id }}">{{ $o->subject?->name }}{{ $o->track ? ' ('.$o->track.')' : '' }} · {{ $teachers[$o->subject_id] ?? 'no teacher' }} · {{ $placed[$o->subject_id] ?? 0 }} of {{ $o->periods_per_week ?? '?' }}</option>
+                                                                    <option value="{{ $o->subject_id }}">{{ $o->subject?->name }}{{ $o->track ? ' ('.$o->track.')' : '' }} · {{ $o->timetable_only ? 'no teacher needed' : ($teachers[$o->subject_id] ?? 'no teacher') }} · {{ $placed[$o->subject_id] ?? 0 }}{{ $o->timetable_only ? ' placed' : ' of '.($planned[$o->subject_id] ?? '?') }}</option>
                                                                 @endif
                                                             @endforeach
                                                         </select>
-                                                        @if ($rooms)<input name="room" maxlength="40" placeholder="Room (optional)" aria-label="Room" class="w-full rounded border border-neutral-200 px-1 py-1">@endif
+                                                        @if ($rooms)<input name="room" maxlength="40" placeholder="{{ $homeRooms ? 'Room (track subjects only)' : 'Room (optional)' }}" aria-label="Room" class="w-full rounded border border-neutral-200 px-1 py-1">@endif
                                                         <button type="submit" class="rounded bg-brand text-white font-semibold px-2 py-1">Place</button>
                                                     </form>
                                                 </details>
@@ -214,9 +220,17 @@
                 @foreach ($offerings as $o)
                     <tr class="border-b border-neutral-100">
                         <td class="py-2">{{ $o->subject?->name }}{{ $o->track ? ' ('.$o->track.')' : '' }}</td>
-                        <td class="py-2">{{ $teachers[$o->subject_id] ?? 'No teacher assigned' }}</td>
+                        <td class="py-2">{{ $o->timetable_only ? 'No teacher needed' : ($teachers[$o->subject_id] ?? 'No teacher assigned') }}</td>
                         <td class="py-2">{{ $placed[$o->subject_id] ?? 0 }}</td>
-                        <td class="py-2">{!! $o->periods_per_week ?? '<span class="text-xs rounded-full bg-tint-yellow text-tint-yellow-ink px-2 py-0.5 font-semibold">Not planned yet (L25)</span>' !!}</td>
+                        <td class="py-2">
+                            @if ($o->timetable_only)
+                                <span class="text-neutral-400">Not counted</span>
+                            @elseif ($planned[$o->subject_id] === null)
+                                <span class="text-xs rounded-full bg-tint-yellow text-tint-yellow-ink px-2 py-0.5 font-semibold">Not planned yet (L25)</span>
+                            @else
+                                {{ $planned[$o->subject_id] }}{{ $o->periods_per_week === null ? ' (the grade\'s number)' : '' }}
+                            @endif
+                        </td>
                     </tr>
                 @endforeach
             </tbody>

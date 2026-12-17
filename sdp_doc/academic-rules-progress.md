@@ -1720,6 +1720,23 @@ The school's answers are in [YASIS_School_Answers.md](YASIS_School_Answers.md). 
 - L31. Should families see the teacher's name on the timetable? Default: yes (`families_see_teacher`).
 - L32. Do classes have a fixed home room, and do specialist rooms need booking? Default: an optional room text box, not checked (`rooms`).
 
+#### School answers, 17 December 2026 (timetable PR A)
+- **L22 confirmed:** Monday to Friday. The flag is cleared by the 2027_07_25 migration.
+- **L23, L24, L26 still open:** a new copy of the school's timetable differs from their earlier answer (7 periods of 50 minutes from 8:00 with a 10-minute break after each). The default day is now the copy's:
+  - periods 1-3 at 9:00-9:45, 9:45-10:30 and 10:30-11:15;
+  - lunch 11:15-11:45;
+  - periods 4-7 at 11:45-12:30, 12:30-13:15, 13:15-14:00 and 14:00-14:45, with no breaks;
+  - Friday has 6 periods (period 7 meets Monday to Thursday).
+
+  All three stay flagged until the school says which schedule is official and gives Friday's exact times. The divisions (Preschool, Elementary, Middle School, High School) have different times: see PR B and L33.
+- **L25 partly:** every subject in a grade has the same number of periods a week. The Registrar sets one number per grade (`grade_levels.periods_per_week`), and a subject can still have its own. The school said "twice a week", which is being checked, so the rule `periods_per_week_basis` stays flagged L25.
+- **L26 partly:** Friday has 6 periods. Chapel is added as a timetable-only subject (`subjects.timetable_only`). It can be placed in any grade, needs no teacher, isn't counted against the periods a week, and is in no curriculum, so it is never on report cards.
+- **L27 confirmed:** a double can run across a short break but not lunch (`double_across_break` = `short_breaks`).
+- **L28 confirmed:** the Principal and VP see drafts, to judge the load.
+- **L30 confirmed:** science and arts track subjects run at the same time, in different rooms.
+- **L31 confirmed:** parents see who teaches which subject (the school's latest answer; yes).
+- **L32 confirmed:** each class has a fixed home room (`sections.home_room`); only track subjects name another room; no booking (`rooms` = `home_room`).
+
 ### Question numbers: letter to the school vs rules file
 The letter sent to the school left out Q2 (Nursery), so from Q2 onwards each letter number is one less than the rules file's number. **The rules file's numbers are the ones used in the code, the data (`pending_question`) and this file.**
 

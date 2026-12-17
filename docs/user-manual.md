@@ -241,7 +241,7 @@ SUPW has no marks. Choose Pass or Incomplete for each student. When an Incomplet
 
 ### Classes and teacher assignments
 
-- Classes (in the menu): create a class by choosing the school year, grade level (KG1, KG2, Grade 1 to Grade 12) and letter. The name, for example "Grade 10-A", is built for you. Set the homeroom teacher and capacity. A class with students or records can't be deleted, only archived. At the start of a year, "Copy classes from the previous year" creates the new year's classes without students or teachers.
+- Classes (in the menu): create a class by choosing the school year, grade level (KG1, KG2, Grade 1 to Grade 12) and letter. The name, for example "Grade 10-A", is built for you. Set the homeroom teacher, capacity and home room (the class's fixed room, shown on its timetable). A class with students or records can't be deleted, only archived. At the start of a year, "Copy classes from the previous year" creates the new year's classes without students or teachers.
 - Student photos: one photo per student. On the student's page, choose a file and "Upload photo" (or "Replace photo"), or "Remove photo". JPG or PNG, up to 10 MB; it is scaled to fit 600 × 600 pixels. Without a photo, the student's initials are shown. Photos are private: only the Principal, the VPs, the Admin, the Registrar, the student's teachers this year, the student and the student's own guardians can see them.
 - The school's student list (Student List Import): upload the Excel workbook (.xlsx), one sheet per grade named like "G. 2", with the headings in row 2 and one student per row below. Blank rows and notes such as "Ad = Admission" are skipped; a missing or unknown heading stops the import. Dates are day.month.year (4.6.2026 or 04.06.2026). In Parent Name and Occupation the father comes first, then "/", then the mother. Nothing is saved until you press Import:
   - Choose the class for each sheet: a class of that grade this school year (or the planned next year), or a new one (give its letter and capacity). Students already in another class of the grade this year move only if nothing is recorded for them there yet, as on Class Placement. The class must have the seats.
@@ -264,14 +264,21 @@ SUPW has no marks. Choose Pass or Incomplete for each student. When an Incomplet
 Timetable Settings (in the menu) holds what the class timetables will be built on. Choose the school year at the top. A year that is over is shown read-only.
 
 - **Bell schedules:** the day's periods, breaks, lunch and any assembly, with their times.
-  - A year starts with no schedule. "Start from the defaults" gives it 8 periods of 45 minutes from 08:00, a break from 10:15 to 10:30 after period 3, lunch from 12:00 to 12:45 after period 5, and the day ending at 15:00, every school day the same. These wait for the school's answers and are flagged L23, L24 and L26.
+  - A year starts with no schedule. "Start from the defaults" gives it the day from the school's timetable copy: periods 1 to 3 from 09:00 to 11:15, lunch from 11:15 to 11:45, and periods 4 to 7 from 11:45 to 14:45, all 45 minutes with no breaks. Period 7 meets Monday to Thursday, so Friday has 6 periods. These wait for the school to confirm which schedule is official and are flagged L23, L24 and L26.
   - "Change times" opens the rows. Each row is a period, break, lunch or assembly, with a start and an end. Leave the period numbers empty to number them in time order. Tick days only for a row that isn't on every school day, for example a shorter Friday. On each day the periods must be numbered 1, 2, 3 in time order.
   - Every problem is listed at once and nothing is saved until all are fixed: a row that ends before it starts, rows that overlap, a day the school doesn't meet, or periods out of number.
   - "Takes effect from": on the day the schedule starts, it is changed in place. From a later day, the current times end the day before and stay under "Earlier times", so the bell times of any past day can still be found. Changes take effect from today or later (L29).
   - "Give some grades their own times" adds a schedule for chosen grades from a date, starting as a copy of the whole-school times. A grade can follow only one such schedule at a time. "Stop" sends its grades back to the whole-school times from a date; one that hasn't started by then is removed.
-- **Periods a week:** for each grade, how many periods each subject gets a week. The timetable will check it before publishing. A subject left empty isn't checked and is flagged L25.
-- **Timetable rules:** six rules, each flagged until the school answers (L27 to L32), each saying which part of the timetable uses it. Tick "Confirmed by the school" to clear a flag.
-- **School days** are shown at the top. The Admin sets them on Report Card Rules (flagged L22).
+- **Periods a week:** every subject in a grade has the same number of periods a week, so set it once per grade ("Every subject in Grade 9"). A subject can still have its own number; leave it empty to use the grade's. The timetable checks the numbers before publishing, and a subject with no number isn't checked. The numbers are flagged L25 until the school confirms them.
+- **Timetable rules:** each says which part of the timetable uses it, and is flagged until the school answers. Tick "Confirmed by the school" to clear a flag. Confirmed on 17 December 2026:
+  - a double period can cross a short break but not lunch (L27);
+  - the Principal and VP see drafts (L28);
+  - science and arts track subjects share a period (L30);
+  - parents see who teaches each subject (L31);
+  - each class has a home room, and only track subjects name another room (L32).
+
+  Still open: past dates (L29) and the periods a week (L25).
+- **School days** are shown at the top: Monday to Friday, confirmed by the school (L22). The Admin sets them on Report Card Rules.
 
 Every change is in the audit log. The Principal and the VP Academic see the same page read-only.
 
@@ -283,10 +290,12 @@ Timetables (in the menu) lists each class of the school year with its timetable:
   - "Start a draft from the live timetable" copies the timetable in force (or starts empty when there is none).
   - "Copy as a draft" starts from another class's timetable this year or a class's timetable last year; last year's class with the same grade and letter is chosen first. Periods that don't fit this class are left out and counted: a subject outside its grade's curriculum, or a day or period its bell schedule doesn't have.
   - Families, students and teachers never see a draft.
-- **Placing a period:** "+ Place" in an empty cell, then choose the subject. Each subject shows its teacher and how many periods are placed against the periods a week planned ("3 of 5"). A room can be added if the school uses rooms (L32).
+- **Placing a period:** "+ Place" in an empty cell, then choose the subject. Each subject shows its teacher and how many periods are placed against the periods a week planned ("3 of 5").
+  - **Chapel** can be placed in any grade. It needs no teacher, isn't counted against the periods a week, and never appears on report cards.
+  - **Rooms:** each class has its home room, set on Classes (edit the class) and shown at the top of its timetable. Only track subjects name another room, such as a lab (L32).
 - **Changing a period:** "Change" on a period.
   - "Move or swap", then "Move here" in another cell. A filled cell swaps with it.
-  - "Make double" gives the next period the same subject. A double can't run across a break or lunch (L27). "Split double" keeps both periods as single ones.
+  - "Make double" gives the next period the same subject. A double can cross a short break but not lunch (L27). "Split double" keeps both periods as single ones.
   - "Remove" takes the period out. Moving or removing half of a double splits it first.
 - **Track classes (Grades 10 to 12):** a cell can hold a Science and an Arts subject at the same time ("+ Other track"), with different teachers (L30).
 - **Teachers are never in two places at once.** The teacher isn't typed on the timetable: it comes from Teacher Assignment on the day shown. A period is refused when its teacher already teaches another class at an overlapping time, in any published timetable from the earliest day the draft could take effect, including one that starts later. Classes on different bell times are compared by the clock. Another class's draft at the same time only gives a warning. A teacher assignment is refused for the same reason: changing or adding a teacher is refused when the published timetables would put them in two classes at once, and the message names the periods.

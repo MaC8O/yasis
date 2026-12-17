@@ -83,19 +83,22 @@ class TimetableSettingsTest extends TestCase
     {
         $this->actingAs($this->registrar->user)->get('/registrar/timetable-settings')->assertOk()
             ->assertSee('has no bell schedule yet')->assertSee('Start from the defaults')
-            ->assertSee('Needs confirmation (L22)')->assertSee('Needs confirmation (L27)')->assertSee('Needs confirmation (L32)');
+            ->assertSee('Needs confirmation (L25)')->assertSee('Needs confirmation (L29)')
+            ->assertDontSee('Needs confirmation (L22)')->assertDontSee('Needs confirmation (L27)')->assertDontSee('Needs confirmation (L32)');
 
         $schedule = $this->startDefaults();
         $slots = $schedule->slots()->get();
-        $this->assertSame(10, $slots->count());
-        $this->assertSame(range(1, 8), $slots->where('kind', 'period')->pluck('period_number')->values()->all());
-        $this->assertSame(['08:00-08:45', '10:15-10:30', '12:00-12:45', '14:15-15:00'], [$slots[0]->describe(), $slots[3]->describe(), $slots[6]->describe(), $slots[9]->describe()]);
+        // The school's timetable copy: 45-minute periods from 09:00, lunch after period 3, Friday 6 periods.
+        $this->assertSame(8, $slots->count());
+        $this->assertSame(range(1, 7), $slots->where('kind', 'period')->pluck('period_number')->values()->all());
+        $this->assertSame(['09:00-09:45', '11:15-11:45', '13:15-14:00', '14:00-14:45 (Mon, Tue, Wed, Thu)'], [$slots[0]->describe(), $slots[3]->describe(), $slots[6]->describe(), $slots[7]->describe()]);
+        $this->assertSame(['period', 'period', 'period', 'lunch', 'period', 'period', 'period', 'period'], $slots->pluck('kind')->all());
         $this->assertSame(['L23', 'L24', 'L26'], $schedule->pendingQuestions());
         $this->assertSame($this->term->start_date->toDateString(), $schedule->effective_from->toDateString());
         $this->assertSame(1, AuditLog::where('action', 'Set up bell schedule')->count());
 
         $this->actingAs($this->registrar->user)->get('/registrar/timetable-settings')->assertOk()
-            ->assertSee('Needs confirmation (L23, L24, L26)')->assertSee('Change times')->assertSee('Period 8');
+            ->assertSee('Needs confirmation (L23, L24, L26)')->assertSee('Change times')->assertSee('Period 7');
         $this->asRegistrar()->post("/registrar/timetable-settings/years/{$this->year->id}/defaults")
             ->assertSessionHas('warning', "{$this->year->year_label} already has a bell schedule.");
 
@@ -114,22 +117,22 @@ class TimetableSettingsTest extends TestCase
         $schedule = $this->startDefaults();
         $rows = $this->rows($schedule, [
             1 => ['starts_at' => '09:40', 'ends_at' => '09:20'],                  // Period 2 ends before it starts
-            2 => ['starts_at' => '09:15', 'ends_at' => '10:20'],                  // Period 3 overlaps the break
+            2 => ['starts_at' => '10:30', 'ends_at' => '11:20'],                  // Period 3 overlaps lunch
             4 => ['days' => [6]],                                                 // Saturday: the school meets Mon-Fri
-            9 => ['period_number' => 9],                                          // numbered 1..7, 9
+            7 => ['period_number' => 9],                                          // numbered 1..3, 5, 6, 9 on Monday
         ]);
         $rows[] = ['kind' => 'recess', 'starts_at' => '15:00', 'ends_at' => '15:10'];
 
         $this->asRegistrar()->put("/registrar/timetable-settings/schedules/{$schedule->id}", ['slots' => $rows, 'effective_from' => today()->toDateString()])
             ->assertSessionHasErrors('slots');
         $errors = session('errors')->get('slots');
-        $this->assertContains('Row 11: choose period, break, lunch or assembly.', $errors);
+        $this->assertContains('Row 9: choose period, break, lunch or assembly.', $errors);
         $this->assertContains('Row 5 applies to Sat, but the school meets Mon, Tue, Wed, Thu, Fri.', $errors);
         $this->assertContains('Period 2 (09:40-09:20) ends before it starts.', $errors);
-        $this->assertContains('Break (10:15-10:30) overlaps Period 3 (09:15-10:20).', $errors);
-        $this->assertTrue(collect($errors)->contains(fn ($e) => str_starts_with($e, 'On Mon, the periods must be numbered 1 to 7 in time order; they are 1, 3, 2,')));
+        $this->assertContains('Lunch (11:15-11:45) overlaps Period 3 (10:30-11:20).', $errors);
+        $this->assertTrue(collect($errors)->contains(fn ($e) => str_starts_with($e, 'On Mon, the periods must be numbered 1 to 6 in time order; they are 1, 2, 3, 5, 6, 9')));
         $this->assertGreaterThanOrEqual(5, count($errors));
-        $this->assertSame('08:45-09:30', $schedule->slots()->where('period_number', 2)->sole()->describe());
+        $this->assertSame('09:45-10:30', $schedule->slots()->where('period_number', 2)->sole()->describe());
         $this->assertSame(0, AuditLog::where('action', 'Updated bell schedule')->count());
     }
 
@@ -137,7 +140,7 @@ class TimetableSettingsTest extends TestCase
     {
         $schedule = $this->startDefaults();
         $grade9 = $this->grade('9')->id;
-        $rows = $this->rows($schedule, [0 => ['ends_at' => '08:40'], 1 => ['starts_at' => '08:40']]);
+        $rows = $this->rows($schedule, [0 => ['ends_at' => '09:40'], 1 => ['starts_at' => '09:40']]);
 
         // A past date waits for L29.
         $this->asRegistrar()->put("/registrar/timetable-settings/schedules/{$schedule->id}", ['slots' => $rows, 'effective_from' => today()->subDay()->toDateString()])
@@ -151,14 +154,14 @@ class TimetableSettingsTest extends TestCase
         $this->assertSame([today()->toDateString(), $schedule->id, 'L23, L24, L26'], [$versions[1]->effective_from->toDateString(), $versions[1]->replaces_id, $versions[1]->pending_question]);
 
         // Any day's bell times can still be found.
-        $this->assertSame('08:00-08:45', BellSchedule::for($this->year->id, $grade9, today()->subDay())->slots->first()->describe());
-        $this->assertSame('08:00-08:40', BellSchedule::for($this->year->id, $grade9, today())->slots->first()->describe());
+        $this->assertSame('09:00-09:45', BellSchedule::for($this->year->id, $grade9, today()->subDay())->slots->first()->describe());
+        $this->assertSame('09:00-09:40', BellSchedule::for($this->year->id, $grade9, today())->slots->first()->describe());
         $this->assertNull(BellSchedule::for($this->year->id, $grade9, $this->term->start_date->copy()->subDay()));
 
         $log = AuditLog::where('action', 'Updated bell schedule')->sole();
         $this->assertSame([
-            ['label' => 'Period 1', 'from' => 'Period 1 08:00-08:45', 'to' => 'Period 1 08:00-08:40'],
-            ['label' => 'Period 2', 'from' => 'Period 2 08:45-09:30', 'to' => 'Period 2 08:40-09:30'],
+            ['label' => 'Period 1', 'from' => 'Period 1 09:00-09:45', 'to' => 'Period 1 09:00-09:40'],
+            ['label' => 'Period 2', 'from' => 'Period 2 09:45-10:30', 'to' => 'Period 2 09:40-10:30'],
         ], $log->details['changes']);
         $this->actingAs($this->registrar->user)->get('/registrar/timetable-settings')->assertOk()->assertSee('Earlier times (1)');
 
@@ -177,12 +180,12 @@ class TimetableSettingsTest extends TestCase
         $schedule = $this->startDefaults($planned);
         $this->assertSame($planned->starts_on->toDateString(), $schedule->effective_from->toDateString());
 
-        $rows = $this->rows($schedule, [9 => null]); // drop period 8
+        $rows = $this->rows($schedule, [7 => null]); // drop period 7
         $this->asRegistrar()->put("/registrar/timetable-settings/schedules/{$schedule->id}", ['slots' => $rows, 'effective_from' => $planned->starts_on->toDateString(), 'confirmed' => '1'])
             ->assertSessionHasNoErrors();
         $this->assertSame(1, BellSchedule::where('academic_year_id', $planned->id)->count());
         $schedule->refresh();
-        $this->assertSame([7, null], [$schedule->slots()->where('kind', 'period')->count(), $schedule->pending_question]);
+        $this->assertSame([6, null], [$schedule->slots()->where('kind', 'period')->count(), $schedule->pending_question]);
         $this->assertSame('L23, L24, L26', AuditLog::where('action', 'Updated bell schedule')->sole()->details['confirmed']);
     }
 
@@ -194,7 +197,7 @@ class TimetableSettingsTest extends TestCase
         $this->asRegistrar()->post("/registrar/timetable-settings/years/{$this->year->id}/grade-schedules", ['name' => 'Upper School', 'grades' => [$g9, $g10], 'effective_from' => today()->toDateString()])
             ->assertSessionHasNoErrors();
         $upper = BellSchedule::where('name', 'Upper School')->sole();
-        $this->assertSame(10, $upper->slots()->count());
+        $this->assertSame(8, $upper->slots()->count());
         $this->assertSame($upper->id, BellSchedule::for($this->year->id, $g9, today())->id);
         $this->assertSame($whole->id, BellSchedule::for($this->year->id, $g5, today())->id);
         $this->assertSame($whole->id, BellSchedule::for($this->year->id, $g9, today()->subDay())->id);
@@ -246,23 +249,24 @@ class TimetableSettingsTest extends TestCase
 
     public function test_the_timetable_rules_are_set_and_confirmed_and_l22_shows_on_report_card_rules(): void
     {
-        $this->assertSame(['L27', 'L28', 'L29', 'L30', 'L31', 'L32'], TimetableRule::orderBy('id')->pluck('pending_question')->all());
-        $this->asRegistrar()->put('/registrar/timetable-settings/rules', ['values' => ['rooms' => 'none', 'double_across_break' => 'maybe'], 'confirmed' => ['families_see_teacher']])
+        // The school's answers of 17 December 2026 (L27, L28, L30, L31, L32 confirmed; L29 and L25 open).
+        $this->assertSame([null, null, 'L29', null, null, null, 'L25'], TimetableRule::orderBy('id')->pluck('pending_question')->all());
+        $this->asRegistrar()->put('/registrar/timetable-settings/rules', ['values' => ['rooms' => 'none', 'double_across_break' => 'maybe'], 'confirmed' => ['past_effective_dates']])
             ->assertSessionHasNoErrors()->assertSessionHas('status', 'Timetable rules saved.');
-        $this->assertSame(['none', 'no'], [TimetableRule::value('rooms'), TimetableRule::value('double_across_break')]);
-        $this->assertNull(TimetableRule::firstWhere('key', 'families_see_teacher')->pending_question);
+        $this->assertSame(['none', 'short_breaks'], [TimetableRule::value('rooms'), TimetableRule::value('double_across_break')]);
+        $this->assertNull(TimetableRule::firstWhere('key', 'past_effective_dates')->pending_question);
         $log = AuditLog::where('action', 'Updated timetable rules')->sole();
-        $this->assertEqualsCanonicalizing(['rooms value', 'families_see_teacher pending_question'], array_column($log->details['changes'], 'field'));
+        $this->assertEqualsCanonicalizing(['rooms value', 'past_effective_dates pending_question'], array_column($log->details['changes'], 'field'));
 
         $this->actingAs($this->principal->user)->get('/principal/timetable-settings')->assertOk()->assertSee('No rooms')->assertSee('Used by the timetable builder (Registrar → Timetables).');
-        $this->assertSame('L22', ReportRule::firstWhere('key', 'school_week')->pending_question);
-        $this->actingAs($this->admin->user)->get('/admin/report-rules')->assertOk()->assertSee('Question L22 in the rules file', false);
+        $this->assertNull(ReportRule::firstWhere('key', 'school_week')->pending_question); // L22 confirmed: Monday to Friday
+        $this->actingAs($this->admin->user)->get('/admin/report-rules')->assertOk()->assertDontSee('Question L22 in the rules file', false);
     }
 
     public function test_the_audit_log_shows_every_timetable_settings_row(): void
     {
         $whole = $this->startDefaults();
-        $this->asRegistrar()->put("/registrar/timetable-settings/schedules/{$whole->id}", ['slots' => $this->rows($whole, [0 => ['ends_at' => '08:40'], 1 => ['starts_at' => '08:40']]), 'effective_from' => today()->toDateString()]);
+        $this->asRegistrar()->put("/registrar/timetable-settings/schedules/{$whole->id}", ['slots' => $this->rows($whole, [0 => ['ends_at' => '09:40'], 1 => ['starts_at' => '09:40']]), 'effective_from' => today()->toDateString()]);
         $this->asRegistrar()->post("/registrar/timetable-settings/years/{$this->year->id}/grade-schedules", ['name' => 'Upper School', 'grades' => [$this->grade('11')->id], 'effective_from' => today()->toDateString()]);
         $this->asRegistrar()->post('/registrar/timetable-settings/schedules/'.BellSchedule::where('name', 'Upper School')->sole()->id.'/end', ['effective_from' => today()->addDay()->toDateString()]);
         $offering = SubjectOffering::where('grade_level_id', $this->grade('9')->id)->active()->first();
@@ -275,7 +279,7 @@ class TimetableSettingsTest extends TestCase
             $page->assertSee($action);
         }
         $this->assertStringNotContainsString('Assessment #?', $page->getContent());
-        $page->assertSee('Period 1 08:00-08:45 → Period 1 08:00-08:40');
+        $page->assertSee('Period 1 09:00-09:45 → Period 1 09:00-09:40');
         $filtered = $this->actingAs($this->admin->user)->get('/admin/audit-logs?per_page=all&category='.urlencode('Academic Records'))->assertOk();
         foreach ($actions as $action) {
             $filtered->assertSee($action);

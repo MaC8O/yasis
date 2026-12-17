@@ -50,6 +50,7 @@ class SectionService
                 'department_id' => $data['department_id'],
                 'homeroom_teacher_id' => $data['homeroom_teacher_id'] ?? null,
                 'capacity' => $data['capacity'],
+                'home_room' => isset($data['home_room']) ? trim($data['home_room']) : null,
             ]);
             $this->audit->log($actor, 'Created section', 'Section', $section->id, [
                 'name' => $section->name, 'grade_level' => $level->code, 'school_year' => $section->academicYear?->year_label,
@@ -89,7 +90,7 @@ class SectionService
         }
 
         return $this->catchDuplicate(fn () => DB::transaction(function () use ($section, $data, $level, $letter, $actor) {
-            $section->fill(array_intersect_key($data, array_flip(['homeroom_teacher_id', 'capacity', 'department_id'])));
+            $section->fill(array_intersect_key($data, array_flip(['homeroom_teacher_id', 'capacity', 'department_id', 'home_room'])));
             if ($level) {
                 $section->fill(['grade_level_id' => $level->id, 'letter' => $letter, 'name' => Section::buildName($level->name, $letter)]);
             }

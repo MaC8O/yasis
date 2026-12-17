@@ -86,10 +86,12 @@ class TimetableSettingsController extends Controller
 
     public function updatePeriods(Request $request, GradeLevel $gradeLevel, TimetableSettingsService $service)
     {
-        $data = $request->validate(['periods' => ['array'], 'periods.*' => ['nullable', 'integer', 'min:0', 'max:40']], [
+        $data = $request->validate(['periods' => ['array'], 'periods.*' => ['nullable', 'integer', 'min:0', 'max:40'], 'grade_periods' => ['nullable', 'integer', 'min:0', 'max:40']], [
             'periods.*.integer' => 'Periods a week must be a whole number.', 'periods.*.max' => 'Periods a week can be at most 40.', 'periods.*.min' => 'Periods a week can\'t be negative.',
+            'grade_periods.integer' => 'Periods a week must be a whole number.', 'grade_periods.max' => 'Periods a week can be at most 40.', 'grade_periods.min' => 'Periods a week can\'t be negative.',
         ]);
-        $changed = $service->savePeriodsPerWeek($gradeLevel, $data['periods'] ?? [], $request->user());
+        $grade = $request->has('grade_periods') ? ($data['grade_periods'] ?? null) : false;
+        $changed = $service->savePeriodsPerWeek($gradeLevel, $data['periods'] ?? [], $request->user(), $grade === false ? false : ($grade === null ? null : (int) $grade));
 
         return back()->with('status', "{$gradeLevel->name}: {$changed} subject(s) updated.");
     }
