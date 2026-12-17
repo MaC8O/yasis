@@ -48,7 +48,9 @@ class LeaderTimetableController extends Controller
     public function section(Request $request, Section $section)
     {
         [$portal, $date, $year] = $this->context($request);
-        $draft = TimetableVersion::with('entries.subject')->where('section_id', $section->id)->where('status', 'draft')->first();
+        // L28: leaders see drafts only while the rule says so; otherwise only what is published.
+        $draft = \App\Models\TimetableRule::allows('leaders_see_drafts')
+            ? TimetableVersion::with('entries.subject')->where('section_id', $section->id)->where('status', 'draft')->first() : null;
         $showDraft = $draft && $request->boolean('draft');
 
         return view('timetables.leaders.section', compact('portal', 'date', 'year', 'section', 'draft', 'showDraft') + [

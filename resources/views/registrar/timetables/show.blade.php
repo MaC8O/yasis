@@ -88,7 +88,7 @@
                                         @endphp
                                         <td class="p-1.5 min-w-36" data-cell="{{ $d }}-{{ $row->period_number }}">
                                             @foreach ($cell as $e)
-                                                <div class="rounded-lg bg-brand-soft px-2 py-1.5 mb-1 {{ $e->joins_previous ? 'border-t-4 border-brand' : '' }}" data-entry="{{ $e->id }}">
+                                                <div class="rounded-lg px-2 py-1.5 mb-1 {{ $e->joins_previous ? 'border-t-4 border-brand' : '' }}" style="{{ $e->subject?->colourStyle() }}" data-entry="{{ $e->id }}">
                                                     <p class="font-semibold">{{ $label($e) }}</p>
                                                     <p class="text-xs text-neutral-600">{{ $teacherText($e) }}@if ($e->room) · {{ $e->room }}@elseif ($section->home_room) · {{ $section->home_room }}@endif</p>
                                                     @if ($e->joins_previous)<p class="text-xs text-brand">Double, second half</p>@elseif ($joinsNext($e))<p class="text-xs text-brand">Double, first half</p>@endif

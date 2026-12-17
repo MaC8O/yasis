@@ -53,9 +53,10 @@ class TimetableWeek
 
     /**
      * A class's week. $track keeps only the subjects for everyone and that track's (a Grade 10-12
-     * student); $draft shows the draft instead of the published timetable (leaders, L28).
+     * student); $draft shows the draft instead of the published timetable (leaders, L28); $teachers
+     * false leaves the teacher's name out (families, when L31 says no).
      */
-    public function forSection(Section $section, Carbon $monday, ?string $track = null, ?TimetableVersion $draft = null): array
+    public function forSection(Section $section, Carbon $monday, ?string $track = null, ?TimetableVersion $draft = null, bool $teachers = true): array
     {
         $days = $this->days($monday);
         $rows = [];
@@ -85,7 +86,7 @@ class TimetableWeek
                     if ($e->day !== $day['iso'] || $p['slot']->id !== $slot->id || ($track && $e->track && $e->track !== $track)) {
                         continue;
                     }
-                    $teacher = in_array($e->subject_id, $only, true) ? null : ($p['teacher'] ?? 'No teacher assigned');
+                    $teacher = ! $teachers || in_array($e->subject_id, $only, true) ? null : ($p['teacher'] ?? 'No teacher assigned');
                     $items[] = ['kind' => 'period', 'title' => ($e->subject?->name ?? 'Subject').($e->track ? ' ('.ucfirst($e->track).')' : ''),
                         'detail' => implode(' · ', array_filter([$teacher, $e->room ?: $section->home_room])), 'time' => $differs,
                         'style' => SubjectPalette::style($e->subject?->colour), 'subject_id' => $e->subject_id];
@@ -166,7 +167,7 @@ class TimetableWeek
             return ['closed' => $closed, 'meets' => $meets, 'groups' => []];
         }
         $only = $this->timetableOnly();
-        $drafts = TimetableVersion::where('status', 'draft')->pluck('section_id')->all();
+        $drafts = \App\Models\TimetableRule::allows('leaders_see_drafts') ? TimetableVersion::where('status', 'draft')->pluck('section_id')->all() : [];
         $sections = Section::with('gradeLevel')->where('academic_year_id', $yearId)->active()->orderByGradeLevel()->get();
         foreach ($sections as $section) {
             $resolved = $this->clock->on($section, $date);

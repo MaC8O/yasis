@@ -293,6 +293,33 @@ class TimetablePortalsTest extends TestCase
         $this->actingAs($principal->user)->get('/principal/timetables?date=nonsense')->assertSessionHasErrors('date');
     }
 
+    public function test_the_registrars_grid_shows_subject_colours_and_the_rules_hide_teachers_and_drafts(): void
+    {
+        $nineA = $this->section('9', 'A');
+        $nine = $this->subjects('9')[0];
+        $this->assign($nineA, $nine, $this->thida);
+        $this->publishWith($nineA, [[1, 1, $nine]]);
+        $this->registrar($nineA)->post("/registrar/timetables/{$nineA->id}/draft");
+        $grid = $this->actingAs($this->registrar->user)->get("/registrar/timetables/{$nineA->id}")->assertOk()->getContent();
+        $this->assertStringContainsString(SubjectPalette::style(Subject::find($nine)->colour), html_entity_decode($grid));
+
+        $student = $this->student($nineA, 'Maung Invented Rules');
+        $parent = $this->guardianOf($student);
+        $principal = $this->makeStaff('principal', 'Principal', 'principal@test.local');
+        $this->actingAs($parent)->get('/guardian/schedule?week='.$this->week())->assertOk()->assertSee('Daw Thida');
+        $this->actingAs($principal->user)->get(route('principal.timetables.class', [$nineA, 'date' => $this->week()]))->assertOk()->assertSee('Draft waiting');
+
+        // L31 "no": families don't see the teacher (the student's own page still lists them, as before).
+        \App\Models\TimetableRule::where('key', 'families_see_teacher')->update(['value' => 'no']);
+        $this->actingAs($parent)->get('/guardian/schedule?week='.$this->week())->assertOk()->assertDontSee('Daw Thida');
+        // L28 "no": no "Draft waiting", and asking for the draft shows the published week.
+        \App\Models\TimetableRule::where('key', 'leaders_see_drafts')->update(['value' => 'no']);
+        $class = $this->actingAs($principal->user)->get(route('principal.timetables.class', [$nineA, 'date' => $this->week(), 'draft' => 1]))->assertOk()->assertDontSee('Draft waiting');
+        $this->assertStringNotContainsString('data-draft-shown', $class->getContent());
+        $this->assertStringContainsString('data-subject="'.$nine.'"', $class->getContent());
+        $this->assertStringNotContainsString('data-draft-waiting', $this->actingAs($principal->user)->get('/principal/timetables?date='.$this->week())->getContent());
+    }
+
     public function test_each_timetable_page_is_for_its_own_role_only(): void
     {
         $nineA = $this->section('9', 'A');
@@ -351,7 +378,10 @@ class TimetablePortalsTest extends TestCase
         $grade = GradeLevel::where('code', '9')->sole();
         $taken = Subject::find($this->subjects('9')[0])->colour;
         $new->forceFill(['colour' => $taken])->saveQuietly();
-        SubjectOffering::create(['grade_level_id' => $grade->id, 'subject_id' => $new->id, 'report_label' => 'Invented Studies', 'is_compulsory' => true, 'counts_in_result' => true, 'credit_hours' => 1, 'sort_order' => 99]);
+        $admin = $this->makeStaff('admin', 'Admin', 'admin@test.local');
+        $this->actingAs($admin->user)->from('/admin/curriculum?level=9')->post("/admin/curriculum/levels/{$grade->id}", [
+            'subject_id' => $new->id, 'report_label' => 'INVENTED', 'is_compulsory' => '1', 'grading_mode' => 'score', 'counts_in_result' => '0',
+        ])->assertSessionHasNoErrors();
         $this->assertNotSame($taken, $new->fresh()->colour);
         $this->assertNotContains($new->fresh()->colour, Subject::whereIn('id', $this->subjects('9'))->whereKeyNot($new->id)->pluck('colour')->all());
 
