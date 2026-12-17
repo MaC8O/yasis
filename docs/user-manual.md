@@ -275,6 +275,27 @@ Timetable Settings (in the menu) holds what the class timetables will be built o
 
 Every change is in the audit log. The Principal and the VP Academic see the same page read-only.
 
+### Timetables
+
+Timetables (in the menu) lists each class of the school year with its timetable: none yet, published from a date, and whether a draft is waiting, with the number of problems it still has. Open a class to see its week: the school days across and the bell schedule's rows down, with breaks and lunch in grey.
+
+- **Drafts:** a timetable is only ever changed in a draft. A class has at most one.
+  - "Start a draft from the live timetable" copies the timetable in force (or starts empty when there is none).
+  - "Copy as a draft" starts from another class's timetable this year or a class's timetable last year; last year's class with the same grade and letter is chosen first. Periods that don't fit this class are left out and counted: a subject outside its grade's curriculum, or a day or period its bell schedule doesn't have.
+  - Families, students and teachers never see a draft.
+- **Placing a period:** "+ Place" in an empty cell, then choose the subject. Each subject shows its teacher and how many periods are placed against the periods a week planned ("3 of 5"). A room can be added if the school uses rooms (L32).
+- **Changing a period:** "Change" on a period.
+  - "Move or swap", then "Move here" in another cell. A filled cell swaps with it.
+  - "Make double" gives the next period the same subject. A double can't run across a break or lunch (L27). "Split double" keeps both periods as single ones.
+  - "Remove" takes the period out. Moving or removing half of a double splits it first.
+- **Track classes (Grades 10 to 12):** a cell can hold a Science and an Arts subject at the same time ("+ Other track"), with different teachers (L30).
+- **Teachers are never in two places at once.** The teacher isn't typed on the timetable: it comes from Teacher Assignment on the day shown. A period is refused when its teacher already teaches another class at an overlapping time, in any published timetable from the earliest day the draft could take effect, including one that starts later. Classes on different bell times are compared by the clock. Another class's draft at the same time only gives a warning. A teacher assignment is refused for the same reason: changing or adding a teacher is refused when the published timetables would put them in two classes at once, and the message names the periods.
+- **Publishing:** "Before publishing" lists every problem: a subject with more or fewer periods than planned, a period with no teacher on the day it takes effect, a teacher clash, or a period whose day or period no longer exists. Choose "Takes effect from" (today or later, L29) and Publish; nothing is published until every problem is fixed. The timetable in force before that day ends the day before, and one published to start on or after it is withdrawn.
+- **"Discard draft"** removes the draft. The live timetable stays as it was.
+- **History:** every published timetable stays listed with its dates. "Timetable on" shows the one in force on any day, with that day's bell times and teachers.
+
+Every change is in the audit log, under Academic Records.
+
 ### Students and guardians
 
 - Student IDs: each ID is given once and never again, even after the student leaves or the record is erased. "a050" and "A050" count as the same ID. An ID is saved as you type it. The school's IDs are a letter and three digits (A050); any other form is saved with a warning so you can check it. The same rule applies on Register Student, the Principal's assisted registration, the CSV import (an ID already given is skipped) and Create student from an application.

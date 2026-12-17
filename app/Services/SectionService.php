@@ -178,6 +178,7 @@ class SectionService
             'attendance record' => AttendanceRecord::where('section_id', $id)->count(),
             'SUPW word' => SubjectStatus::where('section_id', $id)->count(),
             'lesson plan' => LessonPlan::where('section_id', $id)->count(),
+            'timetable' => \App\Models\TimetableVersion::where('section_id', $id)->count(),
             'frozen result' => StudentResult::where('section_id', $id)->count(),
             'Statement of Marks' => StatementOfMarks::where('section_id', $id)->count(),
             'report confirmation' => ReportAcknowledgement::where('section_id', $id)->count(),

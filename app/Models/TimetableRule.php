@@ -16,19 +16,19 @@ class TimetableRule extends Model
         'double_across_break' => ['A double period can run across a break or lunch', [
             'no' => 'No: the two halves follow each other with no break or lunch between',
             'yes' => 'Yes',
-        ], 'the timetable builder (next part)'],
+        ], 'the timetable builder (Registrar → Timetables)'],
         'leaders_see_drafts' => ['The Principal and the VP see a timetable while it is still a draft', [
             'yes' => 'Yes, read-only',
             'no' => 'No, only once it is published',
-        ], 'the timetable builder (next part)'],
+        ], 'the Principal and VP timetable views (third part)'],
         'past_effective_dates' => ['A change can take effect from a past date (for corrections)', [
             'no' => 'No: today or later',
             'yes' => 'Yes',
-        ], 'bell schedules now, timetables in the next part'],
+        ], 'bell schedules and timetables'],
         'track_subjects_share_period' => ['In Grades 10-12, a science and an arts track subject can share a period (different teachers)', [
             'yes' => 'Yes',
             'no' => 'No: one subject per period for the whole class',
-        ], 'the timetable builder (next part)'],
+        ], 'the timetable builder (Registrar → Timetables)'],
         'families_see_teacher' => ['Families see the teacher\'s name on the timetable', [
             'yes' => 'Yes',
             'no' => 'No',
@@ -36,7 +36,7 @@ class TimetableRule extends Model
         'rooms' => ['Rooms on the timetable', [
             'text' => 'An optional room on each period, not checked for clashes',
             'none' => 'No rooms',
-        ], 'the timetable builder (next part)'],
+        ], 'the timetable builder (Registrar → Timetables)'],
     ];
 
     protected $fillable = ['key', 'value', 'pending_question'];
