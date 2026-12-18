@@ -1,4 +1,4 @@
-@props(['card', 'href', 'title' => 'Today', 'linkText' => 'See the whole week'])
+@props(['card', 'href', 'title' => 'Today', 'linkText' => 'See the whole week', 'attendance' => false])
 {{--
     Timetable PR 4: today's periods and breaks, in time order, with subject colours. The server marks
     the state (before, during or after school) and the current period from the school's clock; the
@@ -32,6 +32,10 @@
                             <span class="flex-1 min-w-0 rounded-md px-2 py-1.5" style="{{ $i['style'] }}" data-today-period>
                                 <span class="block font-semibold leading-snug text-sm">{{ $i['title'] }}</span>
                                 @if ($i['label'] || $i['detail'])<span class="block text-xs leading-snug">{{ implode(' · ', array_filter([$i['label'], $i['detail']])) }}</span>@endif
+                                @if ($attendance && $i['section_id'] && $i['period'])
+                                    <a href="{{ route('teacher.lesson-attendance.index', ['section' => $i['section_id'], 'date' => $card['date']->toDateString(), 'period' => $i['period'], 'subject' => $i['subject_id']]) }}"
+                                       class="inline-block mt-1 text-xs font-semibold underline" data-take-attendance>Take attendance</a>
+                                @endif
                             </span>
                         @endif
                         <span class="shrink-0 rounded-full bg-brand text-white text-xs font-semibold px-2 py-0.5 mt-1" data-now-badge @if (! $now) hidden @endif>Now</span>

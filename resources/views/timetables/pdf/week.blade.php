@@ -54,8 +54,9 @@
         <tbody>
             @forelse ($week['rows'] as $ri => $r)
                 @php
-                    $isBreak = collect($week['days'])->reject(fn ($d) => $d['closed'])
-                        ->every(fn ($d) => collect($week['cells'][$r['key']][$d['date']->toDateString()] ?? [])->every(fn ($i) => $i['kind'] === 'break'));
+                    // A break row: at least one break in it and nothing else (an empty period row isn't one).
+                    $rowItems = collect($week['days'])->reject(fn ($d) => $d['closed'])->flatMap(fn ($d) => $week['cells'][$r['key']][$d['date']->toDateString()] ?? []);
+                    $isBreak = $rowItems->isNotEmpty() && $rowItems->every(fn ($i) => $i['kind'] === 'break');
                 @endphp
                 <tr class="{{ $isBreak ? 'break' : '' }}">
                     <th class="time">{{ $r['label'] }}@if ($r['time'] && $r['time'] !== $r['label'])<span>{{ $r['time'] }}</span>@endif</th>

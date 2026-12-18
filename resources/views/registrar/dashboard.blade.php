@@ -58,6 +58,11 @@
                         <td class="py-2.5">{{ $pendingPromotions }}</td>
                         <td class="py-2.5"><a href="{{ route('registrar.promotions.index') }}" class="tap text-xs font-semibold text-brand hover:underline">View</a></td>
                     </tr>
+                    <tr class="border-b border-neutral-100" data-without-track>
+                        <td class="py-2.5">Students without a track<span class="block text-xs text-neutral-500">They are on both tracks' lesson lists until a track is set.</span></td>
+                        <td class="py-2.5">{{ $withoutTrack }}</td>
+                        <td class="py-2.5"><a href="{{ route('registrar.tracks.index') }}" class="tap text-xs font-semibold text-brand hover:underline">Set tracks</a></td>
+                    </tr>
                     <tr>
                         <td class="py-2.5">Absence classifications needing correction</td>
                         <td class="py-2.5">{{ $needsCorrection }}</td>

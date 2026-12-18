@@ -1748,6 +1748,17 @@ The school's answers are in [YASIS_School_Answers.md](YASIS_School_Answers.md). 
 - A division can have its own bell schedule (`bell_schedules.division_id`), with its own dated grade list. Moving a grade between divisions is dated whenever a division involved has its own times: later days follow the new lists, and earlier days keep theirs.
 - Teacher clashes across divisions are checked by clock time.
 
+### Lesson attendance (L2): questions L34 to L39 (open, 18 December)
+Lesson attendance PR 1 takes attendance in each timetabled lesson, apart from the daily register. Still to ask the school:
+- **L34:** who takes the daily register: the homeroom teacher in the morning only, or any teacher of the class (as now)?
+- **L35:** does a double period count as one lesson or two in the subject figures?
+- **L36:** should a lesson missed while present at school send a message to the guardian, and who follows it up?
+- **L37:** do 3 late arrivals make 1 absence in each subject separately?
+- **L38:** from which term does the 10% attendance mark switch to lesson attendance?
+- **L39:** for the 10%-per-subject rule, is the base the lessons the timetable planned or the lessons actually taken?
+
+Decided by the owner on 18 December as defaults the school's administrator can change on Report Card Rules (shown there as "Set by the school's administrator", never with a question number): a teacher records or changes a lesson up to 2 school days after it, then only the Registrar (`lesson_edit_school_days` = 2); the homeroom teacher can record a lesson (`lesson_homeroom_may_record` = yes); no attendance at Chapel (`lesson_timetable_only` = no); a lesson never taken is left out of the figures and listed as not taken (`lesson_not_taken`); families see a summary per subject (`lesson_family_view`); a student without a track is on both tracks' lesson lists and the Registrar is reminded (`lesson_untracked_students`). Also decided as a fix: the daily register refuses future days, and in a locked term only the Registrar corrects (daily and lesson attendance alike).
+
 ### Question numbers: letter to the school vs rules file
 The letter sent to the school left out Q2 (Nursery), so from Q2 onwards each letter number is one less than the rules file's number. **The rules file's numbers are the ones used in the code, the data (`pending_question`) and this file.**
 
@@ -1782,7 +1793,7 @@ The follow-up letter sent to the school on 2 December numbers its questions L1 t
 | Letter | In the code, data and this file | Question | The school's answer (3 December 2026) | Where it's applied |
 |---|---|---|---|---|
 | L1 | FQ1 | Excused absences | Yes, an excused absence counts as an absence | Round 2: FQ1 cleared (the default stays) |
-| L2 | FQ2 | Subject attendance | Every class, not once a day; double periods allowed (9 December) | Later PR (subject attendance, more than one record per class, subject and day); FQ2 stays |
+| L2 | FQ2 | Subject attendance | Every class, not once a day; double periods allowed (9 December) | Lesson attendance PR 1 takes it per lesson (one row per student, class, date, period and subject); the figures switch in PR 3; FQ2 stays until then; L34 to L39 open |
 | L3 | FQ3 | SUPW Incomplete and promotion | Not promoted until complete; shown as "Incomplete" | Results PR: outcome Incomplete, Hold in the batch, FQ3 cleared |
 | L4 | FQ4 | Grade 10 Computer | No Computer in Grade 10 | Round 2: the row is retired, FQ4 cleared; frozen results keep it |
 | L5 | — (new) | What the MYUM Grade 10 result contains | Marks per subject, letters, points and class | Results PR: DHSC Results page, the Registrar enters it |
@@ -1800,6 +1811,16 @@ The follow-up letter sent to the school on 2 December numbers its questions L1 t
 | L17 | — (new) | Salary sheet | A blank monthly payroll report; salaries seen only by HR, the Treasurer and the staff member; the Rice Loan removed | Future Works (10 December) |
 | L18 | — (new, for 10c) | Leave entitlements and leave year | Five days sick, five days personal; the leave year not answered on 3 December. **9 December:** the school year | Round 2: Annual renamed Personal, 5 and 5. C3 (PR #86): the school year, from its start date to the day before the next school year starts |
 | L19 | — (new) | Logins for non-teaching staff | No logins; HR prints their documents | Confirmed (10c already does it) |
+
+## Lesson attendance PR 1 (branch lesson-attendance)
+- **What:** attendance in each lesson of the published timetable (`lesson_attendance`: one row per student, class, date, period and subject; a double period is two rows). Kept apart from the daily register: the 10% mark, days absent, the 80% rule, frozen results and `subject_attendance_source` (still `daily`, FQ2) are unchanged.
+- **Taking it:** Lesson Attendance (teachers and the Registrar), opened from Take attendance on the Today card, Attendance on My Timetable's periods, or the daily register's "Lessons on [day]" list. Pre-filled from the daily register (Absent, Excused) and guardians' notices (Excused); everyone else Present. Track lessons list that track and students without a track; Chapel has none.
+- **Who and when:** the lesson's teacher (from the dated teacher assignment) or the homeroom teacher; up to `lesson_edit_school_days` school days after it; never a future day; a locked term only the Registrar (with the frozen-results warning). Audit: "Recorded lesson attendance" with the lesson and the counts.
+- **Daily register fixes:** no future dates; a locked term is refused for teachers (Absence Corrections stays the Registrar's way).
+- **Registrar:** Lesson Attendance in the menu; "Students without a track" on the dashboard's work queue.
+- **PDF follow-ups from #141:** an empty period row is no longer shaded as a break; empty cells (days before the timetable takes effect, free periods) print "—" in class and teacher PDFs alike.
+- **Migration:** `2027_08_20_090000_create_lesson_attendance` (the table and six report rules); `down()` drops both.
+- **Next:** PR 2 (views and flags: per-subject summaries, not taken, missed a lesson, families' summary), PR 3 (the switch: the source stored with each freeze, the 10% mark and the subject flag from lessons, L38 and L39).
 
 ## Notes for the next session
 - **PR #38 (refusal logging) was merged after 11b** (main 7a03f6b, 2026-11-29), though it was opened before phase 1. Checked against phases 1-11b: no clash, full suite green. Refusals thrown with `new ActionRefused(...)` log nothing; `ActionRefused::unexpected('key', ...)` (actions no page offers) logs one WARNING with the user ID and the key only.

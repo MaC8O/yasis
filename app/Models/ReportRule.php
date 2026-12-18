@@ -57,7 +57,29 @@ class ReportRule extends Model
             'no' => 'Is shown beside the promotion recommendation, and does not change it',
         ]],
         'dhsc_eligibility_min_mark' => ['Grade 10: the year mark every counted subject needs to be eligible to sit the DHSC', null],
+        // Lesson attendance: set by the school's administrator (not questions to the school).
+        'lesson_edit_school_days' => ['Lesson attendance: school days after a lesson that its teacher can still record or change it (after that, only the Registrar)', 'count'],
+        'lesson_homeroom_may_record' => ["Lesson attendance: the class's homeroom teacher", [
+            'yes' => "Can record a lesson when its teacher can't (the record keeps who saved it)",
+            'no' => 'Can only see the lessons',
+        ]],
+        'lesson_timetable_only' => ['Lesson attendance at Chapel and other timetable-only periods', [
+            'no' => 'Is not taken',
+            'yes' => 'Is taken',
+        ]],
+        'lesson_not_taken' => ['A lesson whose attendance was never taken', [
+            'left_out' => 'Is left out of the figures and listed as "not taken"',
+        ]],
+        'lesson_family_view' => ['Families see lesson attendance as', [
+            'summary' => 'A summary per subject',
+        ]],
+        'lesson_untracked_students' => ['A Grade 10 to 12 student with no track yet', [
+            'both_tracks' => "Is on both tracks' lesson lists, and the Registrar is reminded to set the track",
+        ]],
     ];
+
+    /** Rules set by the school's administrator, shown as such on Report Rules (never a question to the school). */
+    public const ADMIN_SET = ['lesson_edit_school_days', 'lesson_homeroom_may_record', 'lesson_timetable_only', 'lesson_not_taken', 'lesson_family_view', 'lesson_untracked_students'];
 
     /** Q14: traits are rated once a year and printed on the final report only. */
     public static function personalityOncePerYear(): bool

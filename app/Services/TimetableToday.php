@@ -79,7 +79,9 @@ class TimetableToday
             foreach ($week['cells'][$row['key']][$date->toDateString()] ?? [] as $i) {
                 [$start, $end] = array_pad(explode('-', $i['time'] ?? $row['time'] ?? ($i['start'].'-'.$i['end'])), 2, null);
                 $items[] = ['kind' => $i['kind'], 'title' => $i['title'], 'detail' => $i['detail'], 'start' => $i['start'] ?? $start, 'end' => $i['end'] ?? $end,
-                    'style' => $i['style'], 'label' => $i['kind'] === 'period' && ($row['label'] ?? null) !== ($row['key'] ?? null) ? $row['label'] : null];
+                    'style' => $i['style'], 'label' => $i['kind'] === 'period' && ($row['label'] ?? null) !== ($row['key'] ?? null) ? $row['label'] : null,
+                    // A teacher's period: where its lesson attendance is taken (lesson attendance PR 1).
+                    'section_id' => $i['section_id'] ?? null, 'period' => $i['period'] ?? null, 'subject_id' => $i['subject_id'] ?? null];
             }
         }
         usort($items, fn ($a, $b) => [$a['start'], $a['end']] <=> [$b['start'], $b['end']]);

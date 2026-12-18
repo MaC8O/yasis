@@ -415,7 +415,7 @@ class ReportCardTest extends TestCase
     public function test_the_admin_edits_report_rules_and_the_principal_reads_them(): void
     {
         $admin = $this->makeStaff('admin', 'Admin', 'admin@test.local');
-        $values = ['min_attendance_pct' => '85', 'excused_absences' => 'leave_out', 'personality_shown' => 'latest_term', 'lates_per_absence' => '3', 'attendance_check_period' => 'year', 'max_subject_absence_pct' => '10', 'subject_attendance_source' => 'daily', 'flag_basis' => 'whole_period', 'school_week' => 'mon_fri', 'outstanding_fees_check' => 'warn',
+        $values = ['lesson_edit_school_days' => '2', 'lesson_homeroom_may_record' => 'yes', 'lesson_timetable_only' => 'no', 'lesson_not_taken' => 'left_out', 'lesson_family_view' => 'summary', 'lesson_untracked_students' => 'both_tracks', 'min_attendance_pct' => '85', 'excused_absences' => 'leave_out', 'personality_shown' => 'latest_term', 'lates_per_absence' => '3', 'attendance_check_period' => 'year', 'max_subject_absence_pct' => '10', 'subject_attendance_source' => 'daily', 'flag_basis' => 'whole_period', 'school_week' => 'mon_fri', 'outstanding_fees_check' => 'warn',
             'examination_centre' => 'YANGON ADVENTIST SEMINARY INTERNATIONAL SCHOOL', 'supw_incomplete_blocks_promotion' => 'no', 'registrar_review' => 'warn', 'dhsc_eligibility_min_mark' => '40'];
 
         $this->actingAs($admin->user)->put('/admin/report-rules', ['values' => $values, 'confirmed' => ['min_attendance_pct']])->assertSessionHas('status');

@@ -60,7 +60,14 @@ class TeacherAttendanceController extends Controller
             $counts[$status ?? 'Unmarked']++;
         }
 
+        $lessons = app(\App\Services\LessonAttendanceService::class);
+
         return view('teacher.attendance.index', [
+            // Lesson attendance PR 1: the class's lessons that day, taken or not.
+            'lessons' => $lessons->lessons($section, $date),
+            'lessonsTaken' => $lessons->taken($section, $date),
+            'registerClosed' => $date->isAfter(today()) ? 'Attendance can only be taken for today or an earlier day.'
+                : ($term?->is_locked ? "{$term->name} is locked. Ask the Registrar to correct its attendance." : null),
             'sections' => $sections,
             'section' => $section,
             'date' => $date,
@@ -86,7 +93,8 @@ class TeacherAttendanceController extends Controller
 
         $data = $request->validate([
             'section_id' => ['required', 'exists:sections,id'],
-            'attendance_date' => ['required', 'date'],
+            // Lesson attendance PR 1: no register for a day still to come.
+            'attendance_date' => ['required', 'date', 'before_or_equal:today'],
             'term_id' => ['required', 'exists:terms,id'],
             'statuses' => ['required', 'array'],
             'statuses.*.student_id' => ['required', 'exists:students,id'],
@@ -95,13 +103,18 @@ class TeacherAttendanceController extends Controller
         ], AttendanceRowMessages::for($request->input('statuses'), 'student_id', \App\Models\Student::query()
             ->whereKey(AttendanceRowMessages::ids($request->input('statuses'), 'student_id'))->get()
             ->mapWithKeys(fn (\App\Models\Student $s) => [$s->id => $s->name])->all(),
-            'Present, Absent, Late or Excused', 'student'));
+            'Present, Absent, Late or Excused', 'student') + ['attendance_date.before_or_equal' => 'Attendance can only be taken for today or an earlier day.']);
 
         abort_unless($sections->contains('id', (int) $data['section_id']), 403, 'You can only take attendance for your classes this school year.');
         // The term must be one of the class's own school year.
         $section = $sections->firstWhere('id', (int) $data['section_id']);
         abort_unless(\App\Models\Term::whereKey($data['term_id'])->value('academic_year_id') === $section->academic_year_id, 403,
             'That term is not in this class\'s school year.');
+        // Lesson attendance PR 1: a locked term's register is corrected by the Registrar only (Absence Corrections).
+        $lockedTerm = \App\Models\Term::whereKey($data['term_id'])->where('is_locked', true)->value('name');
+        if ($lockedTerm) {
+            throw new \App\Exceptions\ActionRefused("{$lockedTerm} is locked. Ask the Registrar to correct its attendance.");
+        }
 
         foreach ($data['statuses'] as $row) {
             $notice = AbsenceNotice::where('student_id', $row['student_id'])
