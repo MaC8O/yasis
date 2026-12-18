@@ -505,7 +505,8 @@ Each account page shows the ledger lines with Debit, Credit and Balance (in Ks, 
 ## Admin
 
 - Users: create staff accounts (staff always use an email address), activate, deactivate, reset passwords, set a temporary password, or issue a reset code for any account except your own, after the identity checks (see "Issuing a reset code" above).
-- Add User and Bulk Import make staff accounts only. A student or guardian row in an import is refused with a message. An account's role moves between staff roles; a student or guardian account keeps its role, and a staff account can't become one.
+- The Users page: Add user, Bulk import and "Student & parent sign-ins" sit in a row at the top. Below them, search by name or e-mail (press Enter or Search); the Role and Show lists apply as soon as you change them, and Clear removes the search and role. Choose a user to see their panel: name, full e-mail, role, status and the actions that can be used for that account (Call appears only when a phone number is on file, Email only when there is an e-mail).
+- Add user and Bulk import make staff accounts only. A student or guardian row in an import is refused with a message. An account's role moves between staff roles; a student or guardian account keeps its role, and a staff account can't become one.
 - Student and parent sign-ins (Users → "Student & parent sign-ins"): every student or guardian account belongs to their record. Search by name, student ID or phone, then:
   - a student: "Create sign-in" (the email is optional). The account is activated with a temporary password shown once; the student signs in with their student ID and chooses a password the first time.
   - a parent or guardian: "Give a login" with a phone number or an email. A reset code is shown once to read out to them.

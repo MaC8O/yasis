@@ -7,16 +7,27 @@
             <a href="{{ route('admin.users.family') }}" class="font-semibold underline">Link or deactivate them</a>.
         </div>
     @endif
+    {{-- User Management PR B: the page's actions in their own row; Add user is the one filled button. --}}
+    @php $outline = 'inline-flex items-center gap-2 whitespace-nowrap border border-neutral-300 bg-white text-neutral-700 font-semibold rounded-lg px-4 py-2.5 text-sm hover:bg-neutral-50 transition-colors'; @endphp
+    <div class="flex flex-wrap items-center gap-2" data-user-actions>
+        <a href="{{ route('admin.users.create') }}" class="inline-flex items-center gap-2 whitespace-nowrap bg-brand text-white font-semibold rounded-lg px-4 py-2.5 text-sm hover:bg-brand-dark transition-colors" data-add-user>
+            <x-icon name="user-plus" class="w-4 h-4" /> Add user
+        </a>
+        <a href="{{ route('admin.users.import') }}" class="{{ $outline }}"><x-icon name="upload" class="w-4 h-4 text-neutral-500" /> Bulk import</a>
+        <a href="{{ route('admin.users.family') }}" class="{{ $outline }}" data-family-link><x-icon name="users" class="w-4 h-4 text-neutral-500" /> Student &amp; parent sign-ins</a>
+    </div>
+
     <x-card>
-        <form method="GET" class="grid grid-cols-1 sm:grid-cols-6 gap-4 items-end">
-            <div class="sm:col-span-2">
+        {{-- The role and "Show" apply when changed; the search runs on Enter or with Search. --}}
+        <form method="GET" class="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_11rem_6rem_auto] gap-3 items-end" role="search" aria-label="Find users">
+            <div>
                 <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Search users</label>
-                <input id="{{ $__fid }}" type="text" name="search" value="{{ $filters['search'] ?? '' }}" placeholder="Search by name or email"
+                <input id="{{ $__fid }}" type="search" name="search" value="{{ $filters['search'] ?? '' }}" placeholder="Name or e-mail"
                     class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
             </div>
             <div>
-                <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Role filter</label>
-                <select id="{{ $__fid }}" name="role" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Role</label>
+                <select id="{{ $__fid }}" name="role" onchange="this.form.submit()" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                     <option value="">All roles</option>
                     @foreach ($roles as $role)
                         <option value="{{ $role }}" @selected(($filters['role'] ?? '') === $role)>{{ \App\Support\RoleName::label($role) }}</option>
@@ -32,11 +43,11 @@
                     <option value="all" @selected(request('per_page') === 'all')>All</option>
                 </select>
             </div>
-            <div class="sm:col-span-6 lg:col-span-2 flex flex-wrap gap-2">
-                <button type="submit" class="flex-1 bg-brand text-white font-semibold rounded-lg px-4 py-2.5 text-sm hover:bg-brand-dark transition-colors">Filter</button>
-                <a href="{{ route('admin.users.create') }}" class="flex-1 text-center bg-neutral-900 text-white font-semibold rounded-lg px-4 py-2.5 text-sm hover:bg-neutral-700 transition-colors">Add User</a>
-                <a href="{{ route('admin.users.family') }}" class="flex-1 text-center border border-neutral-300 text-neutral-700 font-semibold rounded-lg px-4 py-2.5 text-sm hover:bg-neutral-50 transition-colors" data-family-link>Student &amp; parent sign-ins</a>
-                <a href="{{ route('admin.users.import') }}" class="flex-1 text-center border border-neutral-300 text-neutral-700 font-semibold rounded-lg px-4 py-2.5 text-sm hover:bg-neutral-50 transition-colors">Bulk Import</a>
+            <div class="flex items-center gap-3">
+                <button type="submit" class="whitespace-nowrap border border-neutral-300 bg-white text-neutral-700 font-semibold rounded-lg px-4 py-2.5 text-sm hover:bg-neutral-50 transition-colors" data-search-button>Search</button>
+                @if (filled($filters['search'] ?? null) || filled($filters['role'] ?? null))
+                    <a href="{{ route('admin.users.index', array_filter(['per_page' => request('per_page')])) }}" class="tap text-sm font-semibold text-brand hover:underline" data-clear-filters>Clear</a>
+                @endif
             </div>
         </form>
     </x-card>
@@ -85,7 +96,7 @@
                                                 :aria-pressed="selected === {{ $user->id }}">{{ $user->name }}</button>
                                     </div>
                                 </td>
-                                <td class="py-2 px-2 text-neutral-500">{{ $user->staffProfile?->staff_id_number ?? $user->email ?? ($user->login_phone ? 'phone '.$user->login_phone : '—') }}</td>
+                                <td class="py-2 px-2 text-neutral-500 max-w-[16rem] [overflow-wrap:anywhere]">{{ $user->staffProfile?->staff_id_number ?? $user->email ?? ($user->login_phone ? 'phone '.$user->login_phone : '—') }}</td>
                                 <td class="py-2 px-2">{{ \App\Support\RoleName::label($user->roles->first()?->name ?? '—') }}</td>
                                 <td class="py-2 px-2 whitespace-nowrap">
                                     <span class="inline-flex items-center gap-1.5 text-xs font-medium {{ $user->status === 'Active' ? 'text-success' : ($user->status === 'Pending' ? 'text-warning' : 'text-danger') }}">
