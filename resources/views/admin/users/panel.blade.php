@@ -30,110 +30,108 @@
         <span class="text-[11px] text-neutral-400 tabular-nums">User #{{ $u->id }}</span>
     </div>
 
-    {{-- Command band: role block + quick actions --}}
-    <div class="grid grid-cols-[80px_1fr]">
-        <div class="bg-gold text-ink flex flex-col items-center justify-center text-center px-2 py-4">
-            <x-icon :name="$staff ? 'briefcase' : ($u->student ? 'student' : 'users')" class="w-5 h-5 opacity-70" />
-            <p class="mt-1.5 text-sm font-bold leading-tight">{{ $roleLabel }}</p>
-        </div>
-        <div class="bg-brand px-1 py-3 flex flex-wrap items-start justify-around gap-y-2">
-            @php
-                $circle = 'w-9 h-9 rounded-full border border-white/40 flex items-center justify-center transition-colors group-hover:bg-white group-hover:text-brand';
-                $tile = 'group flex flex-col items-center gap-1 w-14 text-white text-[11px] font-medium';
-                $off = 'flex flex-col items-center gap-1 w-14 text-white/35 text-[11px] font-medium cursor-not-allowed';
-            @endphp
-
-            <a href="{{ route('admin.users.edit', $u) }}" class="{{ $tile }}">
-                <span class="{{ $circle }}"><x-icon name="pencil" class="w-4 h-4" /></span> Edit
-            </a>
-
-            @if ($u->email)
-                <a href="mailto:{{ $u->email }}" class="{{ $tile }}">
-                    <span class="{{ $circle }}"><x-icon name="mail" class="w-4 h-4" /></span> Email
-                </a>
+    {{-- User Management PR B: a white header (photo, name, full e-mail, role and status), then the actions. --}}
+    <div class="flex items-start gap-4 px-4 pt-4 pb-3">
+        <a href="{{ route('admin.users.edit', $u) }}" class="group relative shrink-0 rounded-full" title="Change photo">
+            @if ($avatar = $u->avatarUrl())
+                <img src="{{ $avatar }}" alt="" class="w-16 h-16 rounded-full object-cover border border-neutral-200">
             @else
-                <span class="{{ $off }}" title="This account signs in by phone and has no e-mail">
-                    <span class="w-9 h-9 rounded-full border border-white/20 flex items-center justify-center"><x-icon name="mail" class="w-4 h-4" /></span> Email
+                <span class="w-16 h-16 rounded-full bg-neutral-100 border border-neutral-200 text-neutral-500 font-bold text-xl flex items-center justify-center">{{ $initials }}</span>
+            @endif
+            <span class="absolute inset-0 rounded-full bg-ink/55 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity">
+                <x-icon name="camera" class="w-5 h-5" />
+            </span>
+        </a>
+        <div class="min-w-0 flex-1">
+            <p class="text-lg font-bold text-ink leading-tight [overflow-wrap:anywhere]">{{ $u->name }}</p>
+            {{-- The whole address, wrapped wherever it must: never cut off. --}}
+            <p class="text-sm text-neutral-500 [overflow-wrap:anywhere]" data-panel-login>{{ $u->loginLabel() }}</p>
+            @if ($identifier)
+                <p class="mt-1 text-base font-bold text-ink tabular-nums">{{ $identifier }}</p>
+            @endif
+            @if ($department)
+                <p class="text-sm text-neutral-600">{{ $department }}</p>
+            @endif
+            <div class="mt-2 flex flex-wrap items-center gap-1.5">
+                <span class="inline-flex items-center gap-1 rounded-full bg-gold/15 text-ink px-2.5 py-0.5 text-xs font-semibold" data-role-badge>
+                    <x-icon :name="$staff ? 'briefcase' : ($u->student ? 'student' : 'users')" class="w-3.5 h-3.5 text-gold-dark" /> {{ $roleLabel }}
                 </span>
-            @endif
-
-            @if ($u->phone || $staff?->phone)
-                <a href="tel:{{ $u->phone ?? $staff->phone }}" class="{{ $tile }}">
-                    <span class="{{ $circle }}"><x-icon name="phone" class="w-4 h-4" /></span> Call
-                </a>
-            @else
-                <span class="{{ $off }}" title="No phone number on file">
-                    <span class="w-9 h-9 rounded-full border border-white/20 flex items-center justify-center"><x-icon name="phone" class="w-4 h-4" /></span> Call
-                </span>
-            @endif
-
-            {{-- A Pending account has never set a password, so the same action re-sends the setup e-mail. --}}
-            <form method="POST" action="{{ route('admin.users.reset-password', $u) }}">
-                @csrf
-                @if ($u->status === 'Pending')
-                    <button type="submit" class="{{ $tile }}" title="E-mail the account-setup link again">
-                        <span class="{{ $circle }}"><x-icon name="mail" class="w-4 h-4" /></span> Resend invite
-                    </button>
-                @else
-                    <button type="submit" class="{{ $tile }}" title="Force a password reset and e-mail a fresh link">
-                        <span class="{{ $circle }}"><x-icon name="key" class="w-4 h-4" /></span> Reset
-                    </button>
-                @endif
-            </form>
-
-            {{-- A one-time code for any account with a sign-in but your own, after the identity checklist. --}}
-            @if ($u->hasPortalAccess() && ! $isSelf && in_array($u->status, ['Active', 'Pending'], true) && ! $u->isErased())
-                <a href="{{ route('admin.users.reset-code.check', $u) }}" class="{{ $tile }}" title="Check who is asking, then a one-time code to set a new password, read out by phone" data-issue-code>
-                    <span class="{{ $circle }}"><x-icon name="key" class="w-4 h-4" /></span> Reset code
-                </a>
-            @endif
-
-            @if ($u->isLocked())
-                <form method="POST" action="{{ route('admin.users.unlock', $u) }}">
-                    @csrf
-                    <button type="submit" class="{{ $tile }}">
-                        <span class="{{ $circle }} bg-warning border-warning"><x-icon name="lock-open" class="w-4 h-4" /></span> Unlock
-                    </button>
-                </form>
-            @endif
-
-            @if ($u->status === 'Pending' && ! $blocker)
-                <form method="POST" action="{{ route('admin.users.activate', $u) }}"
-                      data-confirm="Activate {{ $u->name }} now? A temporary password will be shown once, on the next page. They must change it at first sign-in."
-                      onsubmit="return confirm(this.dataset.confirm);">
-                    @csrf
-                    <button type="submit" class="{{ $tile }}" title="Activate with a temporary password, shown once">
-                        <span class="{{ $circle }}"><x-icon name="check" class="w-4 h-4" /></span> Activate
-                    </button>
-                </form>
-            @endif
-
-            @if (in_array($u->status, ['Active', 'Pending'], true) && ! $isSelf)
-                <form method="POST" action="{{ route('admin.users.deactivate', $u) }}"
-                      data-confirm="Deactivate {{ $u->name }}? They will no longer be able to sign in. The account is kept and can be reactivated."
-                      onsubmit="return confirm(this.dataset.confirm);">
-                    @csrf
-                    <button type="submit" class="{{ $tile }}">
-                        <span class="{{ $circle }}"><x-icon name="power" class="w-4 h-4" /></span> Deactivate
-                    </button>
-                </form>
-            @elseif ($u->status === 'Inactive' && $blocker)
-                <p class="{{ $tile }} cursor-default text-center opacity-80" title="{{ $blocker === 'Erased account' ? 'Erased under a data-erasure request; it cannot be reactivated.' : 'An HR staff record without portal access. Edit the account to set a role and real e-mail first.' }}">
-                    <span class="{{ $circle }}"><x-icon name="power" class="w-4 h-4" /></span> {{ $blocker }}
-                </p>
-            @elseif ($u->status === 'Inactive')
-                <form method="POST" action="{{ route('admin.users.reactivate', $u) }}">
-                    @csrf
-                    <button type="submit" class="{{ $tile }}">
-                        <span class="{{ $circle }}"><x-icon name="power" class="w-4 h-4" /></span> Reactivate
-                    </button>
-                </form>
-            @endif
+                <x-badge :color="$statusColor">{{ $u->status }}</x-badge>
+            </div>
         </div>
     </div>
 
-    {{-- Status strip --}}
-    <div class="flex items-center justify-between gap-3 bg-tint-yellow text-tint-yellow-ink text-xs px-4 py-1.5">
+    @php
+        $btn = 'inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border bg-white px-3 min-h-11 text-xs font-semibold transition-colors';
+        $plain = $btn.' border-neutral-300 text-neutral-700 hover:bg-neutral-50';
+    @endphp
+    {{-- Actions: only those that can be used for this account. Edit in brand green, Deactivate the only red one. --}}
+    <div class="flex flex-wrap gap-2 px-4 pb-4" data-panel-actions>
+        <a href="{{ route('admin.users.edit', $u) }}" class="{{ $btn }} border-brand text-brand hover:bg-brand-soft">
+            <x-icon name="pencil" class="w-4 h-4" /> Edit
+        </a>
+
+        {{-- A Pending account has never set a password, so the same action re-sends the setup e-mail. --}}
+        <form method="POST" action="{{ route('admin.users.reset-password', $u) }}">
+            @csrf
+            @if ($u->status === 'Pending')
+                <button type="submit" class="{{ $plain }}" title="E-mail the account-setup link again"><x-icon name="mail" class="w-4 h-4 text-neutral-500" /> Resend invite</button>
+            @else
+                <button type="submit" class="{{ $plain }}" title="Force a password reset and e-mail a fresh link"><x-icon name="key" class="w-4 h-4 text-neutral-500" /> Reset</button>
+            @endif
+        </form>
+
+        {{-- A one-time code for any account with a sign-in but your own, after the identity checklist. --}}
+        @if ($u->hasPortalAccess() && ! $isSelf && in_array($u->status, ['Active', 'Pending'], true) && ! $u->isErased())
+            <a href="{{ route('admin.users.reset-code.check', $u) }}" class="{{ $plain }}" title="Check who is asking, then a one-time code to set a new password, read out by phone" data-issue-code>
+                <x-icon name="key" class="w-4 h-4 text-neutral-500" /> Reset code
+            </a>
+        @endif
+
+        @if ($u->email)
+            <a href="mailto:{{ $u->email }}" class="{{ $plain }}"><x-icon name="mail" class="w-4 h-4 text-neutral-500" /> Email</a>
+        @endif
+        @if ($u->phone || $staff?->phone)
+            <a href="tel:{{ $u->phone ?? $staff->phone }}" class="{{ $plain }}"><x-icon name="phone" class="w-4 h-4 text-neutral-500" /> Call</a>
+        @endif
+
+        @if ($u->isLocked())
+            <form method="POST" action="{{ route('admin.users.unlock', $u) }}">
+                @csrf
+                <button type="submit" class="{{ $btn }} border-warning-line text-warning hover:bg-warning-soft"><x-icon name="lock-open" class="w-4 h-4" /> Unlock</button>
+            </form>
+        @endif
+
+        @if ($u->status === 'Pending' && ! $blocker)
+            <form method="POST" action="{{ route('admin.users.activate', $u) }}"
+                  data-confirm="Activate {{ $u->name }} now? A temporary password will be shown once, on the next page. They must change it at first sign-in."
+                  onsubmit="return confirm(this.dataset.confirm);">
+                @csrf
+                <button type="submit" class="{{ $plain }}" title="Activate with a temporary password, shown once"><x-icon name="check" class="w-4 h-4 text-neutral-500" /> Activate</button>
+            </form>
+        @endif
+
+        @if (in_array($u->status, ['Active', 'Pending'], true) && ! $isSelf)
+            <form method="POST" action="{{ route('admin.users.deactivate', $u) }}"
+                  data-confirm="Deactivate {{ $u->name }}? They will no longer be able to sign in. The account is kept and can be reactivated."
+                  onsubmit="return confirm(this.dataset.confirm);">
+                @csrf
+                <button type="submit" class="{{ $btn }} border-danger-line text-danger hover:bg-danger-soft" data-deactivate><x-icon name="power" class="w-4 h-4" /> Deactivate</button>
+            </form>
+        @elseif ($u->status === 'Inactive' && $blocker)
+            <span class="inline-flex items-center gap-1.5 px-1 min-h-11 text-xs text-neutral-500" title="{{ $blocker === 'Erased account' ? 'Erased under a data-erasure request; it cannot be reactivated.' : 'An HR staff record without portal access. Edit the account to set a role and real e-mail first.' }}">
+                <x-icon name="power" class="w-4 h-4" /> {{ $blocker }}
+            </span>
+        @elseif ($u->status === 'Inactive')
+            <form method="POST" action="{{ route('admin.users.reactivate', $u) }}">
+                @csrf
+                <button type="submit" class="{{ $plain }}"><x-icon name="power" class="w-4 h-4 text-neutral-500" /> Reactivate</button>
+            </form>
+        @endif
+    </div>
+
+    {{-- Status line: plain, with only the state that needs attention in colour. --}}
+    <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-y border-neutral-200 bg-neutral-50 text-neutral-600 text-xs px-4 py-1.5" data-status-line>
         <span class="flex items-center gap-1.5">
             <x-icon name="clock" class="w-3.5 h-3.5" />
             @if ($u->last_login_at)
@@ -143,37 +141,12 @@
             @endif
         </span>
         @if ($u->status === 'Pending')
-            <span class="font-semibold">Waiting for them to set a password</span>
+            <span class="font-semibold text-warning">Waiting for them to set a password</span>
         @elseif ($u->isLocked())
             <span class="font-semibold text-danger">Locked</span>
         @elseif ($u->must_reset_password)
-            <span class="font-semibold">Password reset pending</span>
+            <span class="font-semibold text-warning">Password reset pending</span>
         @endif
-    </div>
-
-    {{-- Identity --}}
-    <div class="flex items-center gap-4 px-4 py-4 border-b border-neutral-200">
-        <a href="{{ route('admin.users.edit', $u) }}" class="group relative shrink-0 rounded-full" title="Change photo">
-            @if ($avatar = $u->avatarUrl())
-                <img src="{{ $avatar }}" alt="" class="w-20 h-20 rounded-full object-cover border border-neutral-200">
-            @else
-                <span class="w-20 h-20 rounded-full bg-neutral-100 border border-neutral-200 text-neutral-500 font-bold text-2xl flex items-center justify-center">{{ $initials }}</span>
-            @endif
-            <span class="absolute inset-0 rounded-full bg-ink/55 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity">
-                <x-icon name="camera" class="w-5 h-5" />
-            </span>
-        </a>
-        <div class="min-w-0 flex-1">
-            <p class="text-lg font-bold text-ink leading-tight truncate">{{ $u->name }}</p>
-            <p class="text-sm text-neutral-500 truncate">{{ $u->loginLabel() }}</p>
-            @if ($identifier)
-                <p class="mt-1 text-base font-bold text-ink tabular-nums">{{ $identifier }}</p>
-            @endif
-            @if ($department)
-                <p class="text-sm text-neutral-600 truncate">{{ $department }}</p>
-            @endif
-        </div>
-        <x-badge :color="$statusColor" class="shrink-0 self-start">{{ $u->status }}</x-badge>
     </div>
 
     {{-- Tabs --}}
