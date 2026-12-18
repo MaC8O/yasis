@@ -93,6 +93,8 @@ class TimetableTodayPdfTest extends TestCase
     private function at(string $time, string $date = self::MONDAY): void
     {
         Carbon::setTestNow(Carbon::parse("{$date} {$time}", config('app.timezone')));
+        // A fresh session: moving the clock on would otherwise trip the idle sign-out.
+        $this->flushSession();
     }
 
     private function publish(array $cells, ?array $doubleAt = null): void
@@ -131,7 +133,9 @@ class TimetableTodayPdfTest extends TestCase
 
     private function card(User $user, string $path): string
     {
-        $html = $this->actingAs($user)->get($path)->assertOk()->getContent();
+        $response = $this->actingAs($user)->get($path);
+        $this->assertSame(200, $response->status(), $path.' → '.$response->headers->get('Location'));
+        $html = $response->getContent();
         $this->assertStringContainsString('data-today-card', $html);
 
         return $html;
@@ -264,7 +268,7 @@ class TimetableTodayPdfTest extends TestCase
 
     public function test_each_role_that_may_print_gets_the_pdf(): void
     {
-        $vp = $this->makeStaff('vp_academic', 'VP Academic', 'vp@test.local');
+        $vp = $this->makeStaff('vp_academic', 'VP_Academic', 'vp@test.local');
         $principal = $this->makeStaff('principal', 'Principal', 'principal@test.local');
         $id = $this->nineA->id;
         $cases = [
