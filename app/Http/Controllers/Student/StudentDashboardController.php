@@ -38,6 +38,7 @@ class StudentDashboardController extends Controller
             ->latest('published_at')->take(5)->get();
 
         return view('student.dashboard', [
+            'today' => app(\App\Services\TimetableToday::class)->forStudent($student),
             'term' => $currentTerm,
             'student' => $student,
             'attendance' => $attendance,

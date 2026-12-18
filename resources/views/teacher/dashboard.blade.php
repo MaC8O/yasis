@@ -6,6 +6,10 @@
         <x-stat-tile label="Announcements" :href="route('teacher.announcements.index')">{{ $announcementsCount }}</x-stat-tile>
     </div>
 
+    @if ($today)
+        <x-timetable-today :card="$today" :href="route('teacher.timetable.index')" />
+    @endif
+
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <x-card title="My classes" subtitle="Classes assigned by Admin or Registrar.">
             <table class="w-full text-sm">

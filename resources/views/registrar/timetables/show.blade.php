@@ -19,6 +19,9 @@
         @if ($live)
             <a href="{{ route('registrar.timetables.show', [$section, 'version' => $live->id]) }}" class="rounded-full px-3 py-1 {{ ! $on && $shown?->id === $live->id ? 'bg-brand text-white' : 'border border-neutral-200' }}">Live</a>
         @endif
+        @if ($live)
+            <a href="{{ route('registrar.timetables.pdf', [$section, 'week' => ($on ?? today())->toDateString()]) }}" target="_blank" rel="noopener" class="rounded-full px-3 py-1 border border-neutral-200 font-semibold hover:bg-neutral-50" data-timetable-pdf>Download PDF{{ $on ? ' (week of '.\App\Services\TimetableWeek::weekOf($on)->format('j M').')' : '' }}</a>
+        @endif
         <form method="GET" class="flex items-center gap-2 ml-auto">
             <label for="tt-on" class="font-semibold">Timetable on</label>
             <input id="tt-on" type="date" name="on" value="{{ $on?->toDateString() }}" class="rounded-lg border border-neutral-200 px-3 py-2 text-sm">

@@ -146,6 +146,10 @@ After signing in, the dashboard lists your children. If you have more than one c
 
 Schedule shows the chosen child's week: each period's subject, teacher and room, with the breaks and lunch. In Grades 10 to 12, only the subjects for everyone and your child's own track (Science or Arts) are shown. On a phone, one day is shown at a time: tap a day at the top (today is chosen first). On a wider screen, the whole week is shown as a grid. "Previous week" and "Next week" move through the weeks. Each subject keeps the same colour everywhere, and its name is always shown. A day the school calendar marks as a holiday or a term break shows "No school" with its name. When the Registrar publishes a new timetable for the class, you get a notice with a link to it.
 
+The **Today** card on the dashboard shows the chosen child's day: it lists today's periods and breaks in time order, with the subject colours, and links to the whole week. Before school it says when the first period starts (for example "First period at 9:00"); during the school day the period or break running now is marked "Now"; after the last one it says "Done for today". The card follows the school's clock (Myanmar time) and updates itself every minute while the page is open. On a day the school doesn't meet, or a holiday or term break on the school calendar, it says "No school today" with the day or the event's name.
+
+"Download PDF" on Schedule prints the chosen child's week as a landscape A4 page: the school's name and logo, the date the timetable is in effect from, the date printed, the breaks and lunch, double periods as one block, and the rooms. Subjects keep their colours, and each name is printed, so a black-and-white copy still reads.
+
 ### Attendance
 
 Shows this school year's days present, absent, late and excused, the share of days present or late, and the days absent. Three late arrivals in the same term count as one absence, and an excused absence (one you reported) still counts as an absence, so the days absent are the same as on the report card. The dashboard tile "Present or late" is that share.
@@ -184,6 +188,10 @@ Sign in with your student ID and the temporary password the Registrar gives you;
 
 **My Schedule** shows your week: each period's subject, teacher and room, with the breaks and lunch, then the list of your subjects and teachers. In Grades 10 to 12, only the subjects for everyone and your own track are shown. On a phone, one day is shown at a time: tap a day at the top (today is chosen first). On a wider screen, the whole week is shown as a grid. "Previous week" and "Next week" move through the weeks. Each subject keeps the same colour everywhere, and its name is always shown. A day the school calendar marks as a holiday or a term break shows "No school" with its name. When a new timetable is published for your class, you get a notice.
 
+The **Today** card on the dashboard lists today's periods and breaks in time order, with the subject colours, and links to the whole week. Before school it says when the first period starts (for example "First period at 9:00"); during the school day the period or break running now is marked "Now"; after the last one it says "Done for today". The card follows the school's clock (Myanmar time) and updates itself every minute while the page is open. On a day the school doesn't meet, or a holiday or term break on the school calendar, it says "No school today" with the day or the event's name.
+
+"Download PDF" on My Schedule prints the week shown as a landscape A4 page: the school's name and logo, the date the timetable is in effect from, the date printed, the breaks and lunch, double periods as one block, and the rooms. Subjects keep their colours, and each name is printed, so a black-and-white copy still reads.
+
 If something looks wrong, speak to your homeroom teacher or the school office.
 
 ## Teachers
@@ -193,6 +201,10 @@ Your Dashboard and My Classes show only this school year's classes: your homeroo
 ### My Timetable
 
 My Timetable shows every period you teach in the week, in time order: the class, the subject, the period and the room. The breaks and lunch of the classes you teach that day are shown too. When those classes follow different times (for example Middle School and High School), each break says whose it is. On a phone, one day is shown at a time: tap a day at the top (today is chosen first). On a wider screen, the whole week is shown as a grid. "Previous week" and "Next week" move through the weeks. Each subject keeps the same colour everywhere, and its name is always shown. A day the school calendar marks as a holiday or a term break shows "No school" with its name. When a timetable with your periods is published, you get a notice.
+
+The **Today** card on the dashboard lists the periods you teach today, with the class and room, and the breaks of those classes in time order, with the subject colours, and links to the whole week. Before school it says when the first period starts (for example "First period at 9:00"); during the school day the period or break running now is marked "Now"; after the last one it says "Done for today". The card follows the school's clock (Myanmar time) and updates itself every minute while the page is open. On a day the school doesn't meet, or a holiday or term break on the school calendar, it says "No school today" with the day or the event's name.
+
+"Download PDF" on My Timetable prints your week as shown as a landscape A4 page: the school's name and logo, the date the timetable is in effect from, the date printed, the breaks and lunch, double periods as one block, and the rooms. Subjects keep their colours, and each name is printed, so a black-and-white copy still reads.
 
 ### Attendance
 
@@ -319,6 +331,8 @@ Timetables (in the menu) lists each class of the school year with its timetable:
 - **Notices:** publishing sends an in-app notice to the class's students, their guardians and the teachers of its subjects on the start date, each with a link to their own week. The message after publishing says how many were sent.
 - **History:** every published timetable stays listed with its dates. "Timetable on" shows the one in force on any day, with that day's bell times and teachers.
 
+- **Printing:** "Download PDF" on a class's page prints its published timetable for the week (the week of the "Timetable on" day, else this week) as a landscape A4 page: the school's name and logo, the date it is in effect from, the date printed, the breaks and lunch, double periods as one block, rooms and subject colours with every name printed. A draft is never printed. "Print a teacher's week" on Timetables prints any teacher's week the same way: choose the teacher and a day of the week.
+
 Every change is in the audit log, under Academic Records.
 
 ### Students and guardians
@@ -372,7 +386,7 @@ Admissions, for each application:
 - Lesson plans and announcements: review teachers' lesson plans and post announcements.
 - Admissions (while online registration is on): sign the VP Academic box on an application under review. DHSC results are read-only for you.
 - Timetable Settings: the bell times, periods a week and timetable rules the Registrar sets, read-only.
-- Timetables: read-only. "Timetable on" picks a day. "Whole school" shows every class that day, one table for each set of bell times in use (for example a division's own times). Choose a class to see its week, or a teacher to see theirs. A class with an unpublished draft shows "Draft waiting"; "Look at the draft" shows it as if it were in force, marked as a draft. Holidays show "No school".
+- Timetables: read-only. "Timetable on" picks a day. "Whole school" shows every class that day, one table for each set of bell times in use (for example a division's own times). Choose a class to see its week, or a teacher to see theirs. A class with an unpublished draft shows "Draft waiting"; "Look at the draft" shows it as if it were in force, marked as a draft. Holidays show "No school". "Download PDF" on a class's or a teacher's week prints that week as published (never the draft), landscape A4, with the school's name and logo, the date it is in effect from, the date printed, breaks and lunch, double periods as one block, rooms and subject colours with every name printed.
 
 ## Principal
 
@@ -399,7 +413,7 @@ Every step is in the audit log. An applied grade change marks a released card "R
 
 ### Timetables
 
-- Timetables: read-only. "Timetable on" picks a day. "Whole school" shows every class that day, one table for each set of bell times in use (for example a division's own times). Choose a class to see its week, or a teacher to see theirs. A class with an unpublished draft shows "Draft waiting"; "Look at the draft" shows it as if it were in force, marked as a draft. Holidays show "No school".
+- Timetables: read-only. "Timetable on" picks a day. "Whole school" shows every class that day, one table for each set of bell times in use (for example a division's own times). Choose a class to see its week, or a teacher to see theirs. A class with an unpublished draft shows "Draft waiting"; "Look at the draft" shows it as if it were in force, marked as a draft. Holidays show "No school". "Download PDF" on a class's or a teacher's week prints that week as published (never the draft), landscape A4, with the school's name and logo, the date it is in effect from, the date printed, breaks and lunch, double periods as one block, rooms and subject colours with every name printed.
 
 ### Approvals
 

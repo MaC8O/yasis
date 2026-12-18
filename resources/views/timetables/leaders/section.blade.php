@@ -4,6 +4,7 @@
     <x-card>
         <div class="mb-3 flex flex-wrap items-center gap-2 text-sm">
             @if ($section->home_room)<span class="text-neutral-600">Home room: <span class="font-semibold">{{ $section->home_room }}</span></span>@endif
+            <a href="{{ route($portal.'.timetables.class.pdf', [$section, 'date' => $date->toDateString()]) }}" target="_blank" rel="noopener" class="rounded-lg border border-neutral-200 bg-white px-3 py-2 font-semibold min-h-[44px] ml-auto inline-flex items-center hover:bg-neutral-50" data-timetable-pdf>Download PDF (as published)</a>
             @if ($draft)
                 <span class="inline-block rounded-full bg-tint-purple text-tint-purple-ink px-2.5 py-0.5 text-xs font-semibold" data-draft-waiting>Draft waiting</span>
                 @if ($showDraft)

@@ -7,6 +7,14 @@
         <x-stat-tile label="Fee status" :href="route('guardian.fees.index', ['child' => $child->id])" color="yellow">{{ $feeStatus }}</x-stat-tile>
     </div>
 
+    @if ($todays->isNotEmpty())
+        <div class="grid grid-cols-1 {{ $todays->count() > 1 ? 'lg:grid-cols-2' : '' }} gap-6">
+            @foreach ($todays as $t)
+                <x-timetable-today :card="$t['card']" :title="'Today · '.$t['child']->name" :href="route('guardian.schedule.index', ['child' => $t['child']->id])" :link-text="'See '.$t['child']->name.'’s whole week'" />
+            @endforeach
+        </div>
+    @endif
+
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         @foreach ([
             [route('guardian.attendance.index', ['child' => $child->id]), 'Attendance', 'clipboard'],

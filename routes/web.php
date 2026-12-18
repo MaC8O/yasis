@@ -420,6 +420,9 @@ Route::middleware(['auth', 'role:registrar'])->prefix('registrar')->name('regist
     Route::post('/timetable-settings/years/{academicYear}/division-schedules', [\App\Http\Controllers\TimetableSettingsController::class, 'storeDivisionSchedule'])->name('timetable-settings.division-schedules.store');
     // Timetable PR 2: the timetable builder.
     Route::get('/timetables', [\App\Http\Controllers\Registrar\TimetableController::class, 'index'])->name('timetables.index');
+    // Timetable PR 4: a class's or a teacher's week as a PDF.
+    Route::get('/timetables/teachers/{staffProfile}/pdf', [\App\Http\Controllers\TimetablePdfController::class, 'teacher'])->name('timetables.teacher.pdf');
+    Route::get('/timetables/{section}/pdf', [\App\Http\Controllers\TimetablePdfController::class, 'section'])->name('timetables.pdf');
     Route::get('/timetables/{section}', [\App\Http\Controllers\Registrar\TimetableController::class, 'show'])->name('timetables.show');
     Route::post('/timetables/{section}/draft', [\App\Http\Controllers\Registrar\TimetableController::class, 'startDraft'])->name('timetables.draft');
     Route::post('/timetables/{section}/copy', [\App\Http\Controllers\Registrar\TimetableController::class, 'copy'])->name('timetables.copy');
@@ -538,6 +541,7 @@ Route::middleware(['auth', 'role:registrar'])->prefix('registrar')->name('regist
 // --- TEACHER ---
 Route::middleware(['auth', 'role:teacher'])->prefix('teacher')->name('teacher.')->group(function () {
     Route::get('/timetable', [\App\Http\Controllers\Teacher\TeacherTimetableController::class, 'index'])->name('timetable.index');
+    Route::get('/timetable/pdf', [\App\Http\Controllers\TimetablePdfController::class, 'mine'])->name('timetable.pdf');
     Route::get('/dashboard', [TeacherDashboardController::class, 'index'])->name('dashboard');
 
     Route::get('/classes', [TeacherClassesController::class, 'index'])->name('classes.index');
@@ -667,6 +671,8 @@ Route::middleware(['auth', 'role:principal'])->prefix('principal')->name('princi
     Route::get('/timetables', [\App\Http\Controllers\LeaderTimetableController::class, 'index'])->name('timetables.index');
     Route::get('/timetables/classes/{section}', [\App\Http\Controllers\LeaderTimetableController::class, 'section'])->name('timetables.class');
     Route::get('/timetables/teachers/{staffProfile}', [\App\Http\Controllers\LeaderTimetableController::class, 'teacher'])->name('timetables.teacher');
+    Route::get('/timetables/classes/{section}/pdf', [\App\Http\Controllers\TimetablePdfController::class, 'section'])->name('timetables.class.pdf');
+    Route::get('/timetables/teachers/{staffProfile}/pdf', [\App\Http\Controllers\TimetablePdfController::class, 'teacher'])->name('timetables.teacher.pdf');
     Route::get('/dashboard', [PrincipalDashboardController::class, 'index'])->name('dashboard');
 
     Route::get('/approvals', [PrincipalApprovalController::class, 'index'])->name('approvals.index');
@@ -720,6 +726,8 @@ Route::middleware(['auth', 'role:vp_academic'])->prefix('vp_academic')->name('vp
     Route::get('/timetables', [\App\Http\Controllers\LeaderTimetableController::class, 'index'])->name('timetables.index');
     Route::get('/timetables/classes/{section}', [\App\Http\Controllers\LeaderTimetableController::class, 'section'])->name('timetables.class');
     Route::get('/timetables/teachers/{staffProfile}', [\App\Http\Controllers\LeaderTimetableController::class, 'teacher'])->name('timetables.teacher');
+    Route::get('/timetables/classes/{section}/pdf', [\App\Http\Controllers\TimetablePdfController::class, 'section'])->name('timetables.class.pdf');
+    Route::get('/timetables/teachers/{staffProfile}/pdf', [\App\Http\Controllers\TimetablePdfController::class, 'teacher'])->name('timetables.teacher.pdf');
     Route::get('/timetable-settings', [\App\Http\Controllers\TimetableSettingsController::class, 'index'])->name('timetable-settings.index');
     Route::get('/dashboard', [VpDashboardController::class, 'index'])->name('dashboard');
 
@@ -765,6 +773,7 @@ Route::middleware(['auth', 'role:guardian'])->prefix('guardian')->name('guardian
     Route::get('/notices', [GuardianNoticeController::class, 'index'])->name('notices.index');
     Route::get('/behavior', [GuardianBehaviorController::class, 'index'])->name('behavior.index');
     Route::get('/schedule', [\App\Http\Controllers\Guardian\GuardianScheduleController::class, 'index'])->name('schedule.index');
+    Route::get('/schedule/pdf', [\App\Http\Controllers\TimetablePdfController::class, 'guardian'])->name('schedule.pdf');
 
     Route::get('/absence-notices', [GuardianAbsenceNoticeController::class, 'index'])->name('absence-notices.index');
     Route::post('/absence-notices', [GuardianAbsenceNoticeController::class, 'store'])->name('absence-notices.store');
@@ -781,6 +790,7 @@ Route::middleware(['auth', 'role:student'])->prefix('student')->name('student.')
     Route::get('/report-cards/{term}', [StudentGradeController::class, 'showReportCard'])->name('report-cards.show');
 
     Route::get('/schedule', [StudentScheduleController::class, 'index'])->name('schedule.index');
+    Route::get('/schedule/pdf', [\App\Http\Controllers\TimetablePdfController::class, 'student'])->name('schedule.pdf');
     Route::get('/fees', [StudentFeeController::class, 'index'])->name('fees.index');
     Route::get('/fees/statement', [StudentFeeController::class, 'statement'])->name('fees.statement');
     Route::get('/attendance', [StudentAttendanceController::class, 'index'])->name('attendance.index');
