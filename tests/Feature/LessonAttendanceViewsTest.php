@@ -272,6 +272,31 @@ class LessonAttendanceViewsTest extends TestCase
         $this->actingAs(Student::where('name', 'Ma Here')->first()->user)->get('/student/attendance')->assertSee('100%')->assertDontSee('2 absent');
     }
 
+    public function test_held_lessons_skip_a_holiday_and_follow_each_days_timetable_version(): void
+    {
+        // A new version from Tuesday adds maths on Tuesday and English on Wednesday; Tuesday is a holiday.
+        $as = fn () => $this->actingAs($this->registrar->user)->from("/registrar/timetables/{$this->nineA->id}");
+        $as()->post("/registrar/timetables/{$this->nineA->id}/draft")->assertSessionHasNoErrors();
+        $as()->post("/registrar/timetables/{$this->nineA->id}/entries", ['day' => 2, 'period' => 1, 'subject_id' => $this->maths])->assertSessionHasNoErrors();
+        $as()->post("/registrar/timetables/{$this->nineA->id}/entries", ['day' => 3, 'period' => 4, 'subject_id' => $this->english])->assertSessionHasNoErrors();
+        $as()->post("/registrar/timetables/{$this->nineA->id}/publish", ['effective_from' => '2027-03-02'])->assertSessionHasNoErrors();
+        $this->assertSame(2, \App\Models\TimetableVersion::where('section_id', $this->nineA->id)->published()->count());
+        \App\Models\CalendarEvent::create(['academic_year_id' => $this->year->id, 'title' => 'Invented Holiday', 'event_type' => 'Holiday',
+            'status' => \App\Models\CalendarEvent::STATUS_PUBLISHED, 'start_date' => '2027-03-02', 'end_date' => null]);
+
+        $this->at('16:00', '2027-03-04');
+        $summary = app(LessonAttendanceSummary::class);
+        // Monday 3 (first version), Tuesday 0 (holiday), Wednesday 1 (second version's English).
+        $held = $summary->held($this->nineA, $this->term);
+        $this->assertSame(['2027-03-01' => 3, '2027-03-03' => 1],
+            collect($held)->groupBy('date')->map(fn ($g) => $g->sum(fn ($h) => count($h['lesson']['periods'])))->all());
+        $this->assertSame(4, $summary->coverage($this->nineA, $this->term)['held']);
+        // The range method agrees with the day-by-day one.
+        $wednesday = Carbon::parse('2027-03-03');
+        $this->assertSame(app(\App\Services\LessonAttendanceService::class)->lessons($this->nineA, $wednesday),
+            app(\App\Services\LessonAttendanceService::class)->lessonsBetween($this->nineA, $wednesday, $wednesday)['2027-03-03']);
+    }
+
     public function test_the_registrars_track_reminder_opens_the_class_or_the_list(): void
     {
         $tenA = $this->section('10', 'A');
