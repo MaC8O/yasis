@@ -1822,6 +1822,18 @@ The follow-up letter sent to the school on 2 December numbers its questions L1 t
 - **Migration:** `2027_08_20_090000_create_lesson_attendance` (the table and six report rules); `down()` drops both.
 - **Next:** PR 2 (views and flags: per-subject summaries, not taken, missed a lesson, families' summary), PR 3 (the switch: the source stored with each freeze, the 10% mark and the subject flag from lessons, L38 and L39).
 
+## Lesson attendance PR 2: views and flags (branch lesson-attendance-views)
+- **No migration.** Everything comes from `lesson_attendance` (#142) and the published timetables (`LessonAttendanceSummary`).
+- **One unit, periods:** a double is two periods held and two records, so held = taken + not taken (L35 still open). Lates shown as they are (L37). A lesson never taken is left out of the percentages and listed (administrator's rule). "Held" = timetabled periods on school days from the term start to now; holidays, term breaks, days with no timetable and periods today not yet started don't count. `LessonAttendanceService::lessonsBetween()` works a range out with one version query per class.
+- **Homeroom teacher:** Lesson Attendance → By subject (homeroom classes only, 403 otherwise): per subject (held, not taken, %), per student × subject, and "present for the day but missed a lesson" (daily Present or Late, lesson Absent; an Excused lesson isn't listed; a double is one line).
+- **Subject teacher:** "Lessons still to take" on Lesson Attendance (own lessons this term, Open inside the window, "Ask the Registrar" after it or in a locked term) and a count in the dashboard's Action queue.
+- **VP and Principal:** `/lesson-attendance/overview` (both menus, read-only): by class, one class by subject and student with the missed list, lessons not taken by teacher and each teacher's list.
+- **Families:** "Lesson attendance by subject" at the bottom of the Attendance page (student and guardian), same period as the tab, a summary only, no question numbers.
+- **Registrar:** "Students without a track" links straight to the class's track page when only one class has any.
+- **Labels:** every figure has the note "Lesson attendance: … Not used for the report card, the 10% attendance mark or the 80% rule, which come from the daily register."
+- **Browser check (390 px, headless Edge, throwaway `yasis_check`, dropped after):** no page scrolls sideways; the families' card fits; the per-student tables scroll inside their own box (`relative overflow-x-auto`: an absolute `sr-only` label had widened the leaders' page). Screenshots in `D:\SDP\isms-local\checks\lesson-attendance-pr2\`.
+- **Next:** PR 3 (the switch for the 10% mark and the subject flag, L38, L39; source stored with each freeze).
+
 ## Notes for the next session
 - **PR #38 (refusal logging) was merged after 11b** (main 7a03f6b, 2026-11-29), though it was opened before phase 1. Checked against phases 1-11b: no clash, full suite green. Refusals thrown with `new ActionRefused(...)` log nothing; `ActionRefused::unexpected('key', ...)` (actions no page offers) logs one WARNING with the user ID and the key only.
 - **Out-of-phase fixes (branch `login-logout-flaky-fixes`):**

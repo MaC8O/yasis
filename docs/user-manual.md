@@ -158,7 +158,8 @@ Choose This year or a term at the top. The page shows:
 
 - whether your child meets the school's 80% attendance rule, the same as the VP and the Principal see it. With the school's usual setting, a child is listed only once 80% can no longer be reached, so the page may say "Can still meet the rule" and how many absences are left;
 - a calendar, one month at a time (use the arrows), with each day coloured Present, Late, Excused or Absent;
-- the recorded days, with buttons to show only absent or excused days, or only late days.
+- the recorded days, with buttons to show only absent or excused days, or only late days;
+- at the bottom, **Lesson attendance by subject**: for each subject, the lessons recorded by the teachers, how many present, late, absent and excused, and the share attended (present or late). It is a summary for the same period as the tab. It is not used for the report card, the attendance mark or the 80% rule, which come from the daily register above.
 
 ### Reporting an absence
 
@@ -181,7 +182,7 @@ Behaviour notices, school announcements and other messages appear under notifica
 Sign in with your student ID and the temporary password the Registrar gives you; you choose your own password the first time (see "Signing in" above). Students see the same information as their guardians, for themselves only:
 
 - Grades and report cards, once released, with marks per subject, the average or GPA, and position. The dashboard and Grades open on the latest released term.
-- Attendance, with absent, late and excused days, the 80% rule, a calendar and a filter for absent or late days.
+- Attendance, with absent, late and excused days, the 80% rule, a calendar and a filter for absent or late days, and your lesson attendance by subject (a summary, not used for the report card).
 - Fees: the schedule for your grade and your fee statement for each year, with a PDF.
 - Behaviour reports and notices about you. These are shown before any review, so you know what was reported.
 - Notifications from your teachers and the school.
@@ -226,6 +227,9 @@ Besides the daily register, attendance is taken in each lesson of the timetable.
 - Chapel has no lesson attendance.
 - Who can record: the lesson's teacher, or the class's homeroom teacher when the subject teacher can't (the record keeps who saved it). Up to 2 school days after the lesson; after that, and in a locked term, only the Registrar. A lesson still to come can't be recorded.
 - The 10% attendance mark, days absent, the 80% rule and the report card still come from the daily register.
+- **Lessons still to take**, at the top of Lesson Attendance: your own lessons this term, up to now, with no attendance recorded, oldest first. Open takes you to the lesson; after 2 school days it says "Ask the Registrar". The dashboard's Action queue shows how many there are. A lesson later today isn't listed until it starts.
+- **By subject** (homeroom teachers): your class for a term so far, each subject's lessons held and not taken, the class's lesson attendance, and a table with each student's lesson attendance per subject (scroll sideways inside the table on a phone). Below it, **Present for the day but missed a lesson**: the daily register says Present or Late, but the lesson says Absent. A lesson marked Excused isn't listed.
+- These figures are labelled "Lesson attendance" and are not the report card's. Until the school decides, a double period counts as two lessons (L35), and late arrivals are shown as they are, not turned into absences (L37).
 
 ### Gradebook
 
@@ -395,6 +399,7 @@ Admissions, for each application:
 - Promotion: approve the Registrar's promotion batch before the Principal.
 - Behaviour: review reports, deduct or restore points with a reason, and follow students at each warning stage. Students and guardians see a report before it is reviewed.
 - Attendance Check: students over the 10% term limit or below 80% for the year are flagged. Nothing is blocked automatically. People decide.
+- Lesson Attendance (also for the Principal, read-only): choose a term. Each class shows the lessons held so far, taken and not taken, and its lesson attendance; Open shows the class by subject and by student, and who was present for the day but missed a lesson. **Lessons not taken, by teacher** lists each teacher's count, oldest date and classes; See the list shows the lessons. These are lesson attendance figures, not the report card's.
 - The dashboard counts what waits for you: promotion batches, transcripts, grade changes, lesson plans and behaviour reports, each with a link.
 - Lesson plans and announcements: review teachers' lesson plans and post announcements.
 - Admissions (while online registration is on): sign the VP Academic box on an application under review. DHSC results are read-only for you.
@@ -402,6 +407,8 @@ Admissions, for each application:
 - Timetables: read-only. "Timetable on" picks a day. "Whole school" shows every class that day, one table for each set of bell times in use (for example a division's own times). Choose a class to see its week, or a teacher to see theirs. A class with an unpublished draft shows "Draft waiting"; "Look at the draft" shows it as if it were in force, marked as a draft. Holidays show "No school". "Download PDF" on a class's or a teacher's week prints that week as published (never the draft), landscape A4, with the school's name and logo, the date it is in effect from, the date printed, breaks and lunch, double periods as one block, rooms and subject colours with every name printed.
 
 ## Principal
+
+Lesson Attendance is in the Principal's menu too, the same page as the VP's (see VP Academic).
 
 ### Results, term by term
 

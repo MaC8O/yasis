@@ -3,6 +3,30 @@
         : 'Attendance in each lesson you teach, separate from the daily register. Open a lesson from your timetable or the Today card, or choose a class and a day here.'"
     :badge="$portal === 'registrar' ? 'Registrar' : 'Teacher'" :role="$portal">
 
+    @if ($portal === 'teacher')
+        @include('lesson-attendance.partials.tabs', ['active' => 'take'])
+        {{-- Lesson attendance PR 2: the teacher's own lessons this term with no attendance yet. --}}
+        <x-card :title="'Lessons still to take ('.count($toTake).')'" subtitle="Your timetabled lessons this term, up to now, with no attendance recorded. Oldest first." data-still-to-take>
+            @if ($toTake === [])
+                <p class="text-sm text-neutral-500">None: every lesson of yours so far has its attendance.</p>
+            @else
+                <ul class="divide-y divide-neutral-100 text-sm max-h-80 overflow-y-auto">
+                    @foreach ($toTake as $m)
+                        <li class="py-2 flex flex-wrap items-center gap-x-3 gap-y-0.5" data-to-take>
+                            <span class="w-24 shrink-0 text-neutral-500">{{ \Illuminate\Support\Carbon::parse($m['date'])->format('D j M') }}</span>
+                            <span class="flex-1 min-w-[8rem]">{{ $m['section']->name }} · {{ $m['lesson']['subject'] }}<span class="block text-xs text-neutral-500">Period {{ implode(' and ', $m['lesson']['periods']) }}, {{ $m['lesson']['start'] }}</span></span>
+                            @if ($m['open'])
+                                <a href="{{ route('teacher.lesson-attendance.index', ['section' => $m['section']->id, 'date' => $m['date'], 'period' => $m['lesson']['periods'][0], 'subject' => $m['lesson']['subject_id']]) }}" class="tap text-xs font-semibold text-brand hover:underline" data-to-take-open>Open</a>
+                            @else
+                                <span class="text-xs text-neutral-500" data-ask-registrar>Ask the Registrar</span>
+                            @endif
+                        </li>
+                    @endforeach
+                </ul>
+            @endif
+        </x-card>
+    @endif
+
     <x-card>
         @if ($sections->isEmpty())
             <p class="text-sm text-neutral-500">No classes this school year.</p>

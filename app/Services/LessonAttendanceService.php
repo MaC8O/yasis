@@ -10,6 +10,7 @@ use App\Models\ReportRule;
 use App\Models\Section;
 use App\Models\StudentTrack;
 use App\Models\Term;
+use App\Models\TimetableVersion;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -47,8 +48,44 @@ class LessonAttendanceService
         if (! in_array($date->dayOfWeekIso, SchoolDays::weekDays(), true) || $this->schoolDays->closedOn($date, $date) !== []) {
             return [];
         }
+
+        return $this->build($this->clock->on($section, $date)['periods'], $date, ReportRule::value('lesson_timetable_only', 'no') === 'yes');
+    }
+
+    /**
+     * Lesson attendance PR 2: the class's lessons on every school day from $from to $to, as lessons()
+     * gives one day: [Y-m-d => lessons]. One query for the timetable versions, one for the closed
+     * days; each day's lessons are then worked out in memory (the clock keeps schedules and teachers).
+     *
+     * @return array<string, array>
+     */
+    public function lessonsBetween(Section $section, Carbon $from, Carbon $to): array
+    {
+        if ($from->gt($to)) {
+            return [];
+        }
+        $days = $this->schoolDays->between($from, $to);
+        $versions = TimetableVersion::with('entries.subject')->where('section_id', $section->id)->published()
+            ->whereDate('effective_from', '<=', $to->toDateString())
+            ->where(fn ($q) => $q->whereNull('effective_until')->orWhereDate('effective_until', '>=', $from->toDateString()))
+            ->orderByDesc('effective_from')->get();
         $withOnly = ReportRule::value('lesson_timetable_only', 'no') === 'yes';
-        $periods = collect($this->clock->on($section, $date)['periods'])
+        $out = [];
+        foreach ($days as $day) {
+            $date = Carbon::parse($day)->startOfDay();
+            $version = $versions->first(fn ($v) => $v->effective_from->lte($date) && (! $v->effective_until || $v->effective_until->gte($date)));
+            if ($version && ($lessons = $this->build($this->clock->resolve($section, $version, $date)['periods'], $date, $withOnly)) !== []) {
+                $out[$day] = $lessons;
+            }
+        }
+
+        return $out;
+    }
+
+    /** The day's timetable periods grouped into lessons: a double period's second half joins the first. */
+    private function build(array $periods, Carbon $date, bool $withOnly): array
+    {
+        $periods = collect($periods)
             ->filter(fn ($p) => $p['entry']->day === $date->dayOfWeekIso && ($withOnly || ! $p['entry']->subject?->timetable_only))
             ->sortBy(fn ($p) => [$p['slot']->start(), $p['entry']->track ?? ''])->values();
         $lessons = [];

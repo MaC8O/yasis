@@ -36,6 +36,9 @@
                 @empty
                     <x-badge color="green">All attendance marked for today</x-badge>
                 @endforelse
+                @if ($lessonsToTake > 0)
+                    <a href="{{ route('teacher.lesson-attendance.index') }}" class="block hover:opacity-80" data-lessons-to-take><x-badge color="yellow">{{ $lessonsToTake }} {{ Str::plural('lesson', $lessonsToTake) }} still to take attendance</x-badge></a>
+                @endif
                 @if ($gradebookTasksCount > 0)
                     <x-badge color="blue">{{ $gradebookTasksCount }} gradebook(s) need category weights</x-badge>
                 @endif

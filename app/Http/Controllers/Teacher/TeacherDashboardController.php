@@ -92,6 +92,8 @@ class TeacherDashboardController extends Controller
         })->filter(fn ($row) => $row['value'] > 0)->values();
 
         return view('teacher.dashboard', [
+            // Lesson attendance PR 2: the teacher's lessons this term with no attendance yet.
+            'lessonsToTake' => $teacher ? count(app(\App\Services\LessonAttendanceSummary::class)->stillToTake($teacher)) : 0,
             'today' => $teacher ? app(\App\Services\TimetableToday::class)->forTeacher($teacher) : null,
             'sectionAttendance' => $sectionAttendance,
             'consecutiveAbsentees' => $consecutiveAbsentees,
