@@ -5,6 +5,9 @@
     if (! \App\Support\OnlineRegistration::enabled()) {
         $nav['items'] = array_values(array_filter($nav['items'], fn ($item) => ! \App\Support\OnlineRegistration::isAdmissionsRoute($item['route'])));
     }
+    // Sidebar PR A: one current item, the most specific match (an item's sub-pages light it too).
+    $currentItem = \App\Support\NavActive::pick($nav['items'], request()->route()?->getName());
+    $sidebarKey = 'isms.sidebar.'.($role ?? 'none');
     $initials = collect(explode(' ', auth()->user()?->name ?? '?'))->map(fn ($w) => mb_substr($w, 0, 1))->take(2)->implode('');
 
     // Flash messages: 'status' is the app-wide success key; 'warning' / 'error' are also honoured.
@@ -45,7 +48,7 @@
          x-transition.opacity class="fixed inset-0 z-40 bg-black/50 lg:hidden"></div>
 
     <div class="flex min-h-screen">
-    <aside :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'"
+    <aside id="app-sidebar" data-sidebar-key="{{ $sidebarKey }}" :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'"
            class="fixed inset-y-0 left-0 z-50 w-[260px] shrink-0 bg-ink text-white flex flex-col px-4 py-6 overflow-y-auto
                   transform transition-transform duration-200 -translate-x-full lg:translate-x-0 lg:sticky lg:top-0 lg:h-screen">
         <div class="mb-7 px-2 flex items-start justify-between">
@@ -64,12 +67,12 @@
 
         <nav class="flex-1 space-y-0.5" aria-label="Main">
             @foreach ($nav['items'] as $item)
-                <x-nav-link :route="$item['route']" :label="$item['label']" :icon="$item['icon'] ?? 'dot'" />
+                <x-nav-link :route="$item['route']" :label="$item['label']" :icon="$item['icon'] ?? 'dot'" :active="$item['route'] === $currentItem" />
             @endforeach
             {{-- Advisor review, point 6: Help, in every role's menu, opens the manual at the role's section. --}}
             @php $helpActive = request()->routeIs('help'); @endphp
             <a href="{{ \App\Http\Controllers\HelpController::urlFor($role) }}" @if ($helpActive) aria-current="page" @endif data-help-menu
-               class="group flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors {{ $helpActive ? 'bg-brand text-white font-semibold shadow-sm shadow-black/20' : 'text-neutral-300 hover:bg-white/5 hover:text-white' }}">
+               class="group flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors {{ $helpActive ? \App\Support\NavActive::CURRENT : 'text-neutral-300 hover:bg-white/5 hover:text-white' }}">
                 <x-icon name="help" class="w-[18px] h-[18px] shrink-0 {{ $helpActive ? 'text-gold' : 'text-neutral-500 group-hover:text-neutral-300' }}" />
                 <span class="truncate">Help</span>
             </a>
@@ -77,9 +80,10 @@
 
         @auth
             @php $unreadNotices = auth()->user()->unreadNotifications()->count(); @endphp
-            <a href="{{ route('notifications.index') }}" @if (request()->routeIs('notifications.*')) aria-current="page" @endif
-               class="mt-4 flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors {{ request()->routeIs('notifications.*') ? 'bg-brand text-white font-semibold' : 'text-neutral-300 hover:bg-white/5 hover:text-white' }}">
-                <x-icon name="bell" class="w-[18px] h-[18px] shrink-0 text-neutral-500" />
+            @php $noticesActive = request()->routeIs('notifications.*'); @endphp
+            <a href="{{ route('notifications.index') }}" @if ($noticesActive) aria-current="page" @endif
+               class="group mt-4 flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors {{ $noticesActive ? \App\Support\NavActive::CURRENT : 'text-neutral-300 hover:bg-white/5 hover:text-white' }}">
+                <x-icon name="bell" class="w-[18px] h-[18px] shrink-0 {{ $noticesActive ? 'text-gold' : 'text-neutral-500 group-hover:text-neutral-300' }}" />
                 <span class="flex-1 truncate">My notifications</span>
                 @if ($unreadNotices > 0)
                     <span class="rounded-full bg-gold text-ink text-[11px] font-bold px-2 py-0.5 tabular-nums" aria-label="{{ $unreadNotices }} unread">{{ $unreadNotices }}</span>
@@ -112,6 +116,26 @@
             </form>
         </div>
     </aside>
+    {{-- Sidebar PR A: every page is a fresh load, so the sidebar would start at the top. Its scroll
+         position is kept for the visit (one per portal) and put back here, before the page is drawn;
+         with none kept, the current item is brought into view. --}}
+    <script>
+        (() => {
+            const bar = document.getElementById('app-sidebar');
+            const key = bar.dataset.sidebarKey;
+            let kept = null;
+            try { kept = sessionStorage.getItem(key); } catch (e) {}
+            if (kept !== null) bar.scrollTop = Number(kept) || 0;
+            const current = bar.querySelector('nav [aria-current="page"]');
+            if (current) {
+                const item = current.getBoundingClientRect(), box = bar.getBoundingClientRect();
+                if (item.top < box.top || item.bottom > box.bottom) bar.scrollTop += item.top - box.top - (box.height - item.height) / 2;
+            }
+            const keep = () => { try { sessionStorage.setItem(key, String(Math.round(bar.scrollTop))); } catch (e) {} };
+            bar.addEventListener('click', (e) => { if (e.target.closest('a')) keep(); });
+            window.addEventListener('pagehide', keep);
+        })();
+    </script>
 
     <main id="main" tabindex="-1" class="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 space-y-6 max-w-[1280px] focus:outline-none">
         <div class="relative overflow-hidden bg-white rounded-2xl border border-neutral-200 px-5 py-5 sm:px-8 sm:py-6 flex items-start justify-between gap-4 sm:gap-6 flex-wrap">
