@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AcademicYear;
 use App\Models\Section;
 use App\Services\LessonAttendanceService;
+use App\Services\LessonAttendanceSummary;
 use App\Services\TeacherScope;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -37,7 +38,33 @@ class LessonAttendanceController extends Controller
             $sheet = ['roster' => $roster, 'rows' => $this->lessons->prefill($section, $date, $lesson, $roster), 'check' => $this->lessons->check($request->user(), $section, $date, $lesson)];
         }
 
-        return view('lesson-attendance.index', compact('portal', 'sections', 'section', 'date', 'lessons', 'taken', 'lesson', 'sheet'));
+        // Lesson attendance PR 2: the teacher's own lessons still to take, and whether they have a homeroom ("By subject").
+        $teacher = $portal === 'teacher' ? $request->user()->staffProfile : null;
+        $toTake = $teacher ? app(LessonAttendanceSummary::class)->stillToTake($teacher) : [];
+        $hasHomeroom = $teacher && app(TeacherScope::class)->homerooms($teacher)->isNotEmpty();
+
+        return view('lesson-attendance.index', compact('portal', 'sections', 'section', 'date', 'lessons', 'taken', 'lesson', 'sheet', 'toTake', 'hasHomeroom'));
+    }
+
+    /**
+     * Lesson attendance PR 2: the homeroom teacher's class, per subject and per student, for a term,
+     * with "present for the day but missed a lesson". Homeroom classes only.
+     */
+    public function subjects(Request $request, LessonAttendanceSummary $summary)
+    {
+        $request->validate(['section' => ['nullable', 'integer'], 'term' => ['nullable', 'integer']]);
+        $teacher = $request->user()->staffProfile;
+        abort_unless($teacher, 403);
+        $homerooms = app(TeacherScope::class)->homerooms($teacher)->load('gradeLevel')->sortBy('name')->values();
+        abort_if($request->filled('section') && ! $homerooms->contains('id', $request->integer('section')), 403, 'Only your homeroom classes are shown here.');
+        $section = $homerooms->firstWhere('id', $request->integer('section')) ?? $homerooms->first();
+        [$terms, $term] = LessonAttendanceSummary::terms($request->integer('term') ?: null);
+
+        return view('lesson-attendance.subjects', [
+            'homerooms' => $homerooms, 'section' => $section, 'terms' => $terms, 'term' => $term,
+            'grid' => $section && $term ? $summary->grid($section, $term) : null,
+            'missed' => $section && $term ? $summary->missed($section, $term) : collect(),
+        ]);
     }
 
     public function store(Request $request)

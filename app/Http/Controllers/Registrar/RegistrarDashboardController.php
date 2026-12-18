@@ -37,12 +37,17 @@ class RegistrarDashboardController extends Controller
 
         // Lesson attendance PR 1: students in a class with track subjects and no track yet sit both tracks' lessons.
         $tracks = app(\App\Services\TrackService::class);
-        $withoutTrack = \App\Models\Section::active()->whereHas('academicYear', fn ($q) => $q->where('is_active', true))
+        $missingByClass = \App\Models\Section::active()->whereHas('academicYear', fn ($q) => $q->where('is_active', true))
             ->whereHas('gradeLevel.offerings', fn ($q) => $q->active()->whereNotNull('track'))->get()
-            ->sum(fn ($section) => ($ids = $tracks->roster($section)->pluck('id'))->count() - $tracks->current($section, $ids)->count());
+            ->mapWithKeys(fn ($section) => [$section->id => ($ids = $tracks->roster($section)->pluck('id'))->count() - $tracks->current($section, $ids)->count()])
+            ->filter();
+        $withoutTrack = $missingByClass->sum();
+        // Lesson attendance PR 2: one class to fix goes straight to its track page; more go to the list.
+        $withoutTrackLink = $missingByClass->count() === 1 ? route('registrar.tracks.show', $missingByClass->keys()->first()) : route('registrar.tracks.index');
 
         return view('registrar.dashboard', [
             'withoutTrack' => $withoutTrack,
+            'withoutTrackLink' => $withoutTrackLink,
             'needsCorrection' => $needsCorrection,
             'onlineRegistration' => $online,
             'registrationPeriod' => $period,

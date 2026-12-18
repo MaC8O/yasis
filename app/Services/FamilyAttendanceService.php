@@ -149,6 +149,8 @@ class FamilyAttendanceService
         $to = $term?->end_date ?? $allTerms->max('end_date');
 
         return [
+            // Lesson attendance PR 2: by subject, for the same period as the tab (a summary only).
+            'lessons' => app(LessonAttendanceSummary::class)->forStudent($student, $term),
             'year' => $year, 'terms' => $terms, 'term' => $term, 'figures' => $figures, 'rule' => $rule, 'records' => $records,
             'months' => $from && $to ? $this->months(Carbon::parse($from), Carbon::parse($to), $records) : [],
         ];

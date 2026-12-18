@@ -2,8 +2,10 @@
     A student's attendance for the student and their guardians (advisor review, 4 December 2026;
     PR C): this school year only, the same figures as the dashboard and the report card. A tab for
     the year and one per term that has started; a summary with the minimum-attendance rule; a month
-    calendar; the recorded days with a filter. Attendance is taken once a day, so there is no
-    subject view. $page from FamilyAttendanceService::page(), $tabRoute(?termId) the tab's address.
+    calendar; the recorded days with a filter. All of that is the daily register. Below it, lesson
+    attendance by subject (PR 2), a summary only, for the same period as the tab, labelled so it
+    isn't taken for the report card's figures. $page from FamilyAttendanceService::page(),
+    $tabRoute(?termId) the tab's address.
 --}}
 @php
     $figures = $page['figures'];
@@ -101,4 +103,25 @@
             <p class="text-sm text-neutral-400 py-3" x-show="show !== 'all' && ! $el.closest('[data-attendance-days]').querySelector('tr.kind-' + show)" x-cloak>None in {{ $term?->name ?? 'this school year' }}.</p>
         @endif
     </div>
+</x-card>
+
+{{-- Lesson attendance PR 2: by subject, one block per subject (no table), so it fits a phone without sideways scrolling. --}}
+<x-card :title="'Lesson attendance by subject, '.$period" subtitle="Taken by the teacher in each lesson." data-lesson-family>
+    @include('lesson-attendance.partials.note', ['family' => true])
+    @if ($page['lessons'] === [])
+        <p class="mt-3 text-sm text-neutral-500">No lesson attendance recorded {{ $span }} yet.</p>
+    @else
+        <ul class="mt-3 divide-y divide-neutral-100" data-lesson-family-list>
+            @foreach ($page['lessons'] as $subject => $f)
+                <li class="py-2.5 min-w-0" data-lesson-family-row>
+                    <div class="flex items-baseline justify-between gap-3">
+                        <span class="font-semibold text-sm min-w-0 break-words">{{ $subject }}</span>
+                        <span class="font-semibold text-sm shrink-0">{{ $f['pct'] !== null ? $f['pct'].'%' : '—' }}</span>
+                    </div>
+                    <p class="text-xs text-neutral-500 mt-0.5">{{ $f['recorded'] }} {{ Str::plural('lesson', $f['recorded']) }} recorded: {{ $f['Present'] }} present, {{ $f['Tardy'] }} late, {{ $f['Absent'] }} absent, {{ $f['Excused'] }} excused</p>
+                </li>
+            @endforeach
+        </ul>
+        <p class="mt-2 text-xs text-neutral-500">Percentage: lessons attended (present or late) out of the lessons recorded.</p>
+    @endif
 </x-card>

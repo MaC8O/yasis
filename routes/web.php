@@ -250,6 +250,10 @@ Route::middleware(['auth', 'role:hr_office|admin'])->group(function () {
     Route::put('/leave-settings', [LeaveSettingsController::class, 'update'])->name('leave-settings.update');
 });
 
+// Lesson attendance PR 2: the VP and the Principal see lesson attendance for every class, read-only.
+Route::middleware(['auth', 'role:vp_academic|principal'])
+    ->get('/lesson-attendance/overview', [\App\Http\Controllers\LessonAttendanceOverviewController::class, 'index'])->name('lesson-attendance.overview');
+
 // Phase 10b: the Registrar reviews each class's term results (the VP and the Principal see the same,
 // read-only), and the top three of each class.
 Route::middleware(['auth', 'role:registrar|vp_academic|principal'])->group(function () {
@@ -553,6 +557,8 @@ Route::middleware(['auth', 'role:teacher'])->prefix('teacher')->name('teacher.')
     Route::post('/attendance', [TeacherAttendanceController::class, 'store'])->name('attendance.store');
     Route::get('/lesson-attendance', [\App\Http\Controllers\LessonAttendanceController::class, 'index'])->name('lesson-attendance.index');
     Route::post('/lesson-attendance', [\App\Http\Controllers\LessonAttendanceController::class, 'store'])->name('lesson-attendance.store');
+    // Lesson attendance PR 2: the homeroom teacher's class by subject.
+    Route::get('/lesson-attendance/by-subject', [\App\Http\Controllers\LessonAttendanceController::class, 'subjects'])->name('lesson-attendance.subjects');
     Route::post('/attendance/notices/{absenceNotice}/acknowledge', [TeacherAttendanceController::class, 'acknowledge'])->name('attendance.acknowledge');
     Route::post('/attendance/notices/{absenceNotice}/excuse', [TeacherAttendanceController::class, 'excuse'])->name('attendance.excuse');
 
