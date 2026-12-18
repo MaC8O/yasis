@@ -249,7 +249,7 @@ Each class and subject has a gradebook with the school's five categories and wei
 
 The Attendance column fills itself in and is read-only. Once the Principal locks a term, its marks are frozen. To correct one mark after that, send a grade change request from the locked gradebook, with a reason: the VP approves it, then the Principal, and the class's results are frozen again. For several marks, comments or ratings, the Principal can reopen the class with a reason, once the VP approves. The locked gradebook has a "How to correct results after a lock" note that says the same.
 
-While your class is reopened, a blue banner says who reopened it and why. You can correct marks (including blank or excused), SUPW words and comments; items and categories stay as they were. Families keep the frozen report card, and new comments wait, until the Principal freezes the class again. When you have finished, press "My corrections for [subject] are done" so the Principal knows.
+When the VP approves a reopen of your class, you get a notice under My notifications. While your class is reopened, a blue banner says who reopened it and why. You can correct marks (including blank or excused), SUPW words and comments; items and categories stay as they were. Families keep the frozen report card, and new comments wait, until the Principal locks the class again. When you have finished, press "My corrections for [subject] are done" so the Principal knows: when every subject of the class is done, the Principal is told the class is ready to lock again.
 
 If a class is moved to another teacher during the year, you can still open what you entered under "Earlier this year (read-only)", but you can't save.
 
@@ -262,7 +262,7 @@ SUPW has no marks. Choose Pass or Incomplete for each student. When an Incomplet
 - Personality traits (Creative Thinking, Character, Discipline, Social, Responsibility, rated A, B or C) are entered once a year, in the final term, and printed on the final report card.
 - Report-card comments: type each student's comment on the gradebook page and press Save comments once for the whole class. Empty boxes are skipped.
 - Confirm your class's report cards for each term after checking them. The Principal releases them to families after that.
-- While your class is reopened for corrections, personality ratings can be changed (families see them once the class is frozen again) and Confirm reports waits. After it is frozen again, confirm the cards that changed again.
+- While your class is reopened for corrections, personality ratings can be changed (families see them once the class is locked again) and Confirm reports waits. After it is locked again, confirm the cards that changed again.
 
 ### Lesson plans and leave
 
@@ -395,7 +395,7 @@ Admissions, for each application:
 
 - Results Review and Top three: read-only views of each class's marks, positions and top places, for each term and the year. Private student details (religion, ethnicity, NRC) are hidden from this role.
 - Grade changes: a teacher's request to change a mark in a locked term needs your approval and the Principal's.
-- Reopen requests: the Principal asks to reopen classes of a locked term to correct mistakes, with a reason. Approve it on Approvals, or reject it with a note. The dashboard counts the requests waiting. Like the Registrar, you get a notice if a correction changes promotion outcomes.
+- Reopen requests: the Principal asks to reopen classes of a locked term to correct mistakes, with a reason. You get a notice under My notifications when one is requested. Approve it on Approvals, or reject it with a note. The dashboard counts the requests waiting. When you approve, the subject and class teachers of those classes get a notice that they can correct now. Like the Registrar, you get a notice if a correction changes promotion outcomes.
 - Promotion: approve the Registrar's promotion batch before the Principal.
 - Behaviour: review reports, deduct or restore points with a reason, and follow students at each warning stage. Students and guardians see a report before it is reviewed.
 - Attendance Check: students over the 10% term limit or below 80% for the year are flagged. Nothing is blocked automatically. People decide.
@@ -418,16 +418,18 @@ On Setup & Controls:
 2. Wait for each homeroom teacher to confirm their class's report cards and for the Registrar to review each class. The page lists the classes still missing either.
 3. Release the term's results. Families can then see the report cards. Release is refused until the Registrar has reviewed every class.
 
-If a term must be changed after locking and its results aren't released yet, use "Unlock" in the same section. Unlock asks why, and the reason is kept in the audit log. Lock it again afterwards, either keeping the rules it was frozen with or recalculating with the current rules, with a reason. Every such step is recorded.
+The Academic calendar card shows the next step beside each locked term, and a line under the table sums up the correction flow: "Found a mistake after locking? Reopen the term or class, the VP approves, teachers fix it, then lock it again."
 
-Once the results are released, the term can't be unlocked: families keep the report card they were given. One wrong mark is corrected with a grade change request (the teacher asks, the VP approves, then you). The section has a "How to correct results after a lock" note.
+If the current term must be changed after locking and its results aren't released yet, use "Unlock to fix" beside it (or in the section at the top). Unlock asks why, and the reason is kept in the audit log. Only the current term can be unlocked. The calendar then shows "Lock again": lock it again afterwards, either keeping the rules it was frozen with or recalculating with the current rules, with a reason. Every such step is recorded.
 
-For more than one mark, use "Reopen for corrections" on Setup & Controls, before or after release:
+Once the results are released, the term can't be unlocked: families keep the report card they were given. A released term, and any older locked term (released or not), shows "Reopen to fix mistakes" instead. One wrong mark is corrected with a grade change request (the teacher asks, the VP approves, then you). The section has a "How to correct results after a lock" note.
 
-1. Choose the locked term, then some classes or the whole term, and say why. The request waits for the VP Academic. Until then you can cancel it, and nothing changes. A class with grade change requests still waiting can't be reopened until they are decided.
-2. Once the VP approves, the class's teachers correct marks, SUPW words, comments and ratings. The term stays locked: families keep the frozen card, and items, categories and grading rules stay as they were. The class's confirmations, the Registrar's review, promotions and documents wait, and the term can't be unlocked or its release changed.
-3. Open the reopen and check "Before you freeze again": how many students change, each change before and after, which subjects marked their corrections done, and a separate warning for students whose pass or fail or promotion outcome changes after the class's promotion was approved or applied.
-4. Press Freeze again (or "Close: no changes"). The classes are frozen again with the rules they were frozen with. Cards that changed after release are marked "Revised" and their families are asked to acknowledge them again; class teachers confirm the changed cards again. A changed promotion outcome isn't applied to the promotion: the Registrar and the VP get a notice to review those students.
+For more than one mark, use "Reopen to fix mistakes" beside the term on the calendar, which opens "Reopen for corrections" with that term chosen, before or after release:
+
+1. Choose the locked term, then some classes or the whole term, and say why. The request waits for the VP Academic, who gets a notice. Until then you can cancel it, and nothing changes. A class with grade change requests still waiting can't be reopened until they are decided.
+2. Once the VP approves, the class's teachers get a notice and correct marks, SUPW words, comments and ratings. The term stays locked: families keep the frozen card, and items, categories and grading rules stay as they were. The class's confirmations, the Registrar's review, promotions and documents wait, and the term can't be unlocked or its release changed.
+3. Follow it on the calendar: beside the term, a four-step tracker replaces the button: Requested, Approved by VP, Teachers fixing (for example "3 of 9 subjects done"), Ready to lock again. Each step shows who and when, and the current step is highlighted. When every subject of a class is marked done, you get a notice ("Grade 9-A is ready to lock again"). Open the reopen ("Review and lock again") and check "Before you lock again": how many students change, each change before and after, which subjects marked their corrections done, and a separate warning for students whose pass or fail or promotion outcome changes after the class's promotion was approved or applied.
+4. Press Lock again (or "Close: no changes"). The classes are locked again with the rules they were locked with. Cards that changed after release are marked "Revised" and their families are asked to acknowledge them again; class teachers confirm the changed cards again. A changed promotion outcome isn't applied to the promotion: the Registrar and the VP get a notice to review those students.
 
 Every step is in the audit log. An applied grade change marks a released card "Revised" in the same way.
 
@@ -437,7 +439,7 @@ Every step is in the audit log. An applied grade change marks a released card "R
 
 ### Approvals
 
-- Grade change requests after a lock, together with the VP. Reopen requests are approved by the VP; you freeze the classes again from Setup & Controls.
+- Grade change requests after a lock, together with the VP. Reopen requests are approved by the VP; you lock the classes again from Setup & Controls.
 - Promotion batches, after the VP. Students with SUPW Incomplete can only be held or retained.
 - Statements of Marks, prepared by the Registrar and issued by you.
 - Transcripts, after the VP.

@@ -83,7 +83,7 @@
         </div>
     </x-card>
 
-    <x-card title="Reopen requests" subtitle="The Principal asks to reopen classes of a locked term to correct mistakes. While reopened, their teachers can correct marks, SUPW words, comments and ratings; the Principal then freezes them again." data-vp-reopenings>
+    <x-card title="Reopen requests" subtitle="The Principal asks to reopen classes of a locked term to correct mistakes. While reopened, their teachers can correct marks, SUPW words, comments and ratings; the Principal then locks them again." data-vp-reopenings>
         <div class="space-y-4">
             @forelse ($reopenings as $r)
                 <div class="border-b border-neutral-100 last:border-0 pb-4 space-y-2">

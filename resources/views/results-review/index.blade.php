@@ -45,7 +45,7 @@
             @php $openReopening = \App\Models\TermReopening::with('requestedBy', 'decidedBy')->open()->where('term_id', $term->id)
                 ->whereHas('sections', fn ($q) => $q->where('section_id', $section->id))->latest('id')->first(); @endphp
             @if ($openReopening)
-                <p class="mt-2 text-sm text-tint-blue-ink" data-reopened-banner>{{ $openReopening->banner() }}. Review it after the Principal freezes the class again.</p>
+                <p class="mt-2 text-sm text-tint-blue-ink" data-reopened-banner>{{ $openReopening->banner() }}. Review it after the Principal locks the class again.</p>
             @endif
             @if ($canReview)
                 @if ($term->is_locked && $openReopening)

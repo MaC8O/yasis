@@ -65,7 +65,7 @@ class ResultFreezeService
                 throw new ActionRefused("{$term->name}'s results are released, so it can't be unlocked. A single mark is corrected with a grade change request.");
             }
             if (\App\Models\TermReopening::open()->where('term_id', $term->id)->exists()) {
-                throw new ActionRefused("{$term->name} has a reopen waiting or in progress, so it can't be unlocked. Freeze the reopened classes again first.");
+                throw new ActionRefused("{$term->name} has a reopen waiting or in progress, so it can't be unlocked. Lock the reopened classes again first.");
             }
 
             $term->update(['is_locked' => false]);

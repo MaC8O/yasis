@@ -745,7 +745,7 @@ class TeacherGradebookController extends Controller
 
         $audit->log($request->user(), 'Saved report-card comment', 'ReportCardComment', $comment->id, $reopening ? ['reopening' => $reopening->id, 'pending' => true] : null);
 
-        return back()->with('status', $reopening ? 'Comment saved. Families see it when the class is frozen again.' : 'Comment saved.');
+        return back()->with('status', $reopening ? 'Comment saved. Families see it when the class is locked again.' : 'Comment saved.');
     }
 
     /**
@@ -790,7 +790,7 @@ class TeacherGradebookController extends Controller
         });
 
         return back()->with('status', $changed === 0 ? 'No comments changed.' : "{$changed} ".str('comment')->plural($changed).' saved.'
-            .($reopenings->filter()->isNotEmpty() ? ' Families see them when the class is frozen again.' : ''));
+            .($reopenings->filter()->isNotEmpty() ? ' Families see them when the class is locked again.' : ''));
     }
 
     /** Saves a comment, or while the class is reopened a pending edit published when it is frozen again. */
