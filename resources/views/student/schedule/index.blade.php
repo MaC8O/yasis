@@ -1,6 +1,6 @@
 <x-app-layout title="My Schedule" :subtitle="$section ? $section->name.' · your week, then your subjects and teachers.' : 'Your week, then your subjects and teachers.'" :badge="$student->name" role="student">
     <x-card title="My week" :subtitle="$track ? 'Your subjects and the '.ucfirst($track).' track\'s.' : null">
-        @include('timetables.partials.week-nav', ['route' => 'student.schedule.index'])
+        @include('timetables.partials.week-nav', ['route' => 'student.schedule.index'] + ($section ? ['pdf' => 'student.schedule.pdf'] : []))
         @if ($week)
             <x-timetable-week :week="$week" />
         @else

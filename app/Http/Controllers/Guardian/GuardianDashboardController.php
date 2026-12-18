@@ -35,6 +35,9 @@ class GuardianDashboardController extends Controller
         $latestFees = $statements->forStudent($child)->first();
 
         return view('guardian.dashboard', [
+            // Timetable PR 4: a Today card for each child, teachers' names while L31 says yes.
+            'todays' => $children->map(fn ($c) => ['child' => $c, 'card' => app(\App\Services\TimetableToday::class)->forStudent($c, \App\Models\TimetableRule::allows('families_see_teacher'))])
+                ->filter(fn ($t) => $t['card'] !== null)->values(),
             'term' => $currentTerm,
             'children' => $children,
             'child' => $child,

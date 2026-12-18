@@ -35,6 +35,12 @@ class TimetableController extends Controller
 
     public function index(Request $request)
     {
+        // Timetable PR 4: "Print a teacher's week" sends ?teacher= here.
+        if ($request->filled('teacher')) {
+            $request->validate(['teacher' => ['integer'], 'week' => ['nullable', 'date']]);
+
+            return redirect()->route('registrar.timetables.teacher.pdf', [\App\Models\StaffProfile::findOrFail($request->integer('teacher')), 'week' => $request->query('week')]);
+        }
         $years = AcademicYear::orderByDesc('year_label')->get();
         $year = $years->firstWhere('id', (int) $request->query('year')) ?? $years->firstWhere('is_active', true) ?? $years->first();
         $sections = $year ? Section::with('gradeLevel')->where('academic_year_id', $year->id)->active()->orderByGradeLevel()->get() : collect();
@@ -51,7 +57,9 @@ class TimetableController extends Controller
             ];
         });
 
-        return view('registrar.timetables.index', ['years' => $years, 'year' => $year, 'rows' => $rows]);
+        $teachers = \App\Models\StaffProfile::with('user')->whereHas('user', fn ($q) => $q->role('teacher'))->get()->sortBy(fn ($s) => $s->user?->name)->values();
+
+        return view('registrar.timetables.index', ['years' => $years, 'year' => $year, 'rows' => $rows, 'teachers' => $teachers]);
     }
 
     public function show(Request $request, Section $section)

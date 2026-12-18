@@ -139,6 +139,48 @@ Alpine.data('behaviorPolicy', (initial, url, enabled) => ({
     },
 }));
 
+/*
+ * Timetable PR 4: the Today card. Every minute, on the school's clock (Asia/Yangon), marks the period
+ * or break running now and says "First period at ...", "School is in session" or "Done for today".
+ * The server drew the same state when the page loaded; this keeps it right while the page stays open.
+ */
+Alpine.data('todayCard', (date, timeZone) => ({
+    timer: null,
+    init() {
+        this.tick();
+        this.timer = setInterval(() => this.tick(), 60000);
+    },
+    destroy() {
+        clearInterval(this.timer);
+    },
+    tick() {
+        const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
+            timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+        }).formatToParts(new Date()).map((p) => [p.type, p.value]));
+        const today = `${parts.year}-${parts.month}-${parts.day}`;
+        const time = `${parts.hour}:${parts.minute}`;
+        const items = [...this.$el.querySelectorAll('[data-today-item]')];
+        if (!items.length) return;
+        const periods = items.filter((li) => li.querySelector('[data-today-period]'));
+        const lastEnd = items.reduce((m, li) => (li.dataset.end > m ? li.dataset.end : m), '');
+        let state = 'during';
+        if (today > date) state = 'after';
+        else if (today < date || (periods.length && time < periods[0].dataset.start)) state = 'before';
+        else if (time >= lastEnd) state = 'after';
+        this.$el.dataset.state = state;
+        this.$el.querySelectorAll('[data-state-text]').forEach((s) => { s.hidden = s.dataset.stateText !== state; });
+        items.forEach((li) => {
+            const now = state === 'during' && li.dataset.start <= time && time < li.dataset.end;
+            li.toggleAttribute('data-current', now);
+            li.classList.toggle('ring-2', now);
+            li.classList.toggle('ring-brand', now);
+            li.classList.toggle('ring-offset-1', now);
+            const badge = li.querySelector('[data-now-badge]');
+            if (badge) badge.hidden = !now;
+        });
+    },
+}));
+
 Alpine.start();
 
 /*

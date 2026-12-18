@@ -62,12 +62,16 @@ class TimetableWeek
         $rows = [];
         $cells = [];
         $only = $this->timetableOnly();
+        $effective = [];
         foreach ($days as $day) {
             if ($day['closed']) {
                 continue;
             }
             $date = $day['date'];
             $resolved = $draft ? ['version' => $draft] + $this->clock->resolve($section, $draft->loadMissing('entries.subject'), $date) : $this->clock->on($section, $date);
+            if ($resolved['version']?->effective_from) {
+                $effective[] = $resolved['version']->effective_from->toDateString();
+            }
             $seen = [];
             foreach (TimetableClock::rowsOn($resolved['schedule'], $day['iso']) as $slot) {
                 // Two breaks of the same name in a day are two rows (the first, the second...).
@@ -89,13 +93,13 @@ class TimetableWeek
                     $teacher = ! $teachers || in_array($e->subject_id, $only, true) ? null : ($p['teacher'] ?? 'No teacher assigned');
                     $items[] = ['kind' => 'period', 'title' => ($e->subject?->name ?? 'Subject').($e->track ? ' ('.ucfirst($e->track).')' : ''),
                         'detail' => implode(' · ', array_filter([$teacher, $e->room ?: $section->home_room])), 'time' => $differs,
-                        'style' => SubjectPalette::style($e->subject?->colour), 'subject_id' => $e->subject_id];
+                        'style' => SubjectPalette::style($e->subject?->colour), 'subject_id' => $e->subject_id, 'joins' => (bool) $e->joins_previous];
                 }
                 $cells[$key][$date->toDateString()] = $items;
             }
         }
 
-        return ['days' => $days, 'rows' => $this->ordered($rows), 'cells' => $cells];
+        return ['days' => $days, 'rows' => $this->ordered($rows), 'cells' => $cells, 'effective' => $effective ? max($effective) : null];
     }
 
     /**
@@ -109,6 +113,7 @@ class TimetableWeek
         $rows = [];
         $cells = [];
         $sections = Section::with('gradeLevel.division')->whereHas('academicYear', fn ($q) => $q->where('is_active', true))->active()->orderByGradeLevel()->get();
+        $effective = [];
         foreach ($days as $day) {
             if ($day['closed']) {
                 continue;
@@ -120,12 +125,16 @@ class TimetableWeek
                 $resolved = $this->clock->on($section, $date);
                 // on() lists the whole version; keep this weekday's periods.
                 $mine = array_filter($resolved['periods'], fn ($p) => $p['entry']->day === $day['iso'] && $p['teacher_id'] === $teacher->id);
+                if ($mine && $resolved['version']?->effective_from) {
+                    $effective[] = $resolved['version']->effective_from->toDateString();
+                }
                 foreach ($mine as $p) {
                     $e = $p['entry'];
                     $items[] = ['kind' => 'period', 'start' => $p['slot']->start(), 'end' => $p['slot']->end(),
                         'title' => ($e->subject?->name ?? 'Subject').($e->track ? ' ('.ucfirst($e->track).')' : ''),
                         'detail' => implode(' · ', array_filter([$section->name, $p['slot']->name(), $e->room ?: $section->home_room])),
-                        'style' => SubjectPalette::style($e->subject?->colour), 'subject_id' => $e->subject_id];
+                        'style' => SubjectPalette::style($e->subject?->colour), 'subject_id' => $e->subject_id,
+                        'joins' => (bool) $e->joins_previous, 'section_id' => $section->id];
                 }
                 if ($mine && $resolved['schedule']) {
                     foreach (TimetableClock::rowsOn($resolved['schedule'], $day['iso'])->where('kind', '!=', 'period') as $slot) {
@@ -148,7 +157,7 @@ class TimetableWeek
             }
         }
 
-        return ['days' => $days, 'rows' => $this->ordered($rows), 'cells' => $cells];
+        return ['days' => $days, 'rows' => $this->ordered($rows), 'cells' => $cells, 'effective' => $effective ? max($effective) : null];
     }
 
     /**

@@ -14,6 +14,26 @@
             <noscript><button type="submit" class="rounded-lg border border-neutral-200 px-4 py-2.5 text-sm font-semibold">Show</button></noscript>
         </form>
 
+        @if ($teachers->isNotEmpty())
+            {{-- Timetable PR 4: a teacher's week as a PDF. --}}
+            <form method="GET" action="{{ route('registrar.timetables.index') }}" target="_blank" class="mb-4 flex flex-wrap items-end gap-3" data-teacher-pdf>
+                <div>
+                    <label for="tt-teacher" class="block text-sm font-semibold mb-1">Print a teacher's week</label>
+                    <select id="tt-teacher" name="teacher" required class="rounded-lg border border-neutral-200 bg-white px-3 py-2.5 text-sm">
+                        <option value="">Teacher…</option>
+                        @foreach ($teachers as $t)
+                            <option value="{{ $t->id }}">{{ $t->user?->name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div>
+                    <label for="tt-teacher-week" class="block text-sm font-semibold mb-1">Week of</label>
+                    <input id="tt-teacher-week" type="date" name="week" value="{{ today()->toDateString() }}" class="rounded-lg border border-neutral-200 px-3 py-2.5 text-sm">
+                </div>
+                <button type="submit" class="rounded-lg border border-neutral-200 bg-white px-4 py-2.5 text-sm font-semibold hover:bg-neutral-50">Download PDF</button>
+            </form>
+        @endif
+
         <x-card>
             @if ($rows->isEmpty())
                 <p class="text-sm text-neutral-500">{{ $year->year_label }} has no classes yet.</p>

@@ -13,6 +13,10 @@
         <x-stat-tile label="New notices" :href="route('student.notices.index')">{{ $notices->count() }}</x-stat-tile>
     </div>
 
+    @if ($today)
+        <x-timetable-today :card="$today" :href="route('student.schedule.index')" />
+    @endif
+
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <x-card :title="'Grade snapshot'.($term ? ' · '.$term->name : '')" :subtitle="$report ? $report->statusNote() : 'No results for this school year yet.'">
             <table class="rt w-full text-sm">
