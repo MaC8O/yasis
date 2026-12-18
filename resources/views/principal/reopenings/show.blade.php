@@ -1,6 +1,6 @@
-{{-- PR B: one reopen. While approved: the summary of what freezing again would change, then Freeze again. --}}
+{{-- PR B: one reopen. While approved: the summary of what locking again would change, then Lock again. --}}
 @php
-    $statusText = ['Requested' => 'Waiting for the VP Academic', 'Approved' => 'Open for corrections', 'Closed' => 'Frozen again', 'Rejected' => 'Rejected', 'Cancelled' => 'Cancelled'][$reopening->status] ?? $reopening->status;
+    $statusText = ['Requested' => 'Waiting for the VP Academic', 'Approved' => 'Open for corrections', 'Closed' => 'Locked again', 'Rejected' => 'Rejected', 'Cancelled' => 'Cancelled'][$reopening->status] ?? $reopening->status;
 @endphp
 <x-app-layout :title="'Reopen of '.$reopening->term->name" :subtitle="$reopening->sections->count().' class(es): '.$reopening->sections->pluck('section.name')->sort()->implode(', ')" badge="Governance" role="principal">
     <a href="{{ route('principal.governance.index') }}" class="min-h-[44px] inline-flex items-center text-sm font-semibold text-brand hover:underline">← Setup & Controls</a>
@@ -13,7 +13,7 @@
                 <div><dt class="inline font-semibold">{{ $reopening->status === 'Rejected' ? 'Rejected' : 'Approved' }}:</dt> <dd class="inline">{{ $reopening->decidedBy?->name }}, {{ $reopening->decided_at->format('j M Y, H:i') }}{{ $reopening->decision_note ? ' · '.$reopening->decision_note : '' }}</dd></div>
             @endif
             @if ($reopening->closed_at && $reopening->status === 'Closed')
-                <div><dt class="inline font-semibold">Frozen again:</dt> <dd class="inline">{{ $reopening->closedBy?->name }}, {{ $reopening->closed_at->format('j M Y, H:i') }}</dd></div>
+                <div><dt class="inline font-semibold">Locked again:</dt> <dd class="inline">{{ $reopening->closedBy?->name }}, {{ $reopening->closed_at->format('j M Y, H:i') }}</dd></div>
             @endif
         </dl>
         @if ($reopening->status === 'Closed' && $reopening->close_summary)
@@ -29,7 +29,7 @@
     </x-card>
 
     @if ($summary)
-        <x-card title="Before you freeze again" subtitle="What freezing again would change, worked out now with the rules the classes were frozen with. Nothing is saved until you press Freeze again.">
+        <x-card title="Before you lock again" subtitle="What locking again would change, worked out now with the rules the classes were locked with. Nothing is saved until you press Lock again.">
             <p class="text-sm" data-summary-counts>
                 <span class="font-semibold">{{ $summary['changed'] }}</span> student(s) whose marks, results, class, position, days absent, comment or ratings change
                 · {{ $summary['pending_comments'] }} pending comment(s) · {{ $summary['pending_ratings'] }} pending rating(s).
@@ -60,7 +60,7 @@
                             @endforeach
                         @endforeach
                     </ul>
-                    <p class="mt-1">Freezing again still works, but the promotion itself is not changed. The Registrar and the VP Academic get a notice to review these students.</p>
+                    <p class="mt-1">Locking again still works, but the promotion itself is not changed. The Registrar and the VP Academic get a notice to review these students.</p>
                 </div>
             @endif
 
@@ -84,9 +84,9 @@
             @endif
 
             <form method="POST" action="{{ route('principal.reopenings.close', $reopening) }}" class="mt-4"
-                onsubmit="return confirm('{{ $summary['changed'] > 0 ? 'Freeze these classes again? '.$summary['changed'].' student(s) change.' : 'Nothing changed. Close the reopen and keep the frozen results?' }}')">
+                onsubmit="return confirm('{{ $summary['changed'] > 0 ? 'Lock these classes again? '.$summary['changed'].' student(s) change.' : 'Nothing changed. Close the reopen and keep the frozen results?' }}')">
                 @csrf
-                <button type="submit" class="bg-brand text-white font-semibold rounded-lg px-6 py-3 text-sm min-h-[44px] hover:bg-brand-dark">{{ $summary['changed'] > 0 ? 'Freeze again' : 'Close: no changes' }}</button>
+                <button type="submit" class="bg-brand text-white font-semibold rounded-lg px-6 py-3 text-sm min-h-[44px] hover:bg-brand-dark">{{ $summary['changed'] > 0 ? 'Lock again' : 'Close: no changes' }}</button>
             </form>
         </x-card>
     @endif

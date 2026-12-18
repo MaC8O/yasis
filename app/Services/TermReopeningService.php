@@ -10,17 +10,20 @@ use App\Models\ResultFreeze;
 use App\Models\Section;
 use App\Models\Student;
 use App\Models\Subject;
+use App\Models\TeachingAssignment;
 use App\Models\Term;
 use App\Models\TermReopening;
 use App\Models\TermReopeningSection;
 use App\Models\User;
+use App\Notifications\ReopenNotice;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 
 /**
  * Controlled reopen of a locked term (defence follow-up, PR B). The term stays locked: only the
  * reopened classes' marks, SUPW words, comments and ratings can be corrected, comments and ratings
- * as pending edits; items, categories and rules stay as they were. Freezing again recalculates the
+ * as pending edits; items, categories and rules stay as they were. Locking again recalculates the
  * classes with the rules they were frozen with, publishes the pending edits and records what
  * changed (ResultRevisionService). Every step is in the audit log.
  */
@@ -68,6 +71,10 @@ class TermReopeningService
             $this->audit->log($principal, 'Requested reopening', 'TermReopening', $reopening->id, [
                 'term' => $term->name, 'whole_term' => $sectionIds === null, 'sections' => $sections->pluck('name')->all(), 'reason' => $reason,
             ]);
+            $classes = $sectionIds === null ? 'every class' : $sections->pluck('name')->implode(', ');
+            $this->notify(User::role('vp_academic')->where('status', 'Active')->get(), new ReopenNotice(ReopenNotice::REQUESTED, $reopening->id,
+                "Reopen of {$term->name} waiting for your approval",
+                "{$principal->name} asks to reopen {$term->name} for {$classes}: {$reason}", route('vp_academic.approvals.index')));
 
             return $reopening;
         });
@@ -102,6 +109,9 @@ class TermReopeningService
             ]);
             $this->audit->log($vp, $approve ? 'Approved reopening' : 'Rejected reopening', 'TermReopening', $reopening->id,
                 ['term' => $reopening->term->name, 'note' => $note]);
+            if ($approve) {
+                $this->notifyTeachers($reopening);
+            }
         });
     }
 
@@ -114,15 +124,68 @@ class TermReopeningService
                 throw new ActionRefused("{$section->name} isn't reopened for corrections now.");
             }
             $done = $row->done_subjects ?? [];
+            $subjects = $this->classSubjects($section->id);
+            $wasReady = $subjects !== [] && array_diff($subjects, array_keys($done)) === [];
             $done[$subject->id] = ['subject' => $subject->name, 'by' => $teacher->name, 'at' => now()->toDateTimeString()];
             $row->update(['done_subjects' => $done]);
             $this->audit->log($teacher, 'Marked corrections done', 'TermReopening', $reopening->id,
                 ['term' => $reopening->term->name, 'section' => $section->name, 'subject' => $subject->name]);
+            if (! $wasReady && $subjects !== [] && array_diff($subjects, array_keys($done)) === []) {
+                $this->notify(User::role('principal')->where('status', 'Active')->get(), new ReopenNotice(ReopenNotice::CLASS_READY, $reopening->id,
+                    "{$section->name} is ready to lock again",
+                    "Every subject of {$section->name} marked its {$reopening->term->name} corrections done.", route('principal.reopenings.show', $reopening)));
+            }
         });
     }
 
     /**
-     * What freezing again would change, without changing it: per class, student id => changes; the
+     * The tracker's count: the subjects taught now in the reopened classes, and how many are marked done.
+     *
+     * @return array{done: int, total: int, ready: bool}
+     */
+    public function progress(TermReopening $reopening): array
+    {
+        $done = 0;
+        $total = 0;
+        foreach ($reopening->sections as $row) {
+            $subjects = $this->classSubjects($row->section_id);
+            $total += count($subjects);
+            $done += count(array_intersect($subjects, array_keys($row->done_subjects ?? [])));
+        }
+
+        return ['done' => $done, 'total' => $total, 'ready' => $total > 0 && $done === $total];
+    }
+
+    /** @return array<int, int> the subject ids taught in the class now */
+    private function classSubjects(int $sectionId): array
+    {
+        return TeachingAssignment::current()->where('section_id', $sectionId)->distinct()->pluck('subject_id')->map(fn ($id) => (int) $id)->all();
+    }
+
+    /** The subject and class teachers of the reopened classes, told that they can correct now. */
+    private function notifyTeachers(TermReopening $reopening): void
+    {
+        $sectionIds = $reopening->sections()->pluck('section_id');
+        $staff = TeachingAssignment::current()->whereIn('section_id', $sectionIds)->pluck('teacher_id')
+            ->merge(Section::whereIn('id', $sectionIds)->whereNotNull('homeroom_teacher_id')->pluck('homeroom_teacher_id'))->unique();
+        $users = User::whereIn('id', $staff)->where('status', 'Active')->get(); // a staff profile shares its user's id
+        $term = $reopening->term;
+        $classes = Section::whereIn('id', $sectionIds)->orderBy('name')->pluck('name')->implode(', ');
+        $this->notify($users, new ReopenNotice(ReopenNotice::APPROVED, $reopening->id,
+            "{$term->name} reopened for corrections: {$classes}",
+            "Correct the marks in your gradebook, then press \"My corrections are done\" for each subject. Reason: {$reopening->reason}",
+            route('teacher.gradebook.index')));
+    }
+
+    private function notify(Collection $users, ReopenNotice $notice): void
+    {
+        if ($users->isNotEmpty()) {
+            DB::afterCommit(fn () => Notification::send($users, $notice));
+        }
+    }
+
+    /**
+     * What locking again would change, without changing it: per class, student id => changes; the
      * students whose promotion outcome changes in a class with an approved or applied batch; and
      * how many pending comments and ratings would be published.
      *
@@ -165,7 +228,7 @@ class TermReopeningService
         return DB::transaction(function () use ($reopening, $principal) {
             $reopening = TermReopening::lockForUpdate()->findOrFail($reopening->id);
             if ($reopening->status !== TermReopening::APPROVED) {
-                throw new ActionRefused('Only an approved reopen can be frozen again.');
+                throw new ActionRefused('Only an approved reopen can be locked again.');
             }
             $term = $reopening->term;
             $sections = $this->sections($reopening);
@@ -267,7 +330,7 @@ class TermReopeningService
     public static function refuseIfOpen(?TermReopening $open, string $what): void
     {
         if ($open) {
-            throw new ActionRefused("{$what} waits until the reopen of {$open->term->name} (#{$open->id}) is frozen again.");
+            throw new ActionRefused("{$what} waits until the reopen of {$open->term->name} (#{$open->id}) is locked again.");
         }
     }
 }

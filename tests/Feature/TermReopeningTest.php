@@ -206,18 +206,18 @@ class TermReopeningTest extends TestCase
         $actions = app(ReportCardActionsService::class);
 
         $this->actingAs($this->teacher->user)->post("/report-cards/{$this->section->id}/{$this->terms[0]->id}/confirm")
-            ->assertSessionHas('warning', "Confirming Grade 2-A's reports waits until the reopen of First (#{$id}) is frozen again.");
+            ->assertSessionHas('warning', "Confirming Grade 2-A's reports waits until the reopen of First (#{$id}) is locked again.");
         $this->actingAs($this->registrar->user)->post("/results-review/{$this->section->id}/{$this->terms[0]->id}", ['note' => ''])->assertSessionHas('warning');
         $this->actingAs($this->registrar->user)->get("/results-review?section={$this->section->id}&term={$this->terms[0]->id}")->assertOk()->assertSee('data-reopened-banner', false);
         $this->actingAs($this->principal->user)->post("/principal/governance/terms/{$this->terms[0]->id}/unlock", ['reason' => 'x'])
-            ->assertSessionHas('warning', 'First has a reopen waiting or in progress, so it can\'t be unlocked. Freeze the reopened classes again first.');
+            ->assertSessionHas('warning', 'First has a reopen waiting or in progress, so it can\'t be unlocked. Lock the reopened classes again first.');
         $this->assertTrue($this->terms[0]->fresh()->is_locked);
         $this->actingAs($this->principal->user)->put('/principal/governance', ['results_released' => '1', 'promotion_window_open' => '1', 'transcript_issuance_enabled' => '0', 'principal_may_assist_registration' => '1'])
-            ->assertSessionHas('warning', "Changing First's release waits until the reopen of First (#{$id}) is frozen again.");
+            ->assertSessionHas('warning', "Changing First's release waits until the reopen of First (#{$id}) is locked again.");
         $this->assertFalse((bool) $this->terms[0]->fresh()->results_released);
         $this->actingAs($this->registrar->user)->get("/registrar/promotions/{$this->section->id}/create")->assertRedirect();
         $this->actingAs($this->registrar->user)->post('/registrar/documents', ['document_student_id' => $this->pupil->student_id_number, 'document_type' => 'Transcript'])
-            ->assertSessionHas('warning', "Sample Pupil's transcript waits until the reopen of First (#{$id}) is frozen again.");
+            ->assertSessionHas('warning', "Sample Pupil's transcript waits until the reopen of First (#{$id}) is locked again.");
         $this->assertSame(0, \App\Models\DocumentRequest::count());
         $this->assertSame(0, ReportAcknowledgement::count());
         $this->assertNotNull($actions);
@@ -238,7 +238,7 @@ class TermReopeningTest extends TestCase
         $this->assertSame('80', $this->stored($this->pupil)->value);
 
         $page = $this->actingAs($this->principal->user)->get("/principal/reopenings/{$reopening->id}")->assertOk();
-        $page->assertSee('data-summary-counts', false)->assertSee('Freeze again')->assertDontSee('data-promotion-warning', false)
+        $page->assertSee('data-summary-counts', false)->assertSee('Lock again')->assertDontSee('data-promotion-warning', false)
             ->assertSee('MATHEMATICS', false);
         $this->assertSame('80', $this->stored($this->pupil)->value, 'the summary saves nothing');
 
@@ -275,7 +275,7 @@ class TermReopeningTest extends TestCase
         $reopening = $this->openAndApprove();
 
         $this->actingAs($this->teacher->user)->post('/teacher/gradebook/comments', ['student_id' => $this->pupil->id, 'term_id' => $this->terms[0]->id, 'comment' => 'Excellent work.'])
-            ->assertSessionHas('status', 'Comment saved. Families see it when the class is frozen again.');
+            ->assertSessionHas('status', 'Comment saved. Families see it when the class is locked again.');
         $this->actingAs($this->teacher->user)->post('/teacher/gradebook/comments', ['student_id' => $this->classmate->id, 'term_id' => $this->terms[0]->id, 'comment' => 'A first comment.'])
             ->assertSessionHasNoErrors();
         $this->assertSame(['Steady work.', 'Excellent work.'], ReportCardComment::where('student_id', $this->pupil->id)->sole()->only(['comment', 'pending_comment']) ? array_values(ReportCardComment::where('student_id', $this->pupil->id)->sole()->only(['comment', 'pending_comment'])) : []);
@@ -344,7 +344,7 @@ class TermReopeningTest extends TestCase
         $reopening = $this->openAndApprove();
         $this->actingAs($this->principal->user)->get("/principal/reopenings/{$reopening->id}")->assertOk()->assertSee('Close: no changes');
         $this->actingAs($this->principal->user)->post("/principal/reopenings/{$reopening->id}/close")
-            ->assertSessionHas('status', 'Frozen again: nothing changed, so no report card was revised.');
+            ->assertSessionHas('status', 'Locked again: nothing changed, so no report card was revised.');
         $this->assertSame(0, ReportCardRevision::count());
         $this->assertSame(0, $this->guardian->notifications()->count());
         // Closed: the class is locked again.
@@ -511,7 +511,7 @@ class TermReopeningTest extends TestCase
         $admin = $this->makeStaff('admin', 'Admin', 'admin@test.local');
 
         $this->actingAs($admin->user)->post("/admin/academic-year/{$next->id}/activate", ['expected' => 0])
-            ->assertSessionHas('warning', "Making 2027-2028 the active year waits until the reopen of First (#{$id}) is frozen again.");
+            ->assertSessionHas('warning', "Making 2027-2028 the active year waits until the reopen of First (#{$id}) is locked again.");
         $this->assertFalse((bool) $next->fresh()->is_active);
     }
 

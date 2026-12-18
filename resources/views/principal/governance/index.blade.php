@@ -27,12 +27,12 @@
                                 <label for="unlock-reason" class="block text-sm font-semibold mb-1">Why unlock {{ $currentTerm->name }}? (required, kept in the audit log)</label>
                                 <textarea id="unlock-reason" name="reason" rows="2" maxlength="1000" required class="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm">{{ old('reason') }}</textarea>
                             </div>
-                            <button type="submit" class="border border-neutral-300 text-neutral-800 font-semibold rounded-lg px-5 py-2.5 text-sm min-h-[44px] hover:bg-neutral-50">Unlock {{ $currentTerm->name }}</button>
+                            <button type="submit" class="border border-neutral-300 text-neutral-800 font-semibold rounded-lg px-5 py-2.5 text-sm min-h-[44px] hover:bg-neutral-50">Unlock {{ $currentTerm->name }} to fix</button>
                         </form>
                     @endif
                     <x-correct-after-lock :term="$currentTerm" class="mt-4" />
                 @else
-                    <form method="POST" action="{{ route('principal.governance.lock-term', $currentTerm) }}" class="space-y-3"
+                    <form method="POST" action="{{ route('principal.governance.lock-term', $currentTerm) }}" id="lock-term" class="space-y-3"
                         onsubmit="return confirm('{{ $early ? $currentTerm->name.' ends '.$currentTerm->end_date->format('j M Y').'. Lock it now?' : 'Lock '.$currentTerm->name.' now?' }} Its marks are frozen and teachers can no longer change them.')">
                         @csrf
                         <p class="text-sm text-neutral-600">Lock the term when its marks are complete. Locking freezes the results; teachers can no longer change marks or attendance for it.</p>
@@ -82,7 +82,7 @@
                                 </div>
                             </fieldset>
                         @endif
-                        <button type="submit" class="bg-brand text-white font-semibold rounded-lg px-6 py-3 text-sm min-h-[44px] hover:bg-brand-dark" data-lock-term>Lock {{ $currentTerm->name }}</button>
+                        <button type="submit" class="bg-brand text-white font-semibold rounded-lg px-6 py-3 text-sm min-h-[44px] hover:bg-brand-dark" data-lock-term>Lock {{ $currentTerm->name }}{{ $previousFreeze ? ' again' : '' }}</button>
                     </form>
                 @endif
             </x-card>
@@ -214,6 +214,7 @@
                                 @endif
                             </td>
                         </tr>
+                        @include('principal.governance.partials.term-actions')
                         @if (array_key_exists($term->id, $lateEmptyCategories))
                             @php $lateEmpty = $lateEmptyCategories[$term->id]; @endphp
                             <tr class="border-b border-neutral-100 last:border-0" data-late-lock="{{ $term->id }}">
@@ -243,6 +244,7 @@
                     @endforelse
                 </tbody>
             </table>
+            <p class="mt-3 text-xs text-neutral-500" data-correction-flow-line>Found a mistake after locking? Reopen the term or class, the VP approves, teachers fix it, then lock it again.</p>
         </x-card>
     </div>
 

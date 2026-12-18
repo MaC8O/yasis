@@ -12,7 +12,7 @@ use Illuminate\Http\Request;
 
 /**
  * Controlled reopen (defence follow-up, PR B): the Principal requests, cancels, reviews the summary
- * and freezes again; the VP approves or rejects; a subject teacher marks their corrections done.
+ * and locks again; the VP approves or rejects; a subject teacher marks their corrections done.
  */
 class TermReopeningController extends Controller
 {
@@ -60,8 +60,8 @@ class TermReopeningController extends Controller
     {
         $totals = $this->reopenings->close($reopening, $request->user());
         $message = $totals['changed'] === 0
-            ? 'Frozen again: nothing changed, so no report card was revised.'
-            : "Frozen again: {$totals['changed']} student(s) changed, {$totals['revised']} report card(s) marked as revised, {$totals['families_notified']} family notice(s) sent.";
+            ? 'Locked again: nothing changed, so no report card was revised.'
+            : "Locked again: {$totals['changed']} student(s) changed, {$totals['revised']} report card(s) marked as revised, {$totals['families_notified']} family notice(s) sent.";
 
         return redirect()->route('principal.reopenings.show', $reopening)->with('status', $message)
             ->with($totals['promotion_review'] ? ['warning' => "{$totals['promotion_review']} student(s)' promotion outcome changed. The promotion was not changed; the Registrar and the VP Academic were asked to review them."] : []);
@@ -91,6 +91,6 @@ class TermReopeningController extends Controller
         $subject = Subject::findOrFail($data['subject_id']);
         $this->reopenings->markDone($reopening, Section::findOrFail($data['section_id']), $subject, $request->user());
 
-        return back()->with('status', "Corrections for {$subject->name} marked as done. The Principal sees it before freezing the class again.");
+        return back()->with('status', "Corrections for {$subject->name} marked as done. The Principal sees it before locking the class again.");
     }
 }

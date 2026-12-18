@@ -65,6 +65,11 @@ class GovernanceController extends Controller
             'yearSections' => $activeYear ? \App\Models\Section::where('academic_year_id', $activeYear->id)->orderBy('name')->get() : collect(),
             'reopenings' => $activeYear ? TermReopening::with('term')->withCount('sections')
                 ->whereHas('term', fn ($q) => $q->where('academic_year_id', $activeYear->id))->latest('id')->limit(10)->get() : collect(),
+            // The calendar's tracker: each term's reopens waiting or in progress, with the subjects done.
+            'trackers' => $activeYear ? TermReopening::open()->with(['requestedBy', 'decidedBy', 'sections.section'])
+                ->whereHas('term', fn ($q) => $q->where('academic_year_id', $activeYear->id))->orderBy('id')->get()
+                ->map(fn (TermReopening $r) => ['reopening' => $r, 'progress' => app(TermReopeningService::class)->progress($r)])
+                ->groupBy(fn ($t) => $t['reopening']->term_id) : collect(),
         ]);
     }
 

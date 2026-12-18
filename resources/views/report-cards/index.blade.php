@@ -85,7 +85,7 @@
     @if ($openReopening)
         <div class="bg-tint-blue border border-tint-blue-ink/30 text-tint-blue-ink text-sm rounded-xl px-5 py-3" data-reopened-banner>
             <p class="font-semibold">{{ $openReopening->banner() }}</p>
-            <p>Confirming the reports waits until the Principal freezes the class again. Rating changes made now are shown to families then.</p>
+            <p>Confirming the reports waits until the Principal locks the class again. Rating changes made now are shown to families then.</p>
         </div>
     @endif
     @if ($isHomeroom)
@@ -115,7 +115,7 @@
             @endif
         </x-card>
         @else
-        <x-card :title="'Personality record · '.($onceAYear ? 'the year' : $term->name)" :subtitle="! $ratingsOpen ? 'Locked: these ratings can no longer change.' : ($term->is_locked ? 'Reopened: changes are saved and shown to families when the class is frozen again.' : ($onceAYear ? 'Rated once a year. Rate each trait A, B or C; the ratings print on the final report.' : 'Rate each trait A, B or C. Saved ratings print on the card.'))">
+        <x-card :title="'Personality record · '.($onceAYear ? 'the year' : $term->name)" :subtitle="! $ratingsOpen ? 'Locked: these ratings can no longer change.' : ($term->is_locked ? 'Reopened: changes are saved and shown to families when the class is locked again.' : ($onceAYear ? 'Rated once a year. Rate each trait A, B or C; the ratings print on the final report.' : 'Rate each trait A, B or C. Saved ratings print on the card.'))">
             <form method="POST" action="{{ route('report-cards.personality', [$section, $term]) }}">
                 @csrf @method('PUT')
                 <div class="space-y-4">
