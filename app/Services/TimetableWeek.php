@@ -134,7 +134,7 @@ class TimetableWeek
                         'title' => ($e->subject?->name ?? 'Subject').($e->track ? ' ('.ucfirst($e->track).')' : ''),
                         'detail' => implode(' · ', array_filter([$section->name, $p['slot']->name(), $e->room ?: $section->home_room])),
                         'style' => SubjectPalette::style($e->subject?->colour), 'subject_id' => $e->subject_id,
-                        'joins' => (bool) $e->joins_previous, 'section_id' => $section->id];
+                        'joins' => (bool) $e->joins_previous, 'section_id' => $section->id, 'period' => $p['slot']->period_number];
                 }
                 if ($mine && $resolved['schedule']) {
                     foreach (TimetableClock::rowsOn($resolved['schedule'], $day['iso'])->where('kind', '!=', 'period') as $slot) {

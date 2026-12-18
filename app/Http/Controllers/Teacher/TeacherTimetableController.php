@@ -16,6 +16,18 @@ class TeacherTimetableController extends Controller
         $request->validate(['week' => ['nullable', 'date']]);
         $monday = TimetableWeek::weekOf($request->query('week'));
 
-        return view('teacher.timetable.index', ['monday' => $monday, 'week' => $weeks->forTeacher($teacher, $monday)]);
+        $week = $weeks->forTeacher($teacher, $monday);
+        // Lesson attendance PR 1: each period up to today links to its lesson's attendance.
+        foreach ($week['cells'] as $key => $byDate) {
+            foreach ($byDate as $date => $items) {
+                foreach ($items as $n => $i) {
+                    if ($i['kind'] === 'period' && isset($i['section_id'], $i['period']) && $date <= today()->toDateString()) {
+                        $week['cells'][$key][$date][$n]['href'] = route('teacher.lesson-attendance.index', ['section' => $i['section_id'], 'date' => $date, 'period' => $i['period'], 'subject' => $i['subject_id']]);
+                    }
+                }
+            }
+        }
+
+        return view('teacher.timetable.index', ['monday' => $monday, 'week' => $week]);
     }
 }

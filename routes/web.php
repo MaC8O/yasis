@@ -529,6 +529,9 @@ Route::middleware(['auth', 'role:registrar'])->prefix('registrar')->name('regist
     Route::post('/announcements', [RegistrarAnnouncementController::class, 'store'])->name('announcements.store');
 
     Route::get('/attendance-corrections', [AttendanceCorrectionController::class, 'index'])->name('attendance-corrections.index');
+    // Lesson attendance PR 1: any lesson of the year up to today, also after the teachers' window and in a locked term.
+    Route::get('/lesson-attendance', [\App\Http\Controllers\LessonAttendanceController::class, 'index'])->name('lesson-attendance.index');
+    Route::post('/lesson-attendance', [\App\Http\Controllers\LessonAttendanceController::class, 'store'])->name('lesson-attendance.store');
     Route::put('/attendance-corrections/{attendanceRecord}', [AttendanceCorrectionController::class, 'update'])->name('attendance-corrections.update');
 
     // Academic calendar — Registrar creates/edits; Admin approves & publishes.
@@ -548,6 +551,8 @@ Route::middleware(['auth', 'role:teacher'])->prefix('teacher')->name('teacher.')
 
     Route::get('/attendance', [TeacherAttendanceController::class, 'index'])->name('attendance.index');
     Route::post('/attendance', [TeacherAttendanceController::class, 'store'])->name('attendance.store');
+    Route::get('/lesson-attendance', [\App\Http\Controllers\LessonAttendanceController::class, 'index'])->name('lesson-attendance.index');
+    Route::post('/lesson-attendance', [\App\Http\Controllers\LessonAttendanceController::class, 'store'])->name('lesson-attendance.store');
     Route::post('/attendance/notices/{absenceNotice}/acknowledge', [TeacherAttendanceController::class, 'acknowledge'])->name('attendance.acknowledge');
     Route::post('/attendance/notices/{absenceNotice}/excuse', [TeacherAttendanceController::class, 'excuse'])->name('attendance.excuse');
 

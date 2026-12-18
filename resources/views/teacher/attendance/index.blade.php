@@ -46,6 +46,22 @@
         </form>
     </x-card>
 
+    @if ($lessons !== [])
+        {{-- Lesson attendance PR 1: the class's lessons that day, each taken or not. --}}
+        <x-card :title="'Lessons on '.$date->format('j M')" subtitle="Attendance taken in each lesson, separate from this daily register." data-day-lessons>
+            <ul class="divide-y divide-neutral-100 text-sm">
+                @foreach ($lessons as $l)
+                    <li class="py-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <span class="w-24 shrink-0 text-neutral-500">Period {{ implode(' and ', $l['periods']) }}</span>
+                        <span class="flex-1 min-w-[8rem]">{{ $l['subject'] }} <span class="text-xs text-neutral-500">· {{ $l['teacher'] ?? 'No teacher assigned' }}</span></span>
+                        @if (($lessonsTaken[$l['periods'][0].'-'.$l['subject_id']] ?? 0) > 0)<x-badge color="green">Taken</x-badge>@elseif ($date->isFuture())<span class="text-xs text-neutral-400">Still to come</span>@else<x-badge color="yellow">Not taken</x-badge>@endif
+                        <a href="{{ route('teacher.lesson-attendance.index', ['section' => $section->id, 'date' => $date->toDateString(), 'period' => $l['periods'][0], 'subject' => $l['subject_id']]) }}" class="tap text-xs font-semibold text-brand hover:underline">Open</a>
+                    </li>
+                @endforeach
+            </ul>
+        </x-card>
+    @endif
+
     <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
         <x-stat-tile label="Present" color="green">{{ $counts['Present'] }}</x-stat-tile>
         <x-stat-tile label="Absent" color="pink">{{ $counts['Absent'] }}</x-stat-tile>
@@ -127,8 +143,12 @@
             </div>
             </div>
 
-            <button type="submit" class="mt-4 bg-brand text-white font-semibold rounded-lg px-6 py-3 text-sm hover:bg-brand-dark transition-colors">Save Attendance</button>
-            <p class="text-xs text-neutral-400 mt-2">Every save is recorded with your name.</p>
+            @if ($registerClosed)
+                <p class="mt-4 rounded-lg bg-tint-yellow text-tint-yellow-ink px-3 py-2 text-sm font-semibold" data-register-closed>{{ $registerClosed }}</p>
+            @else
+                <button type="submit" class="mt-4 bg-brand text-white font-semibold rounded-lg px-6 py-3 text-sm hover:bg-brand-dark transition-colors">Save Attendance</button>
+                <p class="text-xs text-neutral-400 mt-2">Every save is recorded with your name.</p>
+            @endif
         </x-card>
     </form>
 </x-app-layout>

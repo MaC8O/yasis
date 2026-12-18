@@ -35,7 +35,14 @@ class RegistrarDashboardController extends Controller
                 ->whereIn('absence_notices.status', ['Submitted', 'Acknowledged']))
             ->count();
 
+        // Lesson attendance PR 1: students in a class with track subjects and no track yet sit both tracks' lessons.
+        $tracks = app(\App\Services\TrackService::class);
+        $withoutTrack = \App\Models\Section::active()->whereHas('academicYear', fn ($q) => $q->where('is_active', true))
+            ->whereHas('gradeLevel.offerings', fn ($q) => $q->active()->whereNotNull('track'))->get()
+            ->sum(fn ($section) => ($ids = $tracks->roster($section)->pluck('id'))->count() - $tracks->current($section, $ids)->count());
+
         return view('registrar.dashboard', [
+            'withoutTrack' => $withoutTrack,
             'needsCorrection' => $needsCorrection,
             'onlineRegistration' => $online,
             'registrationPeriod' => $period,

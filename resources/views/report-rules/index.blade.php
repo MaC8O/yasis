@@ -11,6 +11,7 @@
                     <div class="py-3">
                         <dt class="text-neutral-500">{{ $label }}</dt>
                         <dd class="font-semibold">{{ is_array($options) ? ($options[$rule->value] ?? $rule->value) : (in_array($options, ['text', 'count'], true) ? $rule->value : $rule->value.'%') }}
+                            @if (in_array($rule->key, \App\Models\ReportRule::ADMIN_SET, true))<span class="ml-1 rounded-full bg-neutral-100 text-neutral-600 px-2.5 py-0.5 text-xs font-semibold" data-admin-set>Set by the school's administrator</span>@endif
                             @if ($rule->pending_question)<span class="ml-1 rounded-full bg-tint-yellow text-tint-yellow-ink px-2.5 py-0.5 text-xs font-semibold" title="Question {{ $rule->pending_question }} in the rules file">Needs confirmation from the school</span>@endif
                         </dd>
                     </div>
@@ -35,6 +36,9 @@
                             </select>
                         @else
                             <input id="rule-{{ $rule->key }}" name="values[{{ $rule->key }}]" type="number" min="1" max="100" value="{{ old('values.'.$rule->key, $rule->value) }}" class="w-32 rounded-lg border border-neutral-200 bg-white px-3 py-2.5 text-sm">
+                        @endif
+                        @if (in_array($rule->key, \App\Models\ReportRule::ADMIN_SET, true))
+                            <p class="mt-2 text-xs"><span class="rounded-full bg-neutral-100 text-neutral-600 px-2.5 py-0.5 font-semibold" data-admin-set>Set by the school's administrator</span></p>
                         @endif
                         @if ($rule->pending_question)
                             <p class="mt-2 text-xs"><span class="rounded-full bg-tint-yellow text-tint-yellow-ink px-2.5 py-0.5 font-semibold" title="Question {{ $rule->pending_question }} in the rules file">Needs confirmation from the school</span></p>

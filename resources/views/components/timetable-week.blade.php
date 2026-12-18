@@ -17,7 +17,8 @@
 
         return '<div class="rounded-md px-2 py-1.5 mb-1 last:mb-0" style="'.e($i['style']).'" data-subject="'.e($i['subject_id'] ?? '').'">'
             .'<p class="font-semibold leading-snug">'.e($i['title']).'</p>'
-            .($i['detail'] ? '<p class="text-xs leading-snug">'.e($i['detail']).'</p>' : '').$time.'</div>';
+            .($i['detail'] ? '<p class="text-xs leading-snug">'.e($i['detail']).'</p>' : '').$time
+            .(isset($i['href']) ? '<a href="'.e($i['href']).'" class="inline-block mt-0.5 text-xs font-semibold underline" data-take-attendance>Attendance</a>' : '').'</div>';
     };
 @endphp
 

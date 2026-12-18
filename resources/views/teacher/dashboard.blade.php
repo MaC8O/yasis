@@ -7,7 +7,7 @@
     </div>
 
     @if ($today)
-        <x-timetable-today :card="$today" :href="route('teacher.timetable.index')" />
+        <x-timetable-today :card="$today" :href="route('teacher.timetable.index')" :attendance="true" />
     @endif
 
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">

@@ -66,7 +66,8 @@ class TimetablePdf
 
                     continue;
                 }
-                $grid[$r['key']][$date] = ['items' => $items ?? [], 'span' => 1, 'none' => $items === null];
+                // Nothing in the cell (no timetable in force that day yet, or a free period): "—", as in a teacher's week.
+                $grid[$r['key']][$date] = ['items' => $items ?? [], 'span' => 1, 'none' => ($items ?? []) === []];
                 $open = $one && $one['kind'] === 'period' ? ['key' => $r['key'], 'subject_id' => $one['subject_id'] ?? null] : null;
             }
         }
