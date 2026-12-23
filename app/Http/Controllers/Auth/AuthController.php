@@ -49,7 +49,7 @@ class AuthController extends Controller
         // number or address is stopped the same way (after the account's own lockout message).
         $this->ensureIdentifierNotThrottled($identifier);
 
-        if (! $user || ! Auth::attempt(['id' => $user->id, 'password' => $credentials['password']], $request->boolean('remember'))) {
+        if (! $user || ! Auth::attempt(['id' => $user->id, 'password' => $credentials['password']])) {
             // Count the failure against this IP (60s window). Only failures are counted,
             // so legitimate sign-ins from a shared campus IP are never throttled.
             RateLimiter::hit($this->ipThrottleKey($request), 60);

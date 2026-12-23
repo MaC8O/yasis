@@ -1,4 +1,5 @@
 import Alpine from 'alpinejs';
+import './session-timer';
 
 window.Alpine = Alpine;
 

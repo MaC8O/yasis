@@ -18,6 +18,13 @@
         </div>
     @endif
 
+    {{-- The idle limit ended the session (resources/js/session-timer.js sends every open tab here). --}}
+    @if (request()->boolean('timed_out') && ! $errors->any() && ! session('status'))
+        <div role="status" class="mb-4 text-sm text-warning bg-warning-soft border border-warning-line rounded-lg px-3 py-2" data-timed-out>
+            {{ __('login.timed_out') }}
+        </div>
+    @endif
+
     @if ($errors->any())
         <div class="mb-4 text-sm text-danger bg-danger-soft border border-danger-line rounded-lg px-3 py-2">
             {{ $errors->first() }}
@@ -44,10 +51,6 @@
             </div>
         </div>
         <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-            <label class="flex shrink-0 items-center gap-2 text-sm text-neutral-600">
-                <input type="checkbox" name="remember" value="1" class="rounded border-neutral-300">
-                {{ __('login.remember') }}
-            </label>
             {{-- While mail isn't set up, both pages would show the same reset code form: one link, to it. --}}
             <span class="ml-auto flex flex-col items-end gap-1 text-right">
                 @if (\App\Support\MailSetup::configured())

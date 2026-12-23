@@ -13,9 +13,15 @@ use Symfony\Component\HttpFoundation\Response;
  * inactivity (Settings → Security policy → Session timeout). Activity is the
  * time since the user's last request; the configured value also drives the
  * session cookie's own lifetime so the framework and this check agree.
+ *
+ * The page's countdown (resources/js/session-timer.js) only warns: the limit is enforced here.
+ * Requests a page makes by itself (PASSIVE) are checked against the limit but never extend it.
  */
 class EnforceSessionTimeout
 {
+    /** Asking how long is left, and the open application form's ping: nobody did anything. */
+    private const PASSIVE = ['session.status', 'apply.keep-alive'];
+
     public function handle(Request $request, Closure $next): Response
     {
         if (! Auth::check()) {
@@ -27,20 +33,31 @@ class EnforceSessionTimeout
         // Keep the framework session lifetime aligned with the policy.
         config(['session.lifetime' => $timeout]);
 
-        $last = (int) $request->session()->get('last_activity_at', 0);
-        $idleSeconds = now()->timestamp - $last;
-
-        if ($last > 0 && $idleSeconds >= $timeout * 60) {
+        if (self::secondsLeft($request) <= 0) {
             Auth::logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();
+
+            if ($request->expectsJson() && ! $request->routeIs('apply.keep-alive')) {
+                return response()->json(['message' => 'Signed out after inactivity.'], 401);
+            }
 
             return redirect()->route('login')
                 ->withErrors(['email' => "You were signed out after {$timeout} minutes of inactivity. Please sign in again."]);
         }
 
-        $request->session()->put('last_activity_at', now()->timestamp);
+        if (! $request->routeIs(self::PASSIVE)) {
+            $request->session()->put('last_activity_at', now()->timestamp);
+        }
 
         return $next($request);
+    }
+
+    /** Seconds until this session is signed out. A session with no activity yet has the whole limit. */
+    public static function secondsLeft(Request $request): int
+    {
+        $last = (int) $request->session()->get('last_activity_at', 0) ?: now()->timestamp;
+
+        return $last + SecurityPolicy::sessionTimeoutMinutes() * 60 - now()->timestamp;
     }
 }

@@ -15,7 +15,7 @@ use Symfony\Component\HttpFoundation\Response;
 class EnsurePasswordIsSet
 {
     /** Routes a flagged user is still allowed to reach. */
-    protected array $allowed = ['password.set', 'password.set.update', 'logout'];
+    protected array $allowed = ['password.set', 'password.set.update', 'logout', 'session.status', 'session.keep-alive'];
 
     public function handle(Request $request, Closure $next): Response
     {
