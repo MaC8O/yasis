@@ -462,6 +462,22 @@ class WithdrawnReleaseTest extends TestCase
         $this->assertSame([0, 0], [ReportCardRevision::count(), $this->guardian->notifications()->count()]);
     }
 
+    public function test_a_later_card_released_while_the_term_was_withdrawn_is_not_marked(): void
+    {
+        $this->release();
+        $this->travel(1)->hours();
+        $this->withdraw();
+        $this->setMarks($this->pupil, $this->section, $this->terms[1], array_fill_keys(self::KG_CODES, 80));
+        app(ResultFreezeService::class)->lock($this->terms[1], $this->principal->user);
+        $this->travelTo($this->terms[1]->end_date->copy()->addDay());
+        $this->flushSession();
+        $this->actingAs($this->principal->user)->post("/principal/governance/terms/{$this->terms[1]->id}/release")->assertSessionHas('status');
+        $this->gradeChange($this->pupil, 80, 40);
+        $this->release();
+        // The second term's card had an empty First column until now.
+        $this->assertSame([$this->terms[0]->id], ReportCardRevision::where('student_id', $this->pupil->id)->pluck('term_id')->all());
+    }
+
     public function test_a_released_terms_correction_marks_the_later_cards_at_once_with_one_notice(): void
     {
         $this->releaseYear();

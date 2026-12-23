@@ -198,15 +198,18 @@ class ResultRevisionService
      * Which report cards a correction changes, by what each prints: the term's own card; every later
      * card, for its column of this term; and the year's last card, for its Final column (not Grade
      * 10's, which is MYUM's result). Split into what families can see now and what waits for a release.
-     * A change on a card families never had is in neither.
+     * A change in a column families never saw on that card is in neither.
      *
      * @return array{0: array<int, array<int, list<array>>>, 1: array<int, array<int, list<array>>>} student id => card's term id => changes
      */
     private function byCard(Term $term, Section $section, array $changes): array
     {
         $terms = Term::where('academic_year_id', $term->academic_year_id)->orderBy('sequence')->get()->keyBy('id');
+        $term = $terms[$term->id];
         $last = $terms->last();
-        $ever = $terms->map(fn (Term $t) => $t->everReleased());
+        // Which cards showed this term's column, and whether the Final column was ever shown.
+        $shown = $terms->map(fn (Term $t) => Term::everReleasedTogether(collect([$term, $t])));
+        $finalShown = Term::everReleasedTogether($terms->values());
         $printsYear = $section->gradeLevel?->gradingScheme?->result_basis !== 'point_total';
         $released = $terms->where('results_released', true)->modelKeys();
 
@@ -226,11 +229,11 @@ class ResultRevisionService
                 foreach ($terms as $card) {
                     if (! empty($change['year'])) {
                         $prints = $card->is($last) && ($printsYear || $change['label'] === self::TERM_FIELDS['days_absent']);
-                        $hadIt = $ever->every(fn ($e) => $e);
+                        $hadIt = $finalShown;
                     } else {
                         $prints = $card->id === $term->id
                             || ($card->sequence > $term->sequence && (isset($change['subject']) || in_array($change['label'], self::COLUMN_LABELS, true)));
-                        $hadIt = $ever[$card->id] && $ever[$term->id];
+                        $hadIt = $shown[$card->id];
                     }
                     if (! $prints) {
                         continue;

@@ -225,12 +225,15 @@ class TermReopeningService
     /** The Principal freezes the reopened classes again (decision 1: the Principal alone, after the summary). */
     public function close(TermReopening $reopening, User $principal): array
     {
-        return DB::transaction(function () use ($reopening, $principal) {
+        // Loaded before the transaction: a plain read inside it, before the lock, would fix an old view of the marks and comments.
+        $term = $reopening->term;
+
+        return DB::transaction(function () use ($reopening, $principal, $term) {
             $reopening = TermReopening::lockForUpdate()->findOrFail($reopening->id);
             if ($reopening->status !== TermReopening::APPROVED) {
                 throw new ActionRefused('Only an approved reopen can be locked again.');
             }
-            $term = $reopening->term->lockYear();
+            $term = $term->lockYear();
             $sections = $this->sections($reopening);
             $pending = $this->pending($term, $sections);
             $totals = ['changed' => 0, 'confirmations_withdrawn' => 0, 'revised' => 0, 'families_notified' => 0, 'promotion_review' => 0,
