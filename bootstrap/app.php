@@ -4,6 +4,7 @@ use App\Http\Controllers\Auth\AuthController;
 use App\Http\Middleware\EnforceSessionTimeout;
 use App\Http\Middleware\EnsureAccountIsActive;
 use App\Http\Middleware\EnsurePasswordIsSet;
+use App\Http\Middleware\KeepSessionsForLongestIdleLimit;
 use App\Http\Middleware\RequireOnlineRegistration;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetPublicLocale;
@@ -48,7 +49,9 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // End sessions of accounts deactivated after sign-in, then idle-session timeout (§3.2),
         // then funnel users with a pending admin-forced reset to the set-password screen (§3.1).
-        $middleware->web(append: [
+        $middleware->web(prepend: [
+            KeepSessionsForLongestIdleLimit::class, // before the session opens
+        ], append: [
             EnsureAccountIsActive::class,
             EnforceSessionTimeout::class,
             EnsurePasswordIsSet::class,

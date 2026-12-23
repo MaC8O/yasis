@@ -90,7 +90,8 @@ Every signed-in route also passes these middleware:
 
 - `EnsureAccountIsActive` signs out an account that was deactivated.
 - `EnsurePasswordIsSet` sends a user with a temporary password to choose their own.
-- `EnforceSessionTimeout` signs out after the idle time set in System Settings.
+- `KeepSessionsForLongestIdleLimit` runs before the session opens and keeps stored sessions for the longest idle time System Settings allows (120 minutes), also when `SESSION_LIFETIME` is lower.
+- `EnforceSessionTimeout` signs out after the idle time set in System Settings, counted from sign-in or the last activity.
 - `SecurityHeaders` adds the security headers to every response.
 
 The access control test sent every route as every role and as a signed-out visitor. The results are in [sdp_doc/testing/access-matrix-results.md](../sdp_doc/testing/access-matrix-results.md).

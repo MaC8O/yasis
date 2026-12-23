@@ -81,6 +81,84 @@ class SessionTimeoutWarningTest extends TestCase
         $this->getJson(route('session.status'))->assertJson(['seconds_left' => 240]);
     }
 
+    public function test_a_limit_above_the_servers_session_lifetime_really_applies(): void
+    {
+        SystemSetting::set('session_timeout_minutes', '60');
+        $this->useStoredSessions(30);
+        $cookie = $this->signInForCookie();
+
+        foreach ([45, 59] as $minutes) {
+            $this->travel($minutes)->minutes();
+            $this->startNewRequest(30);
+            // Any other visitor's request may clear old sessions: it must not take this one.
+            config(['session.lottery' => [1, 1]]);
+            $this->withCookie(config('session.cookie'), '')->get('/login')->assertOk();
+            $this->startNewRequest(30);
+            $this->withCookie(config('session.cookie'), $cookie)->get(route('notifications.index'))->assertOk();
+        }
+        $this->travel(60)->minutes();
+        $this->startNewRequest(30);
+        $this->withCookie(config('session.cookie'), $cookie)->get(route('notifications.index'))->assertRedirect(route('login'));
+        $this->assertDatabaseMissing('sessions', ['id' => $cookie]);
+    }
+
+    public function test_a_limit_below_the_servers_session_lifetime_still_signs_out(): void
+    {
+        $this->useStoredSessions(30);
+        $cookie = $this->signInForCookie();
+        $this->travel(11)->minutes();
+        $this->startNewRequest(30);
+        $out = $this->withCookie(config('session.cookie'), $cookie)->get(route('notifications.index'))->assertRedirect(route('login'));
+        $this->startNewRequest(30);
+        $this->withCookie(config('session.cookie'), $out->getCookie(config('session.cookie'))->getValue())->get('/login')
+            ->assertOk()->assertSee('You were signed out after 10 minutes of inactivity. Please sign in again.');
+    }
+
+    public function test_the_idle_time_starts_at_sign_in_and_a_visitor_keeps_the_servers_cookie_lifetime(): void
+    {
+        SystemSetting::set('session_timeout_minutes', '60');
+        $this->useStoredSessions(30);
+        $visitor = $this->get('/login')->assertOk()->getCookie(config('session.cookie'));
+        $this->assertSame(now()->addMinutes(30)->timestamp, $visitor->getExpiresTime());
+
+        $this->startNewRequest(30);
+        $id = $this->post('/login', ['email' => 'admin@test.local', 'password' => 'password'])->assertRedirect('/admin/dashboard')
+            ->getCookie(config('session.cookie'))->getValue();
+        // No page was opened after signing in.
+        $this->travel(61)->minutes();
+        $this->startNewRequest(30);
+        $this->withCookie(config('session.cookie'), $id)->get(route('notifications.index'))->assertRedirect(route('login'));
+    }
+
+    /** Sessions kept in the database, as on the server (the other tests keep them in memory). */
+    private function useStoredSessions(int $serverLifetime): void
+    {
+        config(['session.driver' => 'database']);
+        $this->startNewRequest($serverLifetime);
+    }
+
+    /** What a new PHP request starts with: the .env lifetime, no open session store, nobody signed in yet. */
+    private function startNewRequest(int $serverLifetime): void
+    {
+        config(['session.lifetime' => $serverLifetime, 'session.lottery' => [0, 100]]);
+        $this->app['session']->forgetDrivers();
+        $this->app->forgetInstance('session.store');
+        $this->app->forgetInstance('redirect'); // it keeps the session store it was made with
+        $this->app['auth']->forgetGuards();
+    }
+
+    private function signInForCookie(): string
+    {
+        $response = $this->post('/login', ['email' => 'admin@test.local', 'password' => 'password'])->assertRedirect('/admin/dashboard');
+        $id = $response->getCookie(config('session.cookie'))->getValue();
+        $this->assertDatabaseHas('sessions', ['id' => $id]);
+        // The dashboard the sign-in leads to: the first activity.
+        $this->startNewRequest(30);
+        $this->withCookie(config('session.cookie'), $id)->get(route('notifications.index'))->assertOk();
+
+        return $id;
+    }
+
     public function test_a_visitor_gets_no_answer(): void
     {
         $this->getJson(route('session.status'))->assertUnauthorized();

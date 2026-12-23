@@ -2,9 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\Admin\SystemSettingsController;
 use App\Models\AuditLog;
 use App\Models\SystemSetting;
 use App\Models\User;
+use App\Services\AuditService;
 use App\Services\SchoolLogo;
 use App\Support\DeployRecord;
 use App\Support\SchoolProfile;
@@ -92,7 +94,10 @@ class SystemSettingsTest extends TestCase
     {
         $this->actingAs($this->admin)->post(route('admin.settings.update'), ['lockout_threshold' => '2'])->assertSessionHasErrors('lockout_threshold');
         $this->post(route('admin.settings.update'), ['lockout_minutes' => '61'])->assertSessionHasErrors('lockout_minutes');
-        $this->post(route('admin.settings.update'), ['session_timeout_minutes' => (string) (config('session.lifetime') + 1)])->assertSessionHasErrors('session_timeout_minutes');
+        foreach (['4', '121', '', 'thirty'] as $bad) {
+            $this->post(route('admin.settings.update'), ['session_timeout_minutes' => $bad])->assertSessionHasErrors('session_timeout_minutes');
+        }
+        $this->assertNull(SystemSetting::get('session_timeout_minutes'));
         $this->post(route('admin.settings.update'), ['password_min_length' => '7'])->assertSessionHasErrors('password_min_length');
         $this->assertNull(SystemSetting::get('lockout_threshold'));
 
@@ -101,6 +106,67 @@ class SystemSettingsTest extends TestCase
         $this->assertFalse(SecurityPolicy::passwordRequiresMixed());
         $this->assertSame(['lockout_threshold' => ['from' => '5', 'to' => '4'], 'password_require_mixed' => ['from' => '1', 'to' => '0']],
             AuditLog::where('action', 'Updated system settings')->sole()->details['changes']);
+    }
+
+    public function test_the_idle_limit_can_be_raised_again_after_it_was_lowered(): void
+    {
+        SystemSetting::set('session_timeout_minutes', '5');
+        // The Admin's own pages run with the current limit, which must not become the highest one allowed.
+        $this->actingAs($this->admin)->get(route('admin.settings.index'))->assertOk()
+            ->assertSee('name="session_timeout_minutes" value="5" min="5" max="120"', false);
+
+        foreach ([['5', '30'], ['30', '120']] as [$from, $to]) {
+            $this->post(route('admin.settings.update'), ['session_timeout_minutes' => $to])->assertSessionHasNoErrors()->assertSessionHas('status', 'Setting saved.');
+            $this->assertSame((int) $to, SecurityPolicy::sessionTimeoutMinutes());
+            $this->assertSame(['session_timeout_minutes' => ['from' => $from, 'to' => $to]],
+                AuditLog::where('action', 'Updated system settings')->latest('id')->first()->details['changes']);
+        }
+    }
+
+    public function test_the_idle_limit_is_30_minutes_by_default_and_a_stored_value_is_held_to_the_range(): void
+    {
+        $this->assertSame(30, SecurityPolicy::sessionTimeoutMinutes());
+        foreach (['1' => 5, '500' => 120] as $stored => $used) {
+            SystemSetting::set('session_timeout_minutes', (string) $stored);
+            $this->assertSame($used, SecurityPolicy::sessionTimeoutMinutes());
+        }
+    }
+
+    public function test_every_setting_can_go_down_and_up_again_and_each_change_is_audited(): void
+    {
+        $this->actingAs($this->admin);
+        $fields = array_merge(...array_values(app(SystemSettingsController::class)->fields()));
+        foreach ($fields as $key => $field) {
+            // A new kind of field (a password, say) must be thought about before its values go in the audit log.
+            $this->assertContains($field['type'], ['text', 'email', 'number', 'bool'], $key);
+            [$low, $high] = match ($field['type']) {
+                'number' => [(string) $field['min'], (string) $field['max']],
+                'bool' => ['0', '1'],
+                'email' => ['one@test.local', 'two@test.local'],
+                default => ['One', 'Two'],
+            };
+            foreach ([$low, $high, $low] as $i => $value) {
+                $this->get(route('admin.settings.index'))->assertOk();
+                $before = SystemSetting::get($key);
+                if ($before === null && $value === ($field['default'] ?? null)) {
+                    $value = (string) ((int) $value + 1); // saving the default itself changes nothing
+                }
+                $this->post(route('admin.settings.update'), [$key => $value])->assertSessionHasNoErrors();
+                $this->assertSame($value, SystemSetting::get($key), $key);
+                if ($i > 0) {
+                    $this->assertSame([$key => ['from' => $before, 'to' => $value]],
+                        AuditLog::where('action', 'Updated system settings')->latest('id')->first()->details['changes'], $key);
+                }
+            }
+        }
+    }
+
+    public function test_a_setting_is_not_changed_when_its_audit_entry_cannot_be_written(): void
+    {
+        SystemSetting::set('session_timeout_minutes', '5');
+        $this->mock(AuditService::class)->shouldReceive('log')->once()->andThrow(new \RuntimeException('no audit'));
+        $this->actingAs($this->admin)->post(route('admin.settings.update'), ['session_timeout_minutes' => '60'])->assertServerError();
+        $this->assertSame('5', SystemSetting::get('session_timeout_minutes'));
     }
 
     public function test_a_non_admin_is_refused(): void
