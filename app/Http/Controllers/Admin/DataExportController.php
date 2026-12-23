@@ -7,6 +7,7 @@ use App\Models\SystemSetting;
 use App\Models\TermReopening;
 use App\Services\AuditService;
 use App\Services\OwnPasswordCheck;
+use App\Services\UnreleasedOutcomes;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -28,6 +29,7 @@ class DataExportController extends Controller
         "Students' religion, ethnicity, NRC, blood type and baptism date",
         'Fees',
         'Scores and report card comments of terms not released, and corrections not published yet',
+        "Promotion decisions, next year's class, graduation and its documents, until every term of the year is released",
         'Reasons in absence notices and leave requests, and remarks in attendance records',
     ];
 
@@ -102,6 +104,7 @@ class DataExportController extends Controller
         $password->confirm($request, 'download the data export', 'SystemSetting', null);
 
         $rows = [];
+        $outcomes = new UnreleasedOutcomes;
         $zipPath = tempnam(sys_get_temp_dir(), 'isms_snapshot_');
         $zip = new ZipArchive;
         $zip->open($zipPath, ZipArchive::OVERWRITE);
@@ -111,8 +114,11 @@ class DataExportController extends Controller
             fputcsv($handle, $columns);
 
             $rows[$table] = 0;
-            $this->query($table)->select($columns)->orderBy('id')->chunk(500, function ($chunk) use ($handle, $columns, $table, &$rows) {
+            $this->query($table)->select($columns)->orderBy('id')->chunk(500, function ($chunk) use ($handle, $columns, $table, $outcomes, &$rows) {
                 foreach ($chunk as $row) {
+                    if (! $row = $outcomes->clean($table, $row)) {
+                        continue;
+                    }
                     $rows[$table]++;
                     fputcsv($handle, array_map(fn ($col) => $row->{$col}, $columns));
                 }

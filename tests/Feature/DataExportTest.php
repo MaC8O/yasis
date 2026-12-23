@@ -2,11 +2,15 @@
 
 namespace Tests\Feature;
 
+use App\Models\AcademicYear;
+use App\Models\AttendanceRecord;
 use App\Models\AuditLog;
+use App\Models\PromotionBatch;
 use App\Models\ReportCardComment;
 use App\Models\Section;
 use App\Models\Student;
 use App\Models\SystemSetting;
+use App\Models\Term;
 use App\Models\TermReopening;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -127,5 +131,84 @@ class DataExportTest extends TestCase
         $this->assertStringNotContainsString('61.25', $this->export()['grades.csv']);
         DB::table('term_reopenings')->update(['status' => TermReopening::CLOSED]);
         $this->assertStringContainsString('61.25', $this->export()['grades.csv']);
+    }
+
+    /** @return list<array<string, string>> a CSV file's rows */
+    private function rows(array $files, string $table): array
+    {
+        $lines = array_map(fn ($l) => str_getcsv($l), explode("\n", trim($files["{$table}.csv"])));
+        $header = array_shift($lines);
+
+        return array_map(fn ($l) => array_combine($header, $l), $lines);
+    }
+
+    public function test_a_years_outcome_is_left_out_until_every_term_of_it_is_released(): void
+    {
+        $promoted = $this->student;
+        $retained = $this->pupil('Retained Pupil', $this->section);
+        $withdrawn = $this->pupil('Withdrawn Pupil', $this->section, 'Withdrawn');
+        $twelve = $this->levelSection('Grade 12-A', '12');
+        [$graduate, $classmate] = [$this->pupil('Graduate Pupil', $twelve), $this->pupil('Twelve Classmate', $twelve)];
+        $undecided = $this->pupil('Undecided Pupil', $this->levelSection('Grade 5-A', '5'));
+
+        // Next year, with a class for the promoted student and a new student, attendance and a released term.
+        $next = AcademicYear::create(['year_label' => '2027-2028', 'is_active' => false]);
+        $term = Term::create(['academic_year_id' => $next->id, 'name' => 'First', 'sequence' => 1, 'start_date' => '2027-06-01', 'end_date' => '2027-08-01', 'results_released' => true]);
+        $three = Section::create(['academic_year_id' => $next->id, 'department_id' => $this->resultsDepartment->id, 'name' => 'Grade 3-A', 'capacity' => 30]);
+        $new = $this->pupil('New Pupil', $three);
+
+        $principal = $this->makeStaff('principal', 'Principal', 'principal@test.local');
+        foreach ([[$this->section, [[$promoted, 'Promote', $three->id], [$retained, 'Retain', null]]], [$twelve, [[$graduate, 'Graduate', null], [$classmate, 'Retain', null]]]] as [$from, $items]) {
+            $batch = PromotionBatch::create(['from_section_id' => $from->id, 'prepared_by' => $principal->id, 'status' => 'VP_Approved']);
+            foreach ($items as [$student, $action, $to]) {
+                $batch->items()->create(['student_id' => $student->id, 'action' => $action, 'to_section_id' => $to]);
+            }
+            $this->actingAs($principal->user)->post(route('principal.approvals.promotions.approve', $batch))->assertSessionHas('status', 'Promotion batch approved and applied.');
+        }
+        $this->actingAs($this->makeStaff('registrar', 'Registrar', 'registrar@test.local')->user)->post(route('registrar.students.graduate', $graduate))->assertSessionHas('status');
+        $this->setMark($promoted, $three, 'MATH', $term, 88.25);
+        $this->setMark($new, $three, 'MATH', $term, 77.25);
+        foreach ([$promoted, $new] as $student) {
+            AttendanceRecord::create(['student_id' => $student->id, 'section_id' => $three->id, 'term_id' => $term->id, 'attendance_date' => '2027-06-02', 'status' => 'Present', 'recorded_by' => $this->markTeacherId]);
+        }
+
+        // Every term but one is released.
+        foreach ([0, 1, 3] as $i) {
+            $this->terms[$i]->update(['results_released' => true]);
+        }
+        $files = $this->export();
+        $this->assertSame([], $this->rows($files, 'promotion_batches'));
+        $this->assertSame([], $this->rows($files, 'promotion_batch_items'));
+        $enrollments = collect($this->rows($files, 'enrollments'));
+        $this->assertSame([(string) $new->id], $enrollments->where('section_id', $three->id)->pluck('student_id')->all());
+        // The same for promoted, retained, graduated and their classmates; Withdrawn and undecided classes stay.
+        $status = $enrollments->pluck('status', 'student_id');
+        foreach ([$promoted, $retained, $graduate, $classmate] as $student) {
+            $this->assertSame('', $status[$student->id], $student->name);
+        }
+        $this->assertSame(['Withdrawn', 'Active'], [$status[$withdrawn->id], $status[$undecided->id]]);
+        $status = collect($this->rows($files, 'students'))->pluck('enrollment_status', 'id');
+        $this->assertSame(['', '', 'Enrolled', 'Enrolled'], [$status[$graduate->id], $status[$classmate->id], $status[$undecided->id], $status[$new->id]]);
+        $this->assertSame([], $this->rows($files, 'document_requests'));
+        $this->assertStringNotContainsString('Processed graduation/exit', $files['audit_logs.csv']);
+        $this->assertStringNotContainsString('Graduated', implode("\n", $files));
+        $this->assertStringNotContainsString('88.25', $files['grades.csv']);
+        $this->assertStringContainsString('77.25', $files['grades.csv']);
+        $sections = collect($this->rows($files, 'attendance_records'))->pluck('section_id', 'student_id');
+        $this->assertSame(['', (string) $three->id], [$sections[$promoted->id], $sections[$new->id]]);
+        $log = AuditLog::where('action', 'Generated data export snapshot')->sole();
+        $this->assertSame([0, 0], [$log->details['rows']['promotion_batches'], $log->details['rows']['promotion_batch_items']]);
+
+        // With the last term released, everything is there.
+        $this->terms[2]->update(['results_released' => true]);
+        $files = $this->export();
+        $this->assertCount(2, $this->rows($files, 'promotion_batches'));
+        $this->assertSame(['Promote', 'Retain', 'Graduate', 'Retain'], array_column($this->rows($files, 'promotion_batch_items'), 'action'));
+        $this->assertSame(['Completed', 'Active'], collect($this->rows($files, 'enrollments'))->where('student_id', $promoted->id)->pluck('status')->values()->all());
+        $this->assertSame('Graduated', collect($this->rows($files, 'students'))->firstWhere('id', $graduate->id)['enrollment_status']);
+        $this->assertCount(2, $this->rows($files, 'document_requests'));
+        $this->assertStringContainsString('Processed graduation/exit', $files['audit_logs.csv']);
+        $this->assertStringContainsString('88.25', $files['grades.csv']);
+        $this->assertSame((string) $three->id, collect($this->rows($files, 'attendance_records'))->firstWhere('student_id', $promoted->id)['section_id']);
     }
 }
