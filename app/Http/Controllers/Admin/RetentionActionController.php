@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Guardian;
 use App\Models\Student;
 use App\Models\User;
+use App\Services\OwnPasswordCheck;
 use App\Services\RetentionService;
 use Illuminate\Http\Request;
 
@@ -13,9 +14,9 @@ class RetentionActionController extends Controller
 {
     /**
      * §6.2: action an erasure/retention request against a named student or
-     * guardian, with a required reason. Audited; never a hard delete.
+     * guardian, with a required reason and the Admin's own password. Audited; never a hard delete.
      */
-    public function store(Request $request, RetentionService $retention)
+    public function store(Request $request, RetentionService $retention, OwnPasswordCheck $password)
     {
         $data = $request->validate([
             'subject_type' => ['required', 'in:student,guardian'],
@@ -30,6 +31,7 @@ class RetentionActionController extends Controller
                 return back()->withErrors(['identifier' => 'No student found with that student ID.'])->withInput();
             }
 
+            $password->confirm($request, 'erase a student record', 'Student', $student->id);
             $retention->eraseStudent($student, $data['reason'], $request->user());
 
             return back()->with('status', 'Student record erased and anonymized; academic history retained without PII.');
@@ -50,6 +52,7 @@ class RetentionActionController extends Controller
         }
         $guardian = $matches->first();
 
+        $password->confirm($request, 'erase a guardian record', 'Guardian', $guardian->id);
         $retention->eraseGuardian($guardian, $data['reason'], $request->user());
 
         return back()->with('status', 'Guardian record erased and anonymized; portal access revoked.');

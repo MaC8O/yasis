@@ -51,7 +51,7 @@ class AdminUserManagementTest extends TestCase
         $teacher = $this->makeStaff('teacher', 'Teacher', 'teacher@test.local');
         $teacherId = $teacher->user->id;
 
-        $response = $this->actingAs($admin->user)->delete(route('admin.users.destroy', $teacher->user));
+        $response = $this->actingAs($admin->user)->delete(route('admin.users.destroy', $teacher->user), ['current_password' => 'password']);
 
         $response->assertRedirect(route('admin.users.index'));
         $this->assertDatabaseMissing('users', ['id' => $teacherId]);
@@ -73,7 +73,7 @@ class AdminUserManagementTest extends TestCase
             'created_at' => now(),
         ]);
 
-        $response = $this->actingAs($admin->user)->delete(route('admin.users.destroy', $teacher->user));
+        $response = $this->actingAs($admin->user)->delete(route('admin.users.destroy', $teacher->user), ['current_password' => 'password']);
 
         $response->assertRedirect(route('admin.users.index'));
         $this->assertDatabaseHas('users', ['id' => $teacher->user->id, 'status' => 'Inactive']);
@@ -91,7 +91,7 @@ class AdminUserManagementTest extends TestCase
         $this->seedRoles();
         $admin = $this->makeStaff('admin', 'Admin', 'admin@test.local');
 
-        $response = $this->actingAs($admin->user)->delete(route('admin.users.destroy', $admin->user));
+        $response = $this->actingAs($admin->user)->delete(route('admin.users.destroy', $admin->user), ['current_password' => 'password']);
 
         $response->assertRedirect();
         $this->assertDatabaseHas('users', ['id' => $admin->user->id]);

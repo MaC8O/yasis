@@ -59,7 +59,7 @@ class RetentionActionTest extends TestCase
         $student = $this->makeStudent($department->id, $portalUser);
         $originalId = $student->student_id_number;
 
-        $this->actingAs($admin->user)->post('/admin/retention-actions', [
+        $this->actingAs($admin->user)->post('/admin/retention-actions', ['current_password' => 'password', 
             'subject_type' => 'student',
             'identifier' => $originalId,
             'reason' => 'Family erasure request',
@@ -95,7 +95,7 @@ class RetentionActionTest extends TestCase
         $mom->students()->attach($student->id, ['is_primary' => true]);
         $dad->students()->attach($student->id, ['is_primary' => false]);
 
-        $this->actingAs($admin->user)->post('/admin/retention-actions', [
+        $this->actingAs($admin->user)->post('/admin/retention-actions', ['current_password' => 'password', 
             'subject_type' => 'guardian',
             'identifier' => 'dad@test.local',
             'reason' => 'Retention period lapsed',
@@ -121,7 +121,7 @@ class RetentionActionTest extends TestCase
         $mom = $this->makeGuardian('mom@test.local');
         $mom->students()->attach($student->id, ['is_primary' => true]);
 
-        $this->actingAs($admin->user)->post('/admin/retention-actions', [
+        $this->actingAs($admin->user)->post('/admin/retention-actions', ['current_password' => 'password', 
             'subject_type' => 'guardian',
             'identifier' => 'mom@test.local',
             'reason' => 'Erasure request',
@@ -136,7 +136,7 @@ class RetentionActionTest extends TestCase
         $this->seedRoles();
         $admin = $this->makeStaff('admin', 'Admin');
 
-        $this->actingAs($admin->user)->post('/admin/retention-actions', [
+        $this->actingAs($admin->user)->post('/admin/retention-actions', ['current_password' => 'password', 
             'subject_type' => 'student',
             'identifier' => 'YAS-0000-0000',
             'reason' => 'Erasure request',
@@ -150,7 +150,7 @@ class RetentionActionTest extends TestCase
         $admin = $this->makeStaff('admin', 'Admin');
         $student = $this->makeStudent($department->id);
 
-        $this->actingAs($admin->user)->post('/admin/retention-actions', [
+        $this->actingAs($admin->user)->post('/admin/retention-actions', ['current_password' => 'password', 
             'subject_type' => 'student',
             'identifier' => $student->student_id_number,
             'reason' => '',
@@ -166,7 +166,7 @@ class RetentionActionTest extends TestCase
         $registrar = $this->makeStaff('registrar', 'Registrar');
         $student = $this->makeStudent($department->id);
 
-        $this->actingAs($registrar->user)->post('/admin/retention-actions', [
+        $this->actingAs($registrar->user)->post('/admin/retention-actions', ['current_password' => 'password', 
             'subject_type' => 'student',
             'identifier' => $student->student_id_number,
             'reason' => 'Erasure request',

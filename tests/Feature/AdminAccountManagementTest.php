@@ -248,16 +248,16 @@ class AdminAccountManagementTest extends TestCase
         app(AuditService::class)->log($referenced, 'Logged in', 'User', $referenced->id);
 
         $this->actingAs($this->admin)->get(route('admin.users.panel', $unreferenced))
-            ->assertSee('data-confirm="Delete', false)
-            ->assertSee('onsubmit="return confirm(this.dataset.confirm);"', false);
+            ->assertSee('data-removal-dialog', false)->assertSee("Delete {$unreferenced->name}?")
+            ->assertSee('id="removal-password"', false);
 
-        $this->delete(route('admin.users.destroy', $unreferenced))->assertRedirect(route('admin.users.index'));
+        $this->delete(route('admin.users.destroy', $unreferenced), ['current_password' => 'password'])->assertRedirect(route('admin.users.index'));
         $this->assertDatabaseMissing('users', ['id' => $unreferenced->id]);
         $deleted = AuditLog::where('action', 'Deleted user')->where('entity_id', $unreferenced->id)->firstOrFail();
         $this->assertSame('admin', $deleted->role);
         $this->assertSame('deleted', $deleted->details['outcome']);
 
-        $this->delete(route('admin.users.destroy', $referenced))->assertRedirect(route('admin.users.index'));
+        $this->delete(route('admin.users.destroy', $referenced), ['current_password' => 'password'])->assertRedirect(route('admin.users.index'));
         $this->assertSame('Inactive', $referenced->fresh()->status);
         $erased = AuditLog::where('action', 'like', 'Erased user PII%')->where('entity_id', $referenced->id)->firstOrFail();
         $this->assertSame('admin', $erased->role);

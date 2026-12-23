@@ -9,6 +9,7 @@ use App\Models\AuditLog;
 use App\Models\Department;
 use App\Models\User;
 use App\Services\AuditService;
+use App\Services\OwnPasswordCheck;
 use App\Services\UserAccountService;
 use App\Services\UserProvisioningService;
 use App\Support\LoginLookup;
@@ -296,15 +297,18 @@ class UserManagementController extends Controller
      * An account is truly deleted only when UserAccountService::historyReasons() finds nothing: it
      * never signed in, made no change and has nothing linked to it. That is checked before deleting,
      * not left to the database, because some links cascade and would take history with them.
+     * The Admin's own password is asked for first (OwnPasswordCheck).
      * Otherwise its personal details are erased: name, e-mail, phone login, phone, address, date of
      * birth and photo replaced or cleared, password scrambled, status Inactive. Every record that
      * mentions it stays, so the audit trail keeps resolving (§3.8).
      */
-    public function destroy(Request $request, User $user, AuditService $audit, UserAccountService $accounts)
+    public function destroy(Request $request, User $user, AuditService $audit, UserAccountService $accounts, OwnPasswordCheck $password)
     {
         if ($user->id === $request->user()->id) {
             return back()->with('status', 'You cannot delete or erase your own account. Ask another Admin, or deactivate your account instead.');
         }
+
+        $password->confirm($request, 'erase or delete an account', 'User', $user->id);
 
         $userId = $user->id;
         $name = $user->name;

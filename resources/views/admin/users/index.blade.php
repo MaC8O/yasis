@@ -158,12 +158,12 @@
 
 
     {{-- ADM-2: an irreversible tool, folded at the end of the page (moving it to its own page is in Future Works). --}}
-    <details class="group" data-retention-fold @if ($errors->hasAny(['subject_type', 'identifier', 'reason'])) open @endif>
+    <details class="group" data-retention-fold @if (old('subject_type')) open @endif>
         <summary class="cursor-pointer inline-flex items-center min-h-[44px] px-1 text-sm font-semibold text-danger">Data Retention: erase a student's or guardian's personal data</summary>
     <x-card title="Data Retention" subtitle="Action an erasure/retention request against a named student or guardian. PII is scrubbed and portal access revoked — history is retained anonymized, never hard-deleted. Every action is audited.">
         <form method="POST" action="{{ route('admin.retention-actions.store') }}" x-data="{ type: '{{ old('subject_type', 'student') }}' }"
               onsubmit="return confirm('Erase this record? PII will be scrubbed and portal access revoked. This cannot be undone.');"
-              class="grid grid-cols-1 sm:grid-cols-4 gap-4 items-end">
+              class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-start">
             @csrf
             <div>
                 <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Subject</label>
@@ -174,7 +174,7 @@
             </div>
             <div>
                 <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1" x-text="type === 'student' ? 'Student ID' : 'Guardian e-mail, phone or record number'"></label>
-                <input id="{{ $__fid }}" type="text" name="identifier" value="{{ old('identifier') }}" required
+                <input id="{{ $__fid }}" type="text" name="identifier" value="{{ old('identifier') }}" required aria-describedby="retention-identifier-errors"
                        x-bind:placeholder="type === 'student' ? 'YAS-2026-0001' : 'guardian@example.com, 09 400 111 222 or G-123'"
                        class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
             </div>
@@ -184,7 +184,11 @@
                        placeholder="e.g. Family erasure request, retention period lapsed"
                        class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
             </div>
-            <button type="submit" class="bg-danger text-white font-semibold rounded-lg px-5 py-2.5 text-sm hover:bg-danger-dark transition-colors">Erase record</button>
+            <x-own-password id="retention-password" :errors="old('subject_type') ? $errors->get('current_password') : []" />
+            <div class="sm:col-span-2 lg:col-span-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+                <button type="submit" class="bg-danger text-white font-semibold rounded-lg px-5 py-2.5 text-sm min-h-[44px] hover:bg-danger-dark transition-colors">Erase record</button>
+                <div id="retention-identifier-errors"><x-field-errors :messages="array_merge($errors->get('subject_type'), $errors->get('identifier'), $errors->get('reason'))" /></div>
+            </div>
         </form>
     </x-card>
     </details>
