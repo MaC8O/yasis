@@ -210,7 +210,7 @@ class FamilyResultsTest extends TestCase
         $this->actingAs($this->studentUser)->get("/student/dashboard?term={$second->id}")->assertOk()->assertSee('Grade snapshot · Second');
         $first->update(['results_released' => false]);
         $this->actingAs($this->guardianUser)->get('/guardian/dashboard')->assertOk()->assertSee('Grade snapshot · Second');
-        $this->actingAs($this->studentUser)->get('/student/grades')->assertOk()->assertSee('Provisional: Second is not locked yet');
+        $this->actingAs($this->studentUser)->get('/student/grades')->assertOk()->assertSee("Provisional: Second isn&#039;t finished", false);
     }
 
     public function test_the_selected_childs_initials_show_on_the_dark_chip_and_the_report_card_fits_a_phone(): void

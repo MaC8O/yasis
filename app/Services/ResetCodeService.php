@@ -125,7 +125,7 @@ class ResetCodeService
      */
     public function signInFor(User $user): ?array
     {
-        $studentId = $user->hasRole('student') ? $user->student?->student_id_number : null;
+        $studentId = $user->hasRole('student') ? $user->basicStudent()?->student_id_number : null;
 
         return match (true) {
             filled($studentId) => ['student ID', $studentId],

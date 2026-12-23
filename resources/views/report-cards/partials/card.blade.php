@@ -64,6 +64,9 @@
             </table>
         </div>
         <p class="mt-2 text-xs text-neutral-600">* Any student who has more than ten per cent absence in a subject in a term may be denied permission to write the final examination. (Or) A minimum of 80% attendance is required to sit for any examination.</p>
+        @if ($card['unreleased'])
+            <p class="mt-1 text-xs text-neutral-500" data-unreleased>A term is blank until the Principal releases its results. Final is blank until every term is released.</p>
+        @endif
         @foreach ($card['notes'] as $note)
             <p class="mt-1 text-xs text-neutral-500">{{ $note }}</p>
         @endforeach

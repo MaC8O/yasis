@@ -1759,6 +1759,12 @@ Lesson attendance PR 1 takes attendance in each timetabled lesson, apart from th
 
 Decided by the owner on 18 December as defaults the school's administrator can change on Report Card Rules (shown there as "Set by the school's administrator", never with a question number): a teacher records or changes a lesson up to 2 school days after it, then only the Registrar (`lesson_edit_school_days` = 2); the homeroom teacher can record a lesson (`lesson_homeroom_may_record` = yes); no attendance at Chapel (`lesson_timetable_only` = no); a lesson never taken is left out of the figures and listed as not taken (`lesson_not_taken`); families see a summary per subject (`lesson_family_view`); a student without a track is on both tracks' lesson lists and the Registrar is reminded (`lesson_untracked_students`). Also decided as a fix: the daily register refuses future days, and in a locked term only the Registrar corrects (daily and lesson attendance alike).
 
+### Marks families see: questions L40 and L41 (open, 23 December)
+- **L40:** may guardians and students see item marks and each subject's running mark during the term? Default yes, marked provisional, without an average, position, class of pass, or pass or fail. The Admin can change it on Report Card Rules ("Families see marks during the term"). No migration: the default is in code (`ReportRule::CODE_DEFAULTS`), and the row is written the first time the Admin changes or confirms it.
+- **L41:** may the Principal release a term before locking it? It is allowed today, and families then see the official results. Kept as it is until the school answers.
+
+Decided by the owner on 23 December: between the end of a term (or its lock) and its release, families see no marks or comments. A released card leaves an unreleased term's column, signatures and notes empty, and fills the Final column, promotion and placement only when every term is released (`FamilyResults`, `ReportCardService::build(family: true)`).
+
 ### Question numbers: letter to the school vs rules file
 The letter sent to the school left out Q2 (Nursery), so from Q2 onwards each letter number is one less than the rules file's number. **The rules file's numbers are the ones used in the code, the data (`pending_question`) and this file.**
 

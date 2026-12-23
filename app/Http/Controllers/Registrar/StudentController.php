@@ -245,8 +245,9 @@ class StudentController extends Controller
      * temporary password, shown on this response only (as Activate does: not flashed, no-store).
      * The student signs in with their student ID and must choose a password the first time.
      */
-    public function storeLogin(StoreStudentLoginRequest $request, Student $student, UserAccountService $accounts)
+    public function storeLogin(StoreStudentLoginRequest $request, string $student, UserAccountService $accounts)
     {
+        $student = Student::findBasic($student);
         [$user, $temporary] = DB::transaction(function () use ($request, $student, $accounts) {
             $user = $this->provisioning->provisionStudentLogin($student, $request->validated('email'), $request->user());
 

@@ -16,6 +16,21 @@ class Student extends Model
     /** Never in arrays, JSON or logs. */
     protected $hidden = ['nrc_number'];
 
+    /** What pages outside the Registrar's need from a student: nothing private (religion, NRC, ...). */
+    public const BASIC = ['id', 'user_id', 'student_id_number', 'name', 'photo_path', 'department_id', 'enrollment_status'];
+
+    /** For eager loading: ->with(['student' => Student::basic()]), with extra columns if a page needs them. */
+    public static function basic(string ...$extra): \Closure
+    {
+        return fn ($query) => $query->select(array_map(fn ($c) => 'students.'.$c, [...self::BASIC, ...$extra]));
+    }
+
+    /** Instead of route model binding, which reads every column. */
+    public static function findBasic(string|int $id): self
+    {
+        return static::query()->select(self::BASIC)->whereKey($id)->firstOrFail();
+    }
+
     /**
      * Seen only by the Registrar and the Principal (online registration, section 7). Religion is
      * religious_background, shown as before.

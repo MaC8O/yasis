@@ -20,7 +20,7 @@ class ReportRulesController extends Controller
         return view('report-rules.index', [
             'portal' => $portal,
             'readOnly' => $portal !== 'admin',
-            'rules' => ReportRule::orderBy('id')->get(),
+            'rules' => ReportRule::allWithDefaults(),
         ]);
     }
 

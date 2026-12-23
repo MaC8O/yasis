@@ -138,7 +138,7 @@ A backup is:
 - the database: `mysqldump --single-transaction --no-tablespaces -h <host> -u <database-user> <database> | gzip > ~/isms-backups/db_<date>.sql.gz`, using the password read from Laravel as above (`MYSQL_PWD="$DBP" mysqldump …`). Check it with `gzip -t`.
 - the uploaded files, each folder as a `.tgz`: `storage/app/private/lesson-plans`, `fee-imports`, `applications`, `student-photos`, `dhsc-results` and `branding`.
 
-Keep backups outside the web root (the system looks in `isms-backups` next to the application folder, or the folder in `BACKUP_DIR`). System Settings › Backups shows when the newest database dump was made and its size. The host's own backups (in its control panel) are a second copy. Admin › Data & Backup also gives a ZIP of the main records as CSV files.
+Keep backups outside the web root (the system looks in `isms-backups` next to the application folder, or the folder in `BACKUP_DIR`). System Settings › Backups shows when the newest database dump was made and its size. The host's own backups (in its control panel) are a second copy. Admin › Data & Backup also gives a ZIP of the main records as CSV files. It is not a backup: it leaves out fees, unreleased marks and private details, and nothing can be restored from it.
 
 ### Restoring
 

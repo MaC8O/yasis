@@ -445,7 +445,7 @@ class BehaviorService
 
     private function lockStudent(int $studentId): Student
     {
-        return Student::whereKey($studentId)->lockForUpdate()->firstOrFail();
+        return Student::whereKey($studentId)->select(Student::BASIC)->lockForUpdate()->firstOrFail();
     }
 
     private function lockSubmittedForReview(BehaviorReport $report): BehaviorReport

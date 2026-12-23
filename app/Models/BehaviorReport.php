@@ -41,7 +41,7 @@ class BehaviorReport extends Model
 
     public function student()
     {
-        return $this->belongsTo(Student::class);
+        return $this->belongsTo(Student::class)->select(Student::BASIC);
     }
 
     public function academicYear()

@@ -7,24 +7,22 @@ use App\Http\Controllers\Guardian\Concerns\ResolvesChild;
 use App\Http\Controllers\ReportCardController;
 use App\Models\AcademicYear;
 use App\Models\ReportAcknowledgement;
-use App\Models\ReportCardComment;
 use App\Models\Term;
-use App\Services\GradeService;
+use App\Services\FamilyResults;
 use App\Services\ReportCardActionsService;
 use App\Services\ReportCardService;
-use App\Services\ResultService;
 use Illuminate\Http\Request;
 
 /**
- * A guardian's read-only view of a linked child's grades and report cards, from ResultService (the
- * same figures the student and the report card show): frozen for a locked term, provisional otherwise.
+ * A guardian's read-only view of a linked child's grades and report cards. FamilyResults decides what
+ * a term shows (released, being checked, or during the term), the same for the student.
  * The guardian acknowledges each released report here.
  */
 class GuardianGradeController extends Controller
 {
     use ResolvesChild;
 
-    public function index(Request $request, ResultService $results, GradeService $grades)
+    public function index(Request $request, FamilyResults $results)
     {
         $children = $this->guardianChildren($request);
         $child = $this->selectedChild($request);
@@ -32,19 +30,17 @@ class GuardianGradeController extends Controller
         $activeYear = AcademicYear::where('is_active', true)->first();
         $terms = $activeYear?->terms()->orderBy('sequence')->get() ?? collect();
         $term = Term::familyDefault($terms, $request->integer('term') ?: null);
-        $report = $term ? $results->studentTerm($child, $term) : null;
+        $view = $results->for($child, $term);
 
         return view('guardian.grades.index', [
             'children' => $children,
             'child' => $child,
             'terms' => $terms,
             'term' => $term,
-            'report' => $report,
-            'breakdown' => $report?->section ? $grades->categoryBreakdown($report->section, $term, $child) : [],
-            'comment' => $term ? ReportCardComment::where('student_id', $child->id)->where('term_id', $term->id)->whereNotNull('comment')->first() : null,
+            'view' => $view,
             // Acceptance test 1: without a class this school year there is no report card to open.
-            'hasClass' => $term === null || $report?->section !== null,
-            'releasedTerms' => $term === null || $report?->section !== null ? $terms->where('results_released', true) : collect(),
+            'hasClass' => $view === null || $view->hasClass,
+            'releasedTerms' => $view === null || $view->hasClass ? $terms->where('results_released', true) : collect(),
         ]);
     }
 
@@ -55,7 +51,7 @@ class GuardianGradeController extends Controller
         $term = Term::findOrFail($request->integer('term'));
         ReportCardController::assertReleased($term);
 
-        return ReportCardController::stream($cards->build($child, $term) ?? abort(404, 'No report card for this term.'));
+        return ReportCardController::stream($cards->build($child, $term, family: true) ?? abort(404, 'No report card for this term.'));
     }
 
     /** The same report card on screen, with "I acknowledge this report". */
@@ -65,7 +61,7 @@ class GuardianGradeController extends Controller
         ReportCardController::assertReleased($term);
 
         return view('report-cards.show', [
-            'card' => $cards->build($child, $term) ?? abort(404, 'No report card for this term.'),
+            'card' => $cards->build($child, $term, family: true) ?? abort(404, 'No report card for this term.'),
             'pdfUrl' => route('guardian.grades.report-card', ['child' => $child->id, 'term' => $term->id]),
             'backUrl' => route('guardian.grades.index', ['child' => $child->id, 'term' => $term->id]),
             'portal' => 'guardian',

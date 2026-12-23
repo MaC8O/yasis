@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\AssessmentCategory;
+use App\Models\Grade;
 use App\Models\GradebookTemplateCategory;
 use App\Models\Section;
 use App\Models\Student;
@@ -64,10 +65,13 @@ class GradeService
      * One student's categories per subject for the breakdown on the grade pages: name, weight,
      * score as a whole percentage (or null when nothing is graded) and, for Attendance, the days.
      *
-     * @return array<int, list<array{name: string, weight: string, avg: ?string, detail: ?string}>> subject id => categories
+     * With $items, also the student's graded items in each category: name, score and maximum.
+     *
+     * @return array<int, list<array{name: string, weight: string, avg: ?string, detail: ?string, items: list<array{name: string, score: string, max: string}>}>> subject id => categories
      */
-    public function categoryBreakdown(Section $section, Term $term, Student $student): array
+    public function categoryBreakdown(Section $section, Term $term, Student $student, bool $items = false): array
     {
+        $graded = $items ? $this->itemMarks($section, $term, $student) : [];
         $breakdown = [];
         $attendance = null; // filled in by scores() when there is an Attendance category, so it isn't worked out twice
         foreach ($this->scores($section, $term, null, $attendance) as $subjectId => $categories) {
@@ -79,11 +83,27 @@ class GradeService
                     'weight' => (string) $category['weight'],
                     'avg' => $score === null ? null : (string) $score->toScale(0, RoundingMode::HALF_UP),
                     'detail' => $category['kind'] === 'attendance' ? AttendanceScoreService::describe($attendanceRow) : null,
+                    'items' => $graded[$category['id']] ?? [],
                 ];
             }
         }
 
         return $breakdown;
+    }
+
+    /** @return array<int, list<array{name: string, score: string, max: string}>> category id => the student's graded items in use */
+    private function itemMarks(Section $section, Term $term, Student $student): array
+    {
+        $trim = fn ($v) => str_contains((string) $v, '.') ? rtrim(rtrim((string) $v, '0'), '.') : (string) $v;
+        $marks = [];
+        $grades = Grade::where('student_id', $student->id)->whereNotNull('score')
+            ->whereHas('assessment', fn ($q) => $q->active()->whereHas('category', fn ($c) => $c->active()->where('section_id', $section->id)->where('term_id', $term->id)))
+            ->with('assessment')->orderBy('assessment_id')->get();
+        foreach ($grades as $grade) {
+            $marks[$grade->assessment->category_id][] = ['name' => $grade->assessment->name, 'score' => $trim($grade->score), 'max' => $trim($grade->assessment->max_score)];
+        }
+
+        return $marks;
     }
 
     /**
@@ -113,7 +133,7 @@ class GradeService
     /**
      * Each active category's score per student, as a percentage in exact decimals.
      *
-     * @return array<int, list<array{name: string, weight: string, kind: string, students: array<int, BigDecimal>}>> subject id => categories
+     * @return array<int, list<array{id: int, name: string, weight: string, kind: string, students: array<int, BigDecimal>}>> subject id => categories
      */
     private function scores(Section $section, Term $term, ?array $attendanceRules = null, ?array &$attendance = null): array
     {
@@ -159,7 +179,7 @@ class GradeService
                 }
             }
 
-            $scores[$category->subject_id][] = ['name' => $category->name, 'weight' => (string) $category->weight_pct, 'kind' => $kind, 'students' => $students];
+            $scores[$category->subject_id][] = ['id' => $category->id, 'name' => $category->name, 'weight' => (string) $category->weight_pct, 'kind' => $kind, 'students' => $students];
         }
 
         return $scores;

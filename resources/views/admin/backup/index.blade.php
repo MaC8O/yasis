@@ -6,7 +6,7 @@
     </div>
 
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <x-card title="On-demand data snapshot" subtitle="A ZIP of CSV exports of the core tables — for an off-site copy or offline review. Passwords and tokens are never included.">
+        <x-card title="On-demand data snapshot" subtitle="A ZIP of CSV exports of the core tables for offline review. It is not a backup.">
             <div class="space-y-1.5 mb-5">
                 @foreach ($recordCounts as $label => $count)
                     <div class="flex items-center justify-between text-sm border-b border-neutral-100 last:border-0 py-1.5">
@@ -15,8 +15,12 @@
                     </div>
                 @endforeach
             </div>
-            <a href="{{ route('admin.export-snapshot') }}"
-               class="inline-block bg-brand text-white font-semibold rounded-lg px-5 py-2.5 text-sm hover:bg-brand-dark transition-colors">Generate &amp; download snapshot (ZIP)</a>
+            <form method="POST" action="{{ route('admin.export-snapshot') }}" class="space-y-4">
+                @csrf
+                <input type="hidden" name="_form" value="export">
+                <x-own-password id="export-password" :errors="old('_form') === 'export' ? $errors->get('current_password') : []" />
+                <button type="submit" class="bg-brand text-white font-semibold rounded-lg px-5 py-2.5 text-sm min-h-[44px] hover:bg-brand-dark transition-colors">Generate &amp; download snapshot (ZIP)</button>
+            </form>
             <p class="text-xs text-neutral-400 mt-3">Includes {{ count($snapshotTables) }} tables. Last generated: {{ $lastExportAt ? $lastExportAt->format('j M Y, H:i') : 'never' }}.</p>
         </x-card>
 
@@ -26,6 +30,12 @@
                     <span class="inline-block rounded-md bg-neutral-100 text-neutral-600 text-xs font-medium px-2 py-1">{{ $table }}</span>
                 @endforeach
             </div>
+            <p class="mt-4 text-sm font-semibold">Left out</p>
+            <ul class="mt-1 list-disc pl-5 text-sm text-neutral-600 space-y-0.5" data-left-out>
+                @foreach ($leftOut as $item)
+                    <li>{{ $item }}</li>
+                @endforeach
+            </ul>
         </x-card>
     </div>
 
@@ -64,7 +74,7 @@
                 <input id="{{ $__fid }}" type="text" name="reason" value="{{ old('reason') }}" maxlength="200" required
                        class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
             </div>
-            <x-own-password id="erasure-password" :errors="$errors->get('current_password')" />
+            <x-own-password id="erasure-password" :errors="old('_form') === 'export' ? [] : $errors->get('current_password')" />
             <div class="sm:col-span-2 lg:col-span-4 flex flex-wrap items-center gap-x-4 gap-y-2">
                 <button type="submit" class="bg-danger text-white font-semibold rounded-lg px-5 py-2.5 text-sm min-h-[44px] hover:bg-danger-dark transition-colors">Action erasure</button>
                 <div><x-field-errors :messages="array_merge($errors->get('subject_type'), $errors->get('identifier'), $errors->get('reason'))" /></div>

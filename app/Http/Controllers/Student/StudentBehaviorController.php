@@ -12,7 +12,7 @@ class StudentBehaviorController extends Controller
 {
     public function index(Request $request)
     {
-        $student = Student::where('user_id', $request->user()->id)->firstOrFail();
+        $student = Student::select(Student::BASIC)->where('user_id', $request->user()->id)->firstOrFail();
 
         return view('family.behavior', BehaviorStudentController::record($student) + [
             'student' => $student, 'role' => 'student', 'children' => null,

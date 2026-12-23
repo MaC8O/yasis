@@ -408,7 +408,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::get('/ledger-files/{batch}', [SunLedgerController::class, 'download'])->name('ledger-files.download');
     Route::post('/retention-actions', [RetentionActionController::class, 'store'])->name('retention-actions.store');
 
-    Route::get('/export-snapshot', [DataExportController::class, 'download'])->name('export-snapshot');
+    Route::post('/export-snapshot', [DataExportController::class, 'download'])->name('export-snapshot');
 });
 
 // --- REGISTRAR ---

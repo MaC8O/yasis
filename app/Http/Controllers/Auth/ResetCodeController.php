@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\Student;
 use App\Models\User;
 use App\Services\ResetCodeService;
 use App\Support\SecurityPolicy;
@@ -36,7 +37,8 @@ class ResetCodeController extends Controller
         if (! str_contains(parse_url($previous, PHP_URL_PATH) ?? '', '/reset-code')) {
             $request->session()->put(self::backKey($user), $previous);
         }
-        $user->loadMissing(['student', 'guardian.students', 'staffProfile']);
+        // The date of birth is one of the identity checks; nothing else private is read.
+        $user->load(['student' => Student::basic('date_of_birth'), 'guardian.students' => Student::basic('date_of_birth'), 'staffProfile']);
 
         return view('accounts.reset-code-check', [
             'account' => $user,
