@@ -1,6 +1,7 @@
 <x-app-layout title="Academic Year" subtitle="Set the active academic year, its dates and its four terms." badge="Admin" role="admin">
     <p class="text-sm text-neutral-600">"Set as active" first shows a preview: student accounts with no enrolment in that year and guardian accounts with no child enrolled in it are deactivated, never deleted. <a href="{{ route('archived-accounts.index') }}" class="font-semibold text-brand hover:underline" data-archived-accounts-link>Archived accounts →</a></p>
-    <x-card title="Add academic year" subtitle="Creates 4 nine-week terms automatically, starting from the date below.">
+    <p class="text-sm text-neutral-600" data-why-year-dates><span class="font-semibold">Why a school year has its own dates:</span> staff leave is counted per school year, from its start date to the day before the next school year starts. The terms are the teaching weeks inside it, so the year can start before Term 1 and end after Term 4.</p>
+    <x-card title="Add academic year" subtitle="Creates 4 nine-week terms automatically. The date below is saved as the school year's start date and as the first day of Term 1.">
         @php $adding = old('_form') === 'year-new'; @endphp
         <form method="POST" action="{{ route('admin.academic-year.store') }}" class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-start">
             @csrf
@@ -12,7 +13,7 @@
                 <x-field-errors :messages="$adding ? $errors->get('year_label') : []" />
             </div>
             <div>
-                <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Term 1 start date</label>
+                <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">School year and Term 1 start on</label>
                 <input id="{{ $__fid }}" type="date" name="start_date" value="{{ $adding ? old('start_date') : '' }}" required
                     class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                 <x-field-errors :messages="$adding ? array_merge($errors->get('start_date'), $errors->get('starts_on'), $errors->get('ends_on'), $errors->get('terms')) : []" />
@@ -136,7 +137,8 @@
                             </div>
                         </div>
                         <p id="ay-dates-help-{{ $year->id }}" class="text-xs text-neutral-500">
-                            Optional. Empty, the school year starts with its first term. The leave year (when it follows the school year) runs from this start to the day before the next school year starts.
+                            The leave year uses these dates: it runs from the school year's start to the day before the next school year starts. Left empty, the year starts with its first term{{ $firstTerm ? ' ('.$firstTerm->format('j M Y').')' : '' }}.
+                            The year must hold all its terms and must not overlap another school year.
                             A change that would move a leave request into another leave year isn't saved.
                         </p>
                         <div class="grid grid-cols-1 sm:grid-cols-4 gap-4">

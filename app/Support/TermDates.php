@@ -6,7 +6,6 @@ use App\Models\AcademicYear;
 use App\Models\Term;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
-use Illuminate\Validation\ValidationException;
 
 /**
  * The terms of one school year, in order (defence finding, 17 December 2026):
@@ -19,7 +18,7 @@ use Illuminate\Validation\ValidationException;
  * Every problem is listed at once, naming the term and its dates and the term it clashes with, so
  * the Admin can fix all of them in one save. Order and overlap problems go under `terms`; a term
  * outside the year's dates under `starts_on` or `ends_on`. Existing data isn't changed: the check
- * runs when a year is created and when it (or its terms) is edited.
+ * runs (YearDates::check) when a year is created and when it (or its terms) is edited.
  */
 class TermDates
 {
@@ -77,14 +76,5 @@ class TermDates
         }
 
         return $terms;
-    }
-
-    /** Refuses the save (rolling back what the transaction changed) when the year's terms have any problem. */
-    public static function check(AcademicYear $year): void
-    {
-        $problems = self::problems($year, $year->terms()->get());
-        if ($problems) {
-            throw ValidationException::withMessages($problems);
-        }
     }
 }

@@ -9,6 +9,7 @@ use App\Services\AuditService;
 use App\Services\LeaveYearSwitch;
 use App\Services\YearStartAccounts;
 use App\Support\TermDates;
+use App\Support\YearDates;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
@@ -46,13 +47,14 @@ class AcademicYearController extends Controller
             $year = AcademicYear::create([
                 'year_label' => $data['year_label'],
                 'is_active' => false,
+                'starts_on' => $data['start_date'],
             ]);
 
             foreach (TermDates::suggest(Carbon::parse($data['start_date'])) as $term) {
                 Term::create(['academic_year_id' => $year->id] + $term);
             }
-            // The generated terms follow each other; the shared check keeps every path to terms the same.
-            TermDates::check($year);
+            // The same check as an edit, so a year is never created that an edit would refuse.
+            YearDates::check($year->fresh());
 
             return $year;
         });
@@ -118,9 +120,9 @@ class AcademicYearController extends Controller
                 $term = $academicYear->terms()->findOrFail($termData['id']);
                 $term->update(['start_date' => $termData['start_date'], 'end_date' => $termData['end_date']]);
             }
-            // Terms in order, not overlapping, within the year's dates: every problem at once.
-            TermDates::check($academicYear->fresh());
-            $this->checkDates($academicYear->fresh());
+            // Terms in order, not overlapping, within the year's dates, and the year itself against
+            // its name and the other years: every problem at once.
+            YearDates::check($academicYear->fresh());
         });
 
         $after = ['starts_on' => $data['starts_on'] ?? null, 'ends_on' => $data['ends_on'] ?? null];
@@ -159,8 +161,7 @@ class AcademicYearController extends Controller
                     'end_date' => $term['end_date'],
                 ]);
             }
-            TermDates::check($academicYear->fresh());
-            $this->checkDates($academicYear->fresh());
+            YearDates::check($academicYear->fresh());
         });
 
         $terms = $academicYear->terms()->orderBy('sequence')->get()
@@ -180,42 +181,6 @@ class AcademicYearController extends Controller
                 $fail(self::LABEL_MESSAGES['year_label.regex']);
             }
         };
-    }
-
-    /**
-     * C3: the school year's own dates must match its name, end after they start and not overlap
-     * another year. That they hold every term is TermDates' check, which runs first.
-     */
-    private function checkDates(AcademicYear $year): void
-    {
-        $first = $year->terms()->min('start_date');
-        $starts = $year->starts_on;
-        $ends = $year->ends_on;
-        $fail = fn (string $field, string $message) => throw ValidationException::withMessages([$field => $message]);
-
-        if ($starts && preg_match('/^(\d{4})-(\d{4})$/', $year->year_label, $m) && $starts->year !== (int) $m[1]) {
-            $fail('starts_on', "{$year->year_label} must start in {$m[1]}.");
-        }
-        $effectiveStart = $starts ?? ($first ? Carbon::parse($first) : null);
-        if ($ends && $effectiveStart && $ends->lte($effectiveStart)) {
-            $fail('ends_on', 'The school year must end after it starts.');
-        }
-        if (! $starts && ! $ends) {
-            return;
-        }
-        // Each year's own date where set, else its terms' (one date can be set without the other).
-        $span = function (AcademicYear $y): array {
-            $terms = $y->terms()->selectRaw('MIN(start_date) as f, MAX(end_date) as t')->first();
-
-            return [$y->starts_on ?? ($terms?->f ? Carbon::parse($terms->f) : null), $y->ends_on ?? ($terms?->t ? Carbon::parse($terms->t) : null)];
-        };
-        [$from, $to] = $span($year);
-        foreach (AcademicYear::whereKeyNot($year->id)->get() as $other) {
-            [$oFrom, $oTo] = $span($other);
-            if ($from && $to && $oFrom && $oTo && $from->lte($oTo) && $to->gte($oFrom)) {
-                $fail($starts ? 'starts_on' : 'ends_on', "These dates overlap {$other->year_label} ({$oFrom->format('j M Y')} to {$oTo->format('j M Y')}).");
-            }
-        }
     }
 
     public function destroy(Request $request, AcademicYear $academicYear, AuditService $audit, LeaveYearSwitch $leaveYear)
