@@ -29,7 +29,7 @@ class DataExportController extends Controller
         "Students' religion, ethnicity, NRC, blood type and baptism date",
         'Fees',
         'Scores and report card comments of terms not released, and corrections not published yet',
-        "Promotion decisions, next year's class, graduation and its documents, until every term of the year is released",
+        "Promotion decisions, graduation and later school years of a student, until every term of their year is released (their class's statuses are blank meanwhile)",
         'Reasons in absence notices and leave requests, and remarks in attendance records',
     ];
 
@@ -59,7 +59,7 @@ class DataExportController extends Controller
         'report_card_comments' => ['id', 'student_id', 'term_id', 'staff_id', 'comment'],
         'promotion_batches' => ['id', 'from_section_id', 'prepared_by', 'status', 'vp_approved_by', 'vp_approved_at', 'principal_approved_by', 'principal_approved_at', 'applied_at'],
         'promotion_batch_items' => ['id', 'promotion_batch_id', 'student_id', 'action', 'to_section_id'],
-        'document_requests' => ['id', 'student_id', 'type', 'status', 'prepared_by', 'approved_by', 'approved_at', 'principal_approved_by', 'principal_approved_at', 'generated_at'],
+        'document_requests' => ['id', 'student_id', 'type', 'status', 'prepared_by', 'approved_by', 'approved_at', 'principal_approved_by', 'principal_approved_at', 'generated_at', 'created_at'],
         'announcements' => ['id', 'author_id', 'title', 'audience_type', 'published_at'],
         'behavior_categories' => ['id', 'name', 'description', 'is_active', 'sort_order'],
         'behavior_reports' => ['id', 'student_id', 'academic_year_id', 'reported_by', 'source', 'incident_date', 'behavior_category_id', 'description', 'is_office_referral', 'status', 'reviewed_by', 'reviewed_at', 'dismiss_reason', 'voided_by', 'voided_at', 'void_reason', 'version', 'edited_at', 'created_at'],
@@ -104,30 +104,33 @@ class DataExportController extends Controller
         $password->confirm($request, 'download the data export', 'SystemSetting', null);
 
         $rows = [];
-        $outcomes = new UnreleasedOutcomes;
         $zipPath = tempnam(sys_get_temp_dir(), 'isms_snapshot_');
         $zip = new ZipArchive;
         $zip->open($zipPath, ZipArchive::OVERWRITE);
 
-        foreach ($this->tables as $table => $columns) {
-            $handle = fopen('php://temp', 'r+');
-            fputcsv($handle, $columns);
+        // One consistent read, so a promotion applied meanwhile can't slip past the filter.
+        DB::transaction(function () use ($zip, &$rows) {
+            $outcomes = new UnreleasedOutcomes;
+            foreach ($this->tables as $table => $columns) {
+                $handle = fopen('php://temp', 'r+');
+                fputcsv($handle, $columns);
 
-            $rows[$table] = 0;
-            $this->query($table)->select($columns)->orderBy('id')->chunk(500, function ($chunk) use ($handle, $columns, $table, $outcomes, &$rows) {
-                foreach ($chunk as $row) {
-                    if (! $row = $outcomes->clean($table, $row)) {
-                        continue;
+                $rows[$table] = 0;
+                $this->query($table)->select($columns)->orderBy('id')->chunk(500, function ($chunk) use ($handle, $columns, $table, $outcomes, &$rows) {
+                    foreach ($chunk as $row) {
+                        if (! $row = $outcomes->clean($table, $row)) {
+                            continue;
+                        }
+                        $rows[$table]++;
+                        fputcsv($handle, array_map(fn ($col) => $row->{$col}, $columns));
                     }
-                    $rows[$table]++;
-                    fputcsv($handle, array_map(fn ($col) => $row->{$col}, $columns));
-                }
-            });
+                });
 
-            rewind($handle);
-            $zip->addFromString("{$table}.csv", stream_get_contents($handle));
-            fclose($handle);
-        }
+                rewind($handle);
+                $zip->addFromString("{$table}.csv", stream_get_contents($handle));
+                fclose($handle);
+            }
+        });
 
         $zip->addFromString('README.txt',
             "YASIS ISMS data snapshot\nGenerated: ".now()->toDateTimeString()." by {$request->user()->email}\n"

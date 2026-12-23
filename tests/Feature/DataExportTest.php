@@ -5,6 +5,10 @@ namespace Tests\Feature;
 use App\Models\AcademicYear;
 use App\Models\AttendanceRecord;
 use App\Models\AuditLog;
+use App\Models\BehaviorReport;
+use App\Models\DocumentRequest;
+use App\Models\Enrollment;
+use App\Models\Guardian;
 use App\Models\PromotionBatch;
 use App\Models\ReportCardComment;
 use App\Models\Section;
@@ -142,73 +146,147 @@ class DataExportTest extends TestCase
         return array_map(fn ($l) => array_combine($header, $l), $lines);
     }
 
-    public function test_a_years_outcome_is_left_out_until_every_term_of_it_is_released(): void
+    /** Two decided classes and an undecided one in a year with one unreleased term, and a next year. */
+    private function decidedYear(): array
     {
-        $promoted = $this->student;
-        $retained = $this->pupil('Retained Pupil', $this->section);
-        $withdrawn = $this->pupil('Withdrawn Pupil', $this->section, 'Withdrawn');
         $twelve = $this->levelSection('Grade 12-A', '12');
-        [$graduate, $classmate] = [$this->pupil('Graduate Pupil', $twelve), $this->pupil('Twelve Classmate', $twelve)];
-        $undecided = $this->pupil('Undecided Pupil', $this->levelSection('Grade 5-A', '5'));
-
-        // Next year, with a class for the promoted student and a new student, attendance and a released term.
+        $s = ['promoted' => $this->student, 'retained' => $this->pupil('Retained Pupil', $this->section), 'withdrawn' => $this->pupil('Withdrawn Pupil', $this->section, 'Withdrawn'),
+            'graduate' => $this->pupil('Graduate Pupil', $twelve), 'classmate' => $this->pupil('Twelve Classmate', $twelve),
+            'undecided' => $this->pupil('Undecided Pupil', $this->levelSection('Grade 5-A', '5'))];
         $next = AcademicYear::create(['year_label' => '2027-2028', 'is_active' => false]);
-        $term = Term::create(['academic_year_id' => $next->id, 'name' => 'First', 'sequence' => 1, 'start_date' => '2027-06-01', 'end_date' => '2027-08-01', 'results_released' => true]);
+        $term = Term::create(['academic_year_id' => $next->id, 'name' => 'First', 'sequence' => 1, 'start_date' => '2027-08-01', 'end_date' => '2027-10-01', 'results_released' => true]);
         $three = Section::create(['academic_year_id' => $next->id, 'department_id' => $this->resultsDepartment->id, 'name' => 'Grade 3-A', 'capacity' => 30]);
-        $new = $this->pupil('New Pupil', $three);
+        $s['new'] = $this->pupil('New Pupil', $three);
+        foreach ($s as $key => $student) {
+            $user = User::create(['name' => $key, 'email' => "{$key}@test.local", 'password' => 'x', 'status' => 'Active']);
+            $student->update(['user_id' => $user->id]);
+        }
 
         $principal = $this->makeStaff('principal', 'Principal', 'principal@test.local');
-        foreach ([[$this->section, [[$promoted, 'Promote', $three->id], [$retained, 'Retain', null]]], [$twelve, [[$graduate, 'Graduate', null], [$classmate, 'Retain', null]]]] as [$from, $items]) {
+        $registrar = $this->makeStaff('registrar', 'Registrar', 'registrar@test.local')->user;
+        foreach ([[$this->section, [['promoted', 'Promote', $three->id], ['retained', 'Retain', null]]], [$twelve, [['graduate', 'Graduate', null], ['classmate', 'Retain', null]]]] as [$from, $items]) {
             $batch = PromotionBatch::create(['from_section_id' => $from->id, 'prepared_by' => $principal->id, 'status' => 'VP_Approved']);
-            foreach ($items as [$student, $action, $to]) {
-                $batch->items()->create(['student_id' => $student->id, 'action' => $action, 'to_section_id' => $to]);
+            foreach ($items as [$key, $action, $to]) {
+                $batch->items()->create(['student_id' => $s[$key]->id, 'action' => $action, 'to_section_id' => $to]);
             }
             $this->actingAs($principal->user)->post(route('principal.approvals.promotions.approve', $batch))->assertSessionHas('status', 'Promotion batch approved and applied.');
         }
-        $this->actingAs($this->makeStaff('registrar', 'Registrar', 'registrar@test.local')->user)->post(route('registrar.students.graduate', $graduate))->assertSessionHas('status');
-        $this->setMark($promoted, $three, 'MATH', $term, 88.25);
-        $this->setMark($new, $three, 'MATH', $term, 77.25);
-        foreach ([$promoted, $new] as $student) {
-            AttendanceRecord::create(['student_id' => $student->id, 'section_id' => $three->id, 'term_id' => $term->id, 'attendance_date' => '2027-06-02', 'status' => 'Present', 'recorded_by' => $this->markTeacherId]);
-        }
+        $this->actingAs($registrar)->post(route('registrar.students.graduate', $s['graduate']))->assertSessionHas('status');
+        $this->get(route('registrar.students.show', $s['graduate']))->assertOk();
 
-        // Every term but one is released.
+        // The promoted student and a new one in next year's class.
+        foreach (['promoted' => 88.25, 'new' => 77.25] as $key => $mark) {
+            $id = $s[$key]->id;
+            $this->setMark($s[$key], $three, 'MATH', $term, $mark);
+            AttendanceRecord::create(['student_id' => $id, 'section_id' => $three->id, 'term_id' => $term->id, 'attendance_date' => '2027-08-02', 'status' => 'Present', 'recorded_by' => $this->markTeacherId]);
+            ReportCardComment::create(['student_id' => $id, 'term_id' => $term->id, 'staff_id' => $this->markTeacherId, 'comment' => "Zz {$key} comment"]);
+            $guardian = Guardian::create(['relationship' => 'Mother']);
+            DB::table('absence_notices')->insert(['student_id' => $id, 'guardian_id' => $guardian->id, 'from_date' => '2027-09-20', 'to_date' => '2027-09-20', 'reason' => 'x', 'status' => 'Submitted']);
+            $report = BehaviorReport::create(['student_id' => $id, 'academic_year_id' => $next->id, 'reported_by' => $this->makeStaff('teacher', 'Teacher', "{$key}.teacher@test.local")->id, 'source' => 'Teacher',
+                'incident_date' => '2027-08-03', 'behavior_category_id' => DB::table('behavior_categories')->min('id'), 'description' => "Zz {$key} report", 'status' => 'Submitted']);
+            DB::table('behavior_report_versions')->insert(['behavior_report_id' => $report->id, 'version' => 1, 'incident_date' => '2027-08-03', 'behavior_category_id' => $report->behavior_category_id,
+                'description' => "Zz {$key} version", 'is_office_referral' => 0, 'recorded_by' => $report->reported_by, 'recorded_at' => now()]);
+        }
         foreach ([0, 1, 3] as $i) {
             $this->terms[$i]->update(['results_released' => true]);
         }
+
+        return [$s, $three, $next];
+    }
+
+    public function test_a_years_outcome_is_left_out_until_every_term_of_it_is_released(): void
+    {
+        [$s, $three] = $this->decidedYear();
         $files = $this->export();
+        $all = implode("\n", $files);
+        $new = (string) $s['new']->id;
+
         $this->assertSame([], $this->rows($files, 'promotion_batches'));
         $this->assertSame([], $this->rows($files, 'promotion_batch_items'));
-        $enrollments = collect($this->rows($files, 'enrollments'));
-        $this->assertSame([(string) $new->id], $enrollments->where('section_id', $three->id)->pluck('student_id')->all());
-        // The same for promoted, retained, graduated and their classmates; Withdrawn and undecided classes stay.
-        $status = $enrollments->pluck('status', 'student_id');
-        foreach ([$promoted, $retained, $graduate, $classmate] as $student) {
-            $this->assertSame('', $status[$student->id], $student->name);
-        }
-        $this->assertSame(['Withdrawn', 'Active'], [$status[$withdrawn->id], $status[$undecided->id]]);
-        $status = collect($this->rows($files, 'students'))->pluck('enrollment_status', 'id');
-        $this->assertSame(['', '', 'Enrolled', 'Enrolled'], [$status[$graduate->id], $status[$classmate->id], $status[$undecided->id], $status[$new->id]]);
         $this->assertSame([], $this->rows($files, 'document_requests'));
-        $this->assertStringNotContainsString('Processed graduation/exit', $files['audit_logs.csv']);
-        $this->assertStringNotContainsString('Graduated', implode("\n", $files));
-        $this->assertStringNotContainsString('88.25', $files['grades.csv']);
+        // Nothing of next year but the new student's.
+        $this->assertSame([$new], collect($this->rows($files, 'enrollments'))->where('section_id', $three->id)->pluck('student_id')->all());
+        foreach (['attendance_records', 'report_card_comments', 'absence_notices', 'behavior_reports'] as $table) {
+            $this->assertSame([$new], array_column($this->rows($files, $table), 'student_id'), $table);
+        }
+        foreach (['88.25', 'Zz promoted', 'Graduated', 'Completed'] as $text) {
+            $this->assertStringNotContainsString($text, $all);
+        }
         $this->assertStringContainsString('77.25', $files['grades.csv']);
-        $sections = collect($this->rows($files, 'attendance_records'))->pluck('section_id', 'student_id');
-        $this->assertSame(['', (string) $three->id], [$sections[$promoted->id], $sections[$new->id]]);
-        $log = AuditLog::where('action', 'Generated data export snapshot')->sole();
-        $this->assertSame([0, 0], [$log->details['rows']['promotion_batches'], $log->details['rows']['promotion_batch_items']]);
+        $this->assertStringContainsString('Zz new version', $files['behavior_report_versions.csv']);
+
+        // The statuses are blank for the whole class; Withdrawn and an undecided class stay.
+        $enrolled = collect($this->rows($files, 'enrollments'))->pluck('status', 'student_id');
+        $students = collect($this->rows($files, 'students'))->keyBy('id');
+        $users = collect($this->rows($files, 'users'))->pluck('status', 'id');
+        foreach (['promoted', 'retained', 'graduate', 'classmate'] as $key) {
+            $this->assertSame(['', '', '', ''], [$enrolled[$s[$key]->id], $students[$s[$key]->id]['enrollment_status'], $students[$s[$key]->id]['department_id'], $users[$s[$key]->user_id]], $key);
+        }
+        foreach (['undecided', 'new'] as $key) {
+            $this->assertSame(['Active', 'Enrolled', 'Active'], [$enrolled[$s[$key]->id], $students[$s[$key]->id]['enrollment_status'], $users[$s[$key]->user_id]], $key);
+        }
+        $this->assertSame('Withdrawn', $enrolled[$s['withdrawn']->id]);
+
+        // The audit entries stay, without saying which student; no id is missing.
+        $audit = collect($this->rows($files, 'audit_logs'));
+        $this->assertSame([''], $audit->where('action', 'Processed graduation/exit')->pluck('entity_id')->all());
+        $this->assertSame([''], $audit->where('action', 'Viewed student record')->pluck('entity_id')->unique()->all());
+        $this->assertSame(range(1, $audit->count()), $audit->pluck('id')->map(fn ($id) => $id - $audit->first()['id'] + 1)->all());
 
         // With the last term released, everything is there.
         $this->terms[2]->update(['results_released' => true]);
         $files = $this->export();
         $this->assertCount(2, $this->rows($files, 'promotion_batches'));
         $this->assertSame(['Promote', 'Retain', 'Graduate', 'Retain'], array_column($this->rows($files, 'promotion_batch_items'), 'action'));
-        $this->assertSame(['Completed', 'Active'], collect($this->rows($files, 'enrollments'))->where('student_id', $promoted->id)->pluck('status')->values()->all());
-        $this->assertSame('Graduated', collect($this->rows($files, 'students'))->firstWhere('id', $graduate->id)['enrollment_status']);
+        $this->assertSame(['Completed', 'Active'], collect($this->rows($files, 'enrollments'))->where('student_id', $s['promoted']->id)->pluck('status')->values()->all());
+        $this->assertSame('Graduated', collect($this->rows($files, 'students'))->firstWhere('id', $s['graduate']->id)['enrollment_status']);
+        $this->assertSame((string) $s['graduate']->id, collect($this->rows($files, 'audit_logs'))->firstWhere('action', 'Processed graduation/exit')['entity_id']);
         $this->assertCount(2, $this->rows($files, 'document_requests'));
-        $this->assertStringContainsString('Processed graduation/exit', $files['audit_logs.csv']);
+        foreach (['attendance_records', 'report_card_comments', 'absence_notices', 'behavior_reports', 'behavior_report_versions'] as $table) {
+            $this->assertCount(2, $this->rows($files, $table), $table);
+        }
         $this->assertStringContainsString('88.25', $files['grades.csv']);
-        $this->assertSame((string) $three->id, collect($this->rows($files, 'attendance_records'))->firstWhere('student_id', $promoted->id)['section_id']);
+    }
+
+    public function test_after_the_year_switch_account_statuses_do_not_show_who_has_a_new_class(): void
+    {
+        [$s, , $next] = $this->decidedYear();
+        $this->year->update(['is_active' => false]);
+        $next->update(['is_active' => true]);
+        $s['undecided']->user->update(['status' => 'Inactive']);
+        $users = collect($this->rows($this->export(), 'users'))->pluck('status', 'id');
+        $this->assertSame(['', '', 'Active'], [$users[$s['undecided']->user_id], $users[$s['promoted']->user_id], $users[$s['new']->user_id]]);
+    }
+
+    public function test_a_promotion_into_a_class_of_the_same_year_is_left_out_too(): void
+    {
+        $target = $this->levelSection('Grade 3-B', '3');
+        $batch = PromotionBatch::create(['from_section_id' => $this->section->id, 'prepared_by' => $this->makeStaff('registrar', 'Registrar')->id, 'status' => 'Applied']);
+        $batch->items()->create(['student_id' => $this->student->id, 'action' => 'Promote', 'to_section_id' => $target->id]);
+        Enrollment::create(['student_id' => $this->student->id, 'section_id' => $target->id, 'status' => 'Active']);
+        $this->assertSame([(string) $this->section->id], collect($this->rows($this->export(), 'enrollments'))->where('student_id', $this->student->id)->pluck('section_id')->all());
+    }
+
+    public function test_documents_made_before_the_unreleased_year_stay(): void
+    {
+        $old = AcademicYear::create(['year_label' => '2025-2026', 'is_active' => false]);
+        Term::create(['academic_year_id' => $old->id, 'name' => 'First', 'sequence' => 1, 'start_date' => '2025-06-01', 'end_date' => '2025-08-01', 'results_released' => true]);
+        $section = Section::create(['academic_year_id' => $old->id, 'department_id' => $this->resultsDepartment->id, 'name' => 'Grade 1-A', 'capacity' => 30]);
+        $staff = $this->makeStaff('registrar', 'Registrar')->id;
+        $document = function (string $type, $made) use ($staff) {
+            $doc = DocumentRequest::create(['student_id' => $this->student->id, 'type' => $type, 'status' => 'Draft', 'prepared_by' => $staff]);
+            $doc->forceFill(['created_at' => $made])->save();
+
+            return $doc->id;
+        };
+        $before = $document('Transcript', $this->terms[0]->start_date->copy()->subDay());
+        $document('Transcript', now());
+        $statements = [];
+        foreach ([[$old, $section], [$this->year, $this->section]] as [$year, $class]) {
+            $statements[] = $id = $document(DocumentRequest::STATEMENT_OF_MARKS, now());
+            DB::table('statements_of_marks')->insert(['document_request_id' => $id, 'academic_year_id' => $year->id, 'section_id' => $class->id, 'grade_level_id' => $this->section->grade_level_id,
+                'layout' => 'x', 'examination_date' => 'x', 'issue_date' => '2026-08-01']);
+        }
+        $this->assertSame([(string) $before, (string) $statements[0]], array_column($this->rows($this->export(), 'document_requests'), 'id'));
     }
 }
