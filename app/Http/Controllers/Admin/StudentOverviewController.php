@@ -48,10 +48,9 @@ class StudentOverviewController extends Controller
     private function card(Request $request, Student $student, Term $term, ReportCardService $cards, string $action): array
     {
         abort_unless($this->overview->canOpenReportCard($student, $term), 403,
-            "This report card can't be opened: its term, or an earlier term printed on it, hasn't been released.");
+            "This report card can't be opened: its term and every earlier term printed on it must be released and locked.");
         $card = $cards->build($student, $term) ?? abort(404, 'No report card for this term.');
-        // Under "changes", which the audit log page shows: which card it was.
-        $this->audit->log($request->user(), $action, 'Student', $student->id, ['changes' => ['report_card' => "{$term->name}, {$term->academicYear->year_label}"]]);
+        $this->audit->log($request->user(), $action, 'Student', $student->id, ['report_card' => "{$term->name}, {$term->academicYear->year_label}"]);
 
         return $card;
     }

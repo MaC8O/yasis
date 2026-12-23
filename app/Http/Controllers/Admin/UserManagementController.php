@@ -80,12 +80,18 @@ class UserManagementController extends Controller
             : route('admin.users.index', ['selected' => $user->id]);
     }
 
+    /** This school year's homeroom classes only, as on HR's staff page. */
+    private static function thisYear(): \Closure
+    {
+        return fn ($q) => $q->whereHas('academicYear', fn ($y) => $y->where('is_active', true));
+    }
+
     private function panelData(User $user): array
     {
         $user->load([
             'roles',
             'staffProfile.department',
-            'staffProfile.homeroomSections',
+            'staffProfile.homeroomSections' => self::thisYear(),
             // Only the columns the Admin may read (StudentOverview): never religion, NRC and the like.
             'guardian.students' => StudentOverview::columns(),
             'student' => StudentOverview::columns(),
@@ -158,7 +164,7 @@ class UserManagementController extends Controller
         $current = $user->getRoleNames()->first();
 
         return view('admin.users.edit', [
-            'editUser' => $user->load(['roles', 'staffProfile.department', 'staffProfile.homeroomSections',
+            'editUser' => $user->load(['roles', 'staffProfile.department', 'staffProfile.homeroomSections' => self::thisYear(),
                 'guardian.students' => StudentOverview::columns(), 'student' => StudentOverview::columns()]),
             'returnUrl' => $this->returnUrl($request, $user),
             'fromProfile' => $request->input('from') === 'profile',

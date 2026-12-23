@@ -82,16 +82,18 @@
     </section>
 
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-        <x-card title="Released report cards" subtitle="Only terms the Principal has released. Each card you open is written in the audit log." data-overview="report-cards">
+        <x-card title="Released report cards" subtitle="Terms the Principal has released. A card opens when its results are locked too. Each card you open is written in the audit log." data-overview="report-cards">
             <ul class="divide-y divide-neutral-100 text-sm">
                 @forelse ($reportCards as $card)
                     <li class="{{ $row }} items-center">
                         <span class="font-medium text-ink">{{ $card['term']->academicYear->year_label }} · {{ $card['term']->name }}</span>
-                        @if ($card['open'])
+                        @if ($card['state'] === 'open')
                             <span class="flex gap-4">
                                 <a href="{{ route('admin.users.student.report-card', [$student->id, $card['term']]) }}" class="{{ $link }}" data-report-card-link>Open</a>
                                 <a href="{{ route('admin.users.student.report-card.pdf', [$student->id, $card['term']]) }}" target="_blank" rel="noopener" class="{{ $link }}">PDF</a>
                             </span>
+                        @elseif ($card['state'] === 'provisional')
+                            <span class="text-warning" data-report-card-provisional>Results are still provisional. The card opens when they are locked.</span>
                         @else
                             <span class="text-neutral-500" data-report-card-held>Opens when the earlier terms printed on it are released</span>
                         @endif

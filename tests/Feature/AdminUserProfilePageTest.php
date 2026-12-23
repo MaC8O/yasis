@@ -2,6 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Models\AcademicYear;
+use App\Models\Department;
+use App\Models\Section;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Feature\Concerns\MakesPortalAccounts;
@@ -79,12 +82,24 @@ class AdminUserProfilePageTest extends TestCase
         $this->assertTrue($this->teacher->fresh()->hasRole('registrar'));
     }
 
+    public function test_only_this_years_homeroom_classes_are_listed(): void
+    {
+        $department = Department::create(['name' => 'High School', 'level' => 'High']);
+        foreach (['2025-2026' => 'Grade 8-Old', '2026-2027' => 'Grade 9-Now'] as $label => $name) {
+            $year = AcademicYear::create(['year_label' => $label, 'is_active' => $label === '2026-2027']);
+            Section::create(['academic_year_id' => $year->id, 'department_id' => $department->id, 'name' => $name, 'capacity' => 30, 'homeroom_teacher_id' => $this->teacher->staffProfile->id]);
+        }
+        foreach (['admin.users.panel', 'admin.users.show', 'admin.users.edit'] as $route) {
+            $this->get(route($route, $this->teacher))->assertOk()->assertSee('Grade 9-Now')->assertDontSee('Grade 8-Old');
+        }
+    }
+
     public function test_edit_user_says_who_manages_the_rest_and_links_only_where_the_admin_may_go(): void
     {
         $guardian = $this->makeGuardian('mother@test.local');
         $guardian->students()->attach($this->makeStudent()->id, ['is_primary' => true]);
 
-        $staffPage = $this->get(route('admin.users.edit', $this->teacher))->assertSee('data-managed-by="hr"', false)->assertSee('Ask HR to change them.')->getContent();
+        $staffPage = $this->get(route('admin.users.edit', $this->teacher))->assertSee('data-managed-by="hr"', false)->assertSee('Ask HR to change them.')->assertSee('The Registrar sets classes and homeroom teachers.')->getContent();
         $guardianPage = $this->get(route('admin.users.edit', $guardian->user))->assertSee('data-managed-by="registrar"', false)->assertSee('Ask the Registrar to change this.')->getContent();
         $profiles = $this->get(route('admin.users.show', $this->teacher))->getContent().$this->get(route('admin.users.show', $guardian->user))->getContent();
 

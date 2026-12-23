@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\AcademicYear;
 use App\Models\Enrollment;
+use App\Models\ResultFreeze;
 use App\Models\Student;
 use App\Models\Term;
 use App\Services\Behavior\BehaviorStanding;
@@ -15,8 +16,10 @@ use Illuminate\Support\Collection;
  *
  * Religion, ethnicity, NRC, blood type, baptism date, fees and unreleased results are never read:
  * the student is loaded with COLUMNS only (so never through route model binding, which reads every
- * column), and a report card is offered only when its term and every earlier term of that school
- * year are released, because a card prints the earlier terms' marks too.
+ * column). A report card opens only when its term and every earlier term of that school year are
+ * released and locked, because a card prints the earlier terms' marks too and unlocked marks can
+ * still change. "Days absent" counts as attendance: for a locked term it is the stored figure, as on
+ * the family pages, and nothing else of an unreleased result is read.
  */
 class StudentOverview
 {
@@ -76,24 +79,32 @@ class StudentOverview
     }
 
     /**
-     * The released terms of every school year the student had a class in, newest year first. `open`
-     * is false while an earlier term of that year isn't released.
+     * The released terms of every school year the student had a class in, newest year first, each with a
+     * state for its card:
+     * - open: this term and every earlier one of the year are released and locked;
+     * - provisional: all are released, but one isn't locked, so its marks can still change;
+     * - held: an earlier term isn't released.
      *
-     * @return Collection<int, array{term: Term, open: bool}>
+     * Locked means frozen, as everywhere else: a locked term without a freeze is worked out live. A
+     * reopened term stays locked and keeps its freeze.
+     *
+     * @return Collection<int, array{term: Term, state: string}>
      */
     public function reportCards(Student $student): Collection
     {
         $yearIds = Enrollment::where('student_id', $student->id)->where('enrollments.status', '!=', 'Withdrawn')
             ->join('sections', 'sections.id', '=', 'enrollments.section_id')->distinct()->pluck('sections.academic_year_id');
         $cards = collect();
+        $frozen = ResultFreeze::active()->whereNotNull('term_id')->pluck('term_id')->flip();
         $years = Term::with('academicYear')->whereIn('academic_year_id', $yearIds)->orderBy('sequence')->get()
             ->groupBy('academic_year_id')->sortByDesc(fn ($terms) => $terms->first()->academicYear->year_label, SORT_STRING);
         foreach ($years as $terms) {
-            $open = true;
+            $released = $final = true;
             foreach ($terms as $term) {
-                $open = $open && $term->results_released;
+                $released = $released && $term->results_released;
+                $final = $final && $term->is_locked && $frozen->has($term->id);
                 if ($term->results_released) {
-                    $cards->push(['term' => $term, 'open' => $open]);
+                    $cards->push(['term' => $term, 'state' => $released ? ($final ? 'open' : 'provisional') : 'held']);
                 }
             }
         }
@@ -103,6 +114,6 @@ class StudentOverview
 
     public function canOpenReportCard(Student $student, Term $term): bool
     {
-        return $this->reportCards($student)->contains(fn ($row) => $row['open'] && $row['term']->id === $term->id);
+        return $this->reportCards($student)->contains(fn ($row) => $row['state'] === 'open' && $row['term']->id === $term->id);
     }
 }

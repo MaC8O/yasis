@@ -128,7 +128,7 @@
                     <div class="flex justify-between gap-4"><dt class="text-neutral-500">{{ $label }}</dt><dd class="font-medium text-ink text-right break-words min-w-0">{{ $value }}</dd></div>
                 @endforeach
             </dl>
-            <p class="mt-3 text-sm text-neutral-600">Homeroom: {{ $staff->homeroomSections->pluck('name')->implode(', ') ?: 'none' }}. Classes and homeroom teachers are set on <a href="{{ route('admin.classes.index') }}" class="font-semibold text-brand hover:underline">Classes &amp; Teachers</a>.</p>
+            <p class="mt-3 text-sm text-neutral-600">Homeroom this school year: {{ $staff->homeroomSections->pluck('name')->implode(', ') ?: 'none' }}. The Registrar sets classes and homeroom teachers. See them on <a href="{{ route('admin.classes.index') }}" class="font-semibold text-brand hover:underline">Classes &amp; Teachers</a>.</p>
         </x-card>
     @endif
     @if ($editUser->guardian)
