@@ -727,6 +727,8 @@ Route::middleware(['auth', 'role:principal'])->prefix('principal')->name('princi
     Route::post('/governance/terms/{term}/lock-late', [GovernanceController::class, 'lockLate'])->name('governance.lock-late');
     Route::post('/governance/terms/{term}/lock', [GovernanceController::class, 'lockTerm'])->name('governance.lock-term');
     Route::post('/governance/terms/{term}/unlock', [GovernanceController::class, 'unlockTerm'])->name('governance.unlock-term');
+    Route::post('/governance/terms/{term}/release', [GovernanceController::class, 'releaseTerm'])->name('governance.release-term');
+    Route::post('/governance/terms/{term}/withdraw-release', [GovernanceController::class, 'withdrawRelease'])->name('governance.withdraw-release');
     // PR B: controlled reopen of a locked term's classes.
     Route::post('/reopenings', [\App\Http\Controllers\TermReopeningController::class, 'store'])->name('reopenings.store');
     Route::get('/reopenings/{reopening}', [\App\Http\Controllers\TermReopeningController::class, 'show'])->name('reopenings.show');

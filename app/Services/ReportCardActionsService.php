@@ -131,9 +131,9 @@ class ReportCardActionsService
 
     /**
      * The Principal's release of a term's results is the Principal's sign-off on every card (one
-     * row per term). Turning the release off withdraws it.
+     * row per term). Withdrawing the release withdraws it, with the Principal's reason in the audit log.
      */
-    public function setPrincipalRelease(Term $term, bool $released, User $actor): void
+    public function setPrincipalRelease(Term $term, bool $released, User $actor, ?string $reason = null): void
     {
         $current = ReportAcknowledgement::current()->where('term_id', $term->id)->whereNull('student_id')
             ->where('role', ReportAcknowledgement::PRINCIPAL)->get();
@@ -143,9 +143,9 @@ class ReportCardActionsService
                 'term_id' => $term->id, 'role' => ReportAcknowledgement::PRINCIPAL, 'user_id' => $actor->id, 'acknowledged_at' => now(),
             ]);
             $this->audit->log($actor, 'Signed off term reports (results released)', 'Term', $term->id, ['term' => $term->name, 'acknowledgement' => $row->id]);
-        } elseif (! $released && $current->isNotEmpty()) {
+        } elseif (! $released && ($current->isNotEmpty() || $reason !== null)) {
             ReportAcknowledgement::whereIn('id', $current->pluck('id'))->update(['withdrawn_at' => now(), 'withdrawn_by' => $actor->id]);
-            $this->audit->log($actor, 'Withdrew term report sign-off (results unreleased)', 'Term', $term->id, ['term' => $term->name]);
+            $this->audit->log($actor, 'Withdrew term report sign-off (results unreleased)', 'Term', $term->id, ['term' => $term->name, 'reason' => $reason]);
         }
     }
 

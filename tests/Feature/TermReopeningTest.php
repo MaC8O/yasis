@@ -212,7 +212,7 @@ class TermReopeningTest extends TestCase
         $this->actingAs($this->principal->user)->post("/principal/governance/terms/{$this->terms[0]->id}/unlock", ['reason' => 'x'])
             ->assertSessionHas('warning', 'First has a reopen waiting or in progress, so it can\'t be unlocked. Lock the reopened classes again first.');
         $this->assertTrue($this->terms[0]->fresh()->is_locked);
-        $this->actingAs($this->principal->user)->put('/principal/governance', ['results_released' => '1', 'promotion_window_open' => '1', 'transcript_issuance_enabled' => '0', 'principal_may_assist_registration' => '1'])
+        $this->actingAs($this->principal->user)->post("/principal/governance/terms/{$this->terms[0]->id}/release")
             ->assertSessionHas('warning', "Changing First's release waits until the reopen of First (#{$id}) is locked again.");
         $this->assertFalse((bool) $this->terms[0]->fresh()->results_released);
         $this->actingAs($this->registrar->user)->get("/registrar/promotions/{$this->section->id}/create")->assertRedirect();

@@ -265,19 +265,19 @@ class ReportCardTest extends TestCase
     public function test_releasing_results_is_the_principals_sign_off_and_warns_about_unconfirmed_cards(): void
     {
         ReportRule::where('key', 'registrar_review')->update(['value' => 'warn']); // the Registrar's check is RegistrarReviewTest's
-        $controls = ['promotion_window_open' => '1', 'transcript_issuance_enabled' => '0', 'principal_may_assist_registration' => '1', 'acknowledge_empty_categories' => '1'];
+        app(\App\Services\ResultFreezeService::class)->lock($this->terms[0], $this->principal->user); // every release needs a locked term (L41)
         $this->actingAs($this->principal->user)->get('/principal/governance')->assertOk()
             ->assertSee("report cards the class teacher hasn't confirmed", false)->assertSee('Grade 2-A: 1 of 1 unconfirmed');
 
         // Released anyway, with a warning naming the class.
-        $this->actingAs($this->principal->user)->put('/principal/governance', $controls + ['results_released' => '1'])
+        $this->actingAs($this->principal->user)->post("/principal/governance/terms/{$this->terms[0]->id}/release")
             ->assertSessionHas('status')->assertSessionHas('warning');
         $this->assertStringContainsString('Grade 2-A (1 of 1)', implode(' ', session('warning')));
         $this->assertTrue($this->terms[0]->fresh()->results_released);
         $this->assertSame('Principal Test User', $this->card()['acknowledgements'][1]['principal']['name']);
 
-        // Turning the release off withdraws the sign-off (kept).
-        $this->actingAs($this->principal->user)->put('/principal/governance', $controls);
+        // Withdrawing the release withdraws the sign-off (kept).
+        $this->actingAs($this->principal->user)->post("/principal/governance/terms/{$this->terms[0]->id}/withdraw-release", ['withdraw_reason' => 'Invented reason']);
         $this->assertNull($this->card()['acknowledgements'][1]['principal']);
         $this->assertSame(1, ReportAcknowledgement::whereNotNull('withdrawn_at')->count());
     }

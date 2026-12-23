@@ -62,7 +62,7 @@ The main controllers and services for each role. Controller names are under `app
 | Role | Main areas | Controllers | Services |
 |---|---|---|---|
 | Admin | Users and sign-ins, school years and terms, curriculum, grading schemes and report rules, System Settings, data retention, audit log | `Admin/*`, `CurriculumController`, `GradingSchemeController`, `ReportRulesController` | `UserProvisioningService`, `UserAccountService`, `CurriculumService`, `GradingSchemeService`, `ReportRuleService`, `RetentionService`, `YearStartAccounts`, `AuditService` |
-| Principal | Locking terms and releasing results, second approval, announcements, setup and controls | `Principal/*`, `Leadership/*` | `ResultFreezeService`, `ResultService`, `AnnouncementService` |
+| Principal | Locking terms and releasing results, second approval, announcements, setup and controls | `Principal/*`, `Leadership/*` | `ResultFreezeService`, `ResultRelease`, `ResultService`, `AnnouncementService` |
 | VP Academic | First approval of grade changes, promotion and transcripts, attendance flags, behaviour, lesson plan review | `VpAcademic/*`, `Behavior/*`, `LessonPlans/*` | `Behavior/*`, `LessonPlans/*` |
 | Registrar | Students and guardians, the student list import, photos, classes and placement, teacher assignments, results review, DHSC, documents, reset codes | `Registrar/*`, `ClassesController`, `DhscResultController`, `DhscUploadController`, `ResultsReviewController` | `StudentList/*`, `ClassPlacementService`, `SectionService`, `TeachingAssignmentService`, `RegistrarReviewService`, `DhscResultService`, `StatementOfMarksService`, `ResetCodeService`, `SchoolYearPlanningService` |
 | Teacher | Daily attendance, gradebook, report card comments, lesson plans, leave requests | `Teacher/*`, `ReportCardController` | `GradeService`, `AttendanceScoreService`, `GradebookTemplateService`, `ReportCardService`, `TeacherScope` |
@@ -175,6 +175,8 @@ Each student is linked to one Sun account code for life (`sun_account_links`). F
 ### Result freezing and two-key approvals
 
 When the Principal locks a term, `ResultFreezeService` calculates that term's results once and stores them (`result_freezes`, `student_results`, `student_subject_results`) together with a copy of the grading rules used. Report cards read the frozen copy, so a later change to bands or rules does not change a released term. Unlocking lifts the freeze and keeps it as history. When all four terms are locked, the year is frozen too. `results:freeze-locked-terms` freezes any locked term that has no frozen results yet.
+
+`ResultRelease` releases a term's results to families, or withdraws the release with a reason. It works for any term of the active year. Every release needs a locked term, and is refused while a reopen of the term is waiting or open.
 
 A mark in a locked term changes only through a grade change request that the VP Academic and then the Principal approve (`grade_change_requests`). Promotion batches (`promotion_batches`) and transcripts (`document_requests`) use the same two keys: the VP approves first, then the Principal. The status shown to staff comes from one place, for example `DocumentRequest::statusLabel()`.
 

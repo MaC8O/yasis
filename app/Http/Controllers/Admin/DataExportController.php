@@ -33,6 +33,24 @@ class DataExportController extends Controller
         'Reasons in absence notices and leave requests, and remarks in attendance records',
     ];
 
+    /** For the README: what waits for a year's results (UnreleasedOutcomes), and why. */
+    public const UNTIL_RELEASED = <<<'TXT'
+        Until every term of a school year is released
+
+        Left out:
+        - Promotion and graduation decisions
+        - Final documents (Completion Certificates, Transcripts and Statements of Marks) made since that year began
+        - Those students' records from later years
+
+        Blank for the whole class, once anyone in it has a decision:
+        - Student status and division
+        - The family accounts' status and last sign-in
+        - Which student or account an audit entry is about
+
+        Why: these would show who passed before the Principal releases the results. They come back in the next export after the last term is released.
+
+        TXT;
+
     /** Tables included in the snapshot. */
     protected array $tables = [
         'users' => ['id', 'name', 'email', 'status', 'last_login_at', 'created_at'],
@@ -134,7 +152,7 @@ class DataExportController extends Controller
 
         $zip->addFromString('README.txt',
             "YASIS ISMS data snapshot\nGenerated: ".now()->toDateTimeString()." by {$request->user()->email}\n"
-            ."Contains CSV exports of the core tables. It is not a backup.\n\nLeft out:\n- ".implode("\n- ", self::LEFT_OUT)."\n");
+            ."Contains CSV exports of the core tables. It is not a backup.\n\nLeft out:\n- ".implode("\n- ", self::LEFT_OUT)."\n\n".self::UNTIL_RELEASED);
         $zip->close();
 
         SystemSetting::set('last_export_at', now()->toDateTimeString());

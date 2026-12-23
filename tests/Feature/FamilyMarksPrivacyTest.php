@@ -253,7 +253,7 @@ class FamilyMarksPrivacyTest extends TestCase
                 $this->assertFalse($card['unreleased'], $name);
             }
         };
-        $check(); // released before it is locked: as before, until the school answers L41
+        $check(); // released before it was locked: only older data, since every release needs a locked term (L41)
         app(ResultFreezeService::class)->lock($this->terms[0], $this->principal);
         $this->travelTo($this->terms[0]->end_date->copy()->addWeek());
         $this->app['session']->flush(); // not the idle sign-out

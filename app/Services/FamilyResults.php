@@ -14,8 +14,7 @@ use App\Services\Results\FamilyTermView;
  * pages and the dashboards read this, never ResultService, so an unreleased result never reaches
  * a family page, whatever term is typed in the address:
  *
- * - released by the Principal: the official results, also when the term isn't locked yet (whether
- *   that may happen is L41);
+ * - released by the Principal: the official results (every release needs a locked term, L41);
  * - ended or locked, but not released: nothing;
  * - during the term: item marks and each subject's running mark, or nothing when the setting
  *   "Families see marks during the term" (L40) is off.

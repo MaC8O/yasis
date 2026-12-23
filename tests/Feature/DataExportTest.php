@@ -67,6 +67,10 @@ class DataExportTest extends TestCase
         $files = $this->export();
         $this->assertArrayHasKey('students.csv', $files);
         $this->assertStringContainsString('Left out', $files['README.txt']);
+        foreach (['Until every term of a school year is released', 'Promotion and graduation decisions', 'Blank for the whole class', "accounts' status and last sign-in",
+            'Which student or account an audit entry is about', 'Why: these would show who passed before the Principal releases the results.'] as $text) {
+            $this->assertStringContainsString($text, $files['README.txt']);
+        }
         $log = AuditLog::where('action', 'Generated data export snapshot')->sole();
         $this->assertSame($this->admin->id, $log->user_id);
         $this->assertSame(1, $log->details['rows']['students']);

@@ -112,54 +112,6 @@
 
                 <label class="flex items-center justify-between">
                     <span>
-                        <span class="block font-semibold text-sm">Release term results</span>
-                        <span class="block text-xs text-neutral-500">Publish {{ $currentTerm?->name ?? 'term' }} report cards to families.</span>
-                    </span>
-                    <input type="checkbox" name="results_released" value="1" @checked($currentTerm?->results_released) class="w-5 h-5">
-                </label>
-                @if ($unconfirmedSections)
-                    <div class="-mt-1 rounded-xl border border-warning-line bg-warning-soft p-3 text-sm text-warning" data-unconfirmed-sections>
-                        <p class="font-semibold">{{ count($unconfirmedSections) }} {{ count($unconfirmedSections) === 1 ? 'class has' : 'classes have' }} report cards the class teacher hasn't confirmed</p>
-                        <p class="mt-0.5 text-xs">You can still release; the unconfirmed cards print without the class teacher's name. Releasing records your sign-off on every card.</p>
-                        <ul class="mt-2 max-h-40 overflow-y-auto list-disc pl-5 text-xs">
-                            @foreach ($unconfirmedSections as $row)
-                                <li>{{ $row['section'] }}: {{ $row['unconfirmed'] }} of {{ $row['total'] }} unconfirmed</li>
-                            @endforeach
-                        </ul>
-                    </div>
-                @endif
-                @if ($unreviewedSections)
-                    <div class="-mt-1 rounded-xl border border-warning-line bg-warning-soft p-3 text-sm text-warning" data-unreviewed-sections>
-                        <p class="font-semibold">Not reviewed by the Registrar yet: {{ count($unreviewedSections) }} {{ Str::plural('class', count($unreviewedSections)) }}</p>
-                        <p class="mt-0.5 text-xs">
-                            @if ($reviewRequired)
-                                Releasing is refused until every class is reviewed (report rule "registrar review": require).
-                            @else
-                                You can still release; you'll be told which classes weren't reviewed.
-                            @endif
-                            <a href="{{ route('top-three.index') }}" class="font-semibold underline">Top three</a>
-                        </p>
-                        <ul class="mt-2 max-h-40 overflow-y-auto list-disc pl-5 text-xs">
-                            @foreach ($unreviewedSections as $row)
-                                <li><a href="{{ route('results-review.index', ['section' => $row['section_id'], 'term' => $currentTerm->id]) }}" class="underline">{{ $row['section'] }}</a>{{ $row['stale'] ? ': reviewed earlier, but '.lcfirst($row['stale']) : '' }}</li>
-                            @endforeach
-                        </ul>
-                    </div>
-                @endif
-                @if ($unconfirmedLastYear['rows'])
-                    <div class="-mt-1 rounded-xl border border-warning-line bg-warning-soft p-3 text-sm text-warning" data-unconfirmed-last-year>
-                        <p class="font-semibold">{{ $unconfirmedLastYear['year'] }}: {{ count($unconfirmedLastYear['rows']) }} class {{ Str::plural('term', count($unconfirmedLastYear['rows'])) }} with report cards the class teacher never confirmed.</p>
-                        <p class="mt-0.5 text-xs">After the rollover, class teachers can't confirm last year's cards any more; your release is the sign-off. Listed so none is skipped silently.</p>
-                        <ul class="mt-2 max-h-40 overflow-y-auto list-disc pl-5 text-xs">
-                            @foreach ($unconfirmedLastYear['rows'] as $row)
-                                <li>{{ $row['section'] }}, {{ $row['term'] }}: {{ $row['unconfirmed'] }} of {{ $row['total'] }} unconfirmed</li>
-                            @endforeach
-                        </ul>
-                    </div>
-                @endif
-
-                <label class="flex items-center justify-between">
-                    <span>
                         <span class="block font-semibold text-sm">Principal may assist registration</span>
                         <span class="block text-xs text-neutral-500">Allow the Principal to help the Registrar register students.</span>
                     </span>
@@ -198,28 +150,28 @@
                 </thead>
                 <tbody>
                     @forelse ($terms as $term)
-                        <tr class="border-b border-neutral-100 last:border-0">
-                            <td class="py-2.5">{{ $term->name }}</td>
+                        <tr id="term-{{ $term->id }}" class="scroll-mt-24">
+                            <td class="py-2.5">{{ $term->name }}@if ($term->id === $currentTerm?->id)<span class="block text-xs text-neutral-500">Current</span>@endif</td>
                             <td class="py-2.5">{{ $term->start_date->format('j M Y') }}</td>
                             <td class="py-2.5">{{ $term->end_date->format('j M Y') }}</td>
-                            <td class="py-2.5">
-                                @if ($term->is_locked)
+                            <td class="py-2.5" data-term-state>
+                                @if ($term->results_released)
+                                    <x-badge color="green">Released</x-badge>
+                                    @if ($releasedOn->has($term->id))<span class="block mt-1 text-xs text-neutral-500">{{ $releasedOn[$term->id]->format('j M Y') }}</span>@endif
+                                @elseif ($term->is_locked)
                                     <x-badge color="pink">Locked</x-badge>
-                                @elseif ($term->id === $currentTerm?->id)
-                                    <x-badge color="green">Current</x-badge>
-                                @elseif ($term->end_date->lt(today()))
-                                    <x-badge color="yellow">Not locked</x-badge>
                                 @else
-                                    <x-badge color="blue">Open</x-badge>
+                                    <x-badge :color="$term->end_date->lt(today()) ? 'yellow' : 'neutral'">Not locked</x-badge>
                                 @endif
                             </td>
                         </tr>
+                        @include('principal.governance.partials.term-release')
                         @include('principal.governance.partials.term-actions')
                         @if (array_key_exists($term->id, $lateEmptyCategories))
                             @php $lateEmpty = $lateEmptyCategories[$term->id]; @endphp
                             <tr class="border-b border-neutral-100 last:border-0" data-late-lock="{{ $term->id }}">
                                 <td colspan="4" class="pb-3">
-                                    <details class="rounded-xl border border-warning-line bg-warning-soft p-3 text-sm text-warning" @if (old('late_term') == $term->id) open @endif>
+                                    <details id="late-lock-{{ $term->id }}" class="scroll-mt-24 rounded-xl border border-warning-line bg-warning-soft p-3 text-sm text-warning" @if (old('late_term') == $term->id) open @endif>
                                         <summary class="cursor-pointer font-semibold min-h-[32px]">Lock {{ $term->name }} late</summary>
                                         <p class="mt-1 text-xs">{{ $term->name }} ended on {{ $term->end_date->format('j M Y') }} and was never locked. Until it is, the year can't be frozen, so no promotion batch or Statement of Marks can be made. Locking now freezes its results from today's marks; the reason goes in the audit log.</p>
                                         <form method="POST" action="{{ route('principal.governance.lock-late', $term) }}" class="mt-2 space-y-2 text-neutral-700">
@@ -244,6 +196,17 @@
                     @endforelse
                 </tbody>
             </table>
+            @if ($unconfirmedLastYear['rows'])
+                <div class="mt-3 rounded-xl border border-warning-line bg-warning-soft p-3 text-sm text-warning" data-unconfirmed-last-year>
+                    <p class="font-semibold">{{ $unconfirmedLastYear['year'] }}: {{ count($unconfirmedLastYear['rows']) }} class {{ Str::plural('term', count($unconfirmedLastYear['rows'])) }} with report cards the class teacher never confirmed.</p>
+                    <p class="mt-0.5 text-xs">After the rollover, class teachers can't confirm last year's cards any more; your release is the sign-off. Listed so none is skipped silently.</p>
+                    <ul class="mt-2 max-h-40 overflow-y-auto list-disc pl-5 text-xs">
+                        @foreach ($unconfirmedLastYear['rows'] as $row)
+                            <li>{{ $row['section'] }}, {{ $row['term'] }}: {{ $row['unconfirmed'] }} of {{ $row['total'] }} unconfirmed</li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
             <p class="mt-3 text-xs text-neutral-500" data-correction-flow-line>Found a mistake after locking? Reopen the term or class, the VP approves, teachers fix it, then lock it again.</p>
         </x-card>
     </div>
