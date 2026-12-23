@@ -12,7 +12,8 @@ use Symfony\Component\HttpFoundation\Response;
  * §3.2 Session security: sign a user out after a configurable period of
  * inactivity (Settings → Security policy → Session timeout). Activity is the
  * time since the user's last request; the configured value also drives the
- * session cookie's own lifetime so the framework and this check agree.
+ * session cookie's own lifetime so the framework and this check agree (a limit above the
+ * server's SESSION_LIFETIME needs ApplyIdleLimitToSessions, before the session opens).
  *
  * The page's countdown (resources/js/session-timer.js) only warns: the limit is enforced here.
  * Requests a page makes by itself (PASSIVE) are checked against the limit but never extend it.

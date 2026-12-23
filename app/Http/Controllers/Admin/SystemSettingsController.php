@@ -12,6 +12,7 @@ use App\Support\DeployRecord;
 use App\Support\GitInfo;
 use App\Support\MailSetup;
 use App\Support\SchoolProfile;
+use App\Support\SecurityPolicy;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -29,8 +30,6 @@ class SystemSettingsController extends Controller
     /** The fields each section saves. Security limits: SecurityPolicy reads these keys. */
     public function fields(): array
     {
-        $lifetime = max(5, (int) config('session.lifetime'));
-
         return [
             'profile' => [
                 'institution_name' => ['label' => 'School name (English)', 'type' => 'text', 'rules' => ['required', 'string', 'max:150'],
@@ -47,8 +46,8 @@ class SystemSettingsController extends Controller
                 'lockout_minutes' => ['label' => 'Lockout duration (minutes)', 'type' => 'number', 'min' => 5, 'max' => 60, 'default' => '15'],
                 'login_throttle_ip_per_min' => ['label' => 'Failed logins per minute per IP', 'type' => 'number', 'min' => 5, 'max' => 100, 'default' => '20',
                     'help' => 'Blocks password-spraying across many accounts from one address. Counts failures only, so staff signing in from one school address are never held up.'],
-                'session_timeout_minutes' => ['label' => 'Sign out after idle (minutes)', 'type' => 'number', 'min' => 5, 'max' => $lifetime, 'default' => '30',
-                    'help' => "At most {$lifetime}: the session cookie's lifetime (SESSION_LIFETIME in the server's .env)."],
+                'session_timeout_minutes' => ['label' => 'Sign out after idle (minutes)', 'type' => 'number', 'min' => SecurityPolicy::IDLE_MIN, 'max' => SecurityPolicy::IDLE_MAX, 'default' => (string) SecurityPolicy::IDLE_DEFAULT,
+                    'help' => 'Everyone is warned 2 minutes before.'],
                 'password_min_length' => ['label' => 'Minimum password length', 'type' => 'number', 'min' => 8, 'max' => 64, 'default' => '8'],
                 'password_require_mixed' => ['label' => 'Require upper and lower case and a number', 'type' => 'bool', 'default' => '1'],
                 'force_reset_new_accounts' => ['label' => 'New accounts choose their own password at first sign-in', 'type' => 'bool', 'default' => '1'],
@@ -74,7 +73,6 @@ class SystemSettingsController extends Controller
             'backup' => BackupStatus::latest(),
             'backupDir' => BackupStatus::dir(),
             'fixedLimits' => [
-                ['Session cookie lifetime', config('session.lifetime').' minutes', 'SESSION_LIFETIME in the server\'s .env'],
                 ['Application form: submissions', '5 an hour from one address', 'Set in the code'],
                 ['Application form: status look-ups', '10 a minute from one address', 'Set in the code'],
             ],
@@ -95,21 +93,29 @@ class SystemSettingsController extends Controller
         }
         $data = $request->validate($rules, [], collect($sent)->map(fn ($f) => mb_strtolower($f['label']))->all());
 
-        $changes = [];
-        foreach ($sent as $key => $field) {
-            $old = SystemSetting::get($key, $field['default'] ?? (SchoolProfile::DEFAULTS[$key] ?? ''));
-            $new = trim((string) ($data[$key] ?? ''));
-            if ($old !== $new) {
-                SystemSetting::set($key, $new);
-                $changes[$key] = ['from' => $old, 'to' => $new];
+        // The settings and their audit entry are saved together. Never add a secret to this page: its
+        // old and new values go in the audit log.
+        $changes = DB::transaction(function () use ($sent, $data, $request, $audit) {
+            $changes = [];
+            foreach ($sent as $key => $field) {
+                $old = SystemSetting::get($key, $field['default'] ?? (SchoolProfile::DEFAULTS[$key] ?? ''));
+                $new = trim((string) ($data[$key] ?? ''));
+                if ($old !== $new) {
+                    SystemSetting::set($key, $new);
+                    $changes[$key] = ['from' => $old, 'to' => $new];
+                }
             }
-        }
+            if ($changes !== []) {
+                $audit->log($request->user(), 'Updated system settings', 'SystemSetting', null, ['changes' => $changes]);
+            }
+
+            return $changes;
+        });
         $tab = array_intersect_key($sent, $this->fields()['security']) ? 'security' : 'profile';
         if ($changes === []) {
             return back()->with(['status' => 'Nothing was changed.', 'settings_tab' => $tab]);
         }
         SchoolProfile::refresh();
-        $audit->log($request->user(), 'Updated system settings', 'SystemSetting', null, ['changes' => $changes]);
 
         return back()->with(['status' => count($changes) === 1 ? 'Setting saved.' : count($changes).' settings saved.', 'settings_tab' => $tab]);
     }

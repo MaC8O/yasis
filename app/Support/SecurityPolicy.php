@@ -16,6 +16,13 @@ use Illuminate\Validation\ValidationException;
  */
 class SecurityPolicy
 {
+    /** The idle sign-out's range and default, in minutes: fixed, never taken from the current value. */
+    public const IDLE_MIN = 5;
+
+    public const IDLE_MAX = 120;
+
+    public const IDLE_DEFAULT = 30;
+
     /** Consecutive failed sign-ins before an account is locked. */
     public static function lockoutThreshold(): int
     {
@@ -44,7 +51,7 @@ class SecurityPolicy
     /** Idle time before a signed-in user is automatically logged out (minutes). */
     public static function sessionTimeoutMinutes(): int
     {
-        return max(1, (int) SystemSetting::get('session_timeout_minutes', '30'));
+        return min(self::IDLE_MAX, max(self::IDLE_MIN, (int) SystemSetting::get('session_timeout_minutes', (string) self::IDLE_DEFAULT)));
     }
 
     public static function passwordMinLength(): int

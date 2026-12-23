@@ -40,7 +40,7 @@ The login page has one box, "Email, phone number or student ID", and a password 
 
 After five wrong tries, the account, number or ID is locked for a short time. Wait, then try again, or ask the school office for a reset code.
 
-Signing out after a while without activity: when nothing has happened for some time (30 minutes, unless the Admin set less), the system signs you out. Two minutes before, a box counts down and asks "Are you still there?". Choose "Stay signed in" to carry on where you were, or "Sign out now". Typing in a form counts as activity, and pages open in several tabs stay signed in, or are signed out, together. Anything not saved is lost when you are signed out. There is no "Remember me": you enter your password at every sign-in.
+Signing out after a while without activity: when nothing has happened for some time (30 minutes, unless the Admin set another limit), the system signs you out. Two minutes before, a box counts down and asks "Are you still there?". Choose "Stay signed in" to carry on where you were, or "Sign out now". Typing in a form counts as activity, and pages open in several tabs stay signed in, or are signed out, together. Anything not saved is lost when you are signed out. There is no "Remember me": you enter your password at every sign-in.
 
 After you set a new password with a reset code, the sign-in page opens with your email, phone number or student ID already filled in.
 
@@ -540,7 +540,7 @@ Each account page shows the ledger lines with Debit, Credit and Balance (in Ks, 
 - Registration Periods (while online registration is on) and Leave Settings: the same pages as the Registrar and HR.
 - System Settings, in five sections:
   - School profile: the school's name in English and Myanmar, address, phone, email and logo. The logo appears in the browser tab, the menu, the sign-in page, the error pages and the PDF headers. Upload a PNG or JPG (up to 4 MB); without one, a plain default icon is shown.
-  - Security: wrong passwords before a lockout (3 to 10), lockout length (5 to 60 minutes), failed sign-ins per minute from one address, idle sign-out (5 to 30 minutes; everyone is warned 2 minutes before), minimum password length, and the password rules. Values outside the limits are refused.
+  - Security: wrong passwords before a lockout (3 to 10), lockout length (5 to 60 minutes), failed sign-ins per minute from one address, idle sign-out (5 to 120 minutes, normally 30; everyone is warned 2 minutes before), minimum password length, and the password rules. Values outside the limits are refused.
   - Email: whether email is set up (never the password), and a test email to an address you type. Until email is set up, the system sends no links. People use reset codes from the office instead.
   - System information: the version, PHP and database versions, the last deploy, storage use and the audit log's check, with "Check now".
   - Backups: when the last database backup was made, and its size.
