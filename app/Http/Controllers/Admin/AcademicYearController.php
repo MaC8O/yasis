@@ -105,7 +105,11 @@ class AcademicYearController extends Controller
             'terms.*.id' => ['required', 'exists:terms,id'],
             'terms.*.start_date' => ['required', 'date'],
             'terms.*.end_date' => ['required', 'date', 'after:terms.*.start_date'],
-        ], [], ['starts_on' => 'start date', 'ends_on' => 'end date'], self::LABEL_MESSAGES);
+        ], [
+            'terms.*.start_date.required' => 'Give every term a start date.',
+            'terms.*.end_date.required' => 'Give every term an end date.',
+            'terms.*.end_date.after' => 'The end date must be after the start date.',
+        ], ['starts_on' => 'start date', 'ends_on' => 'end date']);
 
         $before = ['starts_on' => $academicYear->starts_on?->toDateString(), 'ends_on' => $academicYear->ends_on?->toDateString()];
         $leaveYear->guard(function () use ($academicYear, $data) {

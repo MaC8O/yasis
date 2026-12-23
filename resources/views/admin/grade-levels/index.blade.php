@@ -1,25 +1,30 @@
 <x-app-layout title="Grade Levels" subtitle="The school's grade levels, in order. Grading, subjects, report cards and fees follow the grade level, not the department." badge="Admin" role="admin">
     <x-card title="Add a grade level" subtitle="It goes to the end of the list; move it into place afterwards. The code can't be changed later, because the school's rules are looked up by it.">
-        <form method="POST" action="{{ route('admin.grade-levels.store') }}" class="grid grid-cols-1 sm:grid-cols-4 gap-4 items-end">
+        <form method="POST" action="{{ route('admin.grade-levels.store') }}" class="grid grid-cols-1 sm:grid-cols-4 gap-4 items-start">
             @csrf
+            @php $adding = old('_level') === 'new'; @endphp
+            <input type="hidden" name="_level" value="new">
             <div>
                 <label for="gl-code" class="block text-sm font-semibold mb-1">Code</label>
-                <input id="gl-code" type="text" name="code" value="{{ old('code') }}" maxlength="10" required placeholder="KG1"
+                <input id="gl-code" type="text" name="code" value="{{ $adding ? old('code') : '' }}" maxlength="10" required placeholder="KG1"
                        class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm uppercase">
+                <x-field-errors :messages="$adding ? $errors->get('code') : []" />
             </div>
             <div class="sm:col-span-2">
                 <label for="gl-name" class="block text-sm font-semibold mb-1">Name</label>
-                <input id="gl-name" type="text" name="name" value="{{ old('name') }}" maxlength="60" required placeholder="Kindergarten 1"
+                <input id="gl-name" type="text" name="name" value="{{ $adding ? old('name') : '' }}" maxlength="60" required placeholder="Kindergarten 1"
                        class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                <x-field-errors :messages="$adding ? $errors->get('name') : []" />
             </div>
-            <button type="submit" class="bg-brand text-white font-semibold rounded-lg px-5 py-2.5 text-sm min-h-[44px] hover:bg-brand-dark transition-colors">Add level</button>
+            <button type="submit" class="sm:mt-6 bg-brand text-white font-semibold rounded-lg px-5 py-2.5 text-sm min-h-[44px] hover:bg-brand-dark transition-colors">Add level</button>
         </form>
     </x-card>
 
     <x-card title="Levels" subtitle="{{ $levels->whereNull('archived_at')->count() }} in use · retired levels stay listed and can be restored. A level can't be retired while any section uses it.">
         <ol class="divide-y divide-neutral-100">
             @foreach ($levels as $level)
-                <li x-data="{ editing: false }" class="py-3 {{ $level->isArchived() ? 'opacity-60' : '' }}">
+                @php $mine = (string) old('_level') === (string) $level->id; @endphp
+                <li x-data="{ editing: {{ $mine ? 'true' : 'false' }} }" class="py-3 {{ $level->isArchived() ? 'opacity-60' : '' }}">
                     <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
                         <span class="w-8 text-sm text-neutral-400 tabular-nums">{{ $loop->iteration }}.</span>
                         <div class="min-w-0 flex-1">
@@ -60,14 +65,16 @@
                             @endif
                         </div>
                     </div>
-                    <form x-show="editing" x-cloak method="POST" action="{{ route('admin.grade-levels.update', $level) }}" class="mt-3 flex flex-col sm:flex-row gap-3 sm:items-end sm:pl-12">
+                    <form x-show="editing" x-cloak method="POST" action="{{ route('admin.grade-levels.update', $level) }}" class="mt-3 flex flex-col sm:flex-row gap-3 sm:items-start sm:pl-12">
                         @csrf @method('PUT')
+                        <input type="hidden" name="_level" value="{{ $level->id }}">
                         <div class="flex-1">
                             <label for="gl-rename-{{ $level->id }}" class="block text-xs font-semibold mb-1">New name for {{ $level->code }}</label>
-                            <input id="gl-rename-{{ $level->id }}" type="text" name="name" value="{{ $level->name }}" maxlength="60" required
+                            <input id="gl-rename-{{ $level->id }}" type="text" name="name" value="{{ $mine ? old('name') : $level->name }}" maxlength="60" required
                                    class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                            <x-field-errors :messages="$mine ? $errors->get('name') : []" />
                         </div>
-                        <button type="submit" class="bg-brand text-white font-semibold rounded-lg px-5 py-2.5 text-sm min-h-[44px] hover:bg-brand-dark">Save name</button>
+                        <button type="submit" class="sm:mt-5 bg-brand text-white font-semibold rounded-lg px-5 py-2.5 text-sm min-h-[44px] hover:bg-brand-dark">Save name</button>
                     </form>
                 </li>
             @endforeach
