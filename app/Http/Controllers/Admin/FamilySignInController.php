@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Services\AuditService;
 use App\Services\GuardianLoginService;
 use App\Services\ResetCodeService;
+use App\Services\StudentOverview;
 use App\Services\UserAccountService;
 use App\Services\UserProvisioningService;
 use Illuminate\Http\Request;
@@ -45,9 +46,9 @@ class FamilySignInController extends Controller
         $students = $guardians = collect();
         if (mb_strlen($q) >= 2) {
             $like = '%'.str_replace(['%', '_'], ['\%', '\_'], $q).'%';
-            $students = Student::with('user')->where(fn ($w) => $w->where('name', 'like', $like)->orWhere('student_id_number', 'like', $like))
+            $students = Student::select(StudentOverview::COLUMNS)->with('user')->where(fn ($w) => $w->where('name', 'like', $like)->orWhere('student_id_number', 'like', $like))
                 ->orderBy('name')->limit(20)->get();
-            $guardians = Guardian::with(['user', 'students'])->where(fn ($w) => $w->where('name', 'like', $like)->orWhere('phone', 'like', $like)
+            $guardians = Guardian::with(['user', 'students' => StudentOverview::columns()])->where(fn ($w) => $w->where('name', 'like', $like)->orWhere('phone', 'like', $like)
                 ->orWhereHas('user', fn ($u) => $u->where('name', 'like', $like)))
                 ->orderBy('name')->limit(20)->get();
         }

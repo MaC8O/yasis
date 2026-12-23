@@ -79,7 +79,7 @@
                     <tbody>
                         @forelse ($users as $user)
                             <tr @click="select({{ $user->id }}, '{{ route('admin.users.panel', $user) }}')"
-                                @dblclick="open('{{ route('admin.users.edit', $user) }}')"
+                                @dblclick="open('{{ route('admin.users.show', $user) }}')"
                                 :class="selected === {{ $user->id }} ? 'bg-brand-soft shadow-[inset_3px_0_0_var(--color-brand)]' : 'hover:bg-neutral-50'"
                                 class="border-b border-neutral-100 last:border-0 cursor-pointer select-none transition-colors">
                                 <td class="py-2 pl-4 pr-2">

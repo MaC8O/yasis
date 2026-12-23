@@ -65,6 +65,7 @@
                                 <div class="min-w-0 flex-1">
                                     <p class="font-semibold text-ink break-words">{{ $student->name }}</p>
                                     <p class="text-sm text-neutral-500">{{ $student->student_id_number }} · {{ $student->enrollment_status }}</p>
+                                    <a href="{{ route('admin.users.student', $student->id) }}" class="tap text-sm font-semibold text-brand hover:underline" data-student-overview>Student overview</a>
                                 </div>
                                 @if ($student->user)
                                     <p class="text-sm text-neutral-600">Has a sign-in ({{ $student->user->status }}). <a href="{{ route('admin.users.index', ['selected' => $student->user->id]) }}" class="font-semibold text-brand hover:underline">Open the account</a></p>
