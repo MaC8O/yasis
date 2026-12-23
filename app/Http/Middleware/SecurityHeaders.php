@@ -52,7 +52,8 @@ class SecurityHeaders
                 "default-src 'self'",
                 "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
                 "style-src 'self' 'unsafe-inline'",
-                "img-src 'self' data:",
+                // blob: is for the preview of a photo chosen on this device, before it is uploaded.
+                "img-src 'self' data: blob:",
                 "font-src 'self'",
                 "connect-src 'self'",
                 "object-src 'none'",
