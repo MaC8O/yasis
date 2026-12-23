@@ -275,7 +275,7 @@ class TimetablePortalsTest extends TestCase
             $html = $page->getContent();
             $this->assertSame(2, substr_count($html, 'data-day-class='));
             $this->assertSame(1, substr_count($html, 'data-draft-waiting'));
-            $this->assertSame(1, preg_match_all('#<form[^>]+method="POST"#i', $html)); // sign-out only
+            $this->assertSame(0, preg_match_all('#<form(?![^>]*/logout")[^>]+method="POST"#i', $html)); // none but signing out (menu and idle warning)
 
             $this->actingAs($leader->user)->get("/{$portal}/timetables?date={$monday}&section={$sixA->id}")->assertRedirect(route("{$portal}.timetables.class", [$sixA, 'date' => $monday]));
             $class = $this->actingAs($leader->user)->get(route("{$portal}.timetables.class", [$sixA, 'date' => $monday]))->assertOk()->assertSee('Draft waiting')->assertSee('No timetable is published for this week.');
@@ -408,7 +408,7 @@ class TimetablePortalsTest extends TestCase
         $principal = $this->makeStaff('principal', 'Principal', 'principal@test.local');
         $html = $this->actingAs($principal->user)->get('/principal/timetable-settings')->assertOk()->assertSee('Periods a week')->getContent();
         $this->assertStringNotContainsString('timetable-settings/periods/', $html);
-        $this->assertSame(1, preg_match_all('#<form[^>]+method="POST"#i', $html)); // sign-out only
+        $this->assertSame(0, preg_match_all('#<form(?![^>]*/logout")[^>]+method="POST"#i', $html)); // none but signing out (menu and idle warning)
         $this->assertStringContainsString('timetable-settings/periods/', $this->actingAs($this->registrar->user)->get('/registrar/timetable-settings')->getContent());
     }
 }

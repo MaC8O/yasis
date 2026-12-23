@@ -47,7 +47,7 @@
             @else
                 <ol class="divide-y divide-neutral-100">
                     @foreach ($offerings as $o)
-                        <li x-data="{ editing: {{ $errors->any() && old('_row') == $o->id ? 'true' : 'false' }} }" class="py-3 {{ $o->isArchived() ? 'opacity-60' : '' }}">
+                        <li x-data="{ editing: {{ old('_row') == $o->id ? 'true' : 'false' }} }" class="py-3 {{ $o->isArchived() ? 'opacity-60' : '' }}">
                             <div class="flex flex-wrap items-start gap-x-4 gap-y-2">
                                 <span class="w-8 pt-0.5 text-sm text-neutral-400">{{ $loop->iteration }}.</span>
                                 <div class="min-w-0 flex-1">
@@ -97,7 +97,7 @@
                                     @if ($o->pending_question)
                                         <label class="mt-3 flex items-center gap-2 text-sm min-h-[44px]">
                                             <input type="hidden" name="confirmed" value="0">
-                                            <input type="checkbox" name="confirmed" value="1" class="rounded border-neutral-300 text-brand">
+                                            <input type="checkbox" name="confirmed" value="1" @checked(old('_row') == $o->id && old('confirmed')) class="rounded border-neutral-300 text-brand">
                                             Confirmed by the school (clears the {{ implode(', ', $o->pendingQuestions()) }} flag)
                                         </label>
                                     @endif
@@ -126,6 +126,7 @@
                                     <option value="{{ $subject->id }}" @selected(old('subject_id') == $subject->id)>{{ $subject->name }} ({{ $subject->code }}{{ $subject->department_id ? '' : ', school-wide' }})</option>
                                 @endforeach
                             </select>
+                            <x-field-errors :messages="old('_row') === 'new' ? $errors->get('subject_id') : []" />
                         </div>
                         @include('curriculum.partials.row-fields', ['row' => null, 'prefix' => 'add'])
                         <button type="submit" class="mt-4 w-full sm:w-auto bg-brand text-white font-semibold rounded-lg px-5 py-2.5 text-sm min-h-[44px] hover:bg-brand-dark">Add subject</button>

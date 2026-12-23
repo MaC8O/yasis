@@ -40,6 +40,8 @@ The login page has one box, "Email, phone number or student ID", and a password 
 
 After five wrong tries, the account, number or ID is locked for a short time. Wait, then try again, or ask the school office for a reset code.
 
+Signing out after a while without activity: when nothing has happened for some time (30 minutes, unless the Admin set less), the system signs you out. Two minutes before, a box counts down and asks "Are you still there?". Choose "Stay signed in" to carry on where you were, or "Sign out now". Typing in a form counts as activity, and pages open in several tabs stay signed in, or are signed out, together. Anything not saved is lost when you are signed out. There is no "Remember me": you enter your password at every sign-in.
+
 After you set a new password with a reset code, the sign-in page opens with your email, phone number or student ID already filled in.
 
 ### Your first sign-in
@@ -48,6 +50,8 @@ A new account starts as "Pending". You make it active in one of two ways:
 
 1. If the school has email set up and you gave an email address, you receive a link. Open it and choose your password.
 2. If you have no email, or email isn't set up yet, the office gives you a reset code (see below). Use it on "I have a reset code" to choose your password.
+
+Wherever you choose a password, the rules are listed under the box before you type (at least 8 characters, with upper and lower case letters and a number, unless the Admin changed them). What you type is hidden; "Show" lets you check it. If a password is refused, every rule it breaks is listed beside the box. The new password must be different from the one you have now, including a temporary one the office gave you.
 
 ### Forgot your password (parents, students and staff)
 
@@ -63,6 +67,8 @@ A new account starts as "Pending". You make it active in one of two ways:
    - the code (the dash and capitals don't matter);
    - your new password twice.
 6. Sign in with your new password.
+
+If the new password is refused (a rule is missing, or it is the password you already have), enter the code again with another password: the code still works.
 
 A code works once and for 24 hours. After five wrong tries it stops working, and you need a new one from the office. A new code cancels the old one. Never share a code with anyone except the person it was issued for.
 
@@ -514,25 +520,26 @@ Each account page shows the ledger lines with Debit, Credit and Balance (in Ks, 
   - a parent or guardian: "Give a login" with a phone number or an email. A reset code is shown once to read out to them.
   - no record found: ask the Registrar to register the student first. Records are added by the Registrar.
 - Accounts without a record: student or guardian accounts made before this rule are listed on the same page (and the Users page says how many). Link each one to its record (the student ID, or the guardian number G-…), or deactivate it. Nothing is changed for you.
-- Removing an account: the user's panel shows one of two buttons, and asks you to confirm.
+- Setting a password for someone: on Edit user, type it twice or choose "Generate strong password", which shows it so you can read it out. It can't be the password the person has now; each such refusal is written in the audit log, without the password.
+- Removing an account: the user's panel shows one of two buttons. A box explains what will happen and asks for your own password, so an open screen isn't enough. A wrong password changes nothing and is written in the audit log. After too many wrong ones (the lockout number under Security), wait for the lockout time; your own account isn't locked.
   - "Delete (never used)" appears only for an account that never signed in, made no change and has nothing linked to it (no student record, no children or absence notices, no staff attendance, leave, teaching or homeroom). It deletes the account, for one created by mistake.
-  - "Erase personal details" appears for every other account. It erases the name, email, phone, address, date of birth and photo on the account, scrambles the password and deactivates it. The account and every record that mentions it are kept, so the history stays. The confirmation says why it can't be deleted.
+  - "Erase personal details" appears for every other account. It erases the name, email, phone, address, date of birth and photo on the account, scrambles the password and deactivates it. The account and every record that mentions it are kept, so the history stays. The box says why it can't be deleted.
   - To only stop someone signing in, use Deactivate instead. You can't delete or erase your own account.
 - School years: create a year, add its four terms, and activate it. The name is two years with a hyphen, the second one after the first (2027-2028), and the start date must be in the first of them. Only one school year can start in a calendar year. Only one year is active. A year the Registrar created as "planned" from registration waits here until you add its terms and activate it. Such a year shows an "Add its terms" form, already filled in like a new year: nine-week terms back to back from the year's start date, with Term 4 ending on the year's last day when it has one. Change any date, then "Add the 4 terms". The terms must be in order, must not overlap and must fall within the year's dates; every problem is listed at once and nothing is saved until all are fixed. After that, change the dates with Edit.
 - Activating the next school year ("Set as active") first shows a preview of what happens to accounts, with a count by kind (students, guardians) and the names in a fold. Student accounts whose student has no enrolment in the new year, and guardian accounts with no child enrolled in it, are deactivated: never deleted, and listed under Archived accounts. Left alone: any account with a staff role (for example a teacher who is also a parent), erased accounts, accounts already inactive, students admitted but not yet placed in a class (and their guardians), and guardians with no linked child. Going back to an earlier year changes no account.
 - The preview compares the new year's enrolments with the year before. If the new year has fewer than half, it warns "Enrolment may not be finished" with both numbers: finish promotions and class lists first, or tick the box to confirm. If the numbers change between the preview and your click, nothing happens and you are asked to check again. One audit entry records the switch, the accounts and the numbers.
-- A school year's start and end dates: under Edit, "School year starts on" and "School year ends on". Both are optional: without a start date the year starts with its first term. They must hold the year's terms, start in the year the name starts with (2026-2027 starts in 2026) and not overlap another year. The leave year follows these dates, so a change that would move an existing leave request into another leave year isn't saved.
-- Term dates: under Edit, each term must end after it starts, start after the term before it ends (Term 1, then Term 2, and so on, with no overlap), and fall within the school year's start and end dates when those are set. If any term doesn't, nothing is saved and the message lists every term to fix with its dates, for example "Term 2 (1 Jul 2026 to 31 Oct 2026) overlaps Term 1 (1 Jun 2026 to 30 Nov 2026). Term 2 must start after 30 Nov 2026." The form saves all the terms together, so a year whose terms already clash has to be fixed before any other change to it (even its name) is saved.
+- A school year's start and end dates: under Edit, "School year starts on" and "School year ends on". A year has its own dates because the leave year uses them, and the school year can be longer than its terms. A new year saves its start date, which is also the start of Term 1. Both dates are optional: without a start date the year starts with its first term, and the same checks are made with its terms' dates. They must hold the year's terms, start in the year the name starts with (2026-2027 starts in 2026) and not overlap another year. The leave year follows these dates, so a change that would move an existing leave request into another leave year isn't saved.
+- Term dates: under Edit, each term must end after it starts, start after the term before it ends (Term 1, then Term 2, and so on, with no overlap), and fall within the school year's start and end dates when those are set. If any term doesn't, nothing is saved and the message lists every term to fix with its dates, for example "Term 2 (1 Jul 2026 to 31 Oct 2026) overlaps Term 1 (1 Jun 2026 to 30 Nov 2026). Term 2 must start after 30 Nov 2026." The form saves all the terms together, so a year whose terms already clash has to be fixed before any other change to it (even its name) is saved. When a save is refused, the editor stays open with what you typed and each message beside its field.
 - Curriculum, grading schemes and report card rules: the subjects per grade, the grading bands and classes of pass, and the rules the school confirmed (for example: excused absences count, three lates are one absence, the Registrar must review before release). Each rule still waiting for the school's answer is marked with its question number. The lesson attendance rules are marked "Set by the school's administrator": how many school days a teacher can still record a lesson (2), whether the homeroom teacher can record a lesson (yes), attendance at Chapel (no), a lesson never taken (left out of the figures and listed as not taken), what families see (a summary per subject), and students without a track (on both tracks' lists).
 - Registration Periods (while online registration is on) and Leave Settings: the same pages as the Registrar and HR.
 - System Settings, in five sections:
   - School profile: the school's name in English and Myanmar, address, phone, email and logo. The logo appears in the browser tab, the menu, the sign-in page, the error pages and the PDF headers. Upload a PNG or JPG (up to 4 MB); without one, a plain default icon is shown.
-  - Security: wrong passwords before a lockout (3 to 10), lockout length (5 to 60 minutes), failed sign-ins per minute from one address, idle sign-out, minimum password length, and the password rules. Values outside the limits are refused.
+  - Security: wrong passwords before a lockout (3 to 10), lockout length (5 to 60 minutes), failed sign-ins per minute from one address, idle sign-out (5 to 30 minutes; everyone is warned 2 minutes before), minimum password length, and the password rules. Values outside the limits are refused.
   - Email: whether email is set up (never the password), and a test email to an address you type. Until email is set up, the system sends no links. People use reset codes from the office instead.
   - System information: the version, PHP and database versions, the last deploy, storage use and the audit log's check, with "Check now".
   - Backups: when the last database backup was made, and its size.
 - Every change is recorded in the audit log with the old and new value.
-- Data & Backup: retention and erasure. Erasing a named student or guardian is also in the "Data Retention" fold at the end of Users. Find a guardian by email, phone or record number (G-123) before erasing. Erasing clears personal details and keeps amounts and history.
+- Data & Backup: retention and erasure. Erasing a named student or guardian is also in the "Data Retention" fold at the end of Users. Find a guardian by email, phone or record number (G-123) before erasing. Erasing asks for your own password, clears personal details and keeps amounts and history.
 - Audit log: every change in the system, with who, which role and when, the IP address and a short browser and device description (for example "Chrome on Android"). The device comes from what the browser reports, so treat it as a hint, not proof. No location is looked up from the IP. A wrong password on an existing account is listed as "Failed sign-in"; what was typed is never stored. Attempts with a sign-in name that has no account are only counted, not listed.
 
 ## Common questions and problems
@@ -540,6 +547,7 @@ Each account page shows the ledger lines with Debit, Credit and Balance (in Ks, 
 | Problem | What to do |
 | --- | --- |
 | "Checking your browser" when opening the site | Wait a few seconds. It's the host's protection and only appears on the first visit |
+| Signed out while away from the screen | Nothing happened for the time the Admin set (30 minutes or less). Sign in again; choose "Stay signed in" when the box counts down |
 | Locked out after wrong passwords | Wait a few minutes, or ask the office for a reset code |
 | "Student ID ... was already issued" | IDs are never given twice, even for a student who left or was erased. Choose another ID, or find the returning student's old record |
 | Forgot your password | Contact the school office for a reset code, then choose "Forgot password? Ask the office for a reset code" on the login page |

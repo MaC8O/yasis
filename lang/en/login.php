@@ -10,7 +10,7 @@ return [
     'password' => 'Password',
     'show' => 'Show',
     'hide' => 'Hide',
-    'remember' => 'Remember me',
+    'timed_out' => 'You were signed out because there was no activity for a while. Please sign in again.',
     'forgot' => 'Forgot your password?',
     'have_code' => 'I have a reset code',
     'forgot_ask_office' => 'Forgot password? Ask the office for a reset code',

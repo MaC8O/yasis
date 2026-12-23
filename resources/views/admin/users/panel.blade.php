@@ -302,17 +302,33 @@
                 // Advisor review, point 4: only an account never used can be deleted; otherwise it is erased.
                 $history = app(\App\Services\UserAccountService::class)->historyReasons($u);
             @endphp
-            <form method="POST" action="{{ route('admin.users.destroy', $u) }}"
-                  data-confirm="{{ $history === []
-                      ? 'Delete '.$u->name.'? This account was never used (never signed in, nothing linked to it), so it is removed. This is for an account created by mistake.'
-                      : 'Erase '.$u->name.'’s personal details? The name, e-mail, phone, address, date of birth and photo on the account are erased and it is deactivated. It is kept, with every record that mentions it, because '.implode(', ', $history).'. To only stop someone signing in, use Deactivate instead.' }}"
-                  onsubmit="return confirm(this.dataset.confirm);">
-                @csrf
-                @method('DELETE')
-                <button type="submit" class="flex items-center gap-1 font-semibold text-danger hover:underline" data-account-removal="{{ $history === [] ? 'delete' : 'erase' }}">
-                    <x-icon name="trash" class="w-3.5 h-3.5" /> {{ $history === [] ? 'Delete (never used)' : 'Erase personal details' }}
+            @php
+                $removal = $history === [] ? 'delete' : 'erase';
+                // A refused confirmation (wrong password) comes back to the same open dialog.
+                $refused = (string) old('_removal') === (string) $u->id;
+            @endphp
+            <div x-data @if ($refused) x-init="$nextTick(() => $refs.removal.showModal())" @endif>
+                <button type="button" @click="$refs.removal.showModal()" class="flex items-center gap-1 min-h-[44px] font-semibold text-danger hover:underline" data-account-removal="{{ $removal }}">
+                    <x-icon name="trash" class="w-3.5 h-3.5" /> {{ $removal === 'delete' ? 'Delete (never used)' : 'Erase personal details' }}
                 </button>
-            </form>
+                <dialog x-ref="removal" data-removal-dialog aria-labelledby="removal-title" class="m-auto w-11/12 max-w-md rounded-2xl border border-neutral-200 bg-white p-6 text-sm text-neutral-900 shadow-xl backdrop:bg-black/50">
+                    <h3 id="removal-title" class="text-lg font-bold">{{ $removal === 'delete' ? 'Delete '.$u->name.'?' : 'Erase '.$u->name.'’s personal details?' }}</h3>
+                    <p class="mt-2 text-neutral-600">{{ $removal === 'delete'
+                        ? 'This account was never used (never signed in, nothing linked to it), so it is removed. This is for an account created by mistake.'
+                        : 'The name, e-mail, phone, address, date of birth and photo on the account are erased and it is deactivated. It is kept, with every record that mentions it, because '.implode(', ', $history).'. To only stop someone signing in, use Deactivate instead.' }}
+                        <span class="font-semibold">This can't be undone.</span></p>
+                    <form method="POST" action="{{ route('admin.users.destroy', $u) }}" class="mt-4 space-y-4">
+                        @csrf
+                        @method('DELETE')
+                        <input type="hidden" name="_removal" value="{{ $u->id }}">
+                        <x-own-password id="removal-password" :errors="$refused ? $errors->get('current_password') : []" />
+                        <div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+                            <button type="button" @click="$refs.removal.close()" class="min-h-[44px] px-4 font-semibold text-neutral-500">Cancel</button>
+                            <button type="submit" class="min-h-[44px] rounded-lg bg-danger px-5 font-semibold text-white hover:bg-danger-dark">{{ $removal === 'delete' ? 'Delete account' : 'Erase details' }}</button>
+                        </div>
+                    </form>
+                </dialog>
+            </div>
         @endunless
     </div>
 </section>

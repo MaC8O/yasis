@@ -18,6 +18,14 @@
         'status' => $event->status,
         'can_delete' => $canDelete($event),
     ]);
+    // A refused save: the form opens again with what was typed (_event: "new", or the event's id).
+    $failed = old('_event');
+    $failedEvent = $failed && $failed !== 'new' ? \App\Models\CalendarEvent::find((int) $failed) : null;
+    $failedForm = $failed ? [
+        'id' => $failedEvent?->id, 'title' => old('title') ?? '', 'event_type' => old('event_type') ?? 'Activity',
+        'start_date' => old('start_date') ?? '', 'end_date' => old('end_date') ?? '', 'description' => old('description') ?? '',
+        'academic_year_id' => old('academic_year_id') ?? '', 'can_delete' => $failedEvent ? $canDelete($failedEvent) : true,
+    ] : null;
     $statusPill = fn ($status) => $status === 'Published'
         ? 'bg-tint-green text-tint-green-ink'
         : 'bg-tint-yellow text-tint-yellow-ink';
@@ -27,18 +35,20 @@
     subtitle="{{ $ctx['role'] === 'admin' ? 'Create, edit, approve and publish school events for all users.' : 'Add academic events (enrollment, exams, deadlines, holidays). Submissions are published once an Admin approves them.' }}"
     badge="{{ ucfirst($ctx['role']) }}" :role="$ctx['role']">
     <div x-data="{
-        open: false,
-        mode: 'create',
+        open: {{ $failedForm ? 'true' : 'false' }},
+        mode: '{{ $failedEvent ? 'edit' : 'create' }}',
+        failed: {{ $failedForm ? 'true' : 'false' }},
         base: '{{ $ctx['base'] }}',
         storeUrl: '{{ $ctx['storeUrl'] }}',
         active: {{ \Illuminate\Support\Js::from(array_keys($typeColors)) }},
-        form: { id: null, title: '', event_type: 'Activity', start_date: '', end_date: '', description: '', academic_year_id: '{{ $activeYear?->id }}', can_delete: true },
+        form: {{ \Illuminate\Support\Js::from($failedForm ?? ['id' => null, 'title' => '', 'event_type' => 'Activity', 'start_date' => '', 'end_date' => '', 'description' => '', 'academic_year_id' => (string) $activeYear?->id, 'can_delete' => true]) }},
         openCreate(date = '') {
+            this.failed = false;
             this.mode = 'create';
             this.form = { id: null, title: '', event_type: 'Activity', start_date: date, end_date: '', description: '', academic_year_id: '{{ $activeYear?->id }}', can_delete: true };
             this.open = true;
         },
-        openEdit(ev) { this.mode = 'edit'; this.form = { ...ev }; this.open = true; },
+        openEdit(ev) { this.failed = false; this.mode = 'edit'; this.form = { ...ev }; this.open = true; },
         toggle(t) { this.active.includes(t) ? this.active = this.active.filter(x => x !== t) : this.active.push(t); },
         shown(t) { return this.active.includes(t); },
     }">
@@ -256,10 +266,12 @@
                 <form method="POST" :action="mode === 'create' ? storeUrl : `${base}/${form.id}`" class="space-y-4">
                     @csrf
                     <template x-if="mode === 'edit'"><input type="hidden" name="_method" value="PUT"></template>
+                    <input type="hidden" name="_event" :value="form.id ?? 'new'">
                     <div>
                         <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Title</label>
                         <input id="{{ $__fid }}" type="text" name="title" x-model="form.title" required maxlength="120" placeholder="e.g. Enrollment opens"
                                class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm focus:border-brand focus:ring-1 focus:ring-brand outline-none">
+                        <div x-show="failed"><x-field-errors :messages="$errors->get('title')" /></div>
                     </div>
                     <div class="grid grid-cols-2 gap-4">
                         <div>
@@ -267,6 +279,7 @@
                             <select id="{{ $__fid }}" name="event_type" x-model="form.event_type" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm focus:border-brand focus:ring-1 focus:ring-brand outline-none">
                                 @foreach ($types as $type)<option value="{{ $type }}">{{ $type }}</option>@endforeach
                             </select>
+                        <div x-show="failed"><x-field-errors :messages="$errors->get('event_type')" /></div>
                         </div>
                         <div>
                             <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Academic year</label>
@@ -274,6 +287,7 @@
                                 <option value="">— None —</option>
                                 @foreach ($academicYears as $ay)<option value="{{ $ay->id }}">{{ $ay->listLabel() }}</option>@endforeach
                             </select>
+                        <div x-show="failed"><x-field-errors :messages="$errors->get('academic_year_id')" /></div>
                         </div>
                     </div>
                     <div class="grid grid-cols-2 gap-4">
@@ -281,17 +295,20 @@
                             <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Start date</label>
                             <input id="{{ $__fid }}" type="date" name="start_date" x-model="form.start_date" required
                                    class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm focus:border-brand focus:ring-1 focus:ring-brand outline-none">
+                        <div x-show="failed"><x-field-errors :messages="$errors->get('start_date')" /></div>
                         </div>
                         <div>
                             <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">End date <span class="text-neutral-400 font-normal">(optional)</span></label>
                             <input id="{{ $__fid }}" type="date" name="end_date" x-model="form.end_date" :min="form.start_date"
                                    class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm focus:border-brand focus:ring-1 focus:ring-brand outline-none">
+                        <div x-show="failed"><x-field-errors :messages="$errors->get('end_date')" /></div>
                         </div>
                     </div>
                     <div>
                         <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Description <span class="text-neutral-400 font-normal">(optional)</span></label>
                         <textarea id="{{ $__fid }}" name="description" x-model="form.description" rows="2" maxlength="500"
                                   class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm focus:border-brand focus:ring-1 focus:ring-brand outline-none"></textarea>
+                        <div x-show="failed"><x-field-errors :messages="$errors->get('description')" /></div>
                     </div>
                     <div class="flex items-center justify-between gap-3 pt-2">
                         <template x-if="mode === 'edit' && form.can_delete">

@@ -45,27 +45,30 @@
     </x-card>
 
     <x-card title="Data retention & erasure" subtitle="§6.2 — action an erasure request against a student or guardian. Records are anonymized, never hard-deleted; academic history is retained without PII. This action is audited.">
-        <form method="POST" action="{{ route('admin.retention-actions.store') }}" class="grid grid-cols-1 sm:grid-cols-4 gap-4 items-end">
+        <form method="POST" action="{{ route('admin.retention-actions.store') }}" onsubmit="return confirm('Erase and anonymize this record? This cannot be undone.');" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-start">
             @csrf
             <div>
                 <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Subject</label>
                 <select id="{{ $__fid }}" name="subject_type" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                     <option value="student">Student</option>
-                    <option value="guardian">Guardian</option>
+                    <option value="guardian" @selected(old('subject_type') === 'guardian')>Guardian</option>
                 </select>
             </div>
             <div>
                 <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Identifier</label>
-                <input id="{{ $__fid }}" type="text" name="identifier" placeholder="Student ID / guardian e-mail, phone or G-123" required
+                <input id="{{ $__fid }}" type="text" name="identifier" value="{{ old('identifier') }}" placeholder="Student ID / guardian e-mail, phone or G-123" required
                        class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
             </div>
             <div>
                 <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Reason</label>
-                <input id="{{ $__fid }}" type="text" name="reason" maxlength="200" required
+                <input id="{{ $__fid }}" type="text" name="reason" value="{{ old('reason') }}" maxlength="200" required
                        class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
             </div>
-            <button type="submit" onsubmit="return confirm('Erase and anonymize this record? This cannot be undone.');"
-                    class="bg-danger text-white font-semibold rounded-lg px-5 py-2.5 text-sm hover:bg-danger-dark transition-colors">Action erasure</button>
+            <x-own-password id="erasure-password" :errors="$errors->get('current_password')" />
+            <div class="sm:col-span-2 lg:col-span-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+                <button type="submit" class="bg-danger text-white font-semibold rounded-lg px-5 py-2.5 text-sm min-h-[44px] hover:bg-danger-dark transition-colors">Action erasure</button>
+                <div><x-field-errors :messages="array_merge($errors->get('subject_type'), $errors->get('identifier'), $errors->get('reason'))" /></div>
+            </div>
         </form>
     </x-card>
 

@@ -9,6 +9,7 @@ use App\Support\SecurityPolicy;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Reset codes (online registration R3). Staff side: the Registrar (guardian and student accounts)
@@ -108,13 +109,21 @@ class ResetCodeController extends Controller
 
     public function redeem(Request $request)
     {
-        $data = $request->validate([
-            'login' => ['required', 'string', 'max:255'],
-            'code' => ['required', 'string', 'max:20'],
-            'password' => ['required', 'confirmed', SecurityPolicy::passwordRule()],
-        ], [], __('reset_code.attributes'));
+        try {
+            $data = $request->validate([
+                'login' => ['required', 'string', 'max:255'],
+                'code' => ['required', 'string', 'max:20'],
+                'password' => ['required', 'confirmed', SecurityPolicy::passwordRule()],
+            ], [], __('reset_code.attributes'));
 
-        $this->codes->redeem($data['login'], $data['code'], $data['password'], $request->ip());
+            $this->codes->redeem($data['login'], $data['code'], $data['password'], $request->ip());
+        } catch (ValidationException $e) {
+            // The code may still work (a refused password doesn't use it up), so it isn't kept in
+            // the session as old input.
+            $request->request->remove('code');
+
+            throw $e;
+        }
 
         // PAR-7: the sign-in field is filled in with the login just used.
         return redirect()->route('login')->with('status', __('reset_code.done'))->withInput(['email' => $data['login']]);

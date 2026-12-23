@@ -13,8 +13,6 @@ return [
     'submit' => 'Set new password',
     'done' => 'Your new password is set. Sign in with it now.',
     'back' => 'Back to sign in',
-    'hint_mixed' => 'At least :min characters, with upper and lower case letters and a number.',
-    'hint' => 'At least :min characters.',
     'wrong' => 'This code does not work for that student ID, phone number or staff email. Check both and try again, or ask the school office for a new code.',
     'too_many' => 'Too many tries. Please wait :minutes minutes and try again.',
     'attributes' => [

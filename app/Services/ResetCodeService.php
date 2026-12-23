@@ -6,6 +6,7 @@ use App\Exceptions\AccountChangeRefused;
 use App\Models\PasswordResetCode;
 use App\Models\User;
 use App\Support\LoginLookup;
+use App\Support\SecurityPolicy;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
@@ -216,7 +217,8 @@ class ResetCodeService
         $clean = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $code));
 
         // The transaction answers true (password set) or false (wrong code); a wrong try is counted
-        // and committed before the refusal is thrown.
+        // and committed before the refusal is thrown. The account's present password is refused only
+        // once the code is right, and the code stays usable for another try.
         $ok = DB::transaction(function () use ($user, $clean, $password) {
             $row = PasswordResetCode::where('user_id', $user->id)->live()->lockForUpdate()->latest('id')->first();
             if (! $row) {
@@ -232,6 +234,8 @@ class ResetCodeService
 
                 return false;
             }
+
+            SecurityPolicy::refuseCurrentPassword($user, $password);
 
             $row->update(['used_at' => now()]);
             $user->forceFill([

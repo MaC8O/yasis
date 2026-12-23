@@ -61,7 +61,7 @@ return [
 
     'providers' => [
         'users' => [
-            'driver' => 'eloquent',
+            'driver' => 'eloquent-no-remember', // App\Auth\NoRememberUserProvider
             'model' => env('AUTH_MODEL', App\Models\User::class),
         ],
 

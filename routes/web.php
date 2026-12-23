@@ -125,6 +125,12 @@ Route::middleware('guest')->group(function () {
 });
 Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->name('logout');
 
+// The idle countdown on every signed-in page: how long is left (never extends it), and "Stay signed in" or typing.
+Route::middleware(['auth', 'throttle:60,1'])->prefix('session')->name('session.')->group(function () {
+    Route::get('/status', [\App\Http\Controllers\Auth\SessionController::class, 'status'])->name('status');
+    Route::post('/keep-alive', [\App\Http\Controllers\Auth\SessionController::class, 'keepAlive'])->name('keep-alive');
+});
+
 // The school logo and the icons made from it (System Settings), for every page, signed in or not.
 Route::get('/branding/{file}', [\App\Http\Controllers\BrandingController::class, 'show'])->where('file', '[a-z0-9-]+\.png')->name('branding.file');
 Route::get('/favicon.ico', [\App\Http\Controllers\BrandingController::class, 'favicon'])->name('branding.favicon');

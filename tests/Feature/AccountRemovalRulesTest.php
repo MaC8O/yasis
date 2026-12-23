@@ -49,7 +49,7 @@ class AccountRemovalRulesTest extends TestCase
 
         $this->actingAs($this->admin)->get(route('admin.users.panel', $user))->assertOk()
             ->assertSee('Delete (never used)')->assertDontSee('Erase personal details');
-        $this->delete(route('admin.users.destroy', $user))->assertSessionHas('status', fn ($m) => str_contains($m, 'was never used, so it was deleted'));
+        $this->delete(route('admin.users.destroy', $user), ['current_password' => 'password'])->assertSessionHas('status', fn ($m) => str_contains($m, 'was never used, so it was deleted'));
         $this->assertDatabaseMissing('users', ['id' => $user->id]);
         $this->assertSame('never used', AuditLog::where('action', 'Deleted user')->sole()->details['reason']);
     }
@@ -65,7 +65,7 @@ class AccountRemovalRulesTest extends TestCase
         $this->actingAs($this->admin)->get(route('admin.users.panel', $user))->assertOk()
             ->assertSee('Erase personal details')->assertDontSee('Delete (never used)')->assertSee('because it is linked to children');
 
-        $this->delete(route('admin.users.destroy', $user))->assertSessionHas('status', fn ($m) => str_contains($m, 'personal details were erased'));
+        $this->delete(route('admin.users.destroy', $user), ['current_password' => 'password'])->assertSessionHas('status', fn ($m) => str_contains($m, 'personal details were erased'));
         $erased = $user->fresh();
         $this->assertSame("Erased User #{$user->id}", $erased->name);
         $this->assertSame('Inactive', $erased->status);
@@ -82,7 +82,7 @@ class AccountRemovalRulesTest extends TestCase
         StaffAttendance::create(['staff_id' => $driver->id, 'attendance_date' => today()->toDateString(), 'status' => 'Tardy', 'recorded_by' => $driver->id]);
 
         $this->assertContains('it has staff attendance', app(UserAccountService::class)->historyReasons($driver->user));
-        $this->actingAs($this->admin)->delete(route('admin.users.destroy', $driver->user));
+        $this->actingAs($this->admin)->delete(route('admin.users.destroy', $driver->user), ['current_password' => 'password']);
         $this->assertDatabaseHas('users', ['id' => $driver->id, 'status' => 'Inactive']);
         $this->assertSame(1, StaffAttendance::where('staff_id', $driver->id)->count());
     }
@@ -93,7 +93,7 @@ class AccountRemovalRulesTest extends TestCase
         $user->forceFill(['last_login_at' => now()->subDay()])->save();
 
         $this->assertSame(['it has signed in'], app(UserAccountService::class)->historyReasons($user));
-        $this->actingAs($this->admin)->delete(route('admin.users.destroy', $user));
+        $this->actingAs($this->admin)->delete(route('admin.users.destroy', $user), ['current_password' => 'password']);
         $this->assertDatabaseHas('users', ['id' => $user->id, 'status' => 'Inactive']);
     }
 }

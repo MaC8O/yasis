@@ -93,4 +93,21 @@ class SecurityHeadersTest extends TestCase
             $this->app->maintenanceMode()->deactivate();
         }
     }
+
+    /** The photo previews need blob: images; every directive, img-src included, is exactly as listed. */
+    public function test_only_images_may_come_from_blob_and_every_other_directive_is_unchanged(): void
+    {
+        $this->assertSame([
+            "default-src 'self'",
+            "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+            "style-src 'self' 'unsafe-inline'",
+            "img-src 'self' data: blob:",
+            "font-src 'self'",
+            "connect-src 'self'",
+            "object-src 'none'",
+            "base-uri 'self'",
+            "form-action 'self'",
+            "frame-ancestors 'self'",
+        ], explode('; ', (string) $this->get('/login')->headers->get('Content-Security-Policy')));
+    }
 }

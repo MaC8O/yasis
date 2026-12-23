@@ -35,6 +35,7 @@ class SetPasswordController extends Controller
         ]);
 
         $user = Auth::user();
+        SecurityPolicy::refuseCurrentPassword($user, $data['password']);
 
         $user->forceFill([
             'password' => Hash::make($data['password']),

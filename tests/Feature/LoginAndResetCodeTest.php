@@ -661,7 +661,7 @@ class LoginAndResetCodeTest extends TestCase
     {
         $guardian = Guardian::create(['name' => 'U Invented Erasable', 'relationship' => 'Father', 'phone' => '09 400 666 777']);
 
-        $this->actingAs($this->admin)->post('/admin/retention-actions', [
+        $this->actingAs($this->admin)->post('/admin/retention-actions', ['current_password' => 'password', 
             'subject_type' => 'guardian', 'identifier' => 'G-'.$guardian->id, 'reason' => 'Invented erasure request',
         ])->assertSessionHas('status');
 
@@ -675,7 +675,7 @@ class LoginAndResetCodeTest extends TestCase
         $guardian = $this->phoneGuardian('09 400 888 999');
         $this->issueCode($this->registrar, $guardian->user);
 
-        $this->actingAs($this->admin)->post('/admin/retention-actions', [
+        $this->actingAs($this->admin)->post('/admin/retention-actions', ['current_password' => 'password', 
             'subject_type' => 'guardian', 'identifier' => '+95 9 400 888 999', 'reason' => 'Invented erasure request',
         ])->assertSessionHas('status');
 
@@ -690,7 +690,7 @@ class LoginAndResetCodeTest extends TestCase
         $a = Guardian::create(['name' => 'U Invented One', 'relationship' => 'Father', 'phone' => '09 400 121 212']);
         $b = Guardian::create(['name' => 'U Invented Two', 'relationship' => 'Uncle', 'phone' => '+95 9 400 121 212']);
 
-        $this->actingAs($this->admin)->post('/admin/retention-actions', [
+        $this->actingAs($this->admin)->post('/admin/retention-actions', ['current_password' => 'password', 
             'subject_type' => 'guardian', 'identifier' => '09400121212', 'reason' => 'Invented erasure request',
         ])->assertSessionHasErrors('identifier');
         $this->assertStringContainsString("G-{$a->id}", session('errors')->first('identifier'));

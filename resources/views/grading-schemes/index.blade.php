@@ -75,7 +75,7 @@
             @endif
 
             @unless ($readOnly)
-                <div x-data="{ editing: {{ $errors->any() && old('_set') === 'settings' ? 'true' : 'false' }} }" class="mt-4">
+                <div x-data="{ editing: {{ old('_set') === 'settings' ? 'true' : 'false' }} }" class="mt-4">
                     <button type="button" @click="editing = !editing" class="min-h-[44px] px-4 rounded-lg border border-neutral-200 text-sm font-semibold text-info hover:bg-neutral-50">Edit settings</button>
                     <form x-show="editing" x-cloak method="POST" action="{{ route('admin.grading-schemes.update', $scheme) }}" class="mt-3 rounded-xl border border-neutral-200 bg-neutral-50 p-4">
                         @csrf @method('PUT')
@@ -85,6 +85,7 @@
                                 <label for="scheme-name" class="block text-sm font-semibold mb-1">Name</label>
                                 <input id="scheme-name" type="text" name="name" maxlength="60" required value="{{ old('_set') === 'settings' ? old('name') : $scheme->name }}"
                                        class="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2.5 text-sm">
+                                <x-field-errors :messages="old('_set') === 'settings' ? $errors->get('name') : []" />
                             </div>
                             <div>
                                 <label for="scheme-rounding" class="block text-sm font-semibold mb-1">Rounding</label>
@@ -93,6 +94,7 @@
                                         <option value="{{ $mode }}" @selected((old('_set') === 'settings' ? old('rounding_mode') : $scheme->rounding_mode) === $mode)>{{ $label }}</option>
                                     @endforeach
                                 </select>
+                                <x-field-errors :messages="old('_set') === 'settings' ? $errors->get('rounding_mode') : []" />
                             </div>
                             <div>
                                 <label for="scheme-fail" class="block text-sm font-semibold mb-1">Failing a subject</label>
@@ -101,6 +103,7 @@
                                         <option value="{{ $rule }}" @selected((old('_set') === 'settings' ? old('subject_fail_rule') : $scheme->subject_fail_rule) === $rule)>{{ $label }}</option>
                                     @endforeach
                                 </select>
+                                <x-field-errors :messages="old('_set') === 'settings' ? $errors->get('subject_fail_rule') : []" />
                             </div>
                             <div>
                                 <label for="scheme-ranking" class="block text-sm font-semibold mb-1">Position in class</label>
@@ -109,13 +112,14 @@
                                         <option value="{{ $ranking }}" @selected((old('_set') === 'settings' ? old('failed_ranking') : $scheme->failed_ranking) === $ranking)>{{ $label }}</option>
                                     @endforeach
                                 </select>
+                                <x-field-errors :messages="old('_set') === 'settings' ? $errors->get('failed_ranking') : []" />
                             </div>
                         </div>
                         <p class="mt-3 text-xs text-neutral-500">The decimal places values are rounded to are set with each band set below, because the bands have to fit them.</p>
                         @if ($scheme->pending_question)
                             <label class="mt-3 flex items-center gap-2 text-sm min-h-[44px]">
                                 <input type="hidden" name="confirmed" value="0">
-                                <input type="checkbox" name="confirmed" value="1" class="rounded border-neutral-300 text-brand">
+                                <input type="checkbox" name="confirmed" value="1" @checked(old('_set') === 'settings' && old('confirmed')) class="rounded border-neutral-300 text-brand">
                                 Confirmed by the school (clears the {{ implode(', ', $scheme->pendingQuestions()) }} flag)
                             </label>
                         @endif
@@ -175,7 +179,7 @@
                 </div>
 
                 @unless ($readOnly)
-                    <div x-data="{ editing: {{ $errors->any() && $mine ? 'true' : 'false' }}, bands: @js($initial), next: {{ $initial->count() }} }" class="mt-4">
+                    <div x-data="{ editing: {{ $mine ? 'true' : 'false' }}, bands: @js($initial), next: {{ $initial->count() }} }" class="mt-4">
                         <button type="button" @click="editing = !editing" class="min-h-[44px] px-4 rounded-lg border border-neutral-200 text-sm font-semibold text-info hover:bg-neutral-50">Edit {{ Str::lower(GradingScheme::BAND_KINDS[$kind]) }} bands</button>
                         <form x-show="editing" x-cloak method="POST" action="{{ route('admin.grading-schemes.bands', [$scheme, $kind]) }}" class="mt-3 rounded-xl border border-neutral-200 bg-neutral-50 p-4">
                             @csrf @method('PUT')
@@ -191,18 +195,24 @@
                                             <option value="{{ $d }}" @selected((int) ($mine ? old('decimals') : $decimals) === $d)>{{ ucfirst($places($d)) }}</option>
                                         @endforeach
                                     </select>
+                                    <x-field-errors :messages="$mine ? $errors->get('decimals') : []" />
                                 </div>
                                 @if ($kind === 'result' && $scheme->hasEditableResultMax())
                                     <div>
                                         <label for="result-max" class="block text-sm font-semibold mb-1">Top of the range <span class="font-normal text-neutral-400">(highest possible {{ $scheme->result_basis === 'gpa' ? 'GPA' : Str::lower($scheme->resultLabel()) }})</span></label>
                                         <input id="result-max" type="text" inputmode="decimal" name="result_max" maxlength="6" required value="{{ $mine ? old('result_max') : $num($scheme->result_max, $decimals) }}"
                                                class="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2.5 text-sm">
+                                        <x-field-errors :messages="$mine ? $errors->get('result_max') : []" />
                                     </div>
                                 @else
                                     <p class="text-sm text-neutral-500 sm:pt-7">Range: 0 to {{ $kind === 'mark' ? 100 : $num($scheme->result_max, 0) }}.</p>
                                 @endif
                             </div>
 
+                            {{-- The bands are checked as a set, so their problems are listed once, right above them. --}}
+                            @if ($mine)
+                                <div class="mb-3"><x-field-errors :messages="collect($errors->get('bands'))->merge(collect($errors->get('bands.*'))->flatten())->all()" /></div>
+                            @endif
                             <ol class="space-y-3">
                                 <template x-for="(band, i) in bands" :key="band._k">
                                     <li class="grid grid-cols-2 sm:grid-cols-12 gap-2 items-end rounded-lg border border-neutral-200 bg-white p-3">
@@ -245,7 +255,7 @@
                             @if ($setFlags->isNotEmpty())
                                 <label class="mt-3 flex items-center gap-2 text-sm min-h-[44px]">
                                     <input type="hidden" name="confirmed" value="0">
-                                    <input type="checkbox" name="confirmed" value="1" class="rounded border-neutral-300 text-brand">
+                                    <input type="checkbox" name="confirmed" value="1" @checked($mine && old('confirmed')) class="rounded border-neutral-300 text-brand">
                                     Confirmed by the school (clears the {{ $setFlags->flatMap(fn ($b) => $b->pendingQuestions())->unique()->implode(', ') }} flag on {{ $setFlags->pluck('label')->implode(', ') }})
                                 </label>
                             @endif

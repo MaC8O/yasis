@@ -32,7 +32,14 @@ class StoreUserRequest extends FormRequest
             'staff_id_number' => ['nullable', "required_if:role,{$staffRoles}", 'string', 'max:30', 'unique:staff_profiles,staff_id_number'],
             'department_id' => ['nullable', 'exists:departments,id'],
             'joined_date' => ['nullable', "required_if:role,{$staffRoles}", 'date'],
-            'password' => ['nullable', 'confirmed', SecurityPolicy::passwordRule()],
+            // "Set a password now" needs one: without it the account would quietly become Pending.
+            'activation' => ['nullable', 'in:invite,password'],
+            'password' => ['nullable', 'required_if:activation,password', 'confirmed', SecurityPolicy::passwordRule()],
         ];
+    }
+
+    public function messages(): array
+    {
+        return ['password.required_if' => 'Type a password, or choose "Send setup email".'];
     }
 }
