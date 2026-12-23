@@ -155,7 +155,7 @@ Keep backups outside the web root (the system looks in `isms-backups` next to th
 2. The Admin adds its four terms and, if needed, the year's start and end dates.
 3. At the end of the year, the Principal locks the last term. The Registrar prepares promotion batches, which the VP Academic and then the Principal approve. Statements of Marks are issued from the frozen results.
 4. The Registrar places students in the new year's classes and assigns teachers.
-5. The Admin activates the new year ("Set as active"). A preview first shows which student and guardian accounts will be deactivated because the student has no class in the new year. They are archived, never deleted, and come back when the student is enrolled again. If fewer than half of last year's students are enrolled, the preview warns you: finish the class lists first.
+5. The Admin activates the new year ("Set as active"). A preview first shows which student and guardian accounts will be deactivated because the student has no class in the new year. They are archived, never deleted, and come back when the student is enrolled again. If fewer than half of last year's students are enrolled, the preview warns you: finish the class lists first. It also names any term of the current year whose results aren't released: the Principal should release it before the switch, because it can't be released afterwards.
 6. Leave balances start again with the new school year. HR can check the plan with `php artisan leave:school-year-plan`, which changes nothing.
 
 ## Reset codes

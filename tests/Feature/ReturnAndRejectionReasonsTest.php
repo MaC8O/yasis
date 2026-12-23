@@ -61,6 +61,7 @@ class ReturnAndRejectionReasonsTest extends TestCase
 
     public function test_hr_rejects_leave_with_or_without_a_reason(): void
     {
+        $this->travelTo('2026-10-05 09:00:00'); // both requests in one leave year: from 24 December they weren't
         $this->seedRoles();
         $this->seedLeaveTypes();
         $teacher = $this->makeStaff('teacher', 'Teacher', 'teacher@test.local');

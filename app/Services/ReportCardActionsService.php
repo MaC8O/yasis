@@ -110,10 +110,11 @@ class ReportCardActionsService
     /** The guardian presses "I acknowledge this report" (released terms only, once per child and term). */
     public function guardianAcknowledge(Student $student, Term $term, User $guardian): void
     {
-        if (! $term->results_released) {
-            throw new ActionRefused("{$term->name}'s report has not been released yet.");
-        }
         DB::transaction(function () use ($student, $term, $guardian) {
+            // Read again under a lock, so a signature can't land just after the release is withdrawn.
+            if (! Term::sharedLock()->findOrFail($term->id)->results_released) {
+                throw new ActionRefused("{$term->name}'s report has not been released yet.");
+            }
             $exists = ReportAcknowledgement::current()->where('term_id', $term->id)->where('student_id', $student->id)
                 ->where('role', ReportAcknowledgement::GUARDIAN)->lockForUpdate()->exists();
             if ($exists) {
@@ -131,9 +132,11 @@ class ReportCardActionsService
 
     /**
      * The Principal's release of a term's results is the Principal's sign-off on every card (one
-     * row per term). Turning the release off withdraws it.
+     * row per term). Withdrawing the release withdraws it, with the Principal's reason in the audit log, and
+     * the guardians' acknowledgements too: the marks may be corrected before the next release, and a
+     * signature must never stand under figures the family didn't see.
      */
-    public function setPrincipalRelease(Term $term, bool $released, User $actor): void
+    public function setPrincipalRelease(Term $term, bool $released, User $actor, ?string $reason = null): void
     {
         $current = ReportAcknowledgement::current()->where('term_id', $term->id)->whereNull('student_id')
             ->where('role', ReportAcknowledgement::PRINCIPAL)->get();
@@ -143,9 +146,17 @@ class ReportCardActionsService
                 'term_id' => $term->id, 'role' => ReportAcknowledgement::PRINCIPAL, 'user_id' => $actor->id, 'acknowledged_at' => now(),
             ]);
             $this->audit->log($actor, 'Signed off term reports (results released)', 'Term', $term->id, ['term' => $term->name, 'acknowledgement' => $row->id]);
-        } elseif (! $released && $current->isNotEmpty()) {
+        } elseif (! $released && ($current->isNotEmpty() || $reason !== null)) {
             ReportAcknowledgement::whereIn('id', $current->pluck('id'))->update(['withdrawn_at' => now(), 'withdrawn_by' => $actor->id]);
-            $this->audit->log($actor, 'Withdrew term report sign-off (results unreleased)', 'Term', $term->id, ['term' => $term->name]);
+            if ($current->isEmpty()) {
+                // Released without a sign-off (older data): kept as withdrawn now, so the term still counts as once released.
+                ReportAcknowledgement::create(['term_id' => $term->id, 'role' => ReportAcknowledgement::PRINCIPAL, 'user_id' => $actor->id, 'acknowledged_at' => now(),
+                    'withdrawn_at' => now(), 'withdrawn_by' => $actor->id, 'note' => ReportAcknowledgement::NO_SIGN_OFF]);
+            }
+            $acknowledged = ReportAcknowledgement::current()->where('term_id', $term->id)->where('role', ReportAcknowledgement::GUARDIAN)
+                ->update(['withdrawn_at' => now(), 'withdrawn_by' => $actor->id]);
+            $this->audit->log($actor, 'Withdrew term report sign-off (results unreleased)', 'Term', $term->id,
+                ['term' => $term->name, 'reason' => $reason, 'guardian_acknowledgements_withdrawn' => $acknowledged]);
         }
     }
 
@@ -159,13 +170,15 @@ class ReportCardActionsService
     {
         $list = [];
         $sections = Section::where('academic_year_id', $term->academic_year_id)->whereNull('archived_at')->orderByGradeLevel()->orderBy('name')->get();
+        // Read once for every class: Setup & Controls asks this for each term waiting for its release.
+        $rosters = Enrollment::whereIn('section_id', $sections->pluck('id'))->where('status', 'Active')->get(['section_id', 'student_id'])->groupBy('section_id');
+        $signed = ReportAcknowledgement::current()->where('term_id', $term->id)->where('role', ReportAcknowledgement::CLASS_TEACHER)->pluck('student_id')->unique();
         foreach ($sections as $section) {
-            $roster = $this->roster($section);
+            $roster = $rosters->get($section->id, collect())->pluck('student_id');
             if ($roster->isEmpty()) {
                 continue;
             }
-            $confirmed = ReportAcknowledgement::current()->where('term_id', $term->id)->where('role', ReportAcknowledgement::CLASS_TEACHER)
-                ->whereIn('student_id', $roster)->distinct()->count('student_id');
+            $confirmed = $roster->unique()->intersect($signed)->count();
             if ($confirmed < $roster->count()) {
                 $list[] = ['section' => $section->name, 'unconfirmed' => $roster->count() - $confirmed, 'total' => $roster->count()];
             }

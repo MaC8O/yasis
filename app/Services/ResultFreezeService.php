@@ -52,7 +52,8 @@ class ResultFreezeService
 
     /**
      * Unlock a term: its freeze, and the year's if there is one, are lifted and kept. Refused once the
-     * term's results are released: families have the report card, so it isn't recalculated live.
+     * term's results were ever released, also after the release is withdrawn: families have seen the
+     * report card, so its marks change only through a reopen or a grade change, which the VP approves.
      */
     public function unlock(Term $term, User $actor, ?string $reason = null): void
     {
@@ -63,6 +64,9 @@ class ResultFreezeService
             }
             if ($term->results_released) {
                 throw new ActionRefused("{$term->name}'s results are released, so it can't be unlocked. A single mark is corrected with a grade change request.");
+            }
+            if ($term->everReleased()) {
+                throw new ActionRefused("{$term->name}'s results were released before, so it can't be unlocked, even now that the release is withdrawn. Use \"Reopen to fix mistakes\": the VP Academic approves it.");
             }
             if (\App\Models\TermReopening::open()->where('term_id', $term->id)->exists()) {
                 throw new ActionRefused("{$term->name} has a reopen waiting or in progress, so it can't be unlocked. Lock the reopened classes again first.");

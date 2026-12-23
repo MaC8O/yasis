@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Exceptions\ActionRefused;
+use App\Models\Enrollment;
 use App\Models\ReportAcknowledgement;
 use App\Models\ReportRule;
 use App\Models\ResultFreeze;
@@ -119,11 +120,13 @@ class RegistrarReviewService
     {
         $list = [];
         $sections = Section::where('academic_year_id', $term->academic_year_id)->whereNull('archived_at')->orderByGradeLevel()->orderBy('name')->get();
+        $withStudents = Enrollment::whereIn('section_id', $sections->pluck('id'))->where('status', 'Active')->distinct()->pluck('section_id')->flip();
+        $reviewed = ReportAcknowledgement::current()->where('role', ReportAcknowledgement::REGISTRAR)->where('term_id', $term->id)->pluck('section_id')->flip();
         foreach ($sections as $section) {
-            if ($this->reports->roster($section)->isEmpty()) {
+            if (! $withStudents->has($section->id)) {
                 continue;
             }
-            $status = $this->status($section, $term);
+            $status = $reviewed->has($section->id) ? $this->status($section, $term) : ['current' => false, 'stale' => null];
             if (! $status['current']) {
                 $list[] = ['section_id' => $section->id, 'section' => $section->name, 'stale' => $status['stale']];
             }

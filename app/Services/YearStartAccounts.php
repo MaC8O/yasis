@@ -64,7 +64,10 @@ class YearStartAccounts
             [$archive, $skipped] = $this->candidates($new);
         }
 
-        return compact('year', 'from', 'previous', 'backwards', 'enrolments', 'low', 'archive', 'skipped');
+        // Only the active year's terms can be released, so the preview names those still waiting (a warning, not a block).
+        $unreleased = $from ? $from->terms()->where('results_released', false)->orderBy('sequence')->pluck('name') : collect();
+
+        return compact('year', 'from', 'previous', 'backwards', 'enrolments', 'low', 'archive', 'skipped', 'unreleased');
     }
 
     /** Students with an enrolment in the year that isn't Withdrawn. */

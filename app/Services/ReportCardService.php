@@ -296,14 +296,16 @@ class ReportCardService
      */
     private function revision(Student $student, Term $term): ?array
     {
-        $latest = \App\Models\ReportCardRevision::where('term_id', $term->id)->where('student_id', $student->id)->latest('revised_at')->latest('id')->first();
+        $latest = \App\Models\ReportCardRevision::whereNotNull('result_freeze_id')->where('term_id', $term->id)->where('student_id', $student->id)->latest('revised_at')->latest('id')->first();
         if (! $latest || ! $term->results_released) {
             return null;
         }
         $issued = ReportAcknowledgement::where('term_id', $term->id)->where('role', ReportAcknowledgement::PRINCIPAL)->whereNull('student_id')
-            ->oldest('acknowledged_at')->value('acknowledged_at');
+            ->oldest('acknowledged_at')->first();
+        // A release from before sign-offs were kept: its date isn't known.
+        $issued = $issued?->note === ReportAcknowledgement::NO_SIGN_OFF ? null : $issued?->acknowledged_at;
 
-        return ['revised' => $latest->revised_at->format('j M Y'), 'issued' => $issued ? \Illuminate\Support\Carbon::parse($issued)->format('j M Y') : null];
+        return ['revised' => $latest->revised_at->format('j M Y'), 'issued' => $issued?->format('j M Y')];
     }
 
     /** For each term up to the report's (a family: released ones only): the guardian, class teacher and Principal signatures (name and date). */

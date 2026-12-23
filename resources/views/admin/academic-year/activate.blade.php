@@ -30,6 +30,14 @@
         @endif
     </x-card>
 
+    @if ($plan['unreleased']->isNotEmpty())
+        @php $many = $plan['unreleased']->count() > 1; @endphp
+        <div class="rounded-xl border border-warning-line bg-warning-soft px-4 py-3 text-sm text-warning" role="alert" data-unreleased-terms>
+            <p class="font-semibold">Results not released in {{ $plan['from']->year_label }}: {{ $plan['unreleased']->join(', ', ' and ') }}</p>
+            <p class="mt-1">{{ $many ? "These terms can't" : "This term can't" }} be released once the year changes. Ask the Principal to release {{ $many ? 'them' : 'it' }} first.</p>
+        </div>
+    @endif
+
     @if ($plan['backwards'])
         <x-card title="Accounts">
             <p class="text-sm" data-backwards>{{ $year->year_label }} is earlier than the active year{{ $plan['from'] ? ' ('.$plan['from']->year_label.')' : '' }}: going back changes no account.</p>

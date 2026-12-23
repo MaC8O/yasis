@@ -37,8 +37,6 @@ class RegistrarReviewTest extends TestCase
     /** @var array<string, Student> */
     private array $pupils = [];
 
-    private const CONTROLS = ['promotion_window_open' => '1', 'transcript_issuance_enabled' => '0', 'principal_may_assist_registration' => '1', 'acknowledge_empty_categories' => '1'];
-
     protected function setUp(): void
     {
         parent::setUp();
@@ -70,9 +68,9 @@ class RegistrarReviewTest extends TestCase
         return $this->actingAs($user)->get("/results-review?section={$this->section->id}&term={$this->terms[$term - 1]->id}");
     }
 
-    private function release(array $extra = [])
+    private function release()
     {
-        return $this->actingAs($this->principal->user)->put('/principal/governance', self::CONTROLS + ['grade_lock' => '1', 'results_released' => '1'] + $extra);
+        return $this->actingAs($this->principal->user)->post("/principal/governance/terms/{$this->terms[0]->id}/release");
     }
 
     // ── The review ─────────────────────────────────────────────────────────
@@ -198,10 +196,9 @@ class RegistrarReviewTest extends TestCase
         $this->lock();
         $this->actingAs($this->principal->user)->get('/principal/governance')->assertOk()->assertSee('Releasing is refused until every class is reviewed');
 
-        $this->release(['promotion_window_open' => '0'])->assertSessionHas('warning', fn ($m) => str_contains($m, "can't be released yet") && str_contains($m, 'Grade 2-A'));
+        $this->release()->assertSessionHas('warning', fn ($m) => str_contains($m, "can't be released yet") && str_contains($m, 'Grade 2-A'));
         $this->assertFalse($this->terms[0]->fresh()->results_released);
         $this->assertTrue($this->terms[0]->fresh()->is_locked);
-        $this->assertSame('1', \App\Models\SystemSetting::get('promotion_window_open', '1')); // nothing on the form changed
 
         $this->flushSession();
         $this->review()->assertSessionHas('status');

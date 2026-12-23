@@ -33,8 +33,12 @@ class PrincipalApprovalController extends Controller
         abort_unless($gradeChangeRequest->status === 'VP_Approved', 403);
 
         $principal = $request->user()->staffProfile;
+        // Loaded before the transaction: a plain read inside it, before the lock, would fix an old view of the releases.
+        $term = $gradeChangeRequest->term;
 
-        DB::transaction(function () use ($request, $gradeChangeRequest, $principal, $audit, $freezes) {
+        DB::transaction(function () use ($request, $gradeChangeRequest, $principal, $audit, $freezes, $term) {
+            // Held to the end, so the release can't change while the correction is recorded.
+            $term->lockYear();
             // Second key: apply the change. The mark stays attributed to the requesting
             // teacher; the approval chain lives on the request row and in the audit log.
             Grade::updateOrCreate(

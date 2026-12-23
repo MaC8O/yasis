@@ -29,7 +29,7 @@ use Illuminate\Support\Facades\DB;
  */
 class SubjectStatusService
 {
-    public function __construct(private AuditService $audit, private StatementOfMarksService $statements) {}
+    public function __construct(private AuditService $audit, private StatementOfMarksService $statements, private ResultRevisionService $revisions) {}
 
     /** student id => word, for the section's active roster in a term. */
     public function words(Section $section, int $subjectId, Term $term): array
@@ -46,11 +46,12 @@ class SubjectStatusService
      */
     public function save(Section $section, Subject $subject, Term $term, array $words, User $actor): int
     {
-        // PR B: while the class is reopened, words change as in an open term; freezing again stores them.
-        $reopening = $term->is_locked ? \App\Models\TermReopening::approvedFor($section->id, $term->id) : null;
-        $locked = $term->is_locked && ! $reopening;
-
-        return DB::transaction(function () use ($section, $subject, $term, $words, $actor, $reopening, $locked) {
+        return DB::transaction(function () use ($section, $subject, $term, $words, $actor) {
+            // Held to the end, so the lock and the release can't change while the words are saved.
+            $term = $term->is_locked ? $term->lockYear() : Term::sharedLock()->findOrFail($term->id);
+            // PR B: while the class is reopened, words change as in an open term; freezing again stores them.
+            $reopening = $term->is_locked ? \App\Models\TermReopening::approvedFor($section->id, $term->id) : null;
+            $locked = $term->is_locked && ! $reopening;
             $roster = $this->roster($section)->all();
             $existing = SubjectStatus::where('term_id', $term->id)->where('subject_id', $subject->id)
                 ->whereIn('student_id', $roster)->lockForUpdate()->get()->keyBy('student_id');
@@ -85,6 +86,7 @@ class SubjectStatusService
                 return 0;
             }
 
+            $before = $completedLate ? $this->revisions->snapshot($section, $term) : [];
             $frozen = [];
             foreach ($completedLate as $studentId) {
                 $frozen[$studentId] = $this->completeFrozen($section, $subject, $term, $studentId);
@@ -93,6 +95,10 @@ class SubjectStatusService
             $this->audit->log($actor, $locked ? 'Completed SUPW after the term was locked' : 'Recorded SUPW words', 'Section', $section->id, [
                 'subject' => $subject->code, 'term' => $term->name, 'changes' => $changes,
             ] + ($frozen ? ['frozen_rows_updated' => $frozen] : []) + ($reopening ? ['reopening' => $reopening->id] : []));
+
+            if ($completedLate) {
+                $this->revisions->recordLateComplete($term, $section, $before, $actor);
+            }
 
             return count($changes);
         });

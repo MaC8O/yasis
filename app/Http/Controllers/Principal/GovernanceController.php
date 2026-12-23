@@ -19,6 +19,7 @@ use App\Services\GradebookTemplateService;
 use App\Services\RegistrarReviewService;
 use App\Services\ReportCardActionsService;
 use App\Services\ResultFreezeService;
+use App\Services\ResultRelease;
 use App\Services\TermReopeningService;
 use App\Support\OnlineRegistration;
 use Illuminate\Http\Request;
@@ -26,14 +27,15 @@ use Illuminate\Support\Facades\DB;
 
 class GovernanceController extends Controller
 {
-    public function index(ResultFreezeService $freezes, GradebookTemplateService $templates)
+    public function index(ResultFreezeService $freezes, GradebookTemplateService $templates, ResultRelease $releases)
     {
         $activeYear = AcademicYear::where('is_active', true)->first();
         $currentTerm = $this->currentTerm();
+        $terms = $activeYear?->terms()->orderBy('sequence')->get() ?? collect();
 
         return view('principal.governance.index', [
             'activeYear' => $activeYear,
-            'terms' => $activeYear?->terms()->orderBy('sequence')->get() ?? collect(),
+            'terms' => $terms,
             // Ended, not locked and not the current term: each can be locked late (with a reason).
             'lateEmptyCategories' => $activeYear ? $activeYear->terms()->where('is_locked', false)->where('end_date', '<', today())
                 ->where('id', '!=', $currentTerm?->id ?? 0)->get()
@@ -42,9 +44,12 @@ class GovernanceController extends Controller
             'activeFreeze' => $currentTerm ? ResultFreeze::active()->where('term_id', $currentTerm->id)->latest('id')->first() : null,
             'previousFreeze' => $currentTerm && ! $currentTerm->is_locked ? $freezes->previousFreeze($currentTerm) : null,
             'emptyCategories' => $currentTerm && ! $currentTerm->is_locked ? $templates->emptyItemCategories($currentTerm) : [],
-            'unconfirmedSections' => $currentTerm && ! $currentTerm->results_released ? app(ReportCardActionsService::class)->unconfirmedSections($currentTerm) : [],
-            // Phase 10b: classes the Registrar hasn't reviewed (L9: warn by default, or require).
-            'unreviewedSections' => $currentTerm && $currentTerm->is_locked && ! $currentTerm->results_released ? app(RegistrarReviewService::class)->unreviewedSections($currentTerm) : [],
+            // Each term ready to release: what is missing before its release (L9: the
+            // Registrar's review warns or is required).
+            'missing' => $terms->filter(fn (Term $t) => ! $t->results_released && ! $releases->refusal($t))
+                ->mapWithKeys(fn (Term $t) => [$t->id => $releases->missing($t)]),
+            'releaseRefusals' => $terms->mapWithKeys(fn (Term $t) => [$t->id => $releases->refusal($t)]),
+            'releasedOn' => ResultRelease::dates($terms),
             'reviewRequired' => RegistrarReviewService::required(),
             // After a rollover last year's cards can't be confirmed any more (phase 11b): shown, not skipped.
             'unconfirmedLastYear' => app(ReportCardActionsService::class)->unconfirmedLastYear(),
@@ -73,59 +78,37 @@ class GovernanceController extends Controller
         ]);
     }
 
-    public function update(UpdateGovernanceRequest $request, AuditService $audit, ResultFreezeService $freezes, ReportCardActionsService $reports)
+    /** Locking, unlocking and releasing each have their own form: this one never changes a term. */
+    public function update(UpdateGovernanceRequest $request, AuditService $audit)
     {
-        foreach (['promotion_window_open', 'transcript_issuance_enabled', 'principal_may_assist_registration'] as $key) {
-            SystemSetting::set($key, $request->boolean($key) ? '1' : '0');
-        }
-
-        $currentTerm = $this->currentTerm();
-
-        if ($currentTerm && $request->boolean('results_released') !== (bool) $currentTerm->results_released) {
-            TermReopeningService::refuseIfOpen(TermReopening::open()->where('term_id', $currentTerm->id)->latest('id')->first(), "Changing {$currentTerm->name}'s release");
-        }
-        $releasing = $currentTerm && $request->boolean('results_released') && ! $currentTerm->results_released;
-        $unconfirmed = $releasing ? $reports->unconfirmedSections($currentTerm) : [];
-        $unreviewed = $releasing ? app(RegistrarReviewService::class)->unreviewedSections($currentTerm) : [];
-        $unreviewedNames = collect($unreviewed)->pluck('section')->implode(', ');
-        if ($unreviewed && RegistrarReviewService::required()) {
-            // L9 = require: nothing is changed, not even the other controls on the form.
-            throw new ActionRefused("{$currentTerm->name} results can't be released yet: the Registrar hasn't reviewed these classes: {$unreviewedNames}.");
-        }
-
-        DB::transaction(function () use ($request, $audit, $reports, $currentTerm) {
-            // Locking and unlocking have their own section (usability review LEAD-1); this form never locks.
-            if ($currentTerm) {
-                // Releasing the term's results is the Principal's sign-off on every report card (§7.1).
-                $reports->setPrincipalRelease($currentTerm, $request->boolean('results_released'), $request->user());
-                $currentTerm->update(['results_released' => $request->boolean('results_released')]);
+        DB::transaction(function () use ($request, $audit) {
+            foreach (['promotion_window_open', 'transcript_issuance_enabled', 'principal_may_assist_registration'] as $key) {
+                SystemSetting::set($key, $request->boolean($key) ? '1' : '0');
             }
-
             $audit->log($request->user(), 'Updated governance controls', 'SystemSetting', null);
         });
 
-        // Released anyway, but the Principal is told which classes still have unconfirmed cards.
-        $response = back()->with('status', 'Governance controls updated.');
-        $lastYear = $releasing ? $reports->unconfirmedLastYear() : ['rows' => []];
-        $warnings = [];
-        if ($unconfirmed) {
-            $warnings[] = $currentTerm->name.' results are released, but these classes have report cards the class teacher has not confirmed: '
-                .collect($unconfirmed)->map(fn ($s) => "{$s['section']} ({$s['unconfirmed']} of {$s['total']})")->implode(', ').'.';
-        }
-        if ($unreviewed) {
-            $warnings[] = "{$currentTerm->name} results are released, but the Registrar hasn't reviewed these classes: {$unreviewedNames}.";
-        }
-        if ($lastYear['rows']) {
-            // Last year's class teachers can no longer confirm: the Principal's release is the sign-off.
-            $warnings[] = "From {$lastYear['year']}, these classes still have report cards their class teacher never confirmed, and they can no longer be confirmed: "
-                .collect($lastYear['rows'])->map(fn ($s) => "{$s['section']}, {$s['term']} ({$s['unconfirmed']} of {$s['total']})")->implode('; ').'.';
-        }
-        if ($warnings) {
-            // One line per kind of problem, so the unreviewed classes don't get lost among the others.
-            $response->with('warning', $warnings);
-        }
+        return back()->with('status', 'Governance controls updated.');
+    }
 
-        return $response;
+    /** Release a locked term's results to families: any term of the active year (ResultRelease). */
+    public function releaseTerm(Request $request, Term $term, ResultRelease $releases)
+    {
+        ['warnings' => $warnings, 'revised' => $revised] = $releases->release($term, $request->user());
+        $response = back()->with('status', "{$term->name}'s results are released. Families can see them now."
+            .($revised ? " {$revised} ".str('report card')->plural($revised).' changed since families last saw them: marked "Revised", and the families are told.' : ''));
+
+        return $warnings ? $response->with('warning', $warnings) : $response;
+    }
+
+    public function withdrawRelease(Request $request, Term $term, ResultRelease $releases)
+    {
+        $request->merge(['withdraw_reason' => trim((string) $request->input('withdraw_reason')) ?: null]);
+        $reason = $request->validate(['withdraw_reason' => ['required', 'string', 'max:1000']],
+            ['withdraw_reason.required' => "Say why {$term->name}'s release is being withdrawn."])['withdraw_reason'];
+        $releases->withdraw($term, $request->user(), $reason);
+
+        return back()->with('status', "{$term->name}'s release is withdrawn. Families no longer see these results until they are released again.");
     }
 
     /**
@@ -152,7 +135,7 @@ class GovernanceController extends Controller
     }
 
     /**
-     * The term the Principal's grade lock and release apply to: the one running today; between two
+     * The term the Principal's grade lock applies to: the one running today; between two
      * terms (or after the year), the one that ended most recently; before the year starts, its last.
      */
     public static function currentTermFor(): ?Term

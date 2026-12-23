@@ -15,6 +15,12 @@ class ReportCardRevision extends Model
         'changes', 'revised_by', 'revised_at',
     ];
 
+    /** Corrections made while the card's release is withdrawn: not shown anywhere until published. */
+    public function scopeWaiting($query)
+    {
+        return $query->whereNull('result_freeze_id');
+    }
+
     protected function casts(): array
     {
         return ['changes' => 'array', 'revised_at' => 'datetime'];

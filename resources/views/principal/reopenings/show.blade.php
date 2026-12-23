@@ -35,6 +35,8 @@
                 · {{ $summary['pending_comments'] }} pending comment(s) · {{ $summary['pending_ratings'] }} pending rating(s).
                 @if ($reopening->term->results_released)
                     {{ $reopening->term->name }}'s results are released: each changed card is marked "Revised", and the family is asked to acknowledge it again.
+                @elseif ($reopening->term->everReleased())
+                    {{ $reopening->term->name }}'s release is withdrawn: when you release it again, each card that changed is marked "Revised" and the family is told.
                 @endif
             </p>
 

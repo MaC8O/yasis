@@ -71,6 +71,7 @@ class PrincipalDashboardController extends Controller
                 ['label' => 'In credit', 'value' => $feeDistribution['In credit'], 'color' => '#3B6EA5'],
             ],
             'activeYear' => $activeYear,
+            'waitingForRelease' => \App\Services\ResultRelease::waiting(),
             'totalEnrollment' => $totalEnrollment,
             'enrollmentByDepartment' => $enrollmentByDepartment,
             'attendanceRate' => $attendanceRate,
