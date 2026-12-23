@@ -82,7 +82,7 @@
                 </div>
             </div>
 
-            <div class="border-t border-neutral-100 pt-4" x-data="{ mode: @js(old('activation') === 'password' ? 'password' : 'invite'), password: '' }">
+            <div class="border-t border-neutral-100 pt-4" x-data="{ mode: @js(old('activation') === 'password' ? 'password' : 'invite') }">
                 <label class="block text-sm font-semibold mb-2">Account activation</label>
                 <div class="flex flex-wrap gap-2 mb-3">
                     <label class="cursor-pointer">
@@ -94,23 +94,11 @@
                         <span class="inline-block px-3 py-1.5 rounded-lg text-xs font-semibold border border-neutral-200 text-neutral-600 peer-checked:bg-brand peer-checked:text-white peer-checked:border-brand">Set a password now (active immediately)</span>
                     </label>
                 </div>
-                <div x-show="mode === 'password'" x-cloak class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
-                    <div>
-                        <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Password</label>
-                        <input id="{{ $__fid }}" type="text" name="password" x-model="password" :required="mode === 'password'" minlength="8"
-                            :disabled="mode !== 'password'"
-                            class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm font-mono">
-                    </div>
-                    <div>
-                        <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Confirm password</label>
-                        <input id="{{ $__fid }}" type="text" name="password_confirmation" :required="mode === 'password'" minlength="8"
-                            :disabled="mode !== 'password'"
-                            class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm font-mono">
-                    </div>
-                    <button type="button"
-                        @click="password = Array.from(crypto.getRandomValues(new Uint8Array(12))).map(b => 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789!@#$%'[b % 60]).join(''); $el.closest('form').querySelector('[name=password_confirmation]').value = password"
-                        class="text-sm font-semibold text-neutral-600 hover:underline justify-self-start pb-2.5">Generate strong password</button>
-                </div>
+                {{-- Disabled while hidden, so it is neither required nor sent with "Send setup email". --}}
+                <fieldset x-show="mode === 'password'" x-cloak :disabled="mode !== 'password'">
+                    <legend class="sr-only">Password</legend>
+                    <x-new-password id="new-password" label="Password" confirm-label="Confirm password" generate columns />
+                </fieldset>
                 <p class="text-xs text-neutral-500 mt-2" x-show="mode === 'invite'">The account is created as <span class="font-semibold">Pending</span> and becomes Active when the person completes the emailed setup link.</p>
                 <p class="text-xs text-neutral-500 mt-2" x-show="mode === 'password'" x-cloak>Hand the password over in person — it is never emailed.</p>
             </div>

@@ -124,27 +124,11 @@
     </x-card>
     @else
     <x-card title="Set a new password" subtitle="Directly sets the login password — use this for in-person handoff. The self-service reset-link email is still available from the user list.">
-        <form method="POST" action="{{ route('admin.users.set-password', $editUser) }}" class="space-y-4" x-data="{ password: '' }">
+        <form method="POST" action="{{ route('admin.users.set-password', $editUser) }}" class="space-y-4">
             @csrf
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                    <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">New password</label>
-                    <input id="{{ $__fid }}" type="text" name="password" x-model="password" required minlength="8"
-                        class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm font-mono">
-                </div>
-                <div>
-                    <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Confirm password</label>
-                    <input id="{{ $__fid }}" type="text" name="password_confirmation" required minlength="8"
-                        class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm font-mono">
-                </div>
-            </div>
-            <div class="flex gap-3">
-                <button type="submit" class="bg-neutral-900 text-white font-semibold rounded-lg px-5 py-2.5 text-sm hover:bg-neutral-700 transition-colors">Set password</button>
-                <button type="button"
-                    @click="password = Array.from(crypto.getRandomValues(new Uint8Array(12))).map(b => 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789!@#$%'[b % 60]).join(''); $el.closest('form').querySelector('[name=password_confirmation]').value = password"
-                    class="text-sm font-semibold text-neutral-600 hover:underline self-center">Generate strong password</button>
-            </div>
-            <p class="text-xs text-neutral-500">Minimum 8 characters. The account's failed-attempt counter and any lock are cleared when a new password is set.</p>
+            <x-new-password id="new-password" label="New password" confirm-label="Confirm password" generate columns />
+            <button type="submit" class="bg-neutral-900 text-white font-semibold rounded-lg px-5 py-2.5 text-sm hover:bg-neutral-700 transition-colors">Set password</button>
+            <p class="text-xs text-neutral-500">The account's failed-attempt counter and any lock are cleared when a new password is set.</p>
         </form>
     </x-card>
     @endif

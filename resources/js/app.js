@@ -99,6 +99,34 @@ Alpine.data('masterDetail', (initial = null) => ({
     },
 }));
 
+/*
+ * The new-password field (x-new-password): Show/Hide for both boxes, and "Generate strong password".
+ * A generated password always has a lower and an upper case letter, a number and a symbol, so the
+ * policy never refuses it; letters and digits that look alike (I, l, 1, O, 0) are left out.
+ */
+Alpine.data('newPassword', (min = 8) => ({
+    show: false,
+    generate() {
+        const sets = ['ABCDEFGHJKLMNPQRSTUVWXYZ', 'abcdefghjkmnpqrstuvwxyz', '23456789', '!@#$%'];
+        // An even pick: values past the last whole multiple of n are drawn again.
+        const pick = (n) => {
+            const top = Math.floor(2 ** 32 / n) * n;
+            let v;
+            do { [v] = crypto.getRandomValues(new Uint32Array(1)); } while (v >= top);
+            return v % n;
+        };
+        const chars = sets.map((set) => set[pick(set.length)]);
+        const all = sets.join('');
+        while (chars.length < Math.max(12, min)) chars.push(all[pick(all.length)]);
+        for (let i = chars.length - 1; i > 0; i--) {
+            const j = pick(i + 1);
+            [chars[i], chars[j]] = [chars[j], chars[i]];
+        }
+        this.$refs.password.value = this.$refs.confirmation.value = chars.join('');
+        this.show = true;
+    },
+}));
+
 /**
  * Behavior policy page: previews how many students each threshold change would newly flag or
  * unflag (read-only endpoint), before the VP saves. Save is disabled only for invalid numbers;
