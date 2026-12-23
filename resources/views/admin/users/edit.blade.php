@@ -54,6 +54,7 @@
         <form method="POST" action="{{ route('admin.users.update', $editUser) }}" class="space-y-5">
             @csrf
             @method('PUT')
+            @if ($fromProfile) <input type="hidden" name="from" value="profile"> @endif
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                     <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Full name</label>
@@ -93,28 +94,59 @@
                 </div>
             </div>
 
-            <div>
-                <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Role</label>
-                <select id="{{ $__fid }}" name="role" required class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
-                    @foreach ($roles as $r)
-                        <option value="{{ $r }}" @selected(old('role', $editUser->roles->first()?->name) === $r)>{{ \App\Support\RoleName::label($r) }}</option>
-                    @endforeach
-                </select>
-            </div>
-
-            @if ($editUser->staffProfile)
-                <div class="border-t border-neutral-100 pt-4 text-sm text-neutral-500">
-                    Staff ID: <span class="font-semibold text-neutral-800">{{ $editUser->staffProfile->staff_id_number }}</span>
-                    · Employment status: <span class="font-semibold text-neutral-800">{{ $editUser->staffProfile->status }}</span>
+            @if (count($roles) === 1)
+                {{-- A student or guardian account keeps its role: nothing to choose (the server refuses a change too). --}}
+                <div data-fixed-role>
+                    <p class="text-sm font-semibold mb-1">Role</p>
+                    <p class="text-sm text-ink">{{ \App\Support\RoleName::label($roles[0]) }} <span class="text-neutral-500">· a {{ $roles[0] }} account keeps its role</span></p>
+                    <input type="hidden" name="role" value="{{ $roles[0] }}">
+                </div>
+            @else
+                <div>
+                    <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Role</label>
+                    <select id="{{ $__fid }}" name="role" required class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                        @foreach ($roles as $r)
+                            <option value="{{ $r }}" @selected(old('role', $editUser->roles->first()?->name) === $r)>{{ \App\Support\RoleName::label($r) }}</option>
+                        @endforeach
+                    </select>
                 </div>
             @endif
 
             <div class="flex gap-3">
                 <button type="submit" class="bg-brand text-white font-semibold rounded-lg px-5 py-2.5 text-sm hover:bg-brand-dark transition-colors">Save changes</button>
-                <a href="{{ route('admin.users.index') }}" class="text-sm font-semibold text-neutral-500 self-center">Cancel</a>
+                <a href="{{ $returnUrl }}" class="tap text-sm font-semibold text-neutral-500 self-center" data-cancel>Cancel</a>
             </div>
         </form>
     </x-card>
+
+    {{-- What this form doesn't change, and who does. The Admin can't open the Registrar's or HR's pages, so those aren't links. --}}
+    @if ($staff = $editUser->staffProfile)
+        <x-card title="Employment" subtitle="HR Office keeps these details, on Staff records. Ask HR to change them." data-managed-by="hr">
+            <dl class="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-2 text-sm">
+                @foreach (['Staff ID' => $staff->staff_id_number, 'Job title' => $staff->job_title ?? '—', 'Department' => $staff->department?->name ?? '—',
+                    'Joined' => $staff->joined_date?->format('j M Y') ?? '—', 'Employment status' => $staff->status ?? '—'] as $label => $value)
+                    <div class="flex justify-between gap-4"><dt class="text-neutral-500">{{ $label }}</dt><dd class="font-medium text-ink text-right break-words min-w-0">{{ $value }}</dd></div>
+                @endforeach
+            </dl>
+            <p class="mt-3 text-sm text-neutral-600">Homeroom this school year: {{ $staff->homeroomSections->pluck('name')->implode(', ') ?: 'none' }}. The Registrar sets classes and homeroom teachers. See them on <a href="{{ route('admin.classes.index') }}" class="font-semibold text-brand hover:underline">Classes &amp; Teachers</a>.</p>
+        </x-card>
+    @endif
+    @if ($editUser->guardian)
+        <x-card title="Guardian of" subtitle="The Registrar links parents to students. Ask the Registrar to change this." data-managed-by="registrar">
+            <ul class="divide-y divide-neutral-100 text-sm">
+                @forelse ($editUser->guardian->students as $child)
+                    <li class="flex flex-wrap justify-between gap-x-4 py-2 items-center"><a href="{{ route('admin.users.student', $child->id) }}" class="tap font-semibold text-brand hover:underline" data-child-link>{{ $child->name }}</a><span class="text-neutral-500 tabular-nums">{{ $child->student_id_number }}</span></li>
+                @empty
+                    <li class="py-2 text-neutral-500">No students linked.</li>
+                @endforelse
+            </ul>
+        </x-card>
+    @endif
+    @if ($editUser->student)
+        <x-card title="Student record" subtitle="The Registrar keeps the student's record. Ask the Registrar to change it." data-managed-by="registrar">
+            <p class="text-sm"><a href="{{ route('admin.users.student', $editUser->student->id) }}" class="tap font-semibold text-brand hover:underline" data-student-overview>Open student overview</a></p>
+        </x-card>
+    @endif
 
     {{-- A Pending account is brought in with Activate (temporary password, forced change at first
          sign-in); a password set here would leave it Pending. The server refuses it too. --}}

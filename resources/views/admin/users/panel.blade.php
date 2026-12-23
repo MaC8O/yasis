@@ -14,9 +14,6 @@
     $isSelf = $u->id === auth()->id();
     // Erased accounts and HR records without portal access: no Activate / Reactivate (server-enforced too).
     $blocker = app(\App\Services\UserAccountService::class)->reactivationBlocker($u);
-
-    // Drops rows whose value is false (fields that don't apply to this user).
-    $rows = fn (array $pairs) => collect($pairs)->filter(fn ($v) => $v !== false);
 @endphp
 
 <section aria-label="User information" x-data="{ tab: 'profile' }"
@@ -163,140 +160,24 @@
         @endforeach
     </div>
 
-    @php
-        $dl = 'divide-y divide-neutral-100 text-sm';
-        $dt = 'text-neutral-500 shrink-0';
-        $dd = 'text-right text-ink font-medium min-w-0 break-words';
-        $group = 'px-4 pt-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-neutral-400 bg-neutral-50 border-y border-neutral-100';
-    @endphp
-
     {{-- Profile --}}
     <div x-show="tab === 'profile'" role="tabpanel" class="max-h-[460px] overflow-y-auto">
-        <p class="{{ $group }} border-t-0">Personal</p>
-        <dl class="{{ $dl }}">
-            @foreach ($rows([
-                'Phone' => $u->phone ?? $staff?->phone ?? '—',
-                'Gender' => $u->gender ?? '—',
-                'Date of birth' => $u->date_of_birth ? $u->date_of_birth->format('j M Y').' · '.$u->date_of_birth->age.' yrs' : '—',
-                'Address' => $u->address ?? '—',
-            ]) as $label => $value)
-                <div class="flex justify-between gap-4 px-4 py-2"><dt class="{{ $dt }}">{{ $label }}</dt><dd class="{{ $dd }}">{{ $value }}</dd></div>
-            @endforeach
-        </dl>
-
-        @if ($staff)
-            <p class="{{ $group }}">Employment</p>
-            <dl class="{{ $dl }}">
-                @foreach ($rows([
-                    'Staff ID' => $staff->staff_id_number,
-                    'Job title' => $staff->job_title ?? $staff->role_type ?? '—',
-                    'Department' => $staff->department?->name ?? '—',
-                    'Joined' => $staff->joined_date ? $staff->joined_date->format('j M Y').' · '.$staff->joined_date->diffForHumans(null, true) : '—',
-                    'Employment status' => $staff->status ?? '—',
-                    'Homeroom' => $staff->homeroomSections->isNotEmpty() ? $staff->homeroomSections->pluck('name')->implode(', ') : false,
-                    'Teaching load' => $staff->teaching_assignments_count ? Str::plural('class', $staff->teaching_assignments_count, true).' assigned' : false,
-                ]) as $label => $value)
-                    <div class="flex justify-between gap-4 px-4 py-2"><dt class="{{ $dt }}">{{ $label }}</dt><dd class="{{ $dd }}">{{ $value }}</dd></div>
-                @endforeach
-            </dl>
-        @endif
-
-        @if ($u->student)
-            <p class="{{ $group }}">Student record</p>
-            <dl class="{{ $dl }}">
-                @foreach ([
-                    'Student ID' => $u->student->student_id_number,
-                    'Department' => $u->student->department?->name ?? '—',
-                    'Admitted' => $u->student->admission_date?->format('j M Y') ?? '—',
-                    'Enrollment' => $u->student->enrollment_status ?? '—',
-                ] as $label => $value)
-                    <div class="flex justify-between gap-4 px-4 py-2"><dt class="{{ $dt }}">{{ $label }}</dt><dd class="{{ $dd }}">{{ $value }}</dd></div>
-                @endforeach
-            </dl>
-        @endif
-
-        @if ($u->guardian)
-            <p class="{{ $group }}">Guardian of</p>
-            <ul class="divide-y divide-neutral-100 text-sm">
-                @forelse ($u->guardian->students as $child)
-                    <li class="flex justify-between gap-4 px-4 py-2">
-                        <span class="text-ink font-medium">{{ $child->name }}</span>
-                        <span class="text-neutral-500 tabular-nums">
-                            {{ $child->student_id_number }}
-                            @if ($child->pivot->is_primary) <x-badge color="teal" class="ml-1 !px-2 !py-0.5 !text-[11px]">Primary</x-badge> @endif
-                        </span>
-                    </li>
-                @empty
-                    <li class="px-4 py-2 text-neutral-400">No students linked.</li>
-                @endforelse
-            </ul>
-        @endif
-
-        <p class="{{ $group }}">Account</p>
-        <dl class="{{ $dl }}">
-            <div class="flex justify-between gap-4 px-4 py-2"><dt class="{{ $dt }}">Created</dt><dd class="{{ $dd }}">{{ $u->created_at?->format('j M Y') ?? '—' }}</dd></div>
-            <div class="flex justify-between gap-4 px-4 py-2"><dt class="{{ $dt }}">Last updated</dt><dd class="{{ $dd }}">{{ $u->updated_at?->diffForHumans() ?? '—' }}</dd></div>
-        </dl>
+        @include('admin.users.partials.profile')
     </div>
 
     {{-- Security --}}
     <div x-show="tab === 'security'" x-cloak role="tabpanel" class="max-h-[460px] overflow-y-auto">
-        <dl class="{{ $dl }}">
-            <div class="flex justify-between items-center gap-4 px-4 py-2"><dt class="{{ $dt }}">Account status</dt><dd><x-badge :color="$statusColor" class="!px-2.5 !py-0.5 !text-xs">{{ $u->status }}</x-badge></dd></div>
-            <div class="flex justify-between gap-4 px-4 py-2"><dt class="{{ $dt }}">Password</dt><dd class="{{ $dd }}">{{ $u->status === 'Pending' ? 'Not yet set (setup link sent)' : ($u->must_reset_password ? 'Must reset on next sign-in' : 'Set') }}</dd></div>
-            <div class="flex justify-between gap-4 px-4 py-2">
-                <dt class="{{ $dt }}">Failed sign-ins</dt>
-                <dd class="{{ $dd }} tabular-nums {{ $u->failed_login_attempts ? 'text-warning' : '' }}">{{ (int) $u->failed_login_attempts }} / {{ $lockoutThreshold }}</dd>
-            </div>
-            <div class="flex justify-between gap-4 px-4 py-2"><dt class="{{ $dt }}">Locked until</dt><dd class="{{ $dd }} {{ $u->isLocked() ? 'text-danger' : '' }}">{{ $u->isLocked() ? $u->locked_until->format('j M Y, H:i') : 'Not locked' }}</dd></div>
-            <div class="flex justify-between gap-4 px-4 py-2"><dt class="{{ $dt }}">Last sign-in</dt><dd class="{{ $dd }}">{{ $u->last_login_at?->format('j M Y, H:i') ?? 'Never' }}</dd></div>
-            <div class="flex justify-between gap-4 px-4 py-2"><dt class="{{ $dt }}">Email verified</dt><dd class="{{ $dd }}">{{ $u->email_verified_at?->format('j M Y') ?? 'No' }}</dd></div>
-        </dl>
-
-        <p class="{{ $group }}">Changes to this account</p>
-        <ol class="px-4 py-3 space-y-3 text-sm">
-            @forelse ($accountHistory as $log)
-                <li class="flex gap-3">
-                    <span class="mt-1.5 w-2 h-2 rounded-full bg-gold shrink-0" aria-hidden="true"></span>
-                    <div class="min-w-0">
-                        <p class="text-ink">{{ $log->action }}</p>
-                        <p class="text-xs text-neutral-500">by {{ $log->user?->name ?? 'System' }} · {{ $log->created_at?->diffForHumans() }}</p>
-                    </div>
-                </li>
-            @empty
-                <li class="text-neutral-400">No administrative changes recorded.</li>
-            @endforelse
-        </ol>
+        @include('admin.users.partials.security')
     </div>
 
     {{-- Activity --}}
     <div x-show="tab === 'activity'" x-cloak role="tabpanel" class="max-h-[460px] overflow-y-auto">
-        <ol class="px-4 py-3 space-y-3 text-sm">
-            @forelse ($actionsBy as $log)
-                <li class="flex gap-3">
-                    <span class="mt-1.5 w-2 h-2 rounded-full bg-brand shrink-0" aria-hidden="true"></span>
-                    <div class="min-w-0 flex-1">
-                        <p class="text-ink">{{ $log->action }}</p>
-                        <p class="text-xs text-neutral-500">
-                            {{ $log->category }} · <span title="{{ $log->created_at?->format('j M Y, H:i') }}">{{ $log->created_at?->diffForHumans() }}</span>
-                        </p>
-                    </div>
-                </li>
-            @empty
-                <li class="text-neutral-400">This user hasn't performed any recorded actions yet.</li>
-            @endforelse
-        </ol>
-        @if ($actionsByCount > $actionsBy->count())
-            <p class="px-4 pb-3 text-xs text-neutral-500">
-                Showing the latest {{ $actionsBy->count() }} of {{ number_format($actionsByCount) }} —
-                <a href="{{ route('admin.audit-logs.index', ['search' => $u->name]) }}" class="font-semibold text-brand hover:underline">open in Audit Logs</a>
-            </p>
-        @endif
+        @include('admin.users.partials.activity')
     </div>
 
     {{-- Footer --}}
     <div class="flex items-center justify-between gap-3 px-4 py-2.5 border-t border-neutral-200 bg-neutral-50 text-xs">
-        <a href="{{ route('admin.users.edit', $u) }}" class="font-semibold text-brand hover:underline">Open full profile →</a>
+        <a href="{{ route('admin.users.show', $u) }}" class="tap font-semibold text-brand hover:underline" data-full-profile>Open full profile →</a>
         @unless ($isSelf)
             @php
                 // Advisor review, point 4: only an account never used can be deleted; otherwise it is erased.

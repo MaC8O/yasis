@@ -326,7 +326,12 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::post('/users/family/students/{student}', [\App\Http\Controllers\Admin\FamilySignInController::class, 'storeStudent'])->name('users.family.student');
     Route::post('/users/family/guardians/{guardian}', [\App\Http\Controllers\Admin\FamilySignInController::class, 'storeGuardian'])->name('users.family.guardian');
     Route::post('/users/{user}/link-record', [\App\Http\Controllers\Admin\FamilySignInController::class, 'link'])->name('users.family.link');
+    Route::get('/users/{user}', [UserManagementController::class, 'show'])->whereNumber('user')->name('users.show');
     Route::get('/users/{user}/panel', [UserManagementController::class, 'panel'])->name('users.panel');
+    // A student's read-only overview. The names sit under "users." so User Management stays lit in the menu.
+    Route::get('/students/{student}', [\App\Http\Controllers\Admin\StudentOverviewController::class, 'show'])->where('student', '[0-9]{1,9}')->name('users.student');
+    Route::get('/students/{student}/report-cards/{term}', [\App\Http\Controllers\Admin\StudentOverviewController::class, 'reportCard'])->where('student', '[0-9]{1,9}')->name('users.student.report-card');
+    Route::get('/students/{student}/report-cards/{term}/pdf', [\App\Http\Controllers\Admin\StudentOverviewController::class, 'reportCardPdf'])->where('student', '[0-9]{1,9}')->name('users.student.report-card.pdf');
     Route::get('/users/{user}/edit', [UserManagementController::class, 'edit'])->name('users.edit');
     Route::put('/users/{user}', [UserManagementController::class, 'update'])->name('users.update');
     Route::post('/users/{user}/deactivate', [UserManagementController::class, 'deactivate'])->name('users.deactivate');

@@ -74,6 +74,9 @@
                             </td>
                             <td class="py-2.5">
                                 {{ $log->action }}
+                                @if (is_string($log->details['report_card'] ?? null))
+                                    <p class="mt-1 text-xs text-neutral-500" data-report-card>{{ $log->details['report_card'] }}</p>
+                                @endif
                                 @php $changeLines = $log->changeLines(); @endphp
                                 @if ($changeLines)
                                     <details class="mt-1" data-change-lines="{{ $log->id }}">

@@ -10,6 +10,7 @@ use App\Models\Department;
 use App\Models\User;
 use App\Services\AuditService;
 use App\Services\OwnPasswordCheck;
+use App\Services\StudentOverview;
 use App\Services\UserAccountService;
 use App\Services\UserProvisioningService;
 use App\Support\LoginLookup;
@@ -29,7 +30,7 @@ class UserManagementController extends Controller
 
     public function index(Request $request)
     {
-        $query = User::query()->with(['roles', 'staffProfile', 'student']);
+        $query = User::query()->with(['roles', 'staffProfile', 'student' => StudentOverview::columns()]);
 
         if ($search = $request->string('search')->trim()->value()) {
             $query->where(fn ($q) => $q->where('name', 'like', "%{$search}%")
@@ -65,13 +66,35 @@ class UserManagementController extends Controller
         return view('admin.users.panel', $this->panelData($user));
     }
 
+    /** "Open full profile": the panel's details on a page of their own, read-only. Edit is separate. */
+    public function show(User $user)
+    {
+        return view('admin.users.show', $this->panelData($user));
+    }
+
+    /** Edit User goes back to the user it was opened for: their profile page, or the list with them selected. */
+    private function returnUrl(Request $request, User $user): string
+    {
+        return $request->input('from') === 'profile'
+            ? route('admin.users.show', $user)
+            : route('admin.users.index', ['selected' => $user->id]);
+    }
+
+    /** This school year's homeroom classes only, as on HR's staff page. */
+    private static function thisYear(): \Closure
+    {
+        return fn ($q) => $q->whereHas('academicYear', fn ($y) => $y->where('is_active', true));
+    }
+
     private function panelData(User $user): array
     {
         $user->load([
             'roles',
             'staffProfile.department',
-            'staffProfile.homeroomSections',
-            'guardian.students',
+            'staffProfile.homeroomSections' => self::thisYear(),
+            // Only the columns the Admin may read (StudentOverview): never religion, NRC and the like.
+            'guardian.students' => StudentOverview::columns(),
+            'student' => StudentOverview::columns(),
             'student.department',
         ]);
         $user->staffProfile?->loadCount(['teachingAssignments' => fn ($q) => $q->current()]);
@@ -136,12 +159,15 @@ class UserManagementController extends Controller
                 : "User created (pending). Email isn't set up yet, so no setup link was sent: use “Activate” for a temporary password, or a reset code for a guardian or student.");
     }
 
-    public function edit(User $user)
+    public function edit(Request $request, User $user)
     {
         $current = $user->getRoleNames()->first();
 
         return view('admin.users.edit', [
-            'editUser' => $user->load('roles', 'staffProfile'),
+            'editUser' => $user->load(['roles', 'staffProfile.department', 'staffProfile.homeroomSections' => self::thisYear(),
+                'guardian.students' => StudentOverview::columns(), 'student' => StudentOverview::columns()]),
+            'returnUrl' => $this->returnUrl($request, $user),
+            'fromProfile' => $request->input('from') === 'profile',
             // A student or guardian account keeps its role; a staff account moves between staff roles.
             'roles' => in_array($current, \App\Services\UserAccountService::FAMILY_ROLES, true) ? [$current] : $this->provisioning->staffRoles(),
         ]);
@@ -151,7 +177,7 @@ class UserManagementController extends Controller
     {
         $accounts->update($request->user(), $user, $request->validated());
 
-        return redirect()->route('admin.users.index', ['selected' => $user->id])->with('status', 'User updated.');
+        return redirect()->to($this->returnUrl($request, $user))->with('status', 'User updated.');
     }
 
     public function deactivate(Request $request, User $user, UserAccountService $accounts)

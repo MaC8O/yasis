@@ -21,7 +21,7 @@ class AdminUserProfilePanelTest extends TestCase
             ->assertOk()
             ->assertSee('User information', false)
             ->assertSee('User #'.$admin->user->id)
-            ->assertSee('@dblclick="open(\''.route('admin.users.edit', $admin->user).'\')"', false);
+            ->assertSee('@dblclick="open(\''.route('admin.users.show', $admin->user).'\')"', false);
     }
 
     public function test_index_shows_the_panel_for_the_selected_user(): void
