@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\AcademicYear;
 use App\Models\AttendanceRecord;
 use App\Models\AuditLog;
+use App\Models\BehaviorLedgerEntry;
 use App\Models\BehaviorReport;
 use App\Models\DocumentRequest;
 use App\Models\Enrollment;
@@ -17,6 +18,7 @@ use App\Models\SystemSetting;
 use App\Models\Term;
 use App\Models\TermReopening;
 use App\Models\User;
+use App\Services\AuditService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\Feature\Concerns\BuildsResults;
@@ -184,6 +186,12 @@ class DataExportTest extends TestCase
             DB::table('absence_notices')->insert(['student_id' => $id, 'guardian_id' => $guardian->id, 'from_date' => '2027-09-20', 'to_date' => '2027-09-20', 'reason' => 'x', 'status' => 'Submitted']);
             $report = BehaviorReport::create(['student_id' => $id, 'academic_year_id' => $next->id, 'reported_by' => $this->makeStaff('teacher', 'Teacher', "{$key}.teacher@test.local")->id, 'source' => 'Teacher',
                 'incident_date' => '2027-08-03', 'behavior_category_id' => DB::table('behavior_categories')->min('id'), 'description' => "Zz {$key} report", 'status' => 'Submitted']);
+            $entry = DB::table('behavior_ledger_entries')->insertGetId(['student_id' => $id, 'academic_year_id' => $next->id, 'type' => BehaviorLedgerEntry::DEDUCTION, 'points_requested' => 1, 'points_applied' => 1,
+                'reason' => "Zz {$key} entry", 'behavior_report_id' => $report->id, 'score_before' => 2, 'score_after' => 1, 'actor_id' => $principal->id, 'created_at' => now()]);
+            $flag = DB::table('behavior_flags')->insertGetId(['student_id' => $id, 'academic_year_id' => $next->id, 'stage' => 'Warning', 'threshold_at_open' => 1, 'score_at_open' => 1, 'opened_by_entry_id' => $entry, 'opened_at' => now()]);
+            $case = DB::table('behavior_cases')->insertGetId(['student_id' => $id, 'academic_year_id' => $next->id, 'opened_by_flag_id' => $flag, 'status' => 'Open', 'round' => 1, 'created_at' => now()]);
+            DB::table('behavior_case_decisions')->insert(['behavior_case_id' => $case, 'round' => 1, 'role' => 'VP', 'decision' => 'Monitor', 'reason' => "Zz {$key} decision", 'decided_by' => $principal->id, 'decided_at' => now()]);
+            DB::table('student_exit_requests')->insert(['student_id' => $id, 'source_type' => 'BehaviorCase', 'source_id' => $case, 'reason' => "Zz {$key} exit", 'status' => 'Pending', 'created_at' => now()]);
             DB::table('behavior_report_versions')->insert(['behavior_report_id' => $report->id, 'version' => 1, 'incident_date' => '2027-08-03', 'behavior_category_id' => $report->behavior_category_id,
                 'description' => "Zz {$key} version", 'is_office_referral' => 0, 'recorded_by' => $report->reported_by, 'recorded_at' => now()]);
         }
@@ -206,7 +214,7 @@ class DataExportTest extends TestCase
         $this->assertSame([], $this->rows($files, 'document_requests'));
         // Nothing of next year but the new student's.
         $this->assertSame([$new], collect($this->rows($files, 'enrollments'))->where('section_id', $three->id)->pluck('student_id')->all());
-        foreach (['attendance_records', 'report_card_comments', 'absence_notices', 'behavior_reports'] as $table) {
+        foreach (['attendance_records', 'report_card_comments', 'absence_notices', 'behavior_reports', 'behavior_ledger_entries', 'behavior_flags', 'behavior_cases', 'student_exit_requests'] as $table) {
             $this->assertSame([$new], array_column($this->rows($files, $table), 'student_id'), $table);
         }
         foreach (['88.25', 'Zz promoted', 'Graduated', 'Completed'] as $text) {
@@ -214,6 +222,7 @@ class DataExportTest extends TestCase
         }
         $this->assertStringContainsString('77.25', $files['grades.csv']);
         $this->assertStringContainsString('Zz new version', $files['behavior_report_versions.csv']);
+        $this->assertStringContainsString('Zz new decision', $files['behavior_case_decisions.csv']);
 
         // The statuses are blank for the whole class; Withdrawn and an undecided class stay.
         $enrolled = collect($this->rows($files, 'enrollments'))->pluck('status', 'student_id');
@@ -242,7 +251,7 @@ class DataExportTest extends TestCase
         $this->assertSame('Graduated', collect($this->rows($files, 'students'))->firstWhere('id', $s['graduate']->id)['enrollment_status']);
         $this->assertSame((string) $s['graduate']->id, collect($this->rows($files, 'audit_logs'))->firstWhere('action', 'Processed graduation/exit')['entity_id']);
         $this->assertCount(2, $this->rows($files, 'document_requests'));
-        foreach (['attendance_records', 'report_card_comments', 'absence_notices', 'behavior_reports', 'behavior_report_versions'] as $table) {
+        foreach (['attendance_records', 'report_card_comments', 'absence_notices', 'behavior_reports', 'behavior_report_versions', 'behavior_cases', 'behavior_case_decisions', 'student_exit_requests'] as $table) {
             $this->assertCount(2, $this->rows($files, $table), $table);
         }
         $this->assertStringContainsString('88.25', $files['grades.csv']);
@@ -254,8 +263,34 @@ class DataExportTest extends TestCase
         $this->year->update(['is_active' => false]);
         $next->update(['is_active' => true]);
         $s['undecided']->user->update(['status' => 'Inactive']);
-        $users = collect($this->rows($this->export(), 'users'))->pluck('status', 'id');
-        $this->assertSame(['', '', 'Active'], [$users[$s['undecided']->user_id], $users[$s['promoted']->user_id], $users[$s['new']->user_id]]);
+        // The promoted student's parents: one is only a guardian, one is also a teacher.
+        $parent = User::create(['name' => 'Parent', 'email' => 'parent@test.local', 'password' => 'x', 'status' => 'Active']);
+        $teacher = $this->makeStaff('teacher', 'Teacher', 'parent.teacher@test.local')->user;
+        foreach ([$parent, $teacher] as $user) {
+            Guardian::create(['relationship' => 'Mother', 'user_id' => $user->id])->students()->attach($s['promoted']->id, ['is_primary' => false]);
+        }
+        $blank = [$s['undecided']->user, $s['promoted']->user, $parent];
+        $kept = [$s['new']->user, $teacher];
+        foreach ([...$blank, ...$kept] as $user) {
+            $user->forceFill(['last_login_at' => now()])->save();
+            app(AuditService::class)->log($user, 'Logged in', 'User', $user->id);
+        }
+
+        $files = $this->export();
+        $users = collect($this->rows($files, 'users'))->keyBy('id');
+        $signIns = collect($this->rows($files, 'audit_logs'))->where('action', 'Logged in');
+        foreach ($blank as $user) {
+            $this->assertSame(['', ''], [$users[$user->id]['status'], $users[$user->id]['last_login_at']], $user->name);
+        }
+        foreach ($kept as $user) {
+            $this->assertSame('Active', $users[$user->id]['status'], $user->name);
+            $this->assertNotSame('', $users[$user->id]['last_login_at'], $user->name);
+        }
+        $this->assertCount(5, $signIns);
+        $ids = array_map(fn ($u) => (string) $u->id, $kept);
+        foreach (['user_id', 'entity_id'] as $column) {
+            $this->assertEqualsCanonicalizing(['', '', '', ...$ids], $signIns->pluck($column)->all(), $column);
+        }
     }
 
     public function test_a_promotion_into_a_class_of_the_same_year_is_left_out_too(): void

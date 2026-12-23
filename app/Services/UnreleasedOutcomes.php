@@ -43,7 +43,7 @@ class UnreleasedOutcomes
     /** @var array<int, true> students whose statuses, division and audit entries are blank */
     private array $blankStudents = [];
 
-    /** @var array<int, true> those students' accounts and their guardians' */
+    /** @var array<int, true> those students' accounts and their guardians', except staff who are also parents (a year switch never changes theirs) */
     private array $blankUsers;
 
     /** @var array<string, true> "student-class" of applied promotions out of an open year */
@@ -103,7 +103,7 @@ class UnreleasedOutcomes
         $this->blankUsers = DB::table('students')->whereNotNull('user_id')->pluck('user_id', 'id')->intersectByKeys($this->blankStudents)
             ->merge(DB::table('student_guardian')->join('guardians', 'guardians.id', '=', 'student_guardian.guardian_id')->whereNotNull('guardians.user_id')
                 ->get(['student_guardian.student_id', 'guardians.user_id'])->filter(fn ($g) => isset($this->blankStudents[$g->student_id]))->pluck('user_id'))
-            ->flip()->map(fn () => true)->all();
+            ->diff(DB::table('staff_profiles')->pluck('id'))->flip()->map(fn () => true)->all();
     }
 
     /** The row as the export may hold it, or null to leave it out. Reports and cases come before the rows that belong to them. */
@@ -137,10 +137,16 @@ class UnreleasedOutcomes
             $row->department_id = null;
             $row->enrollment_status = $row->enrollment_status === 'Transferred' ? 'Transferred' : null;
         } elseif ($table === 'users' && isset($this->blankUsers[$row->id])) {
-            $row->status = null;
-        } elseif ($table === 'audit_logs' && isset(['Student' => $this->blankStudents, 'User' => $this->blankUsers][$row->entity_type][$row->entity_id])) {
+            // Someone who signs in after a year switch has a class in the new year.
+            $row->status = $row->last_login_at = null;
+        } elseif ($table === 'audit_logs') {
             // The entry stays: a missing id beside "Viewed student record" would point at the student.
-            $row->entity_id = null;
+            if (isset(['Student' => $this->blankStudents, 'User' => $this->blankUsers][$row->entity_type][$row->entity_id])) {
+                $row->entity_id = null;
+            }
+            if (isset($this->blankUsers[$row->user_id])) {
+                $row->user_id = null;
+            }
         }
 
         return $row;
