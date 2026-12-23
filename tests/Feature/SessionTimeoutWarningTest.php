@@ -99,8 +99,7 @@ class SessionTimeoutWarningTest extends TestCase
         $this->travel(60)->minutes();
         $this->startNewRequest(30);
         $this->withCookie(config('session.cookie'), $cookie)->get(route('notifications.index'))->assertRedirect(route('login'));
-        $this->startNewRequest(30);
-        $this->assertGuest();
+        $this->assertDatabaseMissing('sessions', ['id' => $cookie]);
     }
 
     public function test_a_limit_below_the_servers_session_lifetime_still_signs_out(): void

@@ -553,7 +553,7 @@ Each account page shows the ledger lines with Debit, Credit and Balance (in Ks, 
 | Problem | What to do |
 | --- | --- |
 | "Checking your browser" when opening the site | Wait a few seconds. It's the host's protection and only appears on the first visit |
-| Signed out while away from the screen | Nothing happened for the time the Admin set (30 minutes or less). Sign in again; choose "Stay signed in" when the box counts down |
+| Signed out while away from the screen | Nothing happened for the time the Admin set (normally 30 minutes). Sign in again; choose "Stay signed in" when the box counts down |
 | Locked out after wrong passwords | Wait a few minutes, or ask the office for a reset code |
 | "Student ID ... was already issued" | IDs are never given twice, even for a student who left or was erased. Choose another ID, or find the returning student's old record |
 | Forgot your password | Contact the school office for a reset code, then choose "Forgot password? Ask the office for a reset code" on the login page |

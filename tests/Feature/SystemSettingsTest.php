@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\SystemSettingsController;
 use App\Models\AuditLog;
 use App\Models\SystemSetting;
 use App\Models\User;
+use App\Services\AuditService;
 use App\Services\SchoolLogo;
 use App\Support\DeployRecord;
 use App\Support\SchoolProfile;
@@ -158,6 +159,14 @@ class SystemSettingsTest extends TestCase
                 }
             }
         }
+    }
+
+    public function test_a_setting_is_not_changed_when_its_audit_entry_cannot_be_written(): void
+    {
+        SystemSetting::set('session_timeout_minutes', '5');
+        $this->mock(AuditService::class)->shouldReceive('log')->once()->andThrow(new \RuntimeException('no audit'));
+        $this->actingAs($this->admin)->post(route('admin.settings.update'), ['session_timeout_minutes' => '60'])->assertServerError();
+        $this->assertSame('5', SystemSetting::get('session_timeout_minutes'));
     }
 
     public function test_a_non_admin_is_refused(): void
