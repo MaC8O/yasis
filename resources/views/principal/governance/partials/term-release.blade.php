@@ -15,10 +15,10 @@
             <details class="rounded-xl border border-neutral-200 p-3" data-withdraw-release @if (old('withdraw_term') == $term->id) open @endif>
                 <summary class="cursor-pointer font-semibold min-h-[32px]">Withdraw release</summary>
                 <form method="POST" action="{{ route('principal.governance.withdraw-release', $term) }}" class="mt-2 space-y-2"
-                    onsubmit="return confirm(@js("Withdraw {$term->name}'s release? Families will no longer see these results until they are released again."))">
+                    onsubmit="return confirm(@js("Withdraw {$term->name}'s release? Families will no longer see these results until they are released again. Marks can then be corrected only through a reopen or a grade change request, which the VP approves."))">
                     @csrf
                     <input type="hidden" name="withdraw_term" value="{{ $term->id }}">
-                    <p class="text-xs text-neutral-600">Families will no longer see these results until they are released again. Guardians then acknowledge the report again.</p>
+                    <p class="text-xs text-neutral-600">Families will no longer see these results until they are released again. Marks can then be corrected only through a reopen or a grade change request, which the VP approves. After the next release, guardians acknowledge the report again.</p>
                     <label for="withdraw-reason-{{ $term->id }}" class="block text-xs font-semibold">Why withdraw it? (required, kept in the audit log)</label>
                     <textarea id="withdraw-reason-{{ $term->id }}" name="withdraw_reason" rows="2" maxlength="1000" required class="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm">{{ old('withdraw_term') == $term->id ? old('withdraw_reason') : '' }}</textarea>
                     <button type="submit" class="border border-neutral-300 text-neutral-800 font-semibold rounded-lg px-4 py-2.5 text-sm min-h-[44px] hover:bg-neutral-50">Withdraw release</button>

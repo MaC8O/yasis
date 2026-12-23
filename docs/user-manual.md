@@ -435,7 +435,7 @@ On Setup & Controls:
 
 You can release any term of the active year that is locked and has ended, not only the current one. A current term you locked early can be released before its end date. A term that isn't locked can't be released: the calendar says so and links to "Lock late" (or to the lock section at the top for the current term). If an earlier term isn't released yet, the page names it, and you can still go on. The report card leaves that earlier term empty.
 
-"Withdraw release" beside a released term hides its results from families until you release them again. It asks why, and the reason is kept in the audit log. Guardians acknowledge the report again after the next release. While a reopen of the term is waiting or in progress, its release can't be changed.
+"Withdraw release" beside a released term hides its results from families until you release them again. It asks why, and the reason is kept in the audit log. Marks can then be corrected only through a reopen or a grade change request, which the VP approves: a term that was ever released can't be unlocked. When you release it again, each card that differs from what the family last saw is marked "Revised" and the family gets a notice. Cards that didn't change aren't marked. All guardians of that term acknowledge the report again. While a reopen of the term is waiting or in progress, its release can't be changed.
 
 Your dashboard reminds you of each term that has ended and isn't released, for example "Term 2 ended on 4 Oct 2026 and isn't released." Release every term before the Admin changes the school year: only the active year's terms can be released.
 
@@ -443,7 +443,7 @@ The Academic calendar card shows whether each term is Not locked, Locked or Rele
 
 If the current term must be changed after locking and its results aren't released yet, use "Unlock to fix" beside it (or in the section at the top). Unlock asks why, and the reason is kept in the audit log. Only the current term can be unlocked. The calendar then shows "Lock again": lock it again afterwards, either keeping the rules it was frozen with or recalculating with the current rules, with a reason. Every such step is recorded.
 
-Once the results are released, the term can't be unlocked: families keep the report card they were given. A released term, and any older locked term (released or not), shows "Reopen to fix mistakes" instead. One wrong mark is corrected with a grade change request (the teacher asks, the VP approves, then you). The section has a "How to correct results after a lock" note.
+Once the results are released, the term can't be unlocked: families keep the report card they were given. This stays so after "Withdraw release". A term that was ever released, and any older locked term (released or not), shows "Reopen to fix mistakes" instead. One wrong mark is corrected with a grade change request (the teacher asks, the VP approves, then you). The section has a "How to correct results after a lock" note.
 
 For more than one mark, use "Reopen to fix mistakes" beside the term on the calendar, which opens "Reopen for corrections" with that term chosen, before or after release:
 

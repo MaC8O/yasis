@@ -28,6 +28,16 @@ class Term extends Model
             ?? $terms->last();
     }
 
+    /**
+     * Released to families at least once, also when the release was withdrawn since (the Principal's
+     * sign-off is kept). Such a term is never unlocked again: its marks change only with the VP's approval.
+     */
+    public function everReleased(): bool
+    {
+        return $this->results_released
+            || ReportAcknowledgement::where('term_id', $this->id)->where('role', ReportAcknowledgement::PRINCIPAL)->whereNull('student_id')->exists();
+    }
+
     public function academicYear()
     {
         return $this->belongsTo(AcademicYear::class);

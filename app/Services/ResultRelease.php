@@ -21,7 +21,7 @@ use Illuminate\Support\Facades\DB;
  */
 class ResultRelease
 {
-    public function __construct(private ReportCardActionsService $reports, private RegistrarReviewService $reviews) {}
+    public function __construct(private ReportCardActionsService $reports, private RegistrarReviewService $reviews, private ResultRevisionService $revisions) {}
 
     /** Why the term can't be released now, or null. The Registrar's review is checked apart (missing()). */
     public function refusal(Term $term): ?string
@@ -55,7 +55,7 @@ class ResultRelease
         ];
     }
 
-    /** @return list<string> the warnings to show: released anyway */
+    /** @return array{warnings: list<string>, revised: int} the warnings to show (released anyway), and the cards marked "Revised" */
     public function release(Term $term, User $actor): array
     {
         $lastYear = $this->reports->unconfirmedLastYear(); // before the transaction: the audit chain is held until it ends
@@ -77,6 +77,8 @@ class ResultRelease
             // The release is the Principal's sign-off on every report card (§7.1).
             $this->reports->setPrincipalRelease($term, true, $actor);
             $term->update(['results_released' => true]);
+            // Released before: cards corrected since the withdrawal are marked "Revised" and their families told.
+            $revised = $this->revisions->publishWithdrawn($term, $actor);
 
             // One line per kind of problem, so none gets lost among the others.
             $warnings = [];
@@ -96,7 +98,7 @@ class ResultRelease
                     .collect($lastYear['rows'])->map(fn ($s) => "{$s['section']}, {$s['term']} ({$s['unconfirmed']} of {$s['total']})")->implode('; ').'.';
             }
 
-            return $warnings;
+            return ['warnings' => $warnings, 'revised' => $revised];
         });
     }
 

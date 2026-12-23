@@ -230,7 +230,7 @@ class TermReopeningService
             if ($reopening->status !== TermReopening::APPROVED) {
                 throw new ActionRefused('Only an approved reopen can be locked again.');
             }
-            $term = $reopening->term;
+            $term = Term::lockForUpdate()->findOrFail($reopening->term_id);
             $sections = $this->sections($reopening);
             $pending = $this->pending($term, $sections);
             $totals = ['changed' => 0, 'confirmations_withdrawn' => 0, 'revised' => 0, 'families_notified' => 0, 'promotion_review' => 0,

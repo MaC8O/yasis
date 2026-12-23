@@ -19,6 +19,8 @@
                     @endif
                     @if ($currentTerm->results_released)
                         <p class="mt-4 text-sm text-neutral-600" data-unlock-refused>{{ $currentTerm->name }}'s results are released, so it can't be unlocked. Families keep the report card they were given.</p>
+                    @elseif ($currentTerm->everReleased())
+                        <p class="mt-4 text-sm text-neutral-600" data-unlock-refused>{{ $currentTerm->name }}'s results were released before, so it can't be unlocked, even now that the release is withdrawn. Use "Reopen to fix mistakes" on the Academic calendar card. The VP Academic approves it.</p>
                     @else
                         <form method="POST" action="{{ route('principal.governance.unlock-term', $currentTerm) }}" class="mt-4 space-y-3"
                             onsubmit="return confirm('Unlock {{ $currentTerm->name }}? Teachers can change its marks again until you lock it.')">

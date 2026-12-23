@@ -35,6 +35,8 @@ class PrincipalApprovalController extends Controller
         $principal = $request->user()->staffProfile;
 
         DB::transaction(function () use ($request, $gradeChangeRequest, $principal, $audit, $freezes) {
+            // Held to the end, so the release can't change while the correction is recorded.
+            \App\Models\Term::lockForUpdate()->findOrFail($gradeChangeRequest->term_id);
             // Second key: apply the change. The mark stays attributed to the requesting
             // teacher; the approval chain lives on the request row and in the audit log.
             Grade::updateOrCreate(

@@ -20,7 +20,8 @@ use App\Notifications\ResultsNotice;
  * reopened class is frozen again and when a one-mark grade change is applied:
  *  - the class teacher's confirmation of each changed card is withdrawn (kept), to be given again;
  *  - once the term is released, each changed card gets a revision ("Revised on …"), the family's
- *    acknowledgement is withdrawn (kept) and the family is notified;
+ *    acknowledgement is withdrawn (kept) and the family is notified. While a release is withdrawn,
+ *    the corrections wait, and the next release does this for the cards that then differ;
  *  - a changed pass or fail, outcome or promotion recommendation of a student whose class already
  *    has an approved or applied promotion batch is listed for the Registrar and the VP to review.
  *    The promotion itself is never changed here.
@@ -163,35 +164,17 @@ class ResultRevisionService
 
         $term->refresh();
         if ($term->results_released) {
-            $freezeId = ResultFreeze::active()->where('term_id', $term->id)->latest('id')->value('id');
-            foreach ($ids as $studentId) {
-                $revision = ReportCardRevision::create([
-                    'term_id' => $term->id, 'student_id' => $studentId, 'section_id' => $section->id, 'result_freeze_id' => $freezeId,
-                    'term_reopening_id' => $reopening?->id, 'grade_change_request_id' => $gradeChange?->id,
-                    'changes' => $changes[$studentId], 'revised_by' => $actor->id, 'revised_at' => now(),
-                ]);
-                $acks = ReportAcknowledgement::current()->where('term_id', $term->id)->where('role', ReportAcknowledgement::GUARDIAN)
-                    ->where('student_id', $studentId)->pluck('id');
-                if ($acks->isNotEmpty()) {
-                    ReportAcknowledgement::whereIn('id', $acks)->update(['withdrawn_at' => now(), 'withdrawn_by' => $actor->id]);
-                }
-                $student = Student::with('guardians.user')->find($studentId);
-                $notified = 0;
-                foreach ($student?->guardians ?? [] as $guardian) {
-                    if ($guardian->user) {
-                        $guardian->user->notify(new ResultsNotice('report_revised', "{$student->name}'s {$term->name} report card was revised",
-                            'Please read it again and acknowledge it. It replaces the report you were given.',
-                            route('guardian.report-cards.show', ['term' => $term->id, 'child' => $studentId])));
-                        $notified++;
-                    }
-                }
-                $this->audit->log($actor, 'Report card revised', 'Student', $studentId, [
-                    'term' => $term->name, 'revision' => $revision->id, 'changes' => count($changes[$studentId]),
-                    'guardian_acknowledgements_withdrawn' => $acks->all(), 'families_notified' => $notified,
-                ] + $source);
+            foreach ($changes as $studentId => $list) {
+                $counts['families_notified'] += $this->revise($term, $section->id, $studentId, $list, $actor, $reopening?->id, $gradeChange?->id);
                 $counts['revised']++;
-                $counts['families_notified'] += $notified;
             }
+        } elseif ($term->everReleased()) {
+            // The release is withdrawn: kept until the next release, which marks the cards that then differ (publishWithdrawn).
+            foreach ($changes as $studentId => $list) {
+                $this->revision($term, $section->id, $studentId, $list, $actor, $reopening?->id, $gradeChange?->id);
+            }
+            $this->audit->log($actor, 'Corrected results while the release was withdrawn', 'Section', $section->id,
+                ['term' => $term->name, 'students' => $ids] + $source);
         }
 
         $flags = $this->promotionFlags($section, $changes);
@@ -208,6 +191,77 @@ class ResultRevisionService
         }
 
         return $counts;
+    }
+
+    /**
+     * The results are released again after a withdrawal: every card that differs from what families
+     * last saw is marked "Revised" and its family is told. The corrections made since the withdrawal
+     * are added up per student, so a mark changed and changed back marks nothing. Returns the number of
+     * cards marked.
+     */
+    public function publishWithdrawn(Term $term, User $actor): int
+    {
+        $since = ReportAcknowledgement::where('term_id', $term->id)->where('role', ReportAcknowledgement::PRINCIPAL)->whereNull('student_id')->max('withdrawn_at');
+        if (! $since) {
+            return 0;
+        }
+        $marked = 0;
+        $waiting = ReportCardRevision::where('term_id', $term->id)->where('revised_at', '>=', $since)->orderBy('id')->get();
+        foreach ($waiting->groupBy('student_id') as $studentId => $steps) {
+            $net = [];
+            foreach ($steps as $step) {
+                foreach ($step->changes as $change) {
+                    $net[$change['label']] = ['label' => $change['label'], 'from' => array_key_exists($change['label'], $net) ? $net[$change['label']]['from'] : $change['from'], 'to' => $change['to']];
+                }
+            }
+            $net = array_values(array_filter($net, fn ($c) => $c['from'] !== $c['to']));
+            // The steps were never shown to anyone: one revision takes their place, or none.
+            ReportCardRevision::whereIn('id', $steps->pluck('id'))->delete();
+            if ($net) {
+                $last = $steps->last();
+                $this->revise($term, $last->section_id, (int) $studentId, $net, $actor, $last->term_reopening_id, $last->grade_change_request_id);
+                $marked++;
+            }
+        }
+
+        return $marked;
+    }
+
+    private function revision(Term $term, int $sectionId, int $studentId, array $changes, User $actor, ?int $reopeningId, ?int $gradeChangeId): ReportCardRevision
+    {
+        return ReportCardRevision::create([
+            'term_id' => $term->id, 'student_id' => $studentId, 'section_id' => $sectionId,
+            'result_freeze_id' => ResultFreeze::active()->where('term_id', $term->id)->latest('id')->value('id'),
+            'term_reopening_id' => $reopeningId, 'grade_change_request_id' => $gradeChangeId,
+            'changes' => $changes, 'revised_by' => $actor->id, 'revised_at' => now(),
+        ]);
+    }
+
+    /** Marks a released card "Revised", withdraws the family's acknowledgement and tells them. Returns the accounts notified. */
+    private function revise(Term $term, int $sectionId, int $studentId, array $changes, User $actor, ?int $reopeningId, ?int $gradeChangeId): int
+    {
+        $revision = $this->revision($term, $sectionId, $studentId, $changes, $actor, $reopeningId, $gradeChangeId);
+        $acks = ReportAcknowledgement::current()->where('term_id', $term->id)->where('role', ReportAcknowledgement::GUARDIAN)
+            ->where('student_id', $studentId)->pluck('id');
+        if ($acks->isNotEmpty()) {
+            ReportAcknowledgement::whereIn('id', $acks)->update(['withdrawn_at' => now(), 'withdrawn_by' => $actor->id]);
+        }
+        $student = Student::with('guardians.user')->find($studentId);
+        $notified = 0;
+        foreach ($student?->guardians ?? [] as $guardian) {
+            if ($guardian->user) {
+                $guardian->user->notify(new ResultsNotice('report_revised', "{$student->name}'s {$term->name} report card was revised",
+                    'Please read it again and acknowledge it. It replaces the report you were given.',
+                    route('guardian.report-cards.show', ['term' => $term->id, 'child' => $studentId])));
+                $notified++;
+            }
+        }
+        $this->audit->log($actor, 'Report card revised', 'Student', $studentId, [
+            'term' => $term->name, 'revision' => $revision->id, 'changes' => count($changes),
+            'guardian_acknowledgements_withdrawn' => $acks->all(), 'families_notified' => $notified,
+        ] + ($reopeningId ? ['reopening' => $reopeningId] : ['grade_change' => $gradeChangeId]));
+
+        return $notified;
     }
 
     private function value($v): ?string

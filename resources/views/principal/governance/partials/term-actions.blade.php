@@ -1,5 +1,5 @@
-{{-- The correction flow beside each term of the calendar. Unlock and Lock again: the current term only, before
-     release. Any other locked term, and a released one: Reopen to fix mistakes. A reopen waiting or in progress:
+{{-- The correction flow beside each term of the calendar. Unlock and Lock again: the current term only, before its
+     first release. Any other locked term, and one that was ever released: Reopen to fix mistakes. A reopen waiting or in progress:
      the four-step tracker instead. $term, $currentTerm, $previousFreeze, $trackers. --}}
 @php
     $isCurrent = $term->id === $currentTerm?->id;
@@ -51,7 +51,7 @@
                         </a>
                     </div>
                 @endforeach
-            @elseif ($term->is_locked && $isCurrent && ! $term->results_released)
+            @elseif ($term->is_locked && $isCurrent && ! $term->everReleased())
                 <a href="#unlock-reason" class="{{ $link }} border-neutral-300 text-neutral-800" data-unlock-to-fix>
                     <x-icon name="lock-open" class="w-4 h-4" /> Unlock to fix
                 </a>

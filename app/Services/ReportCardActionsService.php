@@ -110,10 +110,11 @@ class ReportCardActionsService
     /** The guardian presses "I acknowledge this report" (released terms only, once per child and term). */
     public function guardianAcknowledge(Student $student, Term $term, User $guardian): void
     {
-        if (! $term->results_released) {
-            throw new ActionRefused("{$term->name}'s report has not been released yet.");
-        }
         DB::transaction(function () use ($student, $term, $guardian) {
+            // Read again under a lock, so a signature can't land just after the release is withdrawn.
+            if (! Term::sharedLock()->findOrFail($term->id)->results_released) {
+                throw new ActionRefused("{$term->name}'s report has not been released yet.");
+            }
             $exists = ReportAcknowledgement::current()->where('term_id', $term->id)->where('student_id', $student->id)
                 ->where('role', ReportAcknowledgement::GUARDIAN)->lockForUpdate()->exists();
             if ($exists) {
@@ -147,6 +148,11 @@ class ReportCardActionsService
             $this->audit->log($actor, 'Signed off term reports (results released)', 'Term', $term->id, ['term' => $term->name, 'acknowledgement' => $row->id]);
         } elseif (! $released && ($current->isNotEmpty() || $reason !== null)) {
             ReportAcknowledgement::whereIn('id', $current->pluck('id'))->update(['withdrawn_at' => now(), 'withdrawn_by' => $actor->id]);
+            if ($current->isEmpty()) {
+                // Released without a sign-off (older data): kept as withdrawn now, so the term still counts as once released.
+                ReportAcknowledgement::create(['term_id' => $term->id, 'role' => ReportAcknowledgement::PRINCIPAL, 'user_id' => $actor->id, 'acknowledged_at' => now(),
+                    'withdrawn_at' => now(), 'withdrawn_by' => $actor->id, 'note' => 'Released without a recorded sign-off']);
+            }
             $acknowledged = ReportAcknowledgement::current()->where('term_id', $term->id)->where('role', ReportAcknowledgement::GUARDIAN)
                 ->update(['withdrawn_at' => now(), 'withdrawn_by' => $actor->id]);
             $this->audit->log($actor, 'Withdrew term report sign-off (results unreleased)', 'Term', $term->id,

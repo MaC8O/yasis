@@ -94,8 +94,9 @@ class GovernanceController extends Controller
     /** Release a locked term's results to families: any term of the active year (ResultRelease). */
     public function releaseTerm(Request $request, Term $term, ResultRelease $releases)
     {
-        $warnings = $releases->release($term, $request->user());
-        $response = back()->with('status', "{$term->name}'s results are released. Families can see them now.");
+        ['warnings' => $warnings, 'revised' => $revised] = $releases->release($term, $request->user());
+        $response = back()->with('status', "{$term->name}'s results are released. Families can see them now."
+            .($revised ? " {$revised} ".str('report card')->plural($revised).' changed since families last saw them: marked "Revised", and the families are told.' : ''));
 
         return $warnings ? $response->with('warning', $warnings) : $response;
     }

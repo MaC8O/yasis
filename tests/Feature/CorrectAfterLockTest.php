@@ -79,12 +79,12 @@ class CorrectAfterLockTest extends TestCase
     {
         $page = $this->actingAs($this->principal->user)->get('/principal/governance')->assertOk();
         $page->assertSee('Why unlock First?', false)->assertSee('name="reason"', false)->assertSee('How to correct results after a lock')
-            ->assertSee('Before the results are released, the Principal can also unlock the term, with a reason.');
+            ->assertSee('Before the results are first released, the Principal can also unlock the term, with a reason.');
 
         $this->terms[0]->update(['results_released' => true]);
         $page = $this->actingAs($this->principal->user)->get('/principal/governance')->assertOk();
         $page->assertSee('data-unlock-refused', false)->assertDontSee('Why unlock First?', false)
-            ->assertDontSee('Before the results are released, the Principal can also unlock the term', false)
+            ->assertDontSee('Before the results are first released, the Principal can also unlock the term', false)
             ->assertSee('the Principal reopens the class', false);
     }
 
