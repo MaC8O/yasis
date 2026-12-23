@@ -7,9 +7,10 @@ use Illuminate\Http\Request;
 
 trait ResolvesChild
 {
-    protected function guardianChildren(Request $request)
+    /** $basic: only the columns in Student::BASIC. */
+    protected function guardianChildren(Request $request, bool $basic = false)
     {
-        return $request->user()->guardian->students()->with('department')->get();
+        return $request->user()->guardian->students()->when($basic, Student::basic())->with('department')->get();
     }
 
     protected function selectedChild(Request $request): Student

@@ -7,7 +7,7 @@
         </div>
     </div>
     <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <x-stat-tile :label="'Term '.(($report?->resultLabel() ?? 'Result') === 'GPA' ? 'GPA' : mb_strtolower($report?->resultLabel() ?? 'result'))" :href="route('student.grades.index', ['term' => $term?->id])" color="blue">{{ $report?->resultDisplay() ?? '—' }}</x-stat-tile>
+        <x-stat-tile :label="'Term '.($view?->resultWord() ?? 'result')" :href="route('student.grades.index', ['term' => $term?->id])" color="blue">{{ $view?->report?->resultDisplay() ?? '—' }}</x-stat-tile>
         <x-stat-tile label="Present or late" :href="route('student.attendance.index')" color="green">{{ $attendanceRate !== null ? $attendanceRate.'%' : '—' }}</x-stat-tile>
         <x-stat-tile label="My classes" :href="route('student.schedule.index')" color="blue">{{ $classesCount }}</x-stat-tile>
         <x-stat-tile label="New notices" :href="route('student.notices.index')">{{ $notices->count() }}</x-stat-tile>
@@ -18,29 +18,7 @@
     @endif
 
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <x-card :title="'Grade snapshot'.($term ? ' · '.$term->name : '')" :subtitle="$report ? $report->statusNote() : 'No results for this school year yet.'">
-            <table class="rt w-full text-sm">
-                <thead>
-                    <tr class="text-left text-neutral-500 border-b border-neutral-200">
-                        <th class="py-2 font-semibold">Subject</th>
-                        <th class="py-2 font-semibold">Mark</th>
-                        <th class="py-2 font-semibold">Letter</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse ($snapshot as $row)
-                        <tr class="border-b border-neutral-100 last:border-0">
-                            <td data-label="Subject" class="py-2.5">{{ $row->label }}</td>
-                            <td data-label="Mark" class="py-2.5">{{ $row->roundedMark ?? '—' }}</td>
-                            <td data-label="Letter" class="py-2.5">{{ $report->bandText($row) ?? '—' }}</td>
-                        </tr>
-                    @empty
-                        <tr><td colspan="3" class="py-4 text-neutral-400">No grades recorded yet.</td></tr>
-                    @endforelse
-                </tbody>
-            </table>
-            <a href="{{ route('student.grades.index', ['term' => $term?->id]) }}" class="inline-block mt-4 bg-brand text-white font-semibold rounded-lg px-5 py-2.5 text-sm hover:bg-brand-dark transition-colors">Open grades</a>
-        </x-card>
+        @include('grades.partials.snapshot', ['limit' => 3, 'url' => route('student.grades.index', ['term' => $term?->id]), 'link' => 'Open grades'])
 
         <x-card title="Notice board" subtitle="School notices visible to students.">
             <div class="space-y-3">
@@ -57,8 +35,10 @@
     </div>
 
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <x-card title="My results by subject" subtitle="Current term weighted score per subject.">
-            <x-chart.bar-list :items="$subjectResults" :max="100" />
+        <x-card title="My results by subject" :subtitle="$view?->released() ? 'Weighted score per subject.' : ($view?->note() ?? 'No results for this school year yet.')">
+            @if ($view?->released() || $view?->during())
+                <x-chart.bar-list :items="$subjectResults" :max="100" />
+            @endif
         </x-card>
 
         <x-card :title="'My attendance, '.($attendance['year']?->year_label ?? 'this year')" subtitle="Every school day recorded this year, by status.">

@@ -19,8 +19,9 @@ class StudentPhotoController extends Controller
 {
     public function __construct(private StudentPhotoService $photos, private BulkPhotoUpload $bulk) {}
 
-    public function show(Request $request, Student $student)
+    public function show(Request $request, string $student)
     {
+        $student = Student::findBasic($student);
         abort_unless($this->photos->canView($request->user(), $student), 403);
         $disk = Storage::disk(StudentPhotoService::DISK);
         $path = $student->photo_path;
@@ -35,8 +36,9 @@ class StudentPhotoController extends Controller
         ])->setPrivate()->setMaxAge(3600);
     }
 
-    public function update(Request $request, Student $student)
+    public function update(Request $request, string $student)
     {
+        $student = Student::findBasic($student);
         $request->validate(['photo' => ['required', 'file', PhotoRule::make()]], ['photo.required' => 'Choose a photo to upload.']);
         $had = $student->photo_path !== null;
         $this->photos->store($request->user(), $student, $request->file('photo')->get(), 'profile');
@@ -44,8 +46,9 @@ class StudentPhotoController extends Controller
         return back()->with('status', ($had ? 'Photo replaced for ' : 'Photo added for ').$student->name.'.');
     }
 
-    public function destroy(Request $request, Student $student)
+    public function destroy(Request $request, string $student)
     {
+        $student = Student::findBasic($student);
         $this->photos->remove($request->user(), $student);
 
         return back()->with('status', "Photo removed for {$student->name}.");

@@ -120,7 +120,7 @@ class User extends Authenticatable
     /** How this account signs in, for the pages: student ID, e-mail, phone, or none. */
     public function loginLabel(): string
     {
-        $studentId = $this->hasRole('student') ? $this->student?->student_id_number : null;
+        $studentId = $this->hasRole('student') ? $this->basicStudent()?->student_id_number : null;
 
         return collect([$studentId ? 'student ID '.$studentId : null, $this->email, $this->login_phone ? 'phone '.$this->login_phone : null])
             ->filter()->implode(' · ') ?: 'No sign-in yet';
@@ -146,6 +146,15 @@ class User extends Authenticatable
         return $this->hasOne(Student::class);
     }
 
+    private ?Student $basicStudent = null;
+
+    /** This account's student for its sign-in label, code and photo: the one already loaded, or only Student::BASIC. */
+    public function basicStudent(): ?Student
+    {
+        return $this->relationLoaded('student') ? $this->student
+            : $this->basicStudent ??= $this->student()->select(Student::BASIC)->first();
+    }
+
     /** C9: a student account has no picture of its own: it shows the student's private photo. */
     public function isStudentAccount(): bool
     {
@@ -159,7 +168,7 @@ class User extends Authenticatable
     public function avatarUrl(): ?string
     {
         if ($this->isStudentAccount()) {
-            $student = $this->student;
+            $student = $this->basicStudent();
 
             return $student?->photo_path
                 ? route('students.photo', ['student' => $student, 'v' => substr(sha1($student->photo_path), 0, 12)])

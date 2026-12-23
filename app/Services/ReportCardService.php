@@ -28,12 +28,16 @@ use App\Services\Results\StudentResultData;
  * result instead, as the Registrar entered it on DHSC Results: the mark per subject, the DHSC
  * total and its class in the G.P.A row, and no position. Until it is entered the column is blank,
  * with a note. The school's four-term averages stay on DHSC Results (eligibility, L6).
+ *
+ * A family's card (build(family: true)) leaves the column, signatures and notes of an unreleased term
+ * empty, and fills the Final column, the promotion note and the placement only when every term of the
+ * year is released. Grade 10 keeps its DHSC marks, total and class, without the class size and days
+ * absent. Staff see every term, because they check the card before it is released.
  */
 class ReportCardService
 {
     public function __construct(private ResultService $results, private AttendanceScoreService $attendance) {}
 
-    /** The card's data for a student and term, or null when the student has no class that school year. */
     /**
      * The class teacher printed on a card: the teacher who confirmed this term's report, so a later
      * homeroom change doesn't rewrite past cards; until it is confirmed, the homeroom teacher today.
@@ -46,7 +50,8 @@ class ReportCardService
         return $confirmedBy?->name ?? $section->homeroomTeacher?->user?->name;
     }
 
-    public function build(Student $student, Term $term): ?array
+    /** The card's data for a student and term, or null when the student has no class that school year. $family: for a guardian or the student. */
+    public function build(Student $student, Term $term, bool $family = false): ?array
     {
         $report = $this->results->studentTerm($student, $term);
         $section = $report->section;
@@ -62,8 +67,11 @@ class ReportCardService
         // One column per term up to the report's term; the last is the year (Final).
         $columns = [];
         $lastSequence = $terms->max('sequence');
+        $allReleased = $terms->every(fn (Term $t) => $t->results_released);
+        $mayShow = fn (Term $t) => ! $family || ($t->sequence === $lastSequence ? $allReleased : $t->results_released);
+        $isFinal = $term->sequence === $lastSequence;
         foreach ($terms as $t) {
-            if ($t->sequence > $term->sequence) {
+            if ($t->sequence > $term->sequence || ! $mayShow($t)) {
                 $columns[$t->sequence] = ['term' => $t, 'shown' => false, 'frozen' => false, 'result' => null, 'total' => null, 'daysAbsent' => null, 'year' => false];
 
                 continue;
@@ -124,8 +132,7 @@ class ReportCardService
         $dhscColumn = null;
         $dhsc = null;
         if ($basis === 'point_total') {
-            $dhscColumn = collect($columns)->search(fn ($c) => $c['year'] && $c['shown']);
-            $dhscColumn = $dhscColumn === false ? null : $dhscColumn;
+            $dhscColumn = $isFinal ? $lastSequence : null;
             if ($dhscColumn !== null) {
                 // The column stays provisional until the year is frozen: its class size and days absent can change.
                 $dhsc = DhscResult::with('subjects.subject')->where('student_id', $student->id)
@@ -134,9 +141,11 @@ class ReportCardService
         }
         $dhscMarks = $dhsc ? $dhsc->subjects->mapWithKeys(fn ($s) => [$s->subject?->code => $this->trimMark($s->mark)]) : collect();
         if ($dhscColumn !== null) {
-            $subjects = array_map(function (array $row) use ($dhscColumn, $dhscMarks, $columns) {
+            // Only which subjects the student takes is read here, so it is the same on a family's card.
+            $year = $columns[$dhscColumn]['result'] ?? $this->results->sectionYear($section)->for($student);
+            $subjects = array_map(function (array $row) use ($dhscColumn, $dhscMarks, $year) {
                 $code = $row['code'];
-                $own = $columns[$dhscColumn]['result']?->subject($code);
+                $own = $year?->subject($code);
                 // Another track's subject keeps "-"; a DHSC subject shows MYUM's mark; anything else is blank.
                 $row['cells'][$dhscColumn] = $own && $own->inCurriculum && ! $own->taken ? '-' : (string) ($dhscMarks[$code] ?? '');
 
@@ -170,13 +179,15 @@ class ReportCardService
             'totalRow' => collect($columns)->map(fn ($c) => $c['shown'] ? (string) $c['total'] : '')->all(),
             'daysAbsentRow' => collect($columns)->map(fn ($c) => $c['shown'] && $c['daysAbsent'] !== null ? (string) $c['daysAbsent'] : '')->all(),
             'notes' => $this->notes($columns, $dhscColumn, $dhsc),
+            // On screen, so a blank column isn't taken for missing marks.
+            'unreleased' => $family && $terms->contains(fn (Term $t) => $t->sequence <= $term->sequence && ! $mayShow($t)),
             'provisional' => collect($columns)->contains(fn ($c) => $c['shown'] && ! $c['frozen']),
-            'personality' => $this->personality($student, $term, $terms),
-            'acknowledgements' => $this->acknowledgements($student, $terms, $term),
+            'personality' => $this->personality($student, $term, $family ? $terms->where('results_released', true) : $terms, $isFinal),
+            'acknowledgements' => $this->acknowledgements($student, $terms, $term, $family),
             'revision' => $this->revision($student, $term),
-            'placement' => $term->sequence === $terms->max('sequence') ? $this->placement($student, $section->id) : null,
+            'placement' => $isFinal && $mayShow($term) ? $this->placement($student, $section->id) : null,
             // L3: the year passed with SUPW still Incomplete, so promotion is held.
-            'promotionHeld' => $term->sequence === $terms->max('sequence') && (bool) collect($columns)->first(fn ($c) => $c['year'])['result']?->isHeld(),
+            'promotionHeld' => $isFinal && (bool) $columns[$lastSequence]['result']?->isHeld(),
         ];
     }
 
@@ -259,10 +270,10 @@ class ReportCardService
      * report only (the school's answer to Q14); earlier cards leave the block blank. The rule can
      * still be set to the latest rated term or the report's own term.
      */
-    private function personality(Student $student, Term $term, $terms): array
+    private function personality(Student $student, Term $term, $terms, bool $isFinal): array
     {
         $candidates = match (ReportRule::value('personality_shown', 'final_report')) {
-            'final_report' => $term->sequence === $terms->max('sequence') ? collect([$term]) : collect(),
+            'final_report' => $isFinal ? collect([$term]) : collect(),
             'report_term' => collect([$term]),
             default => $terms->filter(fn ($t) => $t->sequence <= $term->sequence)->sortByDesc('sequence'),
         };
@@ -295,8 +306,8 @@ class ReportCardService
         return ['revised' => $latest->revised_at->format('j M Y'), 'issued' => $issued ? \Illuminate\Support\Carbon::parse($issued)->format('j M Y') : null];
     }
 
-    /** For each term up to the report's: the guardian, class teacher and Principal signatures (name and date). */
-    private function acknowledgements(Student $student, $terms, Term $term): array
+    /** For each term up to the report's (a family: released ones only): the guardian, class teacher and Principal signatures (name and date). */
+    private function acknowledgements(Student $student, $terms, Term $term, bool $family): array
     {
         $rows = ReportAcknowledgement::with('user')->current()
             ->whereIn('term_id', $terms->pluck('id'))
@@ -306,7 +317,7 @@ class ReportCardService
         $signatures = [];
         foreach ($terms as $t) {
             foreach ([ReportAcknowledgement::GUARDIAN, ReportAcknowledgement::CLASS_TEACHER, ReportAcknowledgement::PRINCIPAL] as $role) {
-                $row = $t->sequence <= $term->sequence ? $rows->where('term_id', $t->id)->where('role', $role)->last() : null;
+                $row = $t->sequence <= $term->sequence && (! $family || $t->results_released) ? $rows->where('term_id', $t->id)->where('role', $role)->last() : null;
                 $signatures[$t->sequence][$role] = $row ? ['name' => $row->user?->name, 'date' => $row->acknowledged_at->format('j M Y')] : null;
             }
         }

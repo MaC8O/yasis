@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -57,6 +58,10 @@ class ReportRule extends Model
             'no' => 'Is shown beside the promotion recommendation, and does not change it',
         ]],
         'dhsc_eligibility_min_mark' => ['Grade 10: the year mark every counted subject needs to be eligible to sit the DHSC', null],
+        'families_see_marks' => ['Families see marks during the term', [
+            'yes' => 'Yes: item marks and each subject\'s running mark, marked provisional (no average, position, class of pass, or pass or fail)',
+            'no' => 'No: nothing until the Principal releases the results',
+        ]],
         // Lesson attendance: set by the school's administrator (not questions to the school).
         'lesson_edit_school_days' => ['Lesson attendance: school days after a lesson that its teacher can still record or change it (after that, only the Registrar)', 'count'],
         'lesson_homeroom_may_record' => ["Lesson attendance: the class's homeroom teacher", [
@@ -78,6 +83,12 @@ class ReportRule extends Model
         ]],
     ];
 
+    /**
+     * Rules added without a migration: key => [value, question number]. The rule has no row until the
+     * Admin first saves a change to it; until then the pages show it with these.
+     */
+    public const CODE_DEFAULTS = ['families_see_marks' => ['yes', 'L40']];
+
     /** Rules set by the school's administrator, shown as such on Report Rules (never a question to the school). */
     public const ADMIN_SET = ['lesson_edit_school_days', 'lesson_homeroom_may_record', 'lesson_timetable_only', 'lesson_not_taken', 'lesson_family_view', 'lesson_untracked_students'];
 
@@ -92,6 +103,25 @@ class ReportRule extends Model
     public static function value(string $key, string $default = ''): string
     {
         return (string) (static::where('key', $key)->value('value') ?? $default);
+    }
+
+    /** L40: may families see provisional marks before the term ends? */
+    public static function familiesSeeMarksDuringTerm(): bool
+    {
+        return static::value('families_see_marks', self::CODE_DEFAULTS['families_see_marks'][0]) === 'yes';
+    }
+
+    /** Every rule, with an unsaved one for each code default that has no row yet. */
+    public static function allWithDefaults(bool $lock = false): Collection
+    {
+        $rules = static::orderBy('id')->when($lock, fn ($q) => $q->lockForUpdate())->get();
+        foreach (self::CODE_DEFAULTS as $key => [$value, $question]) {
+            if (! $rules->contains('key', $key)) {
+                $rules->push((new static(['key' => $key, 'value' => $value, 'pending_question' => $question]))->syncOriginal());
+            }
+        }
+
+        return $rules;
     }
 
     public static function minAttendancePct(): int

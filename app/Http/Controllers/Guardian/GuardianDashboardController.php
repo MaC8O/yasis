@@ -7,7 +7,7 @@ use App\Http\Controllers\Guardian\Concerns\ResolvesChild;
 use App\Models\AcademicYear;
 use App\Models\Term;
 use App\Services\FamilyAttendanceService;
-use App\Services\ResultService;
+use App\Services\FamilyResults;
 use App\Services\Sun\SunFamilyStatements;
 use Illuminate\Http\Request;
 
@@ -15,7 +15,7 @@ class GuardianDashboardController extends Controller
 {
     use ResolvesChild;
 
-    public function index(Request $request, ResultService $results, SunFamilyStatements $statements, FamilyAttendanceService $family)
+    public function index(Request $request, FamilyResults $results, SunFamilyStatements $statements, FamilyAttendanceService $family)
     {
         $children = $this->guardianChildren($request);
         $child = $this->selectedChild($request);
@@ -27,9 +27,8 @@ class GuardianDashboardController extends Controller
         // Item 1 of the usability review: the latest term with released results, as the Grades page opens on.
         $currentTerm = Term::familyDefault($activeYear?->terms()->orderBy('sequence')->get() ?? collect(), $request->integer('term') ?: null);
 
-        // The same figures as the grades page and the report card.
-        $report = $currentTerm ? $results->studentTerm($child, $currentTerm) : null;
-        $snapshot = collect($report?->subjects() ?? [])->filter(fn ($s) => $s->mark !== null)->values();
+        // The same figures as the Grades page: only what this term's stage allows.
+        $view = $results->for($child, $currentTerm);
 
         // The latest published fee statement's status (Owing, Settled or In credit).
         $latestFees = $statements->forStudent($child)->first();
@@ -43,9 +42,8 @@ class GuardianDashboardController extends Controller
             'child' => $child,
             'attendance' => $attendance,
             'attendanceRate' => $attendance['rate'],
-            'report' => $report,
+            'view' => $view,
             'feeStatus' => $latestFees?->status() ?? 'No records',
-            'snapshot' => $snapshot->take(6),
             'attendanceSegments' => FamilyAttendanceService::segments($attendance),
         ]);
     }

@@ -17,7 +17,7 @@ class ReportRuleService
     {
         DB::transaction(function () use ($values, $confirmed, $actor) {
             $changes = [];
-            foreach (ReportRule::lockForUpdate()->get() as $rule) {
+            foreach (ReportRule::allWithDefaults(lock: true) as $rule) {
                 if (array_key_exists($rule->key, $values)) {
                     $rule->value = $values[$rule->key];
                 }

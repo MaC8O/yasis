@@ -34,8 +34,9 @@ class BehaviorReportController extends Controller
 
     // ---- Teacher
 
-    public function create(Request $request, Student $student)
+    public function create(Request $request, string $student)
     {
+        $student = Student::findBasic($student);
         $this->access->assertTeacherCanReport($request->user(), $student);
 
         return view('behavior.reports.form', [
@@ -44,8 +45,9 @@ class BehaviorReportController extends Controller
         ]);
     }
 
-    public function store(StoreReportRequest $request, Student $student)
+    public function store(StoreReportRequest $request, string $student)
     {
+        $student = Student::findBasic($student);
         $report = $this->behavior->submitReport($request->user(), $student, $request->validatedReport());
 
         return redirect()->route('behavior.reports.show', $report)
@@ -82,8 +84,9 @@ class BehaviorReportController extends Controller
 
     // ---- VP
 
-    public function vpStore(VpCreateReportRequest $request, Student $student)
+    public function vpStore(VpCreateReportRequest $request, string $student)
     {
+        $student = Student::findBasic($student);
         $entry = $this->behavior->createAndDeduct($request->user(), $student, $request->validatedReport(), (int) $request->validated('points'), trim($request->validated('reason')));
 
         return redirect()->route('behavior.students.show', $student)->with('status', $this->deductedMessage($entry));

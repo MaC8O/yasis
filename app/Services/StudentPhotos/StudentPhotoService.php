@@ -137,7 +137,7 @@ class StudentPhotoService
         if ($key === '' || StudentId::isErased($key)) {
             return null;
         }
-        $student = IssuedStudentId::with('student')->where('key', $key)->first()?->student;
+        $student = IssuedStudentId::with(['student' => Student::basic()])->where('key', $key)->first()?->student;
 
         return $student && StudentId::normalize($student->student_id_number) === $key ? $student : null;
     }

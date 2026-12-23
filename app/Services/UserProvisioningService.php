@@ -202,7 +202,7 @@ class UserProvisioningService
     public function provisionStudentLogin(Student $student, ?string $email, User $actor): User
     {
         return DB::transaction(function () use ($student, $email, $actor) {
-            $student = Student::whereKey($student->id)->lockForUpdate()->firstOrFail();
+            $student = Student::whereKey($student->id)->select(Student::BASIC)->lockForUpdate()->firstOrFail();
 
             if ($student->user_id !== null) {
                 throw new AccountChangeRefused("{$student->name} already has a portal login.");

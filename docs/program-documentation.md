@@ -68,7 +68,7 @@ The main controllers and services for each role. Controller names are under `app
 | Teacher | Daily attendance, gradebook, report card comments, lesson plans, leave requests | `Teacher/*`, `ReportCardController` | `GradeService`, `AttendanceScoreService`, `GradebookTemplateService`, `ReportCardService`, `TeacherScope` |
 | Treasurer | Fee schedule, Sun Accounts import, student fee accounts | `Treasurer/*`, `FeeScheduleController` | `Sun/*`, `FeeScheduleService` |
 | HR Office | Staff records, staff attendance, leave decisions and balances | `Hr/*`, `LeaveSettingsController` | `LeaveEntitlementService`, `StaffAttendanceSummary`, `LeaveYearSwitch` |
-| Guardian | Children's results, report cards, attendance, fees, notices, absence notices | `Guardian/*` | `ResultService`, `FamilyAttendanceService`, `Sun/SunFamilyStatements` |
+| Guardian | Children's results, report cards, attendance, fees, notices, absence notices | `Guardian/*` | `FamilyResults` (what a term may show before and after release), `ReportCardService`, `FamilyAttendanceService`, `Sun/SunFamilyStatements` |
 | Student | Own results, attendance, fees, behaviour, subjects | `Student/*` | the same as Guardian |
 | Public | Sign-in, password reset, reset codes, online application | `Auth/*`, `Admissions/*` | `ResetCodeService`, `Admissions/*`, `GuardianLoginService` |
 

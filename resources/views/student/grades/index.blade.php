@@ -12,16 +12,10 @@
         </form>
     </x-card>
 
-    @if ($report)
-        @include('grades.partials.term-report', ['report' => $report, 'breakdown' => $breakdown])
+    @if ($view)
+        @include('grades.partials.family-term')
     @else
         <x-card><p class="text-sm text-neutral-400">No terms are set up for this school year yet.</p></x-card>
-    @endif
-
-    @if ($comment)
-        <x-card title="Homeroom comment">
-            <p class="text-sm text-neutral-600">{{ $comment->comment }}</p>
-        </x-card>
     @endif
 
     <x-card title="Report cards" subtitle="Open a released report card to read or download it.">

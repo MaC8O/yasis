@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\IssuedStudentId;
+use App\Models\Student;
 use App\Models\User;
 use Illuminate\Support\Facades\RateLimiter;
 
@@ -49,7 +50,7 @@ class LoginLookup
         if ($key === '' || StudentId::isErased($key)) {
             return null;
         }
-        $student = IssuedStudentId::with('student.user')->where('key', $key)->first()?->student;
+        $student = IssuedStudentId::with(['student' => Student::basic(), 'student.user'])->where('key', $key)->first()?->student;
         if (! $student || StudentId::normalize($student->student_id_number) !== $key) {
             return null;
         }
@@ -65,7 +66,7 @@ class LoginLookup
      */
     public static function clearThrottle(User $user): void
     {
-        foreach (array_filter([$user->email, $user->login_phone, $user->student?->student_id_number]) as $identifier) {
+        foreach (array_filter([$user->email, $user->login_phone, $user->basicStudent()?->student_id_number]) as $identifier) {
             RateLimiter::clear(self::throttleKey('login-id', $identifier));
         }
     }

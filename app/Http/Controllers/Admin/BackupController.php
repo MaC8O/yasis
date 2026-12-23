@@ -26,6 +26,7 @@ class BackupController extends Controller
             'lastExport' => $lastExport,
             'lastExportAt' => $lastExport ? Carbon::parse($lastExport) : null,
             'snapshotTables' => $export->tableNames(),
+            'leftOut' => DataExportController::LEFT_OUT,
             'recordCounts' => $this->recordCounts(),
             // Stored Sun ledger files: private, downloadable by the Admin and the Treasurer only.
             'ledgerFiles' => SunImportBatch::whereNotNull('stored_path')->orderByDesc('id')->get(),

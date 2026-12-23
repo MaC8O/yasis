@@ -8,12 +8,12 @@ use App\Models\Announcement;
 use App\Models\TeachingAssignment;
 use App\Models\Term;
 use App\Services\FamilyAttendanceService;
-use App\Services\ResultService;
+use App\Services\FamilyResults;
 use Illuminate\Http\Request;
 
 class StudentDashboardController extends Controller
 {
-    public function index(Request $request, ResultService $results, FamilyAttendanceService $family)
+    public function index(Request $request, FamilyResults $results, FamilyAttendanceService $family)
     {
         $student = $request->user()->student;
         abort_unless($student, 403, 'No student record linked to this account.');
@@ -27,9 +27,8 @@ class StudentDashboardController extends Controller
         $currentTerm = Term::familyDefault($activeYear?->terms()->orderBy('sequence')->get() ?? collect(), $request->integer('term') ?: null);
 
         $assignments = TeachingAssignment::current()->whereIn('section_id', $sectionIds)->with('subject')->get();
-        // The same figures as the grades page and the report card.
-        $report = $currentTerm ? $results->studentTerm($student, $currentTerm) : null;
-        $snapshot = collect($report?->subjects() ?? [])->filter(fn ($s) => $s->mark !== null)->values();
+        // The same figures as the Grades page: only what this term's stage allows.
+        $view = $results->for($student, $currentTerm);
 
         $departmentId = $student->department_id;
         $notices = Announcement::where(fn ($q) => $q->whereIn('audience_type', ['School', 'Students'])
@@ -43,17 +42,16 @@ class StudentDashboardController extends Controller
             'student' => $student,
             'attendance' => $attendance,
             'attendanceRate' => $attendance['rate'],
-            'report' => $report,
+            'view' => $view,
             'classesCount' => $assignments->count(),
-            'snapshot' => $snapshot->take(3),
             'notices' => $notices,
             'recentAttendance' => $family->records($student, 3),
             'attendanceSegments' => FamilyAttendanceService::segments($attendance),
-            'subjectResults' => $snapshot->map(fn ($s) => [
-                'label' => $s->label,
-                'value' => (float) $s->roundedMark,
-                'display' => $s->roundedMark.(($text = $report->bandText($s)) ? " ({$text})" : ''),
-            ])->values(),
+            'subjectResults' => collect($view?->rows() ?? [])->map(fn ($r) => [
+                'label' => $r['label'],
+                'value' => (float) $r['mark'],
+                'display' => $r['mark'].($r['letter'] ? " ({$r['letter']})" : ''),
+            ]),
         ]);
     }
 }

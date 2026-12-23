@@ -140,15 +140,21 @@ class ResultService
         return $term->is_locked ? new SectionResults($live->students, lockedWithoutFreeze: true) : $live;
     }
 
+    /** The student's class in a term's school year, or null. */
+    public function sectionFor(Student $student, Term $term): ?Section
+    {
+        return Section::whereHas('enrollments', fn ($q) => $q->where('student_id', $student->id)->where('status', '!=', 'Withdrawn'))
+            ->where('academic_year_id', $term->academic_year_id)
+            ->with('gradeLevel')->orderByDesc('id')->first();
+    }
+
     /**
      * A student's term as the pages show it: the section they were in that school year, and their
      * result from the term's freeze or calculated live (provisional).
      */
     public function studentTerm(Student $student, Term $term): StudentTermReport
     {
-        $section = Section::whereHas('enrollments', fn ($q) => $q->where('student_id', $student->id)->where('status', '!=', 'Withdrawn'))
-            ->where('academic_year_id', $term->academic_year_id)
-            ->with('gradeLevel')->orderByDesc('id')->first();
+        $section = $this->sectionFor($student, $term);
         if (! $section) {
             return new StudentTermReport($term, null, null, false, false, null);
         }

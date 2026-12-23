@@ -23,7 +23,7 @@ class BehaviorStudentController extends Controller
         $user = $request->user();
         $yearId = $this->standing->activeYearId();
 
-        $students = $this->access->visibleStudents($user)
+        $students = $this->access->visibleStudents($user)->select(Student::BASIC)
             ->when($request->string('search')->trim()->value(), fn ($q, $s) => $q->where(fn ($w) => $w->where('name', 'like', "%{$s}%")->orWhere('student_id_number', 'like', "%{$s}%")))
             ->when($request->string('stage')->value(), function ($q, $stage) use ($yearId) {
                 $q->whereIn('id', BehaviorFlag::open()->where('academic_year_id', $yearId)->where('stage', $stage)->select('student_id'));
@@ -48,8 +48,9 @@ class BehaviorStudentController extends Controller
         ]);
     }
 
-    public function show(Request $request, Student $student)
+    public function show(Request $request, string $student)
     {
+        $student = Student::findBasic($student);
         $user = $request->user();
         $this->access->assertCanViewStudent($user, $student);
 

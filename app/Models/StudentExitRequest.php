@@ -18,7 +18,7 @@ class StudentExitRequest extends Model
 
     public function student()
     {
-        return $this->belongsTo(Student::class);
+        return $this->belongsTo(Student::class)->select(Student::BASIC);
     }
 
     public function processor()

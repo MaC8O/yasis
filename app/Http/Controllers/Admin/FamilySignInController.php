@@ -62,8 +62,9 @@ class FamilySignInController extends Controller
     }
 
     /** The Registrar's "Create sign-in" for a student record. */
-    public function storeStudent(StoreStudentLoginRequest $request, Student $student, UserAccountService $accounts)
+    public function storeStudent(StoreStudentLoginRequest $request, string $student, UserAccountService $accounts)
     {
+        $student = Student::findBasic($student);
         [$user, $temporary] = DB::transaction(function () use ($request, $student, $accounts) {
             $user = $this->provisioning->provisionStudentLogin($student, $request->validated('email'), $request->user());
 
