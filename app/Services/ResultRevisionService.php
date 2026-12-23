@@ -19,7 +19,8 @@ use App\Notifications\ResultsNotice;
  * What a correction after a lock changed, and what follows (defence follow-up, PR B). Used when a
  * reopened class is frozen again and when a one-mark grade change is applied:
  *  - the class teacher's confirmation of each changed card is withdrawn (kept), to be given again;
- *  - once the term is released, each changed card gets a revision ("Revised on …"), the family's
+ *  - once released, each changed card (the term's own, and the later ones that print its column or
+ *    the year's figures) gets a revision ("Revised on …"), the family's
  *    acknowledgement is withdrawn (kept) and the family is notified. While a release is withdrawn,
  *    the corrections wait, and the next release does this for the cards that then differ;
  *  - a changed pass or fail, outcome or promotion recommendation of a student whose class already
@@ -39,6 +40,9 @@ class ResultRevisionService
         'result_value' => 'Year result', 'class_label' => 'Year class', 'passed' => 'Year pass or fail',
         'outcome' => 'Year outcome', 'recommendation' => 'Promotion recommendation', 'position' => 'Year position',
     ];
+
+    /** Besides the subjects, what a card's column of an earlier term prints (a fail shows in the position row). */
+    private const COLUMN_LABELS = ['Result', 'Pass or fail', 'Position', 'Days absent'];
 
     /** Changes that can affect a promotion decision. */
     private const PROMOTION_LABELS = ['Pass or fail', 'Year pass or fail', 'Year outcome', 'Promotion recommendation'];
@@ -151,25 +155,26 @@ class ResultRevisionService
         }
         $source = $reopening ? ['reopening' => $reopening->id] : ['grade_change' => $gradeChange?->id];
         $audits = [];
-        foreach ($this->byCard($term, $section, $changes) as [$card, $cardChanges, $visible]) {
-            $ids = array_keys($cardChanges);
-            $confirmations = ReportAcknowledgement::current()->where('term_id', $card->id)->where('role', ReportAcknowledgement::CLASS_TEACHER)
-                ->whereIn('student_id', $ids)->get();
-            if ($confirmations->isNotEmpty()) {
-                ReportAcknowledgement::whereIn('id', $confirmations->pluck('id'))->update(['withdrawn_at' => now(), 'withdrawn_by' => $actor->id]);
-                $audits[] = ['Withdrew report confirmations after a correction', 'Section', $section->id,
-                    ['term' => $card->name, 'students' => $confirmations->pluck('student_id')->all(), 'acknowledgements' => $confirmations->pluck('id')->all()] + $source];
-                $counts['confirmations_withdrawn'] += $confirmations->count();
-            }
-            if ($visible) {
-                foreach ($cardChanges as $studentId => $list) {
-                    [$notified, $audits[]] = $this->revise($card, $section->id, $studentId, $list, $actor, $reopening?->id, $gradeChange?->id);
-                    $counts['revised']++;
-                    $counts['families_notified'] += $notified;
-                }
-            } elseif ($card->everReleased()) {
-                $audits[] = $this->wait($card, $section, $cardChanges, $actor, $reopening?->id, $gradeChange?->id);
-            }
+        // The class teacher confirms the corrected term's card again; a classmate whose year position alone moved keeps theirs.
+        $own = array_keys(array_filter($changes, fn ($list) => collect($list)->contains(fn ($c) => empty($c['year']))));
+        $confirmations = ReportAcknowledgement::current()->where('term_id', $term->id)->where('role', ReportAcknowledgement::CLASS_TEACHER)
+            ->whereIn('student_id', $own)->get();
+        if ($confirmations->isNotEmpty()) {
+            ReportAcknowledgement::whereIn('id', $confirmations->pluck('id'))->update(['withdrawn_at' => now(), 'withdrawn_by' => $actor->id]);
+            $audits[] = ['Withdrew report confirmations after a correction', 'Section', $section->id,
+                ['term' => $term->name, 'students' => $confirmations->pluck('student_id')->all(), 'acknowledgements' => $confirmations->pluck('id')->all()] + $source];
+            $counts['confirmations_withdrawn'] = $confirmations->count();
+        }
+
+        [$seen, $waiting] = $this->byCard($term, $section, $changes);
+        foreach ($seen as $studentId => $cards) {
+            [$notified, $rows] = $this->revise((int) $studentId, $cards, $section->id, $actor, $reopening?->id, $gradeChange?->id);
+            $audits = array_merge($audits, $rows);
+            $counts['revised'] += count($cards);
+            $counts['families_notified'] += $notified;
+        }
+        if ($waiting) {
+            $audits[] = $this->wait($term, $waiting, $section, $actor, $reopening?->id, $gradeChange?->id);
         }
         $this->write($actor, $audits);
 
@@ -190,138 +195,184 @@ class ResultRevisionService
     }
 
     /**
-     * The cards a correction changes: the term's own, and the year's last one when year figures moved
-     * (its Final column prints them, not Grade 10's, which is MYUM's result). Each with its changes per
-     * student, and whether families see that card's figures now.
+     * Which report cards a correction changes, by what each prints: the term's own card; every later
+     * card, for its column of this term; and the year's last card, for its Final column (not Grade
+     * 10's, which is MYUM's result). Split into what families can see now and what waits for a release.
+     * A change on a card families never had is in neither.
      *
-     * @return list<array{0: Term, 1: array<int, list<array>>, 2: bool}>
+     * @return array{0: array<int, array<int, list<array>>>, 1: array<int, array<int, list<array>>>} student id => card's term id => changes
      */
     private function byCard(Term $term, Section $section, array $changes): array
     {
-        $terms = Term::where('academic_year_id', $term->academic_year_id)->orderBy('sequence')->get();
-        $term = $terms->firstWhere('id', $term->id);
+        $terms = Term::where('academic_year_id', $term->academic_year_id)->orderBy('sequence')->get()->keyBy('id');
         $last = $terms->last();
-        if ($term->is($last)) {
-            return [[$term, $changes, (bool) $term->results_released]];
-        }
-        // A classmate whose year position alone moved: their card of this term is as it was.
-        $own = array_filter($changes, fn ($list) => collect($list)->contains(fn ($c) => empty($c['year'])));
-        $cards = $own ? [[$term, $own, (bool) $term->results_released]] : [];
-        if ($section->gradeLevel?->gradingScheme?->result_basis !== 'point_total') {
-            $final = array_filter(array_map(fn ($list) => array_values(array_filter($list, fn ($c) => ! empty($c['year']))), $changes));
-            if ($final) {
-                // The Final column shows only while every term is released.
-                $cards[] = [$last, $final, $terms->every(fn (Term $t) => (bool) $t->results_released)];
+        $ever = $terms->map(fn (Term $t) => $t->everReleased());
+        $printsYear = $section->gradeLevel?->gradingScheme?->result_basis !== 'point_total';
+        $released = $terms->where('results_released', true)->modelKeys();
+
+        $seen = [];
+        $waiting = [];
+        foreach ($changes as $studentId => $list) {
+            foreach ($list as $change) {
+                $change['term'] = $term->id;
+                // The last card has no column of its own term: its Final column has the year's figures and total days absent.
+                $ofLast = $term->is($last) && (isset($change['subject']) || in_array($change['label'], self::TERM_FIELDS, true));
+                if ($ofLast && empty($change['year'])) {
+                    if ($change['label'] !== self::TERM_FIELDS['days_absent']) {
+                        continue;
+                    }
+                    $change['year'] = true;
+                }
+                foreach ($terms as $card) {
+                    if (! empty($change['year'])) {
+                        $prints = $card->is($last) && ($printsYear || $change['label'] === self::TERM_FIELDS['days_absent']);
+                        $hadIt = $ever->every(fn ($e) => $e);
+                    } else {
+                        $prints = $card->id === $term->id
+                            || ($card->sequence > $term->sequence && (isset($change['subject']) || in_array($change['label'], self::COLUMN_LABELS, true)));
+                        $hadIt = $ever[$card->id] && $ever[$term->id];
+                    }
+                    if (! $prints) {
+                        continue;
+                    }
+                    if ($this->visible($change, $card->id, $released, $terms->count())) {
+                        $seen[$studentId][$card->id][] = $change;
+                    } elseif ($hadIt) {
+                        $waiting[$studentId][$card->id][] = $change;
+                    }
+                }
             }
         }
 
-        return $cards;
+        return [$seen, $waiting];
     }
 
     /**
-     * Corrections families can't see yet, on a card they were given before: kept until the release
-     * that shows them (publish). A waiting row has no freeze and appears on no page.
+     * Whether families see this change on this card: the card and the corrected term are released, and
+     * for a year figure every term is, since the Final column is empty until then.
+     *
+     * @param  list<int>  $released  the ids of the year's released terms
      */
-    private function wait(Term $term, Section $section, array $changes, User $actor, ?int $reopeningId = null, ?int $gradeChangeId = null): array
+    private function visible(array $change, int $cardId, array $released, int $termCount): bool
     {
-        foreach ($changes as $studentId => $list) {
-            ReportCardRevision::create([
-                'term_id' => $term->id, 'student_id' => $studentId, 'section_id' => $section->id, 'result_freeze_id' => null,
-                'term_reopening_id' => $reopeningId, 'grade_change_request_id' => $gradeChangeId,
-                'changes' => $list, 'revised_by' => $actor->id, 'revised_at' => now(),
-            ]);
+        return in_array($cardId, $released, true)
+            && (empty($change['year']) ? in_array($change['term'], $released, true) : count($released) === $termCount);
+    }
+
+    /**
+     * Keeps corrections families can't see yet until the release that shows them (publish). A waiting
+     * row has no freeze and appears on no page. Returns the audit row for write().
+     */
+    private function wait(Term $term, array $waiting, Section $section, User $actor, ?int $reopeningId = null, ?int $gradeChangeId = null): array
+    {
+        foreach ($waiting as $studentId => $cards) {
+            foreach ($cards as $cardId => $list) {
+                ReportCardRevision::create([
+                    'term_id' => $cardId, 'student_id' => $studentId, 'section_id' => $section->id, 'result_freeze_id' => null,
+                    'term_reopening_id' => $reopeningId, 'grade_change_request_id' => $gradeChangeId,
+                    'changes' => $list, 'revised_by' => $actor->id, 'revised_at' => now(),
+                ]);
+            }
         }
 
-        return ['Corrected results while the release was withdrawn', 'Section', $section->id,
-            ['term' => $term->name, 'students' => array_keys($changes)] + array_filter(['reopening' => $reopeningId, 'grade_change' => $gradeChangeId])];
+        return ['Corrected results while a release was withdrawn', 'Section', $section->id,
+            ['term' => $term->name, 'students' => array_keys($waiting)] + array_filter(['reopening' => $reopeningId, 'grade_change' => $gradeChangeId])];
     }
 
     /**
-     * A late SUPW Complete (Q5) changes a locked term without a reopen. While the release is withdrawn
-     * it waits like any correction, so the next release marks the card. $before: the class's snapshot.
+     * A late SUPW Complete (Q5) changes a locked term without a reopen. What families can't see yet
+     * waits like any correction, so the next release marks the card; what is released they see at
+     * once, as before. $before: the class's snapshot.
      */
     public function recordLateComplete(Term $term, Section $section, array $before, User $actor): void
     {
-        $audits = [];
-        foreach ($this->byCard($term, $section, $this->diff($before, $this->snapshot($section, $term))) as [$card, $changes, $visible]) {
-            if ($changes && ! $visible && $card->everReleased()) {
-                $audits[] = $this->wait($card, $section, $changes, $actor);
-            }
+        [, $waiting] = $this->byCard($term, $section, $this->diff($before, $this->snapshot($section, $term)));
+        if ($waiting) {
+            $this->write($actor, [$this->wait($term, $waiting, $section, $actor)]);
         }
-        $this->write($actor, $audits);
     }
 
     /**
      * The term is being released again: every card that differs from what families last saw is marked
-     * "Revised" and its family is told. The waiting corrections are added up per student, so a mark
-     * changed and changed back marks nothing. The year's last card follows once every term is released.
+     * "Revised" and its family is told. The waiting corrections this release shows are added up per
+     * student and card, so a mark changed and changed back marks nothing; the others go on waiting.
      * Returns the number of cards marked.
      */
     public function publish(Term $term, User $actor): int
     {
         $terms = Term::where('academic_year_id', $term->academic_year_id)->orderBy('sequence')->get();
-        $cards = collect([$terms->firstWhere('id', $term->id)]);
-        if ($terms->every(fn (Term $t) => $t->results_released || $t->id === $term->id)) {
-            $cards->push($terms->last());
-        }
+        $released = $terms->filter(fn (Term $t) => $t->results_released || $t->id === $term->id)->modelKeys();
+        $rows = ReportCardRevision::waiting()->whereIn('term_id', $released)->orderBy('id')->get();
         $audits = [];
-        foreach ($cards->unique('id') as $card) {
-            $waiting = ReportCardRevision::waiting()->where('term_id', $card->id)->orderBy('id')->get();
-            foreach ($waiting->groupBy('student_id') as $studentId => $steps) {
-                $net = [];
-                foreach ($steps->flatMap->changes as $change) {
+        $marked = 0;
+        foreach ($rows->groupBy('student_id') as $studentId => $steps) {
+            $cards = [];
+            foreach ($steps as $step) {
+                [$now, $later] = collect($step->changes)->partition(fn ($c) => $this->visible($c, $step->term_id, $released, $terms->count()));
+                foreach ($now as $change) {
                     // Two subjects can have the same label, so a subject goes by its id.
-                    $key = (empty($change['year']) ? '' : 'year ').(isset($change['subject']) ? 'subject '.$change['subject'] : $change['label']);
-                    $net[$key] = ['from' => isset($net[$key]) ? $net[$key]['from'] : $change['from']] + $change;
+                    $key = (empty($change['year']) ? 'term '.$change['term'] : 'year').' '.(isset($change['subject']) ? 'subject '.$change['subject'] : $change['label']);
+                    $cards[$step->term_id][$key] = ['from' => isset($cards[$step->term_id][$key]) ? $cards[$step->term_id][$key]['from'] : $change['from']] + $change;
                 }
-                $net = array_values(array_filter($net, fn ($c) => $c['from'] !== $c['to']));
-                // The steps were never shown to anyone: one revision takes their place, or none.
-                ReportCardRevision::whereIn('id', $steps->pluck('id'))->delete();
-                if ($net) {
-                    $step = $steps->last();
-                    [, $audits[]] = $this->revise($card, $step->section_id, (int) $studentId, $net, $actor, $step->term_reopening_id, $step->grade_change_request_id);
-                }
+                // The step was never shown to anyone: one revision takes its place, or none.
+                $later->isEmpty() ? $step->delete() : $step->update(['changes' => $later->values()->all()]);
+            }
+            $cards = array_filter(array_map(fn ($net) => array_values(array_filter($net, fn ($c) => $c['from'] !== $c['to'])), $cards));
+            if ($cards) {
+                $step = $steps->last();
+                [, $audit] = $this->revise((int) $studentId, $cards, $step->section_id, $actor, $step->term_reopening_id, $step->grade_change_request_id);
+                $audits = array_merge($audits, $audit);
+                $marked += count($cards);
             }
         }
         $this->write($actor, $audits);
 
-        return count($audits);
+        return $marked;
     }
 
     /**
-     * Marks a card families can see "Revised", withdraws the family's acknowledgement and tells them.
+     * Marks a student's cards "Revised", withdraws the family's acknowledgement of each and tells the
+     * family once, whatever the number of cards.
      *
-     * @return array{0: int, 1: array} the accounts notified, and the audit row for write()
+     * @param  array<int, list<array>>  $cards  the card's term id => changes
+     * @return array{0: int, 1: list<array>} the accounts notified, and the audit rows for write()
      */
-    private function revise(Term $term, int $sectionId, int $studentId, array $changes, User $actor, ?int $reopeningId, ?int $gradeChangeId): array
+    private function revise(int $studentId, array $cards, int $sectionId, User $actor, ?int $reopeningId, ?int $gradeChangeId): array
     {
-        $revision = ReportCardRevision::create([
-            'term_id' => $term->id, 'student_id' => $studentId, 'section_id' => $sectionId,
-            'result_freeze_id' => ResultFreeze::active()->where('term_id', $term->id)->latest('id')->value('id'),
-            'term_reopening_id' => $reopeningId, 'grade_change_request_id' => $gradeChangeId,
-            'changes' => array_map(fn ($c) => ['label' => $c['label'], 'from' => $c['from'], 'to' => $c['to']], $changes),
-            'revised_by' => $actor->id, 'revised_at' => now(),
-        ]);
-        $acks = ReportAcknowledgement::current()->where('term_id', $term->id)->where('role', ReportAcknowledgement::GUARDIAN)
-            ->where('student_id', $studentId)->pluck('id');
-        if ($acks->isNotEmpty()) {
-            ReportAcknowledgement::whereIn('id', $acks)->update(['withdrawn_at' => now(), 'withdrawn_by' => $actor->id]);
-        }
+        $terms = Term::whereIn('id', array_keys($cards))->orderBy('sequence')->get();
         $student = Student::with('guardians.user')->find($studentId);
-        $notified = 0;
-        foreach ($student?->guardians ?? [] as $guardian) {
-            if ($guardian->user) {
-                $guardian->user->notify(new ResultsNotice('report_revised', "{$student->name}'s {$term->name} report card was revised",
-                    'Please read it again and acknowledge it. It replaces the report you were given.',
-                    route('guardian.report-cards.show', ['term' => $term->id, 'child' => $studentId])));
-                $notified++;
+        $users = collect($student?->guardians)->map->user->filter();
+        $audits = [];
+        foreach ($terms as $card) {
+            $changes = array_map(fn ($c) => [
+                'label' => (empty($c['year']) && ($c['term'] ?? $card->id) !== $card->id ? Term::whereKey($c['term'])->value('name').': ' : '').$c['label'],
+                'from' => $c['from'], 'to' => $c['to'],
+            ], $cards[$card->id]);
+            $revision = ReportCardRevision::create([
+                'term_id' => $card->id, 'student_id' => $studentId, 'section_id' => $sectionId,
+                'result_freeze_id' => ResultFreeze::active()->where('term_id', $card->id)->latest('id')->value('id'),
+                'term_reopening_id' => $reopeningId, 'grade_change_request_id' => $gradeChangeId,
+                'changes' => $changes, 'revised_by' => $actor->id, 'revised_at' => now(),
+            ]);
+            $acks = ReportAcknowledgement::current()->where('term_id', $card->id)->where('role', ReportAcknowledgement::GUARDIAN)
+                ->where('student_id', $studentId)->pluck('id');
+            if ($acks->isNotEmpty()) {
+                ReportAcknowledgement::whereIn('id', $acks)->update(['withdrawn_at' => now(), 'withdrawn_by' => $actor->id]);
             }
+            $audits[] = ['Report card revised', 'Student', $studentId, [
+                'term' => $card->name, 'revision' => $revision->id, 'changes' => count($changes),
+                'guardian_acknowledgements_withdrawn' => $acks->all(), 'families_notified' => $users->count(),
+            ] + array_filter(['reopening' => $reopeningId, 'grade_change' => $gradeChangeId])];
+        }
+        $many = $terms->count() > 1;
+        foreach ($users as $user) {
+            $user->notify(new ResultsNotice('report_revised', "{$student->name}'s ".$terms->pluck('name')->join(', ', ' and ').' report '.($many ? 'cards were' : 'card was').' revised',
+                $many ? 'Please read them again and acknowledge each one. They replace the reports you were given.'
+                    : 'Please read it again and acknowledge it. It replaces the report you were given.',
+                route('guardian.report-cards.show', ['term' => $terms->first()->id, 'child' => $studentId])));
         }
 
-        return [$notified, ['Report card revised', 'Student', $studentId, [
-            'term' => $term->name, 'revision' => $revision->id, 'changes' => count($changes),
-            'guardian_acknowledgements_withdrawn' => $acks->all(), 'families_notified' => $notified,
-        ] + array_filter(['reopening' => $reopeningId, 'grade_change' => $gradeChangeId])]];
+        return [$users->count(), $audits];
     }
 
     /** The audit rows together, last: the audit chain is held from the first one until commit. */

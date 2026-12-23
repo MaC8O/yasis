@@ -29,6 +29,16 @@ class Term extends Model
     }
 
     /**
+     * This term, read again with every term of its year locked until the transaction ends. For work that
+     * depends on which terms are released (releases, corrections): one order, before any audit row, so
+     * two of them can't block each other. Call it first in the transaction.
+     */
+    public function lockYear(): self
+    {
+        return self::where('academic_year_id', $this->academic_year_id)->orderBy('id')->lockForUpdate()->get()->firstOrFail('id', $this->id);
+    }
+
+    /**
      * Released to families at least once, also when the release was withdrawn since (the Principal's
      * sign-off is kept). Such a term is never unlocked again: its marks change only with the VP's approval.
      */

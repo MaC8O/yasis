@@ -235,7 +235,7 @@ class WithdrawnReleaseTest extends TestCase
         $this->reopenAndCorrect([$this->pupil->id => 94]); // still first of two: the classmate's card doesn't move
         $this->assertSame('94', $this->math($this->pupil));
         $this->assertSame(0, $this->guardian->notifications()->count()); // families see nothing yet
-        $this->assertSame(1, AuditLog::where('action', 'Corrected results while the release was withdrawn')->count());
+        $this->assertSame(1, AuditLog::where('action', 'Corrected results while a release was withdrawn')->count());
         $this->assertSame(0, AuditLog::where('action', 'Report card revised')->count());
 
         $this->travel(1)->minutes();
@@ -384,9 +384,12 @@ class WithdrawnReleaseTest extends TestCase
         $this->release();
 
         $cards = ReportCardRevision::where('student_id', $this->pupil->id)->pluck('changes', 'term_id');
-        $this->assertEqualsCanonicalizing([$this->terms[0]->id, $last->id], $cards->keys()->all());
+        // Every later card prints the first term's column too.
+        $this->assertEqualsCanonicalizing(collect($this->terms)->pluck('id')->all(), $cards->keys()->all());
+        $this->assertStringStartsWith('First: ', $cards[$this->terms[1]->id][0]['label']);
         $this->assertTrue(collect($cards[$last->id])->contains(fn ($c) => str_starts_with($c['label'], 'Year')), json_encode($cards));
-        $this->assertSame([0, 2], [$signed(), $this->guardian->notifications()->count()]);
+        $this->assertSame([0, 1], [$signed(), $this->guardian->notifications()->count()]); // one notice for all four cards
+        $this->assertSame("Sample Pupil's First, Second, Third and Final report cards were revised", $this->guardian->notifications()->first()->data['title']);
         $this->assertNotNull(app(ReportCardService::class)->build($this->pupil, $last, family: true)['revision']);
         $this->assertStringContainsString('report cards changed since families last saw them', session('status'));
     }
@@ -405,8 +408,65 @@ class WithdrawnReleaseTest extends TestCase
         $this->assertGreaterThan($year->for($this->classmate)->position, $year->for($this->pupil)->position);
         $cards = ReportCardRevision::where('student_id', $this->classmate->id)->get()->keyBy('term_id');
         $this->assertSame('Position', $cards[$this->terms[0]->id]->changes[0]['label']);
-        $this->assertSame('Year position', $cards[$this->terms[3]->id]->changes[0]['label']);
-        $this->assertCount(2, $cards);
+        $this->assertContains('Year position', array_column($cards[$this->terms[3]->id]->changes, 'label'));
+        $this->assertCount(4, $cards);
+    }
+
+    /** A VP-approved change of a maths mark in the last term, applied by the Principal. */
+    private function changeLastTerm(float $from, float $to): void
+    {
+        $exam = Assessment::whereHas('category', fn ($q) => $q->where('section_id', $this->section->id)->where('subject_id', $this->subjectId('MATH'))
+            ->where('term_id', $this->terms[3]->id))->sole();
+        $request = GradeChangeRequest::create(['assessment_id' => $exam->id, 'student_id' => $this->pupil->id, 'term_id' => $this->terms[3]->id,
+            'old_score' => $from, 'new_score' => $to, 'reason' => 'x', 'status' => 'VP_Approved', 'requested_by' => $this->teacher->id]);
+        $this->actingAs($this->principal->user)->post("/principal/approvals/grade-changes/{$request->id}/approve");
+    }
+
+    public function test_the_last_card_waits_until_its_final_column_shows(): void
+    {
+        $this->releaseYear();
+        $this->withdraw(); // the first term, so the last card's Final column is empty for families
+        $this->changeLastTerm(80, 40);
+        $this->assertSame([0, 0], [ReportCardRevision::whereNotNull('result_freeze_id')->count(), $this->guardian->notifications()->count()]);
+        $this->release();
+        $revision = ReportCardRevision::where('student_id', $this->pupil->id)->sole();
+        $this->assertSame([$this->terms[3]->id, 1], [$revision->term_id, $this->guardian->notifications()->count()]);
+        $this->assertStringStartsWith('Year', $revision->changes[0]['label']);
+    }
+
+    public function test_year_figures_corrected_and_put_back_by_another_term_mark_only_the_changed_columns(): void
+    {
+        $this->releaseYear();
+        $this->withdraw();
+        $this->gradeChange($this->pupil, 80, 60);
+        $this->changeLastTerm(80, 100); // the year's average is as it was
+        $this->release();
+        $last = ReportCardRevision::where('student_id', $this->pupil->id)->where('term_id', $this->terms[3]->id)->sole();
+        $this->assertSame([], array_filter(array_column($last->changes, 'label'), fn ($l) => str_starts_with($l, 'Year')), json_encode($last->changes));
+    }
+
+    public function test_a_column_families_never_saw_is_not_a_revision(): void
+    {
+        foreach ([1, 2, 3] as $i) {
+            $this->setMarks($this->pupil, $this->section, $this->terms[$i], array_fill_keys(self::KG_CODES, 80));
+            $this->setMarks($this->classmate, $this->section, $this->terms[$i], array_fill_keys(self::KG_CODES, 75));
+            app(ResultFreezeService::class)->lock($this->terms[$i], $this->principal->user);
+        }
+        $this->travelTo($this->terms[3]->end_date->copy()->addDay());
+        $this->flushSession();
+        foreach ([1, 2, 3] as $i) {
+            $this->actingAs($this->principal->user)->post("/principal/governance/terms/{$this->terms[$i]->id}/release")->assertSessionHas('status');
+        }
+        $this->gradeChange($this->pupil, 80, 40); // the first term, never released
+        $this->release();
+        $this->assertSame([0, 0], [ReportCardRevision::count(), $this->guardian->notifications()->count()]);
+    }
+
+    public function test_a_released_terms_correction_marks_the_later_cards_at_once_with_one_notice(): void
+    {
+        $this->releaseYear();
+        $this->gradeChange($this->pupil, 80, 40);
+        $this->assertSame([4, 1], [ReportCardRevision::where('student_id', $this->pupil->id)->count(), $this->guardian->notifications()->count()]);
     }
 
     public function test_two_subjects_with_one_label_are_not_added_up_together(): void
@@ -414,7 +474,7 @@ class WithdrawnReleaseTest extends TestCase
         $this->release();
         $this->withdraw();
         ReportCardRevision::create(['term_id' => $this->terms[0]->id, 'student_id' => $this->pupil->id, 'section_id' => $this->section->id, 'revised_by' => $this->principal->id, 'revised_at' => now(),
-            'changes' => [['label' => 'SAME', 'from' => '80 A', 'to' => '94 A', 'subject' => 1], ['label' => 'SAME', 'from' => '70 B', 'to' => '80 A', 'subject' => 2]]]);
+            'changes' => [['label' => 'SAME', 'from' => '80 A', 'to' => '94 A', 'subject' => 1, 'term' => $this->terms[0]->id], ['label' => 'SAME', 'from' => '70 B', 'to' => '80 A', 'subject' => 2, 'term' => $this->terms[0]->id]]]);
         $this->release();
         $this->assertSame([['label' => 'SAME', 'from' => '80 A', 'to' => '94 A'], ['label' => 'SAME', 'from' => '70 B', 'to' => '80 A']], ReportCardRevision::sole()->changes);
     }

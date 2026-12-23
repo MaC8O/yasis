@@ -48,7 +48,7 @@ class SubjectStatusService
     {
         return DB::transaction(function () use ($section, $subject, $term, $words, $actor) {
             // Held to the end, so the lock and the release can't change while the words are saved.
-            $term = Term::lockForUpdate()->findOrFail($term->id);
+            $term = $term->is_locked ? $term->lockYear() : Term::sharedLock()->findOrFail($term->id);
             // PR B: while the class is reopened, words change as in an open term; freezing again stores them.
             $reopening = $term->is_locked ? \App\Models\TermReopening::approvedFor($section->id, $term->id) : null;
             $locked = $term->is_locked && ! $reopening;

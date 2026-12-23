@@ -145,10 +145,10 @@ class ResultRelease
             ->mapWithKeys(fn ($row) => [$row->term_id => $row->acknowledged_at]);
     }
 
-    /** The term's row held until the change is saved, so a reopen or an unlock can't slip in between. */
+    /** The year's terms held until the change is saved, so a reopen or an unlock can't slip in between. */
     private function lockedForChange(Term $term): Term
     {
-        $term = Term::lockForUpdate()->findOrFail($term->id);
+        $term = $term->lockYear();
         if (! AcademicYear::whereKey($term->academic_year_id)->where('is_active', true)->exists()) {
             throw new ActionRefused("{$term->name} isn't in the current school year.");
         }
