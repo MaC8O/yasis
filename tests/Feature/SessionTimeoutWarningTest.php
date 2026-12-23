@@ -24,6 +24,7 @@ class SessionTimeoutWarningTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->freezeSecond(); // the seconds left are compared exactly, so a tick mid-test must not count
         $this->seedRoles();
         SystemSetting::set('session_timeout_minutes', '10');
         $this->user = $this->makeStaff('admin', 'Admin', 'admin@test.local')->user;
