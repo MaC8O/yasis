@@ -31,3 +31,6 @@ Thumbs.db
 /_ide_helper.php
 /_ide_helper_models.php
 /.phpstorm.meta.php
+
+# Claude Code: settings for this machine only
+/.claude/settings.local.json
