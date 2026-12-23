@@ -44,9 +44,9 @@ class GovernanceController extends Controller
             'activeFreeze' => $currentTerm ? ResultFreeze::active()->where('term_id', $currentTerm->id)->latest('id')->first() : null,
             'previousFreeze' => $currentTerm && ! $currentTerm->is_locked ? $freezes->previousFreeze($currentTerm) : null,
             'emptyCategories' => $currentTerm && ! $currentTerm->is_locked ? $templates->emptyItemCategories($currentTerm) : [],
-            // Each unreleased term that is locked, or current: what is missing before its release (L9: the
+            // Each term ready to release: what is missing before its release (L9: the
             // Registrar's review warns or is required).
-            'missing' => $terms->filter(fn (Term $t) => ! $t->results_released && ($t->is_locked || $t->id === $currentTerm?->id))
+            'missing' => $terms->filter(fn (Term $t) => ! $t->results_released && ! $releases->refusal($t))
                 ->mapWithKeys(fn (Term $t) => [$t->id => $releases->missing($t)]),
             'releaseRefusals' => $terms->mapWithKeys(fn (Term $t) => [$t->id => $releases->refusal($t)]),
             'releasedOn' => ResultRelease::dates($terms),

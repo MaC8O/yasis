@@ -29,6 +29,9 @@ class ResultRelease
         if (! $term->is_locked) {
             return "Lock {$term->name} before you release it.";
         }
+        if ($term->start_date->gt(today())) {
+            return "{$term->name} hasn't started yet (it starts on {$term->start_date->format('j M Y')}).";
+        }
         if ($term->end_date->gte(today()) && $term->id !== GovernanceController::currentTermFor()?->id) {
             return "{$term->name} hasn't ended yet (it ends on {$term->end_date->format('j M Y')}).";
         }
@@ -55,7 +58,9 @@ class ResultRelease
     /** @return list<string> the warnings to show: released anyway */
     public function release(Term $term, User $actor): array
     {
-        return DB::transaction(function () use ($term, $actor) {
+        $lastYear = $this->reports->unconfirmedLastYear(); // before the transaction: the audit chain is held until it ends
+
+        return DB::transaction(function () use ($term, $actor, $lastYear) {
             $term = $this->lockedForChange($term);
             if ($term->results_released) {
                 throw new ActionRefused("{$term->name}'s results are already released.");
@@ -85,7 +90,6 @@ class ResultRelease
             if ($unreviewed) {
                 $warnings[] = "{$term->name} results are released, but the Registrar hasn't reviewed these classes: {$unreviewed}.";
             }
-            $lastYear = $this->reports->unconfirmedLastYear();
             if ($lastYear['rows']) {
                 // Last year's class teachers can no longer confirm: the Principal's release is the sign-off.
                 $warnings[] = "From {$lastYear['year']}, these classes still have report cards their class teacher never confirmed, and they can no longer be confirmed: "

@@ -112,6 +112,7 @@ class ReleaseAnyTermTest extends TestCase
         $this->assertStringContainsString('Lock Third before you release it.', $third);
         $this->assertStringContainsString('href="#lock-term"', $third);
         $this->assertStringNotContainsString('data-release-term', $html);
+        $this->assertStringNotContainsString('data-unconfirmed-sections', $html); // cards are confirmed after the lock
 
         foreach ([2 => 'Second', 3 => 'Third'] as $n => $name) { // ended; running
             $this->release($this->terms[$n - 1])->assertSessionHas('warning', "Lock {$name} before you release it.");
@@ -126,7 +127,7 @@ class ReleaseAnyTermTest extends TestCase
     public function test_the_current_term_locked_early_can_be_released_and_a_later_term_cannot(): void
     {
         $this->lock(3, 4);
-        $this->release($this->terms[3])->assertSessionHas('warning', "Final hasn't ended yet (it ends on {$this->terms[3]->end_date->format('j M Y')}).");
+        $this->release($this->terms[3])->assertSessionHas('warning', "Final hasn't started yet (it starts on {$this->terms[3]->start_date->format('j M Y')}).");
         $this->assertFalse($this->released(4));
         $this->release($this->terms[2])->assertSessionHas('status');
         $this->assertTrue($this->released(3));
@@ -222,6 +223,40 @@ class ReleaseAnyTermTest extends TestCase
         $this->terms[0]->update(['results_released' => true]);
         $this->withdraw($this->terms[0], 'Older release');
         $this->assertSame(2, AuditLog::where('action', 'Withdrew term report sign-off (results unreleased)')->count());
+    }
+
+    public function test_a_guardians_signature_does_not_outlive_a_withdrawn_release(): void
+    {
+        $this->lock(1);
+        $this->release($this->terms[0]);
+        $student = \App\Models\Student::sole();
+        $guardian = $this->makeStaff('teacher', 'Teacher', 'signer@test.local')->user; // any account: the service records who signed
+        $actions = app(\App\Services\ReportCardActionsService::class);
+        $actions->guardianAcknowledge($student, $this->terms[0]->fresh(), $guardian);
+        $signed = fn () => ReportAcknowledgement::current()->where('role', ReportAcknowledgement::GUARDIAN)->count();
+        $this->assertSame(1, $signed());
+
+        $this->withdraw($this->terms[0], 'A wrong mark (invented)');
+        $this->assertSame(0, $signed());
+        $this->assertSame(1, AuditLog::where('action', 'Withdrew term report sign-off (results unreleased)')->sole()->details['guardian_acknowledgements_withdrawn']);
+        $this->release($this->terms[0]);
+        $this->assertSame(0, $signed());
+        $actions->guardianAcknowledge($student, $this->terms[0]->fresh(), $guardian); // can sign what is released now
+        $this->assertSame(1, $signed());
+    }
+
+    public function test_before_the_year_starts_no_term_can_be_released(): void
+    {
+        $this->travelTo($this->terms[0]->start_date->copy()->subWeek());
+        $html = $this->page();
+        foreach ([1, 2, 3, 4] as $n) {
+            $this->assertStringContainsString('Nothing to do until it starts', $this->calendar($html, $n));
+        }
+        $this->lock(4); // the "current" term before the year starts is its last
+        $why = "Final hasn't started yet (it starts on {$this->terms[3]->start_date->format('j M Y')}).";
+        $this->assertStringContainsString($why, $this->calendar($this->page(), 4));
+        $this->release($this->terms[3])->assertSessionHas('warning', $why);
+        $this->assertFalse($this->released(4));
     }
 
     public function test_saving_the_controls_never_changes_a_release(): void

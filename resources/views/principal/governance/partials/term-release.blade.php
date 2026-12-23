@@ -18,7 +18,7 @@
                     onsubmit="return confirm(@js("Withdraw {$term->name}'s release? Families will no longer see these results until they are released again."))">
                     @csrf
                     <input type="hidden" name="withdraw_term" value="{{ $term->id }}">
-                    <p class="text-xs text-neutral-600">Families will no longer see these results until they are released again.</p>
+                    <p class="text-xs text-neutral-600">Families will no longer see these results until they are released again. Guardians then acknowledge the report again.</p>
                     <label for="withdraw-reason-{{ $term->id }}" class="block text-xs font-semibold">Why withdraw it? (required, kept in the audit log)</label>
                     <textarea id="withdraw-reason-{{ $term->id }}" name="withdraw_reason" rows="2" maxlength="1000" required class="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm">{{ old('withdraw_term') == $term->id ? old('withdraw_reason') : '' }}</textarea>
                     <button type="submit" class="border border-neutral-300 text-neutral-800 font-semibold rounded-lg px-4 py-2.5 text-sm min-h-[44px] hover:bg-neutral-50">Withdraw release</button>
@@ -27,16 +27,15 @@
         @elseif (! $term->is_locked && $ended && ! $isCurrent)
             <p class="text-neutral-600" data-lock-first>Lock {{ $term->name }} before you release it.
                 <a href="#late-lock-{{ $term->id }}" class="{{ $link }}" onclick="document.getElementById('late-lock-{{ $term->id }}').open = true">Lock late</a></p>
-        @elseif (! $term->is_locked && ! $isCurrent)
+        @elseif (! $term->is_locked && $term->start_date->gt(today()))
             <p class="text-neutral-500">Nothing to do until it starts on {{ $term->start_date->format('j M Y') }}.</p>
-        @elseif ($releaseRefusals[$term->id] && $term->is_locked)
+        @elseif (! $term->is_locked)
+            <p class="text-neutral-600" data-lock-first>Lock {{ $term->name }} before you release it.
+                <a href="#lock-term" class="{{ $link }}">Lock {{ $term->name }}</a></p>
+        @elseif ($releaseRefusals[$term->id])
             <p class="text-neutral-600">{{ $releaseRefusals[$term->id] }}</p>
         @else
-            @if (! $term->is_locked)
-                <p class="text-neutral-600" data-lock-first>Lock {{ $term->name }} before you release it.
-                    <a href="#lock-term" class="{{ $link }}">Lock {{ $term->name }}</a></p>
-            @endif
-            @if ($term->is_locked && $gaps['earlier']->isNotEmpty())
+            @if ($gaps['earlier']->isNotEmpty())
                 <p class="mb-2 text-warning" data-earlier-unreleased>{{ \App\Services\ResultRelease::earlierLine($term, $gaps['earlier']) }} You can still release {{ $term->name }}.</p>
             @endif
             @if ($gaps['unconfirmed'])
@@ -68,7 +67,7 @@
                     </ul>
                 </details>
             @endif
-            @if ($term->is_locked && ! $blocked)
+            @if (! $blocked)
                 <form method="POST" action="{{ route('principal.governance.release-term', $term) }}"
                     onsubmit="return confirm(@js("Release {$term->name}'s results? Families will see them straight away.".($gaps['earlier']->isEmpty() ? '' : ' '.\App\Services\ResultRelease::earlierLine($term, $gaps['earlier']))))">
                     @csrf

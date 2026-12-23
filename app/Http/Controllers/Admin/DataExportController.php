@@ -42,10 +42,10 @@ class DataExportController extends Controller
         - Final documents (Completion Certificates, Transcripts and Statements of Marks) made since that year began
         - Those students' records from later years
 
-        Blank for the whole class, once anyone in it has a decision:
+        Blank for the whole class, once anyone in it has a decision or a later school year is active:
         - Student status and division
         - The family accounts' status and last sign-in
-        - Which student or account an audit entry is about
+        - Which student or account an audit entry is about, and which family account made it
 
         Why: these would show who passed before the Principal releases the results. They come back in the next export after the last term is released.
 

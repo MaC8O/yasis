@@ -150,8 +150,8 @@
                 </thead>
                 <tbody>
                     @forelse ($terms as $term)
-                        <tr id="term-{{ $term->id }}" class="scroll-mt-24">
-                            <td class="py-2.5">{{ $term->name }}@if ($term->id === $currentTerm?->id)<span class="block text-xs text-neutral-500">Current</span>@endif</td>
+                        <tr id="term-{{ $term->id }}" class="scroll-mt-6">
+                            <td class="py-2.5 pr-2">{{ $term->name }}@if ($term->id === $currentTerm?->id)<span class="block text-xs text-neutral-500">Current</span>@endif</td>
                             <td class="py-2.5">{{ $term->start_date->format('j M Y') }}</td>
                             <td class="py-2.5">{{ $term->end_date->format('j M Y') }}</td>
                             <td class="py-2.5" data-term-state>
@@ -171,7 +171,7 @@
                             @php $lateEmpty = $lateEmptyCategories[$term->id]; @endphp
                             <tr class="border-b border-neutral-100 last:border-0" data-late-lock="{{ $term->id }}">
                                 <td colspan="4" class="pb-3">
-                                    <details id="late-lock-{{ $term->id }}" class="scroll-mt-24 rounded-xl border border-warning-line bg-warning-soft p-3 text-sm text-warning" @if (old('late_term') == $term->id) open @endif>
+                                    <details id="late-lock-{{ $term->id }}" class="scroll-mt-6 rounded-xl border border-warning-line bg-warning-soft p-3 text-sm text-warning" @if (old('late_term') == $term->id) open @endif>
                                         <summary class="cursor-pointer font-semibold min-h-[32px]">Lock {{ $term->name }} late</summary>
                                         <p class="mt-1 text-xs">{{ $term->name }} ended on {{ $term->end_date->format('j M Y') }} and was never locked. Until it is, the year can't be frozen, so no promotion batch or Statement of Marks can be made. Locking now freezes its results from today's marks; the reason goes in the audit log.</p>
                                         <form method="POST" action="{{ route('principal.governance.lock-late', $term) }}" class="mt-2 space-y-2 text-neutral-700">
