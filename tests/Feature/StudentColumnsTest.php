@@ -6,7 +6,9 @@ use App\Models\BehaviorCase;
 use App\Models\BehaviorReport;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Tests\Feature\Concerns\BuildsBehaviorFixtures;
 use Tests\Feature\Concerns\SeedsCoreData;
 use Tests\TestCase;
@@ -71,6 +73,22 @@ class StudentColumnsTest extends TestCase
         foreach ([$this->registrar, $this->vp, $this->guardianUser, $this->studentUser] as $user) {
             $this->assertReadsOnlyBasics($user, 'GET', route('students.photo', $this->student), status: 404); // no photo yet
         }
+    }
+
+    public function test_saving_through_these_pages_keeps_the_private_details(): void
+    {
+        Storage::fake('student_photos');
+        $private = $this->student->fresh()->only('religious_background', 'department_id', 'admission_date', 'date_of_birth');
+        $this->actingAs($this->registrar)->post(route('registrar.students.photo.update', $this->student), ['photo' => UploadedFile::fake()->image('a.jpg', 50, 50)])->assertSessionHasNoErrors();
+        $this->assertNotNull($this->student->fresh()->photo_path);
+        $this->assertReadsOnlyBasics($this->guardianUser, 'GET', route('students.photo', $this->student));
+
+        foreach ([[$this->admin, 'admin.users.family.student', 200], [$this->registrar, 'registrar.students.login.store', 302]] as [$actor, $route, $status]) {
+            $this->student->update(['user_id' => null]);
+            $this->assertReadsOnlyBasics($actor, 'POST', route($route, $this->student), [], $status)->assertSessionHasNoErrors();
+            $this->assertNotNull($this->student->fresh()->user_id, $route);
+        }
+        $this->assertEquals($private, $this->student->fresh()->only(array_keys($private)));
     }
 
     public function test_the_sign_in_code_pages_keep_only_the_date_of_birth(): void

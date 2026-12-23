@@ -29,7 +29,8 @@ use Tests\TestCase;
 /**
  * Privacy PR (December 2026): what a guardian and a student see of a term during it, once it ended or
  * is locked, and once it is released, on Grades, the dashboard, and the report card and its PDF.
- * The marks used are ones no page prints for another reason (61.5, 73.5 ...).
+ * Marks are looked for in the page without its random parts (tokens and generated field ids), and the
+ * student ID has no digits, so a two-digit mark is never found by accident.
  */
 class FamilyMarksPrivacyTest extends TestCase
 {
@@ -57,6 +58,7 @@ class FamilyMarksPrivacyTest extends TestCase
         $this->principal = $this->makeStaff('principal', 'Principal', 'principal@test.local')->user;
         $this->section = $this->levelSection('Grade 2-A', '2');
         $this->student = $this->pupil('Family Pupil', $this->section);
+        $this->student->update(['student_id_number' => 'R-PUPIL']);
         $this->family($this->student);
         $this->marks($this->terms[0], 61);
         ReportCardComment::create(['student_id' => $this->student->id, 'term_id' => $this->terms[0]->id, 'staff_id' => $this->markTeacherId, 'comment' => self::COMMENT]);
@@ -106,6 +108,14 @@ class FamilyMarksPrivacyTest extends TestCase
         ];
     }
 
+    /** The page with the random parts taken out. */
+    private function page(User $user, string $url): string
+    {
+        $html = $this->actingAs($user)->get($url)->assertOk()->getContent();
+
+        return preg_replace(['/[A-Za-z0-9]{40}/', '/"f[A-Za-z0-9]{8}"/', '/(assets\/[a-z-]+-)[\w-]+/'], ['', '""', '$1'], $html);
+    }
+
     private function assertNoResults(string $html, string $where): void
     {
         foreach (['Class of pass:', 'data-band', 'Term average', 'Latest average', 'Position', self::COMMENT, 'data-label="Letter"'] as $text) {
@@ -148,8 +158,10 @@ class FamilyMarksPrivacyTest extends TestCase
     {
         $this->setMark($this->student, $this->section, 'MATH', $this->terms[0], 12); // a failing mark
         foreach ($this->pages($this->terms[0]) as $name => [$user, $url]) {
-            $html = $this->actingAs($user)->get($url)->assertOk()->assertSee('Provisional')->assertSee('can still change')
-                ->assertSee('61')->getContent();
+            $html = $this->page($user, $url);
+            foreach (['Provisional', 'can still change', '61'] as $text) {
+                $this->assertStringContainsString($text, $html, $name);
+            }
             $this->assertNoResults($html, $name);
             foreach (['PASS', 'FAIL', '>Fail', 'text-tint-pink-ink">12'] as $text) {
                 $this->assertStringNotContainsString($text, $html, "{$name}: {$text}");
@@ -179,13 +191,15 @@ class FamilyMarksPrivacyTest extends TestCase
     {
         ReportRule::create(['key' => 'families_see_marks', 'value' => 'no']);
         foreach ($this->pages($this->terms[0]) as $name => [$user, $url]) {
-            $html = $this->actingAs($user)->get($url)->assertOk()->assertSee('Marks will appear here when the Principal releases them.')
-                ->assertDontSee('61')->assertDontSee('Provisional')->getContent();
+            $html = $this->page($user, $url);
+            $this->assertStringContainsString('Marks will appear here when the Principal releases them.', $html);
+            $this->assertStringNotContainsString('61', $html, $name);
+            $this->assertStringNotContainsString('Provisional', $html, $name);
             $this->assertNoResults($html, $name);
         }
         $this->release(1);
         foreach ($this->pages($this->terms[0]) as [$user, $url]) {
-            $this->actingAs($user)->get($url)->assertOk()->assertSee('61');
+            $this->assertStringContainsString('61', $this->page($user, $url));
         }
     }
 
@@ -193,8 +207,10 @@ class FamilyMarksPrivacyTest extends TestCase
     {
         $check = function (string $case) {
             foreach ($this->pages($this->terms[0]) as $name => [$user, $url]) {
-                $html = $this->actingAs($user)->get($url)->assertOk()->assertSee(self::CHECKING)
-                    ->assertDontSee('61')->assertDontSee('Provisional')->getContent();
+                $html = $this->page($user, $url);
+                $this->assertStringContainsString(self::CHECKING, $html);
+                $this->assertStringNotContainsString('61', $html, "{$case}, {$name}");
+                $this->assertStringNotContainsString('Provisional', $html, "{$case}, {$name}");
                 $this->assertNoResults($html, "{$case}, {$name}");
             }
             foreach ($this->cards($this->terms[0]) as [$user, $url]) {
@@ -246,7 +262,10 @@ class FamilyMarksPrivacyTest extends TestCase
         ReportCardComment::query()->update(['pending_comment' => 'Zz pending comment']);
 
         foreach ($this->pages($this->terms[0]) as [$user, $url]) {
-            $this->actingAs($user)->get($url)->assertOk()->assertSee('61')->assertDontSee('97')->assertDontSee('Zz pending comment');
+            $html = $this->page($user, $url);
+            $this->assertStringContainsString('61', $html);
+            $this->assertStringNotContainsString('97', $html);
+            $this->assertStringNotContainsString('Zz pending comment', $html);
         }
     }
 

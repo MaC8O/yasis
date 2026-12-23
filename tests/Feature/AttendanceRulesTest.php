@@ -162,7 +162,7 @@ class AttendanceRulesTest extends TestCase
     public function test_the_admin_edits_the_attendance_rules_and_the_migration_merges_the_old_days_absent_rule(): void
     {
         $admin = $this->makeStaff('admin', 'Admin', 'admin@test.local');
-        $values = ReportRule::pluck('value', 'key')->all();
+        $values = ReportRule::allWithDefaults()->pluck('value', 'key')->all();
         $this->actingAs($admin->user)->put('/admin/report-rules', ['values' => ['lates_per_absence' => '11'] + $values])->assertSessionHasErrors('values.lates_per_absence');
         $this->actingAs($admin->user)->put('/admin/report-rules', ['values' => ['lates_per_absence' => '0', 'excused_absences' => 'leave_out'] + $values])->assertSessionHas('status');
         $this->assertSame(['0', 'leave_out'], [ReportRule::value('lates_per_absence'), ReportRule::value('excused_absences')]);
