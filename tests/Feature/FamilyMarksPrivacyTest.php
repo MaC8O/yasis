@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\AcademicYear;
 use App\Models\AuditLog;
+use App\Models\Department;
 use App\Models\DhscResult;
 use App\Models\PersonalityRating;
 use App\Models\PromotionBatch;
@@ -21,6 +22,7 @@ use App\Services\ReportCardService;
 use App\Services\ResultFreezeService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\Feature\Concerns\BuildsResults;
 use Tests\Feature\Concerns\MakesPortalAccounts;
 use Tests\Feature\Concerns\SeedsCoreData;
@@ -29,7 +31,7 @@ use Tests\TestCase;
 /**
  * Privacy PR (December 2026): what a guardian and a student see of a term during it, once it ended or
  * is locked, and once it is released, on Grades, the dashboard, and the report card and its PDF.
- * Marks are looked for in the page without its random parts (tokens and generated field ids), and the
+ * Marks are looked for in the page without its random parts (tokens, generated ids, record ids), and the
  * student ID has no digits, so a two-digit mark is never found by accident.
  */
 class FamilyMarksPrivacyTest extends TestCase
@@ -54,6 +56,12 @@ class FamilyMarksPrivacyTest extends TestCase
     {
         parent::setUp();
         $this->seedRoles();
+        // Record ids with a 61 in them, as a long test run can reach: they must not count as a mark.
+        $department = Department::create(['name' => 'Ids', 'level' => 'Secondary']);
+        DB::table('users')->insert(['id' => 6100, 'name' => 'x', 'email' => 'ids@test.local', 'password' => 'x', 'status' => 'Inactive']);
+        DB::table('students')->insert(['id' => 6100, 'student_id_number' => 'IDS', 'name' => 'x', 'admission_date' => '2026-01-01', 'department_id' => $department->id, 'enrollment_status' => 'Transferred']);
+        $year = AcademicYear::create(['year_label' => '2001-2002', 'is_active' => false]);
+        DB::table('terms')->insert(['id' => 6100, 'academic_year_id' => $year->id, 'name' => 'x', 'sequence' => 1, 'start_date' => '2001-06-01', 'end_date' => '2001-08-01']);
         $this->seedYearWithTerms();
         $this->principal = $this->makeStaff('principal', 'Principal', 'principal@test.local')->user;
         $this->section = $this->levelSection('Grade 2-A', '2');
@@ -66,9 +74,10 @@ class FamilyMarksPrivacyTest extends TestCase
 
     private function family(Student $student): void
     {
-        $this->studentUser = $this->makeAccount('student', "s{$student->id}@test.local");
+        $key = strtr((string) $student->id, '0123456789', 'abcdefghij'); // no digits: the name is on every page
+        $this->studentUser = $this->makeAccount('student', "s{$key}@test.local");
         $student->update(['user_id' => $this->studentUser->id]);
-        $guardian = $this->makeGuardian("g{$student->id}@test.local");
+        $guardian = $this->makeGuardian("g{$key}@test.local");
         $guardian->students()->attach($student->id, ['is_primary' => true]);
         $this->guardianUser = $guardian->user;
     }
@@ -108,12 +117,12 @@ class FamilyMarksPrivacyTest extends TestCase
         ];
     }
 
-    /** The page with the random parts taken out. */
+    /** The page without its tokens, generated field ids, links and form values (they hold record ids). */
     private function page(User $user, string $url): string
     {
         $html = $this->actingAs($user)->get($url)->assertOk()->getContent();
 
-        return preg_replace(['/[A-Za-z0-9]{40}/', '/"f[A-Za-z0-9]{8}"/', '/(assets\/[a-z-]+-)[\w-]+/'], ['', '""', '$1'], $html);
+        return preg_replace(['/ (href|action|src|value)="[^"]*"/', '/[A-Za-z0-9]{40}/', '/"f[A-Za-z0-9]{8}"/', '/(assets\/[a-z-]+-)[\w-]+/'], ['', '', '""', '$1'], $html);
     }
 
     private function assertNoResults(string $html, string $where): void
