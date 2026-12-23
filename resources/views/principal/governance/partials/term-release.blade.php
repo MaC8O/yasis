@@ -11,6 +11,14 @@
     <td colspan="4" class="pb-3 text-sm whitespace-normal">
         @if (isset($trackers[$term->id]))
             <p class="text-neutral-600" data-release-waits>{{ $term->results_released ? "The release can't change" : "{$term->name} can't be released" }} until the reopen below is locked again{{ $trackers[$term->id]->contains(fn ($t) => $t['reopening']->status !== \App\Models\TermReopening::APPROVED) ? ' or cancelled' : '' }}.</p>
+        @elseif ($term->results_released && ! $term->is_locked)
+            <p class="text-neutral-600" data-lock-first>{{ $term->name }} was released without a lock, so its marks can still change. Lock it now.
+                @if ($isCurrent)
+                    <a href="#lock-term" class="{{ $link }}">Lock {{ $term->name }}</a>
+                @elseif ($ended)
+                    <a href="#late-lock-{{ $term->id }}" class="{{ $link }}" onclick="document.getElementById('late-lock-{{ $term->id }}').open = true">Lock late</a>
+                @endif
+            </p>
         @elseif ($term->results_released)
             <details class="rounded-xl border border-neutral-200 p-3" data-withdraw-release @if (old('withdraw_term') == $term->id) open @endif>
                 <summary class="cursor-pointer font-semibold min-h-[32px]">Withdraw release</summary>

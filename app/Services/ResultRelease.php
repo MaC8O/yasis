@@ -74,11 +74,11 @@ class ResultRelease
                 throw new ActionRefused("{$term->name} results can't be released yet: the Registrar hasn't reviewed these classes: {$unreviewed}.");
             }
 
+            // Released before: cards corrected since the withdrawal are marked "Revised" and their families told.
+            $revised = $this->revisions->publish($term, $actor);
+            $term->update(['results_released' => true]);
             // The release is the Principal's sign-off on every report card (§7.1).
             $this->reports->setPrincipalRelease($term, true, $actor);
-            $term->update(['results_released' => true]);
-            // Released before: cards corrected since the withdrawal are marked "Revised" and their families told.
-            $revised = $this->revisions->publishWithdrawn($term, $actor);
 
             // One line per kind of problem, so none gets lost among the others.
             $warnings = [];
@@ -108,6 +108,10 @@ class ResultRelease
             $term = $this->lockedForChange($term);
             if (! $term->results_released) {
                 throw new ActionRefused("{$term->name}'s results aren't released.");
+            }
+            if (! $term->is_locked) {
+                // Released before a lock was needed (older data): its marks could change with nothing to compare them to.
+                throw new ActionRefused("Lock {$term->name} before you withdraw its release.");
             }
             $this->reports->setPrincipalRelease($term, false, $actor, $reason);
             $term->update(['results_released' => false]);

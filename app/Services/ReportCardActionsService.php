@@ -151,7 +151,7 @@ class ReportCardActionsService
             if ($current->isEmpty()) {
                 // Released without a sign-off (older data): kept as withdrawn now, so the term still counts as once released.
                 ReportAcknowledgement::create(['term_id' => $term->id, 'role' => ReportAcknowledgement::PRINCIPAL, 'user_id' => $actor->id, 'acknowledged_at' => now(),
-                    'withdrawn_at' => now(), 'withdrawn_by' => $actor->id, 'note' => 'Released without a recorded sign-off']);
+                    'withdrawn_at' => now(), 'withdrawn_by' => $actor->id, 'note' => ReportAcknowledgement::NO_SIGN_OFF]);
             }
             $acknowledged = ReportAcknowledgement::current()->where('term_id', $term->id)->where('role', ReportAcknowledgement::GUARDIAN)
                 ->update(['withdrawn_at' => now(), 'withdrawn_by' => $actor->id]);

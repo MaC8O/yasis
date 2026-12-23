@@ -776,6 +776,9 @@ class TeacherGradebookController extends Controller
 
         $changed = 0;
         \Illuminate\Support\Facades\DB::transaction(function () use ($written, $data, $teacher, $request, $audit, $sectionOf, $reopenings, &$changed) {
+            // The term first, as "Lock again" does: the two can't block each other, and a reopen just closed is seen.
+            $locked = Term::sharedLock()->findOrFail($data['term_id']);
+            $reopenings = $reopenings->map(fn ($r, $sectionId) => $this->assertScoresOpen($locked, (int) $sectionId));
             $existing = ReportCardComment::where('term_id', $data['term_id'])->whereIn('student_id', $written->keys())->get()->keyBy('student_id');
             foreach ($written as $studentId => $text) {
                 $reopening = $reopenings[$sectionOf[$studentId]] ?? null;

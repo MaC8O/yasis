@@ -20,6 +20,9 @@ class ReportAcknowledgement extends Model
     /** Phase 10b: the Registrar reviewed a class's results for a term (section set, no student; the freeze reviewed). */
     public const REGISTRAR = 'registrar';
 
+    /** The note of a Principal row written when an older release without a sign-off is withdrawn. */
+    public const NO_SIGN_OFF = 'Released without a recorded sign-off';
+
     protected $fillable = ['term_id', 'student_id', 'section_id', 'role', 'user_id', 'acknowledged_at', 'note', 'result_freeze_id', 'withdrawn_at', 'withdrawn_by'];
 
     protected function casts(): array

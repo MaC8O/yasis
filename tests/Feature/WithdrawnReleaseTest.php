@@ -6,6 +6,7 @@ use App\Models\Assessment;
 use App\Models\AuditLog;
 use App\Models\GradeChangeRequest;
 use App\Models\Guardian;
+use App\Models\ReportAcknowledgement;
 use App\Models\ReportCardComment;
 use App\Models\ReportCardRevision;
 use App\Models\ReportRule;
@@ -16,6 +17,7 @@ use App\Models\Subject;
 use App\Models\TeachingAssignment;
 use App\Models\TermReopening;
 use App\Models\User;
+use App\Services\ReportCardActionsService;
 use App\Services\ReportCardService;
 use App\Services\ResultFreezeService;
 use App\Services\ResultService;
@@ -188,6 +190,8 @@ class WithdrawnReleaseTest extends TestCase
         $this->assertStringNotContainsString('id="unlock-reason"', $html);
         $this->assertStringNotContainsString('data-unlock-to-fix', $html);
         $this->assertStringContainsString('data-unlock-refused', $html);
+        $this->assertStringContainsString('First is locked', $html);
+        $this->assertStringNotContainsString('Unlocking lifts the freeze', $html);
         $this->assertStringContainsString('data-reopen-to-fix', $html);
         $this->assertStringNotContainsString('the Principal can also unlock the term', $html);
         // The reopen still needs the VP.
@@ -314,5 +318,124 @@ class WithdrawnReleaseTest extends TestCase
         $this->release();
         $this->assertSame(0, ReportCardRevision::count());
         $this->assertSame(0, $this->guardian->notifications()->count());
+    }
+
+    // ── The gaps the second review found ──────────────────────────────────────────
+
+    public function test_corrections_in_two_classes_are_all_marked(): void
+    {
+        $this->release();
+        $this->withdraw();
+        $this->reopenAndCorrect([$this->pupil->id => 94]);
+        $third = Student::where('name', 'Other Pupil')->sole();
+        $request = GradeChangeRequest::create(['assessment_id' => $this->exam($this->other, 'MATH')->id, 'student_id' => $third->id, 'term_id' => $this->terms[0]->id,
+            'old_score' => 75, 'new_score' => 60, 'reason' => 'x', 'status' => 'VP_Approved', 'requested_by' => $this->teacher->id]);
+        $this->actingAs($this->principal->user)->post("/principal/approvals/grade-changes/{$request->id}/approve");
+        $this->release();
+        $this->assertEqualsCanonicalizing([[$this->pupil->id, $this->section->id], [$third->id, $this->other->id]],
+            ReportCardRevision::get()->map(fn ($r) => [$r->student_id, $r->section_id])->all());
+    }
+
+    public function test_a_late_supw_complete_while_withdrawn_marks_the_card(): void
+    {
+        $nine = $this->levelSection('Grade 9-A', '9');
+        $older = $this->pupil('Older Pupil', $nine);
+        $supw = Subject::where('code', 'SUPW')->whereNull('department_id')->sole();
+        $this->actingAs($this->principal->user)->post("/principal/governance/terms/{$this->terms[0]->id}/unlock", ['reason' => 'x']);
+        $this->setMarks($older, $nine, $this->terms[0], ['MATH' => 70]);
+        $this->setWord($older, $nine, $this->terms[0], 'Incomplete');
+        app(ResultFreezeService::class)->lock($this->terms[0]->fresh(), $this->principal->user);
+        $complete = fn () => app(\App\Services\SubjectStatusService::class)->save($nine, $supw, $this->terms[0]->fresh(), [$older->id => 'Complete'], $this->teacher->user);
+
+        $this->release();
+        $this->withdraw();
+        $this->assertSame(1, $complete()); // the school's rule (Q5): allowed after the lock
+        $this->release();
+        $revision = ReportCardRevision::sole();
+        $this->assertSame([$older->id, 'INCOMPLETE', 'COMPLETE'], [$revision->student_id, $revision->changes[0]['from'], $revision->changes[0]['to']]);
+    }
+
+    /** Every term locked and released, so the year is frozen and the last card prints it. */
+    private function releaseYear(): void
+    {
+        foreach ([1, 2, 3] as $i) {
+            $this->setMarks($this->pupil, $this->section, $this->terms[$i], array_fill_keys(self::KG_CODES, 80));
+            $this->setMarks($this->classmate, $this->section, $this->terms[$i], array_fill_keys(self::KG_CODES, 75));
+            app(ResultFreezeService::class)->lock($this->terms[$i], $this->principal->user);
+        }
+        $this->travelTo($this->terms[3]->end_date->copy()->addDay());
+        $this->flushSession();
+        foreach ($this->terms as $term) {
+            $this->actingAs($this->principal->user)->post("/principal/governance/terms/{$term->id}/release")->assertSessionHas('status');
+        }
+    }
+
+    public function test_an_earlier_terms_correction_also_marks_the_last_card_whose_final_column_moved(): void
+    {
+        $this->releaseYear();
+        $last = $this->terms[3]->fresh();
+        app(ReportCardActionsService::class)->guardianAcknowledge($this->pupil, $last, $this->guardian);
+        $signed = fn () => ReportAcknowledgement::current()->where('role', ReportAcknowledgement::GUARDIAN)->where('term_id', $last->id)->count();
+
+        $this->withdraw(); // the first term
+        $this->gradeChange($this->pupil, 80, 40);
+        $this->assertSame([1, 0], [$signed(), $this->guardian->notifications()->count()]);
+        $this->assertNull(app(ReportCardService::class)->build($this->pupil, $last)['revision']); // waiting: on no card, staff's included
+        $this->release();
+
+        $cards = ReportCardRevision::where('student_id', $this->pupil->id)->pluck('changes', 'term_id');
+        $this->assertEqualsCanonicalizing([$this->terms[0]->id, $last->id], $cards->keys()->all());
+        $this->assertTrue(collect($cards[$last->id])->contains(fn ($c) => str_starts_with($c['label'], 'Year')), json_encode($cards));
+        $this->assertSame([0, 2], [$signed(), $this->guardian->notifications()->count()]);
+        $this->assertNotNull(app(ReportCardService::class)->build($this->pupil, $last, family: true)['revision']);
+        $this->assertStringContainsString('report cards changed since families last saw them', session('status'));
+    }
+
+    public function test_a_classmate_whose_position_moves_is_marked_only_on_the_cards_that_changed(): void
+    {
+        $this->releaseYear();
+        // The pupil falls behind the classmate in the first term, and in the year.
+        $this->withdraw();
+        foreach (array_diff(self::KG_CODES, ['MATH']) as $code) {
+            $this->setMark($this->pupil, $this->section, $code, $this->terms[0], 41);
+        }
+        $this->gradeChange($this->pupil, 80, 41);
+        $this->release();
+        $year = app(ResultService::class)->sectionYear($this->section);
+        $this->assertGreaterThan($year->for($this->classmate)->position, $year->for($this->pupil)->position);
+        $cards = ReportCardRevision::where('student_id', $this->classmate->id)->get()->keyBy('term_id');
+        $this->assertSame('Position', $cards[$this->terms[0]->id]->changes[0]['label']);
+        $this->assertSame('Year position', $cards[$this->terms[3]->id]->changes[0]['label']);
+        $this->assertCount(2, $cards);
+    }
+
+    public function test_two_subjects_with_one_label_are_not_added_up_together(): void
+    {
+        $this->release();
+        $this->withdraw();
+        ReportCardRevision::create(['term_id' => $this->terms[0]->id, 'student_id' => $this->pupil->id, 'section_id' => $this->section->id, 'revised_by' => $this->principal->id, 'revised_at' => now(),
+            'changes' => [['label' => 'SAME', 'from' => '80 A', 'to' => '94 A', 'subject' => 1], ['label' => 'SAME', 'from' => '70 B', 'to' => '80 A', 'subject' => 2]]]);
+        $this->release();
+        $this->assertSame([['label' => 'SAME', 'from' => '80 A', 'to' => '94 A'], ['label' => 'SAME', 'from' => '70 B', 'to' => '80 A']], ReportCardRevision::sole()->changes);
+    }
+
+    public function test_an_old_release_without_a_lock_must_be_locked_before_it_is_withdrawn(): void
+    {
+        $this->terms[1]->update(['results_released' => true]);
+        $this->travelTo($this->terms[2]->start_date->copy()->addDay());
+        $this->flushSession();
+        $this->assertStringContainsString('Second was released without a lock, so its marks can still change. Lock it now.', $this->page());
+        $this->actingAs($this->principal->user)->post("/principal/governance/terms/{$this->terms[1]->id}/withdraw-release", ['withdraw_reason' => 'x'])
+            ->assertSessionHas('warning', 'Lock Second before you withdraw its release.');
+        $this->assertTrue((bool) $this->terms[1]->fresh()->results_released);
+    }
+
+    public function test_the_issue_date_of_a_release_without_a_sign_off_is_left_out(): void
+    {
+        $this->terms[0]->update(['results_released' => true]);
+        $this->withdraw();
+        $this->gradeChange($this->pupil, 80, 94);
+        $this->release();
+        $this->assertNull(app(ReportCardService::class)->build($this->pupil, $this->terms[0]->fresh())['revision']['issued']);
     }
 }

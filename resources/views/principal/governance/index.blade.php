@@ -10,10 +10,10 @@
                     'exams' => $rows->filter(fn ($r) => collect($r['categories'])->contains(fn ($c) => str_contains(mb_strtolower($c), 'exam')))->count(),
                 ]);
             @endphp
-            <x-card :title="($currentTerm->is_locked ? 'Unlock ' : 'Lock ').$currentTerm->name" :subtitle="$currentTerm->name.' runs '.$currentTerm->start_date->format('j M Y').' to '.$currentTerm->end_date->format('j M Y').'.'" data-term-lock>
+            <x-card :title="! $currentTerm->is_locked ? 'Lock '.$currentTerm->name : ($currentTerm->everReleased() ? $currentTerm->name.' is locked' : 'Unlock '.$currentTerm->name)" :subtitle="$currentTerm->name.' runs '.$currentTerm->start_date->format('j M Y').' to '.$currentTerm->end_date->format('j M Y').'.'" data-term-lock>
                 @if ($currentTerm->is_locked)
                     @if ($activeFreeze)
-                        <p class="text-sm text-neutral-600">Locked. Results frozen {{ $activeFreeze->frozen_at->format('j M Y, H:i') }}: report cards and past-term views read these stored results. Unlocking lifts the freeze (it is kept) and the term is calculated live again.</p>
+                        <p class="text-sm text-neutral-600">Locked. Results frozen {{ $activeFreeze->frozen_at->format('j M Y, H:i') }}: report cards and past-term views read these stored results.@unless ($currentTerm->everReleased()) Unlocking lifts the freeze (it is kept) and the term is calculated live again.@endunless</p>
                     @else
                         <p class="text-sm text-warning">Locked before frozen results existed: run the freeze-locked-terms command so this term's results are stored.</p>
                     @endif
