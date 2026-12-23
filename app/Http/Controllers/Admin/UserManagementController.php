@@ -278,6 +278,13 @@ class UserManagementController extends Controller
             'password' => ['required', 'confirmed', SecurityPolicy::passwordRule()],
         ]);
 
+        // The refusal confirms what the person's password is, so each one is on record (never the
+        // password): this form can't be used to guess it unnoticed.
+        if (SecurityPolicy::isCurrentPassword($user, $data['password'])) {
+            $audit->log($request->user(), 'Refused a new password for user: the same as their current one', 'User', $user->id);
+            SecurityPolicy::refuseCurrentPassword($user, $data['password']);
+        }
+
         $user->forceFill([
             'password' => Hash::make($data['password']),
             'password_set_at' => now(),

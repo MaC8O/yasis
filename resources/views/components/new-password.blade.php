@@ -1,9 +1,9 @@
-@props(['id' => 'password', 'label', 'confirmLabel', 'generate' => false, 'autofocus' => false, 'columns' => false])
+@props(['id' => 'password', 'label', 'confirmLabel', 'generate' => false, 'autofocus' => false, 'columns' => false, 'replaces' => true])
 {{--
     A new password and its confirmation, the same on every page where one is chosen: hidden, with a
     Show button for both fields; the rules (Settings → Security) listed before typing; and every rule
     it breaks beside the field. `generate` adds "Generate strong password" for the Admin, who has to
-    read it out, so it is shown.
+    read it out, so it is shown. `replaces`: the account has a password already (not on Add User).
 --}}
 @php
     $min = \App\Support\SecurityPolicy::passwordMinLength();
@@ -24,7 +24,7 @@
             <div id="{{ $id }}-rules" class="mt-1.5 text-xs text-neutral-600" data-password-rules>
                 <p>{{ __('new_password.rules') }}</p>
                 <ul class="list-disc pl-5">
-                    @foreach (\App\Support\SecurityPolicy::passwordRules() as $rule)<li>{{ $rule }}</li>@endforeach
+                    @foreach (\App\Support\SecurityPolicy::passwordRules($replaces) as $rule)<li>{{ $rule }}</li>@endforeach
                 </ul>
             </div>
         </div>

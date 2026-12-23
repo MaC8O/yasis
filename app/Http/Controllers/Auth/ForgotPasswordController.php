@@ -45,6 +45,12 @@ class ForgotPasswordController extends Controller
             'password' => ['required', 'confirmed', SecurityPolicy::passwordRule()],
         ]);
 
+        // Only someone holding a working link is told; the link stays usable for another try.
+        $account = Password::getUser($request->only('email'));
+        if ($account && Password::tokenExists($account, $request->input('token')) && SecurityPolicy::isCurrentPassword($account, $request->input('password'))) {
+            return back()->withInput($request->only('email'))->withErrors(['password' => __('new_password.same')]);
+        }
+
         $status = Password::reset(
             $request->only('email', 'password', 'password_confirmation', 'token'),
             function ($user, $password) {

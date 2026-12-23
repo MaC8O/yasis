@@ -97,7 +97,7 @@
                 {{-- Disabled while hidden, so it is neither required nor sent with "Send setup email". --}}
                 <fieldset x-show="mode === 'password'" x-cloak :disabled="mode !== 'password'">
                     <legend class="sr-only">Password</legend>
-                    <x-new-password id="new-password" label="Password" confirm-label="Confirm password" generate columns />
+                    <x-new-password id="new-password" label="Password" confirm-label="Confirm password" generate columns :replaces="false" />
                 </fieldset>
                 <p class="text-xs text-neutral-500 mt-2" x-show="mode === 'invite'">The account is created as <span class="font-semibold">Pending</span> and becomes Active when the person completes the emailed setup link.</p>
                 <p class="text-xs text-neutral-500 mt-2" x-show="mode === 'password'" x-cloak>Hand the password over in person — it is never emailed.</p>

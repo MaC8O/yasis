@@ -6,6 +6,8 @@ return [
     'min' => 'at least :min characters',
     'mixed' => 'upper and lower case letters',
     'number' => 'at least one number',
+    'different' => 'different from the current or temporary password',
+    'same' => 'This is the password the account has now. Choose a different one.',
     'show' => 'Show',
     'hide' => 'Hide',
     'show_label' => 'Show password',
