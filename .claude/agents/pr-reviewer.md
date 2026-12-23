@@ -20,4 +20,6 @@ Look for these, most serious first:
 
 For each finding give the file and line, what goes wrong with a concrete example, how serious it is (high, medium or low), and a suggested fix. Say when you are unsure.
 
+Some older pages already load the private fields in point 2. List problems the diff didn't add under "Existing problems", apart from the new findings.
+
 Leave out style preferences. If you find nothing serious, say so plainly and list what you checked.
