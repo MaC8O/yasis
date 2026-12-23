@@ -114,6 +114,22 @@ class SessionTimeoutWarningTest extends TestCase
             ->assertOk()->assertSee('You were signed out after 10 minutes of inactivity. Please sign in again.');
     }
 
+    public function test_the_idle_time_starts_at_sign_in_and_a_visitor_keeps_the_servers_cookie_lifetime(): void
+    {
+        SystemSetting::set('session_timeout_minutes', '60');
+        $this->useStoredSessions(30);
+        $visitor = $this->get('/login')->assertOk()->getCookie(config('session.cookie'));
+        $this->assertSame(now()->addMinutes(30)->timestamp, $visitor->getExpiresTime());
+
+        $this->startNewRequest(30);
+        $id = $this->post('/login', ['email' => 'admin@test.local', 'password' => 'password'])->assertRedirect('/admin/dashboard')
+            ->getCookie(config('session.cookie'))->getValue();
+        // No page was opened after signing in.
+        $this->travel(61)->minutes();
+        $this->startNewRequest(30);
+        $this->withCookie(config('session.cookie'), $id)->get(route('notifications.index'))->assertRedirect(route('login'));
+    }
+
     /** Sessions kept in the database, as on the server (the other tests keep them in memory). */
     private function useStoredSessions(int $serverLifetime): void
     {

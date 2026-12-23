@@ -13,7 +13,7 @@ use Symfony\Component\HttpFoundation\Response;
  * inactivity (Settings → Security policy → Session timeout). Activity is the
  * time since the user's last request; the configured value also drives the
  * session cookie's own lifetime so the framework and this check agree (a limit above the
- * server's SESSION_LIFETIME needs ApplyIdleLimitToSessions, before the session opens).
+ * server's SESSION_LIFETIME needs KeepSessionsForLongestIdleLimit, before the session opens).
  *
  * The page's countdown (resources/js/session-timer.js) only warns: the limit is enforced here.
  * Requests a page makes by itself (PASSIVE) are checked against the limit but never extend it.
@@ -26,7 +26,14 @@ class EnforceSessionTimeout
     public function handle(Request $request, Closure $next): Response
     {
         if (! Auth::check()) {
-            return $next($request);
+            // A visitor's cookie keeps the server's own lifetime.
+            config(['session.lifetime' => $request->attributes->get(KeepSessionsForLongestIdleLimit::SERVER_LIFETIME, config('session.lifetime'))]);
+            $response = $next($request);
+            if (Auth::check()) { // just signed in: the idle time starts now, not at the next page
+                $request->session()->put('last_activity_at', now()->timestamp);
+            }
+
+            return $response;
         }
 
         $timeout = SecurityPolicy::sessionTimeoutMinutes();
