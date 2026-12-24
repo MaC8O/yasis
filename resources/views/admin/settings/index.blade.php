@@ -125,16 +125,18 @@
 
             {{-- Email --}}
             <div x-show="tab === 'email'" x-cloak data-section="email" class="space-y-6">
-                <x-card title="Email" subtitle="Mail is set in the server's .env (MAIL_ settings); it is shown here, never the password.">
+                <x-card title="Email" subtitle="How mail is set up on this server. The password is never shown.">
                     <p class="text-sm font-semibold {{ $mail['configured'] ? 'text-success' : 'text-warning' }}" data-mail-state>
                         {{ $mail['configured'] ? 'Mail is set up.' : "Mail isn't set up yet: invites and reset links aren't e-mailed. Reset codes work meanwhile." }}
                     </p>
+                    <p class="mt-2 text-sm text-neutral-600" data-mail-how>Whoever manages the school's server sets up mail, in the server's settings file (.env). The steps are in the operations manual, under "Setting up mail".</p>
                     <dl class="mt-4 divide-y divide-neutral-100 text-sm">
                         @foreach ([['Mailer', $mail['mailer']], ['Server', $mail['host'] ? $mail['host'].($mail['port'] ? ':'.$mail['port'] : '') : '—'], ['Encryption', $mail['encryption']], ['From', trim(($mail['from_name'] ? $mail['from_name'].' ' : '').($mail['from'] ? '<'.$mail['from'].'>' : '—'))], ['Sign-in name and password', $mail['username_set'] && $mail['password_set'] ? 'Set' : 'Not set']] as [$label, $value])
                             <div class="py-2.5 grid grid-cols-1 sm:grid-cols-3 gap-1"><dt class="font-semibold">{{ $label }}</dt><dd class="sm:col-span-2 break-all">{{ $value }}</dd></div>
                         @endforeach
                     </dl>
                 </x-card>
+                @if ($mail['configured'])
                 <x-card title="Mail test" subtitle="Sends one short test message. At most five a minute.">
                     <form method="POST" action="{{ route('admin.mail-test.send') }}" class="flex flex-col sm:flex-row gap-3 sm:items-end" data-mail-test-form>
                         @csrf
@@ -144,9 +146,10 @@
                             <input type="email" id="mail-to" name="to" value="{{ old('to', auth()->user()->email) }}" required class="{{ $input }}">
                             @error('to')<p class="text-sm text-danger mt-1">{{ $message }}</p>@enderror
                         </div>
-                        <button type="submit" class="{{ $save }} shrink-0" @disabled(! $mail['configured'])>Send test</button>
+                        <button type="submit" class="{{ $save }} shrink-0">Send test</button>
                     </form>
                 </x-card>
+                @endif
             </div>
 
             {{-- System information --}}
