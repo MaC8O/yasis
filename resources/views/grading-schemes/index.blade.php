@@ -19,6 +19,7 @@
 
     <div class="rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-3 text-sm text-neutral-600">
         These schemes give every grade shown to teachers, students and guardians. A locked term keeps the rules it was locked with, so editing a scheme changes only unlocked terms.
+        @unless ($readOnly) A new scheme can't be added here, because the way each one calculates results is built into the system. @endunless
     </div>
 
     <x-card title="Scheme">
