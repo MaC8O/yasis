@@ -13,7 +13,8 @@ class ResultsNotice extends Notification
 {
     use Queueable;
 
-    public function __construct(public string $kind, public string $title, public string $body, public string $url) {}
+    /** @param  list<int>  $studentIds  the students a staff notice names, so an erasure finds it */
+    public function __construct(public string $kind, public string $title, public string $body, public string $url, public array $studentIds = []) {}
 
     public function via(object $notifiable): array
     {
@@ -22,6 +23,7 @@ class ResultsNotice extends Notification
 
     public function toArray(object $notifiable): array
     {
-        return ['kind' => $this->kind, 'title' => $this->title, 'body' => $this->body, 'url' => $this->url];
+        return ['kind' => $this->kind, 'title' => $this->title, 'body' => $this->body, 'url' => $this->url]
+            + ($this->studentIds ? ['student_ids' => $this->studentIds] : []);
     }
 }

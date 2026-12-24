@@ -132,13 +132,14 @@ class ClassPlacementService
                 throw ValidationException::withMessages(['student_ids' => array_values(array_unique($problems))]);
             }
 
-            foreach ($studentIds as $id) {
-                $enrollment = Enrollment::create(['student_id' => $id, 'section_id' => $section->id, 'status' => 'Active']);
+            $created = array_map(fn ($id) => Enrollment::create(['student_id' => $id, 'section_id' => $section->id, 'status' => 'Active']), $studentIds);
+            // Last, so the audit chain's turn is held as briefly as possible.
+            foreach ($created as $enrollment) {
                 $this->audit->log($actor, 'Enrolled student into section', 'Enrollment', $enrollment->id);
             }
 
             return count($studentIds);
-        });
+        }, AuditService::ATTEMPTS); // a deadlock tries the whole placement again
     }
 
     /**
@@ -241,8 +242,10 @@ class ClassPlacementService
             }
 
             foreach ($enrollments as $enrollment) {
-                $from = $enrollment->section;
                 $enrollment->update(['section_id' => $target->id]);
+            }
+            foreach ($enrollments as $enrollment) {
+                $from = $enrollment->section; // loaded before the move
                 $this->audit->log($actor, 'Moved student to another class', 'Enrollment', $enrollment->id, [
                     'student_id' => $enrollment->student_id,
                     'from' => $from->name,
@@ -251,6 +254,6 @@ class ClassPlacementService
             }
 
             return $enrollments->count();
-        });
+        }, AuditService::ATTEMPTS);
     }
 }

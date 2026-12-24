@@ -67,15 +67,26 @@ class PromotionBatch extends Model
     public static function undecidedStudentIds(int $sectionId): ?\Illuminate\Support\Collection
     {
         $latest = PromotionBatchItem::whereHas('batch', fn ($q) => $q->where('from_section_id', $sectionId)->where('status', 'Applied'))
-            ->orderBy('id')->get(['id', 'student_id', 'action', 'outcome'])->keyBy('student_id');
+            ->orderBy('id')->get(['id', 'student_id', 'action', 'outcome', 'skip_reason'])->keyBy('student_id');
         if ($latest->isEmpty()) {
             return null;
         }
 
-        return Enrollment::where('section_id', $sectionId)->where('status', 'Active')
-            ->whereHas('student', fn ($q) => $q->where('enrollment_status', 'Enrolled'))->pluck('student_id')
-            ->map(fn ($id) => (int) $id)
-            ->filter(fn ($id) => ! ($item = $latest->get($id)) || $item->isSkipped() || $item->action === PromotionBatchItem::HOLD)->values();
+        $inClass = Enrollment::where('section_id', $sectionId)->where('status', 'Active')
+            ->whereHas('student', fn ($q) => $q->where('enrollment_status', 'Enrolled'))->pluck('student_id')->map(fn ($id) => (int) $id);
+        $year = Section::with('academicYear')->find($sectionId)?->academicYear?->year_label;
+        $placedLater = Enrollment::whereIn('student_id', $inClass)->where('status', 'Active')
+            ->whereHas('section.academicYear', fn ($q) => $q->where('year_label', '>', (string) $year))->pluck('student_id')->flip();
+
+        return $inClass->filter(function ($id) use ($latest, $placedLater) {
+            $item = $latest->get($id);
+            if ($item && ! $item->isSkipped()) {
+                return $item->action === PromotionBatchItem::HOLD;
+            }
+
+            // A class in a later year settles it, except a Graduate decision that class stood in the way of.
+            return ! $placedLater->has($id) || $item?->skip_reason === 'placed_later';
+        })->values();
     }
 
     /** "Already returned by the Principal (Daw Example) on 24 Dec 2026 at 10:32.", for someone who decides second. */

@@ -153,6 +153,20 @@ class ResultsAnswersRound2Test extends TestCase
         $this->assertNull(PromotionBatch::undecidedStudentIds($section->id)?->first());
     }
 
+    public function test_a_held_student_already_placed_next_year_still_stops_the_batch(): void
+    {
+        [$section, $held] = $this->gradeFive();
+        $grade6 = $this->levelSection('Grade 6-A', '6');
+        $grade6->update(['academic_year_id' => \App\Models\AcademicYear::create(['year_label' => '2090-2091', 'is_active' => false])->id]);
+        $this->lockAll();
+        Enrollment::create(['student_id' => $held->id, 'section_id' => $grade6->id, 'status' => 'Active']);
+        $batch = PromotionBatch::create(['from_section_id' => $section->id, 'prepared_by' => $this->registrar->id, 'status' => 'VP_Approved']);
+        $batch->items()->create(['student_id' => $held->id, 'action' => 'Promote']);
+        $this->actingAs($this->principal->user)->post("/principal/approvals/promotions/{$batch->id}/approve")
+            ->assertSessionHas('warning', fn ($w) => str_contains($w, 'SUPW is still Incomplete for Held Five'));
+        $this->assertSame('VP_Approved', $batch->fresh()->status);
+    }
+
     public function test_the_principal_cannot_apply_a_batch_that_promotes_a_held_student(): void
     {
         [$section, $held] = $this->gradeFive();

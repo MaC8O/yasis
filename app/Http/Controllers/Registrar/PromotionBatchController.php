@@ -28,11 +28,13 @@ class PromotionBatchController extends Controller
     {
         // This year's classes, and an earlier year's class that still has students waiting for a decision.
         $earlier = PromotionBatch::where('status', 'Applied')->whereHas('fromSection.academicYear', fn ($y) => $y->where('is_active', false))
+            // Most have nobody left, so only those with someone still in the class are looked at.
+            ->whereHas('fromSection.enrollments', fn ($q) => $q->where('status', 'Active')->whereHas('student', fn ($s) => $s->where('enrollment_status', 'Enrolled')))
             ->distinct()->pluck('from_section_id')
             ->filter(fn ($id) => PromotionBatch::undecidedStudentIds((int) $id)?->isNotEmpty());
 
         return view('registrar.promotions.index', [
-            'batches' => PromotionBatch::with(['fromSection.department', 'fromSection.academicYear', 'preparedBy.user', 'items.student', 'items.keptSection.academicYear'])->latest()->get(),
+            'batches' => PromotionBatch::with(['fromSection.department', 'fromSection.academicYear', 'preparedBy.user', 'items.student:id,name', 'items.keptSection.academicYear'])->latest()->get(),
             'sections' => Section::with(['department', 'academicYear'])
                 ->where(fn ($q) => $q->whereHas('academicYear', fn ($y) => $y->where('is_active', true))->orWhereIn('id', $earlier))
                 ->orderBy('name')->get()->sortByDesc('academicYear.year_label')->values(),

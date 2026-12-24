@@ -61,6 +61,9 @@ class RetentionService
                 $this->scrubNotices($student->user);
             }
 
+            // Staff notices that name several students (promotions): the whole text goes, it can't be cut by name.
+            DB::table('notifications')->whereJsonContains('data->student_ids', $student->id)
+                ->update(['data' => json_encode(['title' => 'Notice erased', 'body' => '[erased under a retention request]', 'url' => null])]);
             $behavior = $this->eraseBehaviorText($student);
             $ledger = $this->eraseLedgerText($student);
 

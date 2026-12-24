@@ -14,7 +14,7 @@ class VpApprovalController extends Controller
 {
     public function index(PromotionService $promotions)
     {
-        $batches = PromotionBatch::where('status', 'Pending')->with(['fromSection.department', 'fromSection.academicYear', 'preparedBy.user', 'items.student', 'items.toSection'])->get();
+        $batches = PromotionBatch::where('status', 'Pending')->with(['fromSection.department', 'fromSection.academicYear', 'preparedBy.user', 'items.student' => fn ($q) => $q->select(\App\Models\Student::BASIC), 'items.toSection'])->get();
 
         return view('vp_academic.approvals.index', [
             'promotionBatches' => $batches,

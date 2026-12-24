@@ -172,55 +172,57 @@ class PromotionService
      */
     public function waiting(): Collection
     {
-        $items = PromotionBatchItem::with(['student', 'batch.fromSection.academicYear'])->where('outcome', PromotionBatchItem::SKIPPED)
+        $skipped = PromotionBatchItem::with(['student', 'batch.fromSection.academicYear'])->where('outcome', PromotionBatchItem::SKIPPED)
             ->whereHas('batch', fn ($q) => $q->where('status', 'Applied'))
             ->whereHas('student', fn ($q) => $q->where('enrollment_status', 'Enrolled'))
-            ->orderByDesc('id')->get()->unique('student_id')->keyBy('student_id');
+            ->orderByDesc('id')->get()->map(fn ($item) => ['student' => $item->student, 'section' => $item->batch->fromSection, 'item' => $item]);
         // In a class whose batch was applied, but in no applied batch of that class.
         $added = Enrollment::with(['student', 'section.academicYear'])->where('status', 'Active')
             ->whereHas('student', fn ($q) => $q->where('enrollment_status', 'Enrolled'))
             ->whereIn('section_id', PromotionBatch::where('status', 'Applied')->select('from_section_id'))
             ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('promotion_batch_items as i')->join('promotion_batches as b', 'b.id', '=', 'i.promotion_batch_id')
                 ->where('b.status', 'Applied')->whereColumn('b.from_section_id', 'enrollments.section_id')->whereColumn('i.student_id', 'enrollments.student_id'))
-            ->get()->keyBy('student_id');
+            ->get()->map(fn ($e) => ['student' => $e->student, 'section' => $e->section, 'item' => null]);
 
-        $ids = $items->keys()->merge($added->keys())->unique();
-        if ($ids->isEmpty()) {
+        // Each school year is judged on its own (an old skip says nothing about this year), the newest skip first.
+        $rows = $skipped->concat($added)->unique(fn ($row) => $row['student']->id.'-'.$row['section']->academic_year_id);
+        if ($rows->isEmpty()) {
             return collect();
         }
+        $ids = $rows->pluck('student.id')->unique();
         $active = Enrollment::with('section.academicYear')->whereIn('student_id', $ids)->where('status', 'Active')->get()->groupBy('student_id');
         $decided = PromotionBatchItem::with('batch.fromSection')->notSkipped()->whereIn('student_id', $ids)
             ->whereHas('batch', fn ($q) => $q->where('status', 'Applied'))->get()->groupBy('student_id');
 
-        return $ids->map(function ($id) use ($items, $added, $active, $decided) {
-            $item = $items->get($id);
-            $section = $item ? $item->batch->fromSection : $added[$id]->section;
+        return $rows->map(function ($row) use ($active, $decided) {
+            ['student' => $student, 'section' => $section, 'item' => $item] = $row;
             $year = (string) $section->academicYear?->year_label;
-            $places = $active->get($id, collect());
-            $placedLater = $places->contains(fn ($e) => (string) $e->section->academicYear?->year_label > $year);
+            $places = $active->get($student->id, collect());
             // Graduate was refused because of that later class, so the class alone doesn't settle it.
-            if ($placedLater && $item?->skip_reason !== 'placed_later') {
+            if ($item?->skip_reason !== 'placed_later' && $places->contains(fn ($e) => (string) $e->section->academicYear?->year_label > $year)) {
                 return null;
             }
             // Decided since, in the same year's batches. A Hold from before doesn't count: it was still waiting.
-            if ($decided->get($id, collect())->contains(fn ($d) => $d->batch->fromSection->academic_year_id === $section->academic_year_id
+            if ($decided->get($student->id, collect())->contains(fn ($d) => $d->batch->fromSection->academic_year_id === $section->academic_year_id
                 && ($item ? $d->id > $item->id : $d->action !== PromotionBatchItem::HOLD))) {
                 return null;
             }
             $class = $places->first(fn ($e) => $e->section->academic_year_id === $section->academic_year_id)?->section;
 
             return [
-                'student' => $item?->student ?? $added[$id]->student,
+                'student' => $student,
                 'section' => $section,
                 'class' => $class,
                 'reason' => $item ? PromotionBatchItem::skipText($item->skip_reason) : 'was not in the batch',
                 'todo' => match (true) {
-                    $item?->skip_reason === 'placed_later' => "Prepare a batch with Promote to keep the later class, or mark the student Graduated on their record.",
+                    $item?->skip_reason === 'placed_later' => 'Prepare a batch with Promote to keep the later class, or mark the student Graduated on their record.',
+                    $item?->skip_reason === 'earlier_record' && $class !== null => "Prepare a batch for {$class->name} and choose another class for them.",
                     $class !== null => "Prepare a batch for {$class->name}.",
                     default => 'Place the student in a class on Class Placement, or record that they left.',
                 },
             ];
-        })->filter()->sortBy(fn ($row) => $row['student']->name)->values();
+        })->filter()->sortByDesc(fn ($row) => $row['section']->academicYear?->year_label)->unique('student.id')
+            ->sortBy(fn ($row) => $row['student']->name)->values();
     }
 
     /** The batch, locked and read again. Decided meanwhile: refused, saying what already happened. */
@@ -289,10 +291,11 @@ class PromotionService
         $title = "{$batch->fromSection->name}: promotion applied, some students not as planned";
         $body = trim(($sentences['skipped'] ? 'Skipped: '.implode(' ', $sentences['skipped']).' ' : '')
             .($sentences['kept'] ? 'Kept their class: '.implode(' ', $sentences['kept']) : ''));
+        $about = $batch->items->filter(fn ($i) => in_array($i->outcome, [PromotionBatchItem::SKIPPED, PromotionBatchItem::KEPT], true))->pluck('student_id')->values()->all();
         $pages = ['registrar' => 'registrar.promotions.index', 'vp_academic' => 'vp_academic.approvals.index', 'principal' => 'principal.approvals.index'];
         foreach (User::role(array_keys($pages))->where('status', 'Active')->get() as $user) {
             $page = collect($pages)->first(fn ($route, $role) => $user->hasRole($role));
-            $user->notify(new ResultsNotice('promotion_applied', $title, $body, route($page)));
+            $user->notify(new ResultsNotice('promotion_applied', $title, $body, route($page), $about));
         }
     }
 }

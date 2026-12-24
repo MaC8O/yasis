@@ -349,7 +349,7 @@ class StudentController extends Controller
             if ($exitRequestId) {
                 $exits->markProcessed($request->user(), StudentExitRequest::findOrFail($exitRequestId), $student->id);
             }
-        });
+        }, AuditService::ATTEMPTS);
 
         return redirect()->route('registrar.students.show', $student)
             ->with('status', "{$student->name} marked Transferred. A Transfer/Leaving Certificate draft was created."
@@ -373,7 +373,7 @@ class StudentController extends Controller
             }
 
             $audit->log($request->user(), 'Processed graduation/exit', 'Student', $student->id);
-        });
+        }, AuditService::ATTEMPTS);
 
         return redirect()->route('registrar.students.show', $student)
             ->with('status', "{$student->name} marked Graduated. Completion Certificate and final transcript drafts were created.");

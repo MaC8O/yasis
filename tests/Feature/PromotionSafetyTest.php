@@ -226,6 +226,43 @@ class PromotionSafetyTest extends TestCase
         $this->assertSame([], $waiting());
     }
 
+    public function test_an_old_skip_does_not_hide_a_student_undecided_in_a_later_year(): void
+    {
+        $back = $this->student('Came Back');
+        $batch = $this->batch([[$back, 'Promote'], [$fine = $this->student('Fine One'), 'Promote']]);
+        $back->update(['enrollment_status' => 'Transferred']);
+        $this->decide($this->principal, $batch, 'approve')->assertSessionHas('status');
+
+        // Back in the next year's class, after that class's batch was applied. The old class place was never ended.
+        $back->update(['enrollment_status' => 'Enrolled']);
+        $this->batch([[$fine, 'Retain']], from: $this->to)->update(['status' => 'Applied']);
+        $this->enrol($back, $this->to);
+        $this->assertSame([['Came Back', 'Grade 10-A']], app(PromotionService::class)->waiting()->map(fn ($r) => [$r['student']->name, $r['section']->name])->all());
+        $this->assertSame([$back->id], PromotionBatch::undecidedStudentIds($this->to->id)->all());
+        // Settled for the old class: it doesn't stay in the list for this student.
+        $this->assertSame([], PromotionBatch::undecidedStudentIds($this->from->id)->all());
+    }
+
+    public function test_a_batch_applied_before_outcomes_were_recorded_still_reads_as_decided(): void
+    {
+        $student = $this->student('Old Batch');
+        $this->batch([[$student, 'Retain']])->update(['status' => 'Applied']);
+        $this->assertSame([null, null, null], $this->outcome($student));
+        $this->assertCount(0, app(PromotionService::class)->waiting());
+        $this->assertSame([], PromotionBatch::undecidedStudentIds($this->from->id)->all());
+    }
+
+    public function test_erasing_a_student_erases_the_staff_notices_that_name_them(): void
+    {
+        $left = $this->student('Left School');
+        $batch = $this->batch([[$left, 'Promote'], [$this->student('Fine One'), 'Promote']]);
+        $left->update(['enrollment_status' => 'Transferred']);
+        $this->decide($this->principal, $batch, 'approve')->assertSessionHas('status');
+        $this->assertSame(3, DB::table('notifications')->where('data', 'like', '%Left School%')->count());
+        app(\App\Services\RetentionService::class)->eraseStudent($left, 'Invented request', $this->registrar->user);
+        $this->assertSame([3, 0], [DB::table('notifications')->count(), DB::table('notifications')->where('data', 'like', '%Left School%')->count()]);
+    }
+
     public function test_a_hold_before_a_skip_does_not_hide_the_student(): void
     {
         $student = $this->student('Held Then Skipped');
@@ -335,7 +372,7 @@ class PromotionSafetyTest extends TestCase
         $placement->move($this->registrar->user, [$student->id], $this->other);
     }
 
-    public function test_every_path_locks_the_students_before_reading_places(): void
+    public function test_approval_and_placement_lock_the_students_before_reading_places(): void
     {
         $student = $this->student('Lock Order');
         $batch = $this->batch([[$student, 'Promote']]);
@@ -347,5 +384,12 @@ class PromotionSafetyTest extends TestCase
         $at = fn (string $table) => collect($queries)->search(fn ($sql) => str_starts_with($sql, "select * from `{$table}`") && str_ends_with($sql, 'for update'));
         $this->assertIsInt($at('students'));
         $this->assertTrue($at('promotion_batches') < $at('students') && $at('students') < $at('enrollments'));
+
+        $new = Student::create(['student_id_number' => 'P-2', 'name' => 'Not Placed', 'admission_date' => now(), 'department_id' => $this->from->department_id, 'enrollment_status' => 'Enrolled']);
+        $actor = $this->registrar->user;
+        $queries = [];
+        app(ClassPlacementService::class)->place($actor, [$new->id], $this->to);
+        $this->assertStringStartsWith('select * from `students`', $queries[0]);
+        $this->assertStringEndsWith('for update', $queries[0]);
     }
 }

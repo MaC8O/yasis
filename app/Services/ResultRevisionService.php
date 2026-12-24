@@ -184,7 +184,7 @@ class ResultRevisionService
             $body = count($flags)." student(s) in {$section->name} ({$term->name}): {$names}. Their promotion decision was not changed.";
             foreach (User::role(['registrar', 'vp_academic'])->where('status', 'Active')->get() as $user) {
                 $user->notify(new ResultsNotice('promotion_review', 'A correction changed promotion outcomes: please review', $body,
-                    route('results-review.index', ['section' => $section->id, 'term' => $term->id])));
+                    route('results-review.index', ['section' => $section->id, 'term' => $term->id]), array_keys($flags)));
             }
             $this->audit->log($actor, 'Promotion outcomes to review after a correction', 'Section', $section->id,
                 ['term' => $term->name, 'students' => array_keys($flags), 'count' => count($flags)] + $source);

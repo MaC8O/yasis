@@ -640,7 +640,7 @@ class StudentListImport
             ]);
 
             return $counts;
-        });
+        }, AuditService::ATTEMPTS);
 
         $this->cancel($token, $user);
 
