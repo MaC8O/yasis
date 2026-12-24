@@ -7,14 +7,18 @@ use App\Models\DocumentRequest;
 use App\Models\GradeChangeRequest;
 use App\Models\PromotionBatch;
 use App\Services\AuditService;
+use App\Services\PromotionService;
 use Illuminate\Http\Request;
 
 class VpApprovalController extends Controller
 {
-    public function index()
+    public function index(PromotionService $promotions)
     {
+        $batches = PromotionBatch::where('status', 'Pending')->with(['fromSection.department', 'fromSection.academicYear', 'preparedBy.user', 'items.student', 'items.toSection'])->get();
+
         return view('vp_academic.approvals.index', [
-            'promotionBatches' => PromotionBatch::where('status', 'Pending')->with(['fromSection.department', 'fromSection.academicYear', 'preparedBy.user', 'items.student'])->get(),
+            'promotionBatches' => $batches,
+            'promotionChanges' => $batches->mapWithKeys(fn ($b) => [$b->id => $promotions->sentences($b, $promotions->plan($b))]),
             'transcripts' => DocumentRequest::where('type', 'Transcript')->where('status', 'Pending Approval')->with(['student', 'preparedBy.user'])->get(),
             'gradeChanges' => GradeChangeRequest::where('status', 'Pending')
                 ->with(['assessment.category.section', 'assessment.category.subject', 'student', 'term', 'requestedBy.user'])
@@ -48,27 +52,16 @@ class VpApprovalController extends Controller
         return back()->with('status', 'Grade-change request rejected.');
     }
 
-    public function approvePromotion(Request $request, PromotionBatch $promotionBatch, AuditService $audit)
+    public function approvePromotion(Request $request, PromotionBatch $promotionBatch, PromotionService $promotions)
     {
-        abort_unless($promotionBatch->status === 'Pending', 403);
-        \App\Services\TermReopeningService::refuseIfOpen(\App\Models\TermReopening::openFor($promotionBatch->from_section_id), 'This promotion batch');
-
-        $vp = $request->user()->staffProfile;
-        $promotionBatch->update(['status' => 'VP_Approved', 'vp_approved_by' => $vp->id, 'vp_approved_at' => now()]);
-
-        $audit->log($request->user(), 'VP approved promotion batch (first key)', 'PromotionBatch', $promotionBatch->id);
+        $promotions->vpApprove($promotionBatch, $request->user());
 
         return back()->with('status', 'Promotion batch approved — awaiting Principal co-approval.');
     }
 
-    public function rejectPromotion(Request $request, PromotionBatch $promotionBatch, AuditService $audit)
+    public function rejectPromotion(Request $request, PromotionBatch $promotionBatch, PromotionService $promotions)
     {
-        abort_unless($promotionBatch->status === 'Pending', 403);
-
-        $vp = $request->user()->staffProfile;
-        $promotionBatch->update(['status' => 'Rejected', 'vp_approved_by' => $vp->id, 'vp_approved_at' => now()]);
-
-        $audit->log($request->user(), 'VP rejected promotion batch', 'PromotionBatch', $promotionBatch->id);
+        $promotions->vpReturn($promotionBatch, $request->user());
 
         return back()->with('status', 'Promotion batch returned to Registrar.');
     }

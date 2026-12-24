@@ -16,6 +16,7 @@
                             VP: {{ $batch->vpApprovedBy->user->name ?? '—' }} &check; {{ $batch->vp_approved_at?->format('j M') }}
                         </p>
                         @include('promotions.partials.overrides', ['batch' => $batch])
+                        @include('promotions.partials.changes', ['changes' => $promotionChanges[$batch->id]])
                     </div>
                     <div class="flex flex-wrap items-start gap-3">
                         <form method="POST" action="{{ route('principal.approvals.promotions.approve', $batch) }}">

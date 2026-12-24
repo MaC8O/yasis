@@ -315,6 +315,28 @@ class ReportCardTest extends TestCase
         $this->assertSame(['grade' => 'Grade 3', 'year' => '2027-2028', 'beginning' => '1 Jun 2027'], $this->card(term: 4)['placement']);
     }
 
+    public function test_a_skipped_student_has_no_placement_and_a_kept_class_is_the_one_named(): void
+    {
+        $nextYear = \App\Models\AcademicYear::create(['year_label' => '2027-2028', 'is_active' => false]);
+        $section = fn (string $level) => Section::create(['academic_year_id' => $nextYear->id, 'department_id' => $this->resultsDepartment->id,
+            'grade_level_id' => \App\Models\GradeLevel::where('code', $level)->value('id'), 'name' => "Grade {$level}-A", 'capacity' => 30]);
+        [$three, $four] = [$section('3'), $section('4')];
+        $batch = PromotionBatch::create(['from_section_id' => $this->section->id, 'prepared_by' => $this->homeroom->id, 'status' => 'Applied']);
+        $item = $batch->items()->create(['student_id' => $this->student->id, 'action' => 'Promote', 'to_section_id' => $three->id, 'outcome' => 'Skipped', 'skip_reason' => 'transferred']);
+        $card = $this->card(term: 4);
+        $this->assertSame([null, false], [$card['placement'], $card['promotionHeld']]);
+        $this->actingAs($this->homeroom->user)->get("/report-cards/{$this->section->id}/{$this->terms[3]->id}/{$this->student->id}")->assertOk()
+            ->assertDontSee('Grade 3')->assertDontSee('promoted', false);
+
+        $item->update(['outcome' => 'Kept', 'skip_reason' => null, 'kept_section_id' => $four->id]);
+        $this->assertSame(['Grade 4', '2027-2028'], [$this->card(term: 4)['placement']['grade'], $this->card(term: 4)['placement']['year']]);
+        // The kept class can't be deleted while a batch names it.
+        $this->assertStringContainsString('promotion batch', json_encode(app(\App\Services\SectionService::class)->deleteBlockers($four)));
+        // Even without a class chosen by the batch.
+        $item->update(['to_section_id' => null]);
+        $this->assertSame('Grade 4', $this->card(term: 4)['placement']['grade']);
+    }
+
     // --- Attendance (days absent, eligibility) ----------------------------------------------------------
 
     public function test_days_absent_counts_absent_and_excused_and_is_frozen_with_the_term(): void

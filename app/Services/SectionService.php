@@ -184,7 +184,7 @@ class SectionService
             'Statement of Marks' => StatementOfMarks::where('section_id', $id)->count(),
             'report confirmation' => ReportAcknowledgement::where('section_id', $id)->count(),
             'promotion batch' => PromotionBatch::where('from_section_id', $id)->count()
-                + DB::table('promotion_batch_items')->where('to_section_id', $id)->distinct()->count('promotion_batch_id'),
+                + DB::table('promotion_batch_items')->where(fn ($q) => $q->where('to_section_id', $id)->orWhere('kept_section_id', $id))->distinct()->count('promotion_batch_id'),
         ];
         $plural = ['Statement of Marks' => 'Statements of Marks', 'promotion batch' => 'promotion batches'];
 

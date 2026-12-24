@@ -8,8 +8,8 @@
 
     @if ($heldOnly)
         <div id="held-only" role="note" class="rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-3 text-sm text-neutral-700" data-held-only>
-            A batch for {{ $section->name }} was already applied. This batch is for the students it held because SUPW was Incomplete.
-            @if ($section->enrollments->isEmpty()) No student is held now. @endif
+            A batch for {{ $section->name }} was already applied. This batch is for the students still waiting for a decision: held because SUPW was Incomplete, skipped by that batch, or added to the class since.
+            @if ($section->enrollments->isEmpty()) No student is waiting now. @endif
             @unless ($section->academicYear?->is_active)
                 <span class="block mt-1" data-held-earlier-year>This class is from an earlier school year, so its teacher can no longer record SUPW Complete. A student whose SUPW is still Incomplete can only be held or retained.</span>
             @endunless

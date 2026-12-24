@@ -93,7 +93,7 @@ class AllOrNothingTest extends TestCase
         $this->assertSame('Graduated', $students[0]->fresh()->enrollment_status);
         $this->assertSame(2, Enrollment::where('section_id', $to->id)->where('status', 'Active')->count());
         $this->assertSame(3, Enrollment::where('section_id', $from->id)->where('status', 'Completed')->count());
-        $this->post("/principal/approvals/promotions/{$batch->id}/approve")->assertForbidden();
+        $this->post("/principal/approvals/promotions/{$batch->id}/approve")->assertSessionHas('warning', fn ($w) => str_contains($w, 'already approved and applied'));
         $this->assertSame(1, AuditLog::where('action', 'Principal co-approved and applied promotion batch')->count());
     }
 }

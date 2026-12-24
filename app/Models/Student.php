@@ -112,6 +112,18 @@ class Student extends Model
             ->whereDoesntHave('enrollments', fn ($e) => $e->where('status', 'Active')->whereHas('section.academicYear', fn ($y) => $y->where('is_active', true)));
     }
 
+    /**
+     * Lock these students' rows, always in the same order, before giving, moving or ending a place in
+     * a class. Every path does this first, so two people can't place one student in two classes.
+     * Call it before any plain read in the transaction, or that read may show an older state.
+     *
+     * @return \Illuminate\Support\Collection<int, self> by id
+     */
+    public static function lockForPlacement(iterable $ids): \Illuminate\Support\Collection
+    {
+        return static::whereIn('id', collect($ids)->map(fn ($id) => (int) $id)->unique()->values())->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+    }
+
     /** Enrolled now: Enrolled, and not waiting for a planned year to begin (R4b). */
     public function scopeCurrentlyEnrolled($query)
     {

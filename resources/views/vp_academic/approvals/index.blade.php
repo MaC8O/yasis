@@ -7,6 +7,7 @@
                         <p class="font-semibold text-sm">{{ $batch->fromSection->name }} ({{ $batch->fromSection->academicYear?->year_label }}): {{ $batch->items->count() }} {{ Str::plural('student', $batch->items->count()) }}</p>
                         <p class="text-xs text-neutral-500">Prepared by {{ $batch->preparedBy->user->name ?? '—' }}</p>
                         @include('promotions.partials.overrides', ['batch' => $batch])
+                        @include('promotions.partials.changes', ['changes' => $promotionChanges[$batch->id]])
                     </div>
                     <div class="flex gap-3">
                         <form method="POST" action="{{ route('vp_academic.approvals.promotions.approve', $batch) }}">

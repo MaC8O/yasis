@@ -75,7 +75,8 @@ class UnreleasedOutcomes
         $this->batchSections = DB::table('promotion_batches')->pluck('from_section_id', 'id')->all();
         $this->statementYears = DB::table('statements_of_marks')->pluck('academic_year_id', 'document_request_id')->map(fn ($year) => $this->yearLabels[$year])->all();
         $this->promotedInto = DB::table('promotion_batch_items')->join('promotion_batches', 'promotion_batches.id', '=', 'promotion_batch_items.promotion_batch_id')
-            ->where('promotion_batches.status', 'Applied')->whereNotNull('to_section_id')->get(['student_id', 'to_section_id', 'from_section_id'])
+            ->where('promotion_batches.status', 'Applied')->where(fn ($q) => $q->whereNull('outcome')->orWhere('outcome', '!=', 'Skipped'))
+            ->selectRaw('student_id, coalesce(kept_section_id, to_section_id) as to_section_id, from_section_id')->get()->whereNotNull('to_section_id')
             ->filter(fn ($i) => $this->isOpen($i->from_section_id))->mapWithKeys(fn ($i) => ["{$i->student_id}-{$i->to_section_id}" => true])->all();
 
         $enrollments = DB::table('enrollments')->join('students', 'students.id', '=', 'enrollments.student_id')->where('enrollments.status', '!=', 'Withdrawn')

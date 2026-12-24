@@ -186,8 +186,11 @@ class ReportCardService
             'acknowledgements' => $this->acknowledgements($student, $terms, $term, $family),
             'revision' => $this->revision($student, $term),
             'placement' => $isFinal && $mayShow($term) ? $this->placement($student, $section->id) : null,
-            // L3: the year passed with SUPW still Incomplete, so promotion is held.
-            'promotionHeld' => $isFinal && (bool) $columns[$lastSequence]['result']?->isHeld(),
+            // L3: the year passed with SUPW still Incomplete, so promotion is held. Not for a student the
+            // class's batch skipped: the card says nothing about promoting them.
+            'promotionHeld' => $isFinal && (bool) $columns[$lastSequence]['result']?->isHeld()
+                && ! PromotionBatchItem::where('student_id', $student->id)->whereHas('batch', fn ($q) => $q->where('from_section_id', $section->id)->where('status', 'Applied'))
+                    ->latest('id')->first()?->isSkipped(),
         ];
     }
 
@@ -327,21 +330,27 @@ class ReportCardService
         return $signatures;
     }
 
-    /** The Final report's class placement, from the applied promotion batch for the student's section. */
+    /**
+     * The Final report's class placement, from the applied promotion batch for the student's section:
+     * nothing for a skipped student, and the class they are really in when that one was kept.
+     */
     private function placement(Student $student, int $sectionId): ?array
     {
-        $item = PromotionBatchItem::with(['toSection.gradeLevel', 'toSection.academicYear'])
-            ->where('student_id', $student->id)->where('action', 'Promote')->whereNotNull('to_section_id')
+        $item = PromotionBatchItem::with(['toSection.gradeLevel', 'toSection.academicYear', 'keptSection.gradeLevel', 'keptSection.academicYear'])
+            ->where('student_id', $student->id)->where('action', 'Promote')->notSkipped()
+            ->where(fn ($q) => $q->whereNotNull('to_section_id')->orWhere('outcome', PromotionBatchItem::KEPT))
             ->whereHas('batch', fn ($q) => $q->where('from_section_id', $sectionId)->where('status', 'Applied'))
             ->latest('id')->first();
-        if (! $item?->toSection) {
+        // A kept class deleted since: say nothing rather than name the class the batch chose.
+        $class = $item?->outcome === PromotionBatchItem::KEPT ? $item->keptSection : $item?->toSection;
+        if (! $class) {
             return null;
         }
-        $first = Term::where('academic_year_id', $item->toSection->academic_year_id)->orderBy('sequence')->first();
+        $first = Term::where('academic_year_id', $class->academic_year_id)->orderBy('sequence')->first();
 
         return [
-            'grade' => $item->toSection->gradeLevel?->name ?? $item->toSection->name,
-            'year' => $item->toSection->academicYear?->year_label,
+            'grade' => $class->gradeLevel?->name ?? $class->name,
+            'year' => $class->academicYear?->year_label,
             'beginning' => $first?->start_date?->format('j M Y'),
         ];
     }

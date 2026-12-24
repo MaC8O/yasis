@@ -62,6 +62,7 @@ class RegistrarDashboardController extends Controller
                 : 0,
             'documentsQueue' => DocumentRequest::where('status', 'Draft')->count(),
             'totalGuardians' => Guardian::count(),
+            'waitingPromotions' => app(\App\Services\PromotionService::class)->waiting()->count(),
             'pendingPromotions' => PromotionBatch::where('status', 'Pending')->count(),
             'recentActivity' => AuditLog::with('user')->whereIn('entity_type', ['Student', 'Guardian', 'DocumentRequest', 'PromotionBatch'])
                 ->latest('created_at')->take(8)->get(),

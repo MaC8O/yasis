@@ -58,6 +58,13 @@
                         <td class="py-2.5">{{ $pendingPromotions }}</td>
                         <td class="py-2.5"><a href="{{ route('registrar.promotions.index') }}" class="tap text-xs font-semibold text-brand hover:underline">View</a></td>
                     </tr>
+                    @if ($waitingPromotions > 0)
+                        <tr class="border-b border-neutral-100" data-waiting-promotions>
+                            <td class="py-2.5">Students waiting for a promotion decision<span class="block text-xs text-neutral-500">Skipped by their class's batch, or added to the class after it.</span></td>
+                            <td class="py-2.5">{{ $waitingPromotions }}</td>
+                            <td class="py-2.5"><a href="{{ route('registrar.promotions.index') }}" class="tap text-xs font-semibold text-brand hover:underline">Decide</a></td>
+                        </tr>
+                    @endif
                     <tr class="border-b border-neutral-100" data-without-track>
                         <td class="py-2.5">Students without a track<span class="block text-xs text-neutral-500">They are on both tracks' lesson lists until a track is set.</span></td>
                         <td class="py-2.5">{{ $withoutTrack }}</td>

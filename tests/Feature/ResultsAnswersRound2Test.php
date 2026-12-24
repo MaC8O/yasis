@@ -150,7 +150,7 @@ class ResultsAnswersRound2Test extends TestCase
         $this->batch($section, [['student_id' => $held->id, 'action' => 'Promote', 'to_section_id' => $grade6->id]])->assertSessionHasNoErrors();
         $this->approve(PromotionBatch::latest('id')->first())->assertSessionHas('status');
         $this->assertSame('Active', Enrollment::where('student_id', $held->id)->where('section_id', $grade6->id)->value('status'));
-        $this->assertNull(PromotionBatch::heldStudentIds($section->id)?->first());
+        $this->assertNull(PromotionBatch::undecidedStudentIds($section->id)?->first());
     }
 
     public function test_the_principal_cannot_apply_a_batch_that_promotes_a_held_student(): void

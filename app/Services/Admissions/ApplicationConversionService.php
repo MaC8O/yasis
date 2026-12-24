@@ -80,12 +80,19 @@ class ApplicationConversionService
         return DB::transaction(function () use ($application, $input, $actor, $section) {
             $notes = [];
             if ($input['mode'] === 'reenrol') {
+                // Locked before any other read, so a placement made at the same moment is seen.
+                Student::lockForPlacement([(int) ($input['student_id'] ?? 0)]);
                 $student = $this->returningMatches($application)->firstWhere('id', (int) ($input['student_id'] ?? 0));
                 if (! $student) {
                     throw new ActionRefused('Choose one of the matching student records to re-enrol, or create a new student.');
                 }
                 if ($student->enrollment_status === 'Enrolled' && $student->enrollments->where('status', 'Active')->isNotEmpty()) {
                     throw new ActionRefused("{$student->name} ({$student->student_id_number}) is already enrolled.");
+                }
+                // One class a year: a student who left keeps their place in the records of that year.
+                $place = $section ? $student->enrollments->first(fn ($e) => $e->status === 'Active' && $e->section->academic_year_id === $section->academic_year_id) : null;
+                if ($place && $place->section_id !== $section->id) {
+                    throw new ActionRefused("{$student->name} ({$student->student_id_number}) still has a place in {$place->section->name} ({$place->section->academicYear?->year_label}). Choose that class, or none and then move the student on Class Placement.");
                 }
                 $before = $student->enrollment_status;
                 // Back to Enrolled, in the department chosen on the form (a returning child may change school level).
