@@ -128,6 +128,7 @@ class TeacherGradebookController extends Controller
             return view('teacher.gradebook.completion', [
                 'assignments' => $assignments, 'earlier' => $earlier, 'readOnly' => $readOnly, 'section' => $section, 'subject' => $subject, 'terms' => $terms, 'term' => $term,
                 'offering' => $offering, 'roster' => $roster, 'openReopening' => $openReopening, 'reopening' => $reopening,
+                'familiesHaveIt' => $term && app(\App\Services\ResultRevisionService::class)->lateCompleteShows($term, $section),
                 'words' => $term ? app(SubjectStatusService::class)->words($section, $subject->id, $term) : [],
             ]);
         }
@@ -248,7 +249,10 @@ class TeacherGradebookController extends Controller
             return back()->with('warning', $e->getMessage());
         }
 
-        return back()->with('status', $changed ? "Saved {$changed} ".str('word')->plural($changed).'.' : 'Nothing changed.');
+        $revised = $statuses->cardsRevised;
+
+        return back()->with('status', $changed ? "Saved {$changed} ".str('word')->plural($changed).'.'
+            .($revised ? " {$revised} released report ".str('card')->plural($revised).' '.($revised === 1 ? 'is' : 'are').' now marked Revised. Families with a sign-in get a notice.' : '') : 'Nothing changed.');
     }
 
     public function storeCategory(Request $request, AuditService $audit, GradebookTemplateService $templates)

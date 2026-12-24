@@ -25,10 +25,13 @@ use Illuminate\Support\Facades\DB;
  * in place, and, for the year's last term, the year's frozen word and the issued Statements of
  * Marks too. SUPW counts in no average or GPA, so nothing else is recalculated. A year held by
  * SUPW Incomplete (L3) becomes a pass: its outcome, its recommendation (Promote or Graduate) and
- * the statements' RESULT.
+ * the statements' RESULT. A card families already see is marked "Revised" and they are told.
  */
 class SubjectStatusService
 {
+    /** Report cards the last save() marked "Revised", for the teacher's message. */
+    public int $cardsRevised = 0;
+
     public function __construct(private AuditService $audit, private StatementOfMarksService $statements, private ResultRevisionService $revisions) {}
 
     /** student id => word, for the section's active roster in a term. */
@@ -46,6 +49,8 @@ class SubjectStatusService
      */
     public function save(Section $section, Subject $subject, Term $term, array $words, User $actor): int
     {
+        $this->cardsRevised = 0;
+
         return DB::transaction(function () use ($section, $subject, $term, $words, $actor) {
             // Held to the end, so the lock and the release can't change while the words are saved.
             $term = $term->is_locked ? $term->lockYear() : Term::sharedLock()->findOrFail($term->id);
@@ -92,13 +97,14 @@ class SubjectStatusService
                 $frozen[$studentId] = $this->completeFrozen($section, $subject, $term, $studentId);
             }
 
+            // Before this entry: the audit chain is held from its first write until commit, so it comes last.
+            if ($completedLate) {
+                $this->cardsRevised = $this->revisions->recordLateComplete($term, $section, $before, $actor);
+            }
+
             $this->audit->log($actor, $locked ? 'Completed SUPW after the term was locked' : 'Recorded SUPW words', 'Section', $section->id, [
                 'subject' => $subject->code, 'term' => $term->name, 'changes' => $changes,
             ] + ($frozen ? ['frozen_rows_updated' => $frozen] : []) + ($reopening ? ['reopening' => $reopening->id] : []));
-
-            if ($completedLate) {
-                $this->revisions->recordLateComplete($term, $section, $before, $actor);
-            }
 
             return count($changes);
         });

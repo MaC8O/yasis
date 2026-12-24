@@ -514,4 +514,89 @@ class WithdrawnReleaseTest extends TestCase
         $this->release();
         $this->assertNull(app(ReportCardService::class)->build($this->pupil, $this->terms[0]->fresh())['revision']['issued']);
     }
+
+    public function test_a_late_supw_complete_on_a_released_term_marks_the_card_and_tells_the_family(): void
+    {
+        $nine = $this->levelSection('Grade 9-A', '9');
+        $supw = Subject::where('code', 'SUPW')->whereNull('department_id')->sole();
+        TeachingAssignment::create(['section_id' => $nine->id, 'subject_id' => $supw->id, 'teacher_id' => $this->teacher->id]);
+        $late = $this->pupil('Late Pupil', $nine);
+        $other = $this->pupil('Done Pupil', $nine);
+        $this->guardian->guardian->students()->attach([$late->id, $other->id]);
+        $this->actingAs($this->principal->user)->post("/principal/governance/terms/{$this->terms[0]->id}/unlock", ['reason' => 'x']);
+        foreach ([[$late, 'Incomplete'], [$other, 'Pass']] as [$student, $word]) {
+            $this->setMarks($student, $nine, $this->terms[0], ['MATH' => 70]);
+            $this->setWord($student, $nine, $this->terms[0], $word);
+        }
+        app(ResultFreezeService::class)->lock($this->terms[0]->fresh(), $this->principal->user);
+        $this->release();
+        $ack = fn (Student $s, string $role, User $by) => \App\Models\ReportAcknowledgement::create(['student_id' => $s->id, 'term_id' => $this->terms[0]->id,
+            'section_id' => $nine->id, 'role' => $role, 'user_id' => $by->id, 'acknowledged_at' => now()]);
+        $family = $ack($late, \App\Models\ReportAcknowledgement::GUARDIAN, $this->guardian);
+        $classmate = $ack($other, \App\Models\ReportAcknowledgement::GUARDIAN, $this->guardian);
+        $teacher = $ack($late, \App\Models\ReportAcknowledgement::CLASS_TEACHER, $this->teacher->user);
+        $told = $this->guardian->notifications()->count();
+
+        $this->actingAs($this->teacher->user)->get("/teacher/gradebook?assignment=".TeachingAssignment::where('section_id', $nine->id)->value('id')."&term={$this->terms[0]->id}")
+            ->assertOk()->assertSee('Families already have this report card');
+        $this->put('/teacher/gradebook/words', ['section_id' => $nine->id, 'subject_id' => $supw->id, 'term_id' => $this->terms[0]->id, 'words' => [$late->id => 'Complete']])
+            ->assertSessionHas('status', 'Saved 1 word. 1 released report card is now marked Revised. Families with a sign-in get a notice.');
+
+        $revision = ReportCardRevision::sole();
+        $this->assertSame([$late->id, $this->terms[0]->id, 'INCOMPLETE', 'COMPLETE'],
+            [$revision->student_id, $revision->term_id, $revision->changes[0]['from'], $revision->changes[0]['to']]);
+        $this->assertNotNull($revision->result_freeze_id); // shown now, not waiting for a release
+        // The family is told once and acknowledges again; the class teacher's confirmation and the classmate's stay.
+        $this->assertSame($told + 1, $this->guardian->notifications()->count());
+        $this->assertNotNull($family->fresh()->withdrawn_at);
+        $this->assertNull($teacher->fresh()->withdrawn_at);
+        $this->assertNull($classmate->fresh()->withdrawn_at);
+        // No VP approval was asked for, and both steps are in the audit log.
+        $this->assertSame(0, GradeChangeRequest::count());
+        $this->assertSame(1, \App\Models\AuditLog::where('action', 'Completed SUPW after the term was locked')->count());
+        $this->assertSame('Late SUPW Complete', \App\Models\AuditLog::where('action', 'Report card revised')->sole()->details['source']);
+
+        // Released again later: the change was already shown, so nothing is marked twice.
+        $this->travel(1)->minutes();
+        $this->withdraw();
+        $this->release();
+        $this->assertSame(1, ReportCardRevision::count());
+    }
+
+    public function test_a_late_supw_complete_marks_every_released_card_that_prints_it_with_one_notice(): void
+    {
+        $nine = $this->levelSection('Grade 9-A', '9');
+        $supw = Subject::where('code', 'SUPW')->whereNull('department_id')->sole();
+        $late = $this->pupil('Late Pupil', $nine);
+        $this->guardian->guardian->students()->attach($late->id);
+        $this->actingAs($this->principal->user)->post("/principal/governance/terms/{$this->terms[0]->id}/unlock", ['reason' => 'x']);
+        foreach ($this->terms as $i => $term) {
+            $this->setMarks($late, $nine, $term, ['MATH' => 70]);
+            $this->setWord($late, $nine, $term, in_array($i, [0, 3], true) ? 'Incomplete' : 'Pass');
+            app(ResultFreezeService::class)->lock($term->fresh(), $this->principal->user);
+        }
+        $service = app(\App\Services\SubjectStatusService::class);
+        $complete = fn (int $i) => $service->save($nine, $supw, $this->terms[$i]->fresh(), [$late->id => 'Complete'], $this->teacher->user);
+        $shows = fn (int $i, Section $section) => app(\App\Services\ResultRevisionService::class)->lateCompleteShows($this->terms[$i]->fresh(), $section);
+
+        // Terms 1, 2 and 4 are released: Term 1's word is on all three cards.
+        foreach ([0, 1, 3] as $i) {
+            $this->terms[$i]->update(['results_released' => true]);
+        }
+        $told = $this->guardian->notifications()->count();
+        $this->assertTrue($shows(0, $nine));
+        $this->assertSame(1, $complete(0));
+        $this->assertSame(3, $service->cardsRevised);
+        $this->assertSame($told + 1, $this->guardian->notifications()->count());
+
+        // The last term's word is in the Final column, empty until every term is released: nothing yet.
+        $this->assertFalse($shows(3, $nine));
+        $this->assertSame(1, $complete(3));
+        $this->assertSame(0, $service->cardsRevised);
+        $this->assertSame($told + 1, $this->guardian->notifications()->count());
+
+        $this->terms[2]->update(['results_released' => true]);
+        $this->assertTrue($shows(3, $nine));
+        $this->assertFalse($shows(3, $this->levelSection('Grade 10-A', '10'))); // its Final column is MYUM's result
+    }
 }
