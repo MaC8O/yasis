@@ -30,6 +30,9 @@ class CurriculumController extends Controller
         $level = $levels->firstWhere('code', $request->string('level')->value())
             ?? $levels->first(fn ($l) => ! $l->isArchived()) ?? $levels->first();
 
+        // Retired levels are left out unless asked for, or the address names one.
+        $showRetired = $request->boolean('retired') || (bool) $level?->isArchived();
+
         $offerings = $level
             ? SubjectOffering::with('subject')->where('grade_level_id', $level->id)->ordered()->get()
             : collect();
@@ -37,7 +40,9 @@ class CurriculumController extends Controller
         return view('curriculum.index', [
             'portal' => $portal,
             'readOnly' => $portal !== 'admin',
-            'levels' => $levels,
+            'levels' => $showRetired ? $levels : $levels->reject(fn ($l) => $l->isArchived())->values(),
+            'showRetired' => $showRetired,
+            'retiredCount' => $levels->filter(fn ($l) => $l->isArchived())->count(),
             'level' => $level,
             'offerings' => $offerings,
             'addable' => $level && $portal === 'admin'

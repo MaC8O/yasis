@@ -24,7 +24,9 @@ class GradingSchemeController extends Controller
         $portal = strtok($request->route()->getName(), '.');
         abort_unless(in_array($portal, ['admin', 'principal'], true), 404);
 
-        $schemes = GradingScheme::with(['gradeLevels' => fn ($q) => $q->ordered()])
+        // Retired levels are left out unless asked for.
+        $showRetired = $request->boolean('retired');
+        $schemes = GradingScheme::with(['gradeLevels' => fn ($q) => $q->ordered()->when(! $showRetired, fn ($q) => $q->active())])
             ->withCount(['bands as flagged_bands_count' => fn ($q) => $q->active()->whereNotNull('pending_question')])
             ->orderBy('id')->get();
         $scheme = $schemes->firstWhere('code', $request->string('scheme')->value()) ?? $schemes->first();
@@ -38,7 +40,9 @@ class GradingSchemeController extends Controller
                 'mark' => $scheme->activeBands('mark')->get(),
                 'result' => $scheme->activeBands('result')->get(),
             ] : [],
-            'levels' => GradeLevel::ordered()->with('gradingScheme')->get(),
+            'levels' => GradeLevel::ordered()->when(! $showRetired, fn ($q) => $q->active())->with('gradingScheme')->get(),
+            'showRetired' => $showRetired,
+            'retiredCount' => GradeLevel::whereNotNull('archived_at')->count(),
         ]);
     }
 
