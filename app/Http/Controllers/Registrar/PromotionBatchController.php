@@ -66,6 +66,9 @@ class PromotionBatchController extends Controller
             'targetSections' => $targets,
             // The seats warning as classes are chosen; a student with a class in a later year keeps it, so isn't counted.
             'seats' => $promotions->seats($targets, $roster),
+            // Nor is one with a closed record in the class chosen: the batch would skip them.
+            'closedIn' => Enrollment::whereIn('student_id', $roster)->whereIn('section_id', $targets->pluck('id'))->where('status', '!=', 'Active')
+                ->toBase()->get(['student_id', 'section_id'])->groupBy('student_id')->map->pluck('section_id'),
             'placedLater' => Enrollment::whereIn('student_id', $roster)->where('status', 'Active')
                 ->whereHas('section.academicYear', fn ($q) => $q->where('year_label', '>', (string) $section->academicYear?->year_label))->pluck('student_id'),
             'laterYears' => $laterYears,

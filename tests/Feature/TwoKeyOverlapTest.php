@@ -176,6 +176,26 @@ class TwoKeyOverlapTest extends TestCase
         $this->assertSame('Pending Approval', $doc->fresh()->status);
         $this->post("/vp_academic/approvals/transcripts/{$doc->id}/reject")->assertSessionHas('status');
         $this->assertSame('Returned', $doc->fresh()->status);
+
+        // The Principal's key waits too, and so does a grade change: the class's marks are half corrected.
+        $second = $this->transcript('Approved');
+        $change = $this->change('VP_Approved');
+        $this->actingAs($this->principal->user)->post("/principal/approvals/transcripts/{$second->id}/approve")->assertSessionHas('warning', fn ($w) => str_contains($w, "Two Keys's transcript waits until the reopen"));
+        $this->post("/principal/approvals/grade-changes/{$change->id}/approve")->assertSessionHas('warning', fn ($w) => str_contains($w, 'This grade change waits until the reopen'));
+        $this->assertSame(['Approved', 'VP_Approved', 58.0], [$second->fresh()->status, $change->fresh()->status, (float) Grade::sole()->score]);
+    }
+
+    public function test_asking_for_a_grade_change_locks_the_term_before_looking_for_a_reopen(): void
+    {
+        $this->mock(\App\Services\TeacherScope::class)->shouldReceive('assertTeaches');
+        $queries = [];
+        DB::listen(function ($q) use (&$queries) {
+            $queries[] = $q->sql;
+        });
+        $this->actingAs($this->teacher->user)->post('/teacher/gradebook/change-requests', ['assessment_id' => $this->assessment->id, 'student_id' => $this->student->id, 'new_score' => 80, 'reason' => 'Invented'])->assertSessionHas('status');
+        $at = fn (string $like) => collect($queries)->search(fn ($q) => (bool) preg_match($like, $q));
+        $lock = $at('/from `terms`.*for update$/');
+        $this->assertTrue($lock !== false && $lock < $at('/from `term_reopenings`/') && $lock < $at('/from `grade_change_requests`/'));
     }
 
     public function test_a_grade_change_that_fails_partway_saves_nothing(): void

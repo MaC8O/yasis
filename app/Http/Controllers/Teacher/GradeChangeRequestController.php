@@ -6,10 +6,12 @@ use App\Http\Controllers\Controller;
 use App\Models\Assessment;
 use App\Models\Grade;
 use App\Models\GradeChangeRequest;
+use App\Models\Term;
 use App\Services\AuditService;
 use App\Services\TeacherScope;
 use App\Services\TwoKeyApprovalService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -37,50 +39,54 @@ class GradeChangeRequestController extends Controller
         // Only the teacher who teaches this class and subject this school year may request a change for it.
         app(TeacherScope::class)->assertTeaches($teacher, $category->section_id, $category->subject_id);
 
-        if (! $term->is_locked) {
-            throw ValidationException::withMessages([
-                'assessment_id' => "{$term->name} is not locked — edit the score directly in the gradebook instead.",
+        DB::transaction(function () use ($request, $data, $teacher, $assessment, $category, $term, $audit) {
+            // The term first: a reopen of the class, or a second click, waits and then sees this request.
+            $term = Term::lockForUpdate()->findOrFail($term->id);
+            if (! $term->is_locked) {
+                throw ValidationException::withMessages([
+                    'assessment_id' => "{$term->name} is not locked — edit the score directly in the gradebook instead.",
+                ]);
+            }
+            if ($open = \App\Models\TermReopening::openFor($category->section_id, $term->id)) {
+                throw ValidationException::withMessages([
+                    'assessment_id' => $open->status === \App\Models\TermReopening::APPROVED
+                        ? "This class is reopened for corrections: change the score directly in the gradebook."
+                        : "A reopen of this class is waiting for the VP Academic. If it is approved, you correct the score directly in the gradebook.",
+                ]);
+            }
+
+            if ($data['new_score'] > (float) $assessment->max_score) {
+                throw ValidationException::withMessages([
+                    'new_score' => "Score cannot exceed the assessment's maximum of {$assessment->max_score}.",
+                ]);
+            }
+
+            $duplicate = GradeChangeRequest::where('assessment_id', $assessment->id)
+                ->where('student_id', $data['student_id'])
+                ->whereIn('status', ['Pending', 'VP_Approved'])
+                ->exists();
+            if ($duplicate) {
+                throw ValidationException::withMessages([
+                    'assessment_id' => 'A change request for this student and assessment is already in the approval queue.',
+                ]);
+            }
+
+            $existingGrade = Grade::where('assessment_id', $assessment->id)
+                ->where('student_id', $data['student_id'])->first();
+
+            $changeRequest = GradeChangeRequest::create([
+                'assessment_id' => $assessment->id,
+                'student_id' => $data['student_id'],
+                'term_id' => $term->id,
+                'old_score' => $existingGrade?->score,
+                'new_score' => $data['new_score'],
+                'reason' => $data['reason'],
+                'status' => 'Pending',
+                'requested_by' => $teacher->id,
             ]);
-        }
-        if ($open = \App\Models\TermReopening::openFor($category->section_id, $term->id)) {
-            throw ValidationException::withMessages([
-                'assessment_id' => $open->status === \App\Models\TermReopening::APPROVED
-                    ? "This class is reopened for corrections: change the score directly in the gradebook."
-                    : "A reopen of this class is waiting for the VP Academic. If it is approved, you correct the score directly in the gradebook.",
-            ]);
-        }
 
-        if ($data['new_score'] > (float) $assessment->max_score) {
-            throw ValidationException::withMessages([
-                'new_score' => "Score cannot exceed the assessment's maximum of {$assessment->max_score}.",
-            ]);
-        }
-
-        $duplicate = GradeChangeRequest::where('assessment_id', $assessment->id)
-            ->where('student_id', $data['student_id'])
-            ->whereIn('status', ['Pending', 'VP_Approved'])
-            ->exists();
-        if ($duplicate) {
-            throw ValidationException::withMessages([
-                'assessment_id' => 'A change request for this student and assessment is already in the approval queue.',
-            ]);
-        }
-
-        $existingGrade = Grade::where('assessment_id', $assessment->id)
-            ->where('student_id', $data['student_id'])->first();
-
-        $changeRequest = GradeChangeRequest::create([
-            'assessment_id' => $assessment->id,
-            'student_id' => $data['student_id'],
-            'term_id' => $term->id,
-            'old_score' => $existingGrade?->score,
-            'new_score' => $data['new_score'],
-            'reason' => $data['reason'],
-            'status' => 'Pending',
-            'requested_by' => $teacher->id,
-        ]);
-
-        $audit->log($request->user(), 'Requested post-lock grade change', 'GradeChangeRequest', $changeRequest->id);
+            $audit->log($request->user(), 'Requested post-lock grade change', 'GradeChangeRequest', $changeRequest->id);
+        }, AuditService::ATTEMPTS);
 
         return back()->with('status', 'Grade-change request submitted — awaiting VP Academic review, then Principal co-approval.');
     }

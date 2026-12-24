@@ -6,6 +6,7 @@ use App\Exceptions\ActionRefused;
 use App\Models\DocumentRequest;
 use App\Models\Grade;
 use App\Models\GradeChangeRequest;
+use App\Models\Student;
 use App\Models\TermReopening;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -50,6 +51,10 @@ class TwoKeyApprovalService
             $term->lockYear();
             $request = $this->lock($request, 'VP_Approved', notYet: ['Pending']);
 
+            // While the class is reopened its marks are half corrected: freezing it now would show them to families.
+            $category = $request->assessment->category;
+            TermReopeningService::refuseIfOpen(TermReopening::openFor($category->section_id, $term->id), 'This grade change');
+
             // The mark stays attributed to the requesting teacher; the approval chain lives on
             // the request row and in the audit log.
             Grade::updateOrCreate(
@@ -60,13 +65,12 @@ class TwoKeyApprovalService
 
             // A locked term's stored results are re-frozen for that section, with the freeze's own rules;
             // what changed is followed up as after a reopen (PR B): revisions, re-acknowledgement, promotion review.
-            $category = $request->assessment->category;
             $before = $this->revisions->snapshot($category->section, $category->term);
             $this->freezes->refreezeSection($category->section, $category->term, $principal, "Grade change #{$request->id} applied");
             $changes = $this->revisions->diff($before, $this->revisions->snapshot($category->section, $category->term));
             $this->revisions->record($category->term, $category->section, $changes, $principal, gradeChange: $request);
 
-            // Last, so the audit chain's turn isn't held during the recalculation above.
+            // Last: the correction's own entry follows those of what it changed.
             $this->audit->log($principal, 'Principal co-approved and applied grade change', 'GradeChangeRequest', $request->id);
         }, AuditService::ATTEMPTS); // a deadlock tries the whole correction again; its notices are database rows, so none is sent twice
     }
@@ -139,6 +143,9 @@ class TwoKeyApprovalService
 
     private function refuseWhileReopened(DocumentRequest $doc): void
     {
-        TermReopeningService::refuseIfOpen(TermReopening::openForStudent($doc->student_id), "{$doc->student->name}'s transcript");
+        if ($open = TermReopening::openForStudent($doc->student_id)) {
+            // Only the name: the VP's side never reads the private student fields.
+            TermReopeningService::refuseIfOpen($open, Student::whereKey($doc->student_id)->value('name')."'s transcript");
+        }
     }
 }

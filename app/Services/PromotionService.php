@@ -109,11 +109,12 @@ class PromotionService
      * What applying the batch would do to each student now: item id => outcome, skip reason and the
      * class kept. The approval pages show it; apply() works it out again with the records locked.
      *
-     * @return array<int, array{outcome: string, reason: ?string, kept: ?\App\Models\Section}>
+     * @param  ?Collection  $enrollments  the students' enrolments by student id, when the caller has read them for many batches
+     * @return array<int, array{outcome: string, reason: ?string, kept: ?Section, there: bool}> there: already in the class chosen
      */
-    public function plan(PromotionBatch $batch, bool $lock = false): array
+    public function plan(PromotionBatch $batch, bool $lock = false, ?Collection $enrollments = null): array
     {
-        $enrollments = Enrollment::with('section.academicYear')->whereIn('student_id', $batch->items->pluck('student_id'))
+        $enrollments ??= Enrollment::with('section.academicYear')->whereIn('student_id', $batch->items->pluck('student_id'))
             ->when($lock, fn ($q) => $q->orderBy('id')->lockForUpdate())->get()->groupBy('student_id');
         $from = (string) $batch->fromSection->academicYear?->year_label;
 
@@ -135,6 +136,7 @@ class PromotionService
                 'outcome' => $reason !== null ? PromotionBatchItem::SKIPPED : ($kept ? PromotionBatchItem::KEPT : PromotionBatchItem::APPLIED),
                 'reason' => $reason,
                 'kept' => $kept,
+                'there' => $toRow?->status === 'Active',
             ];
         }
 
@@ -241,9 +243,14 @@ class PromotionService
         // The same count as on Classes and Class Placement.
         $taken = Enrollment::whereIn('section_id', $targets->pluck('id'))->where('status', 'Active')
             ->selectRaw('section_id, count(*) as n')->groupBy('section_id')->pluck('n', 'section_id');
-        $elsewhere = []; // student => class; a student in two waiting batches counts once, in the newer one
-        foreach (PromotionBatch::whereIn('status', ['Pending', 'VP_Approved'])->when($exceptBatchId, fn ($q) => $q->whereKeyNot($exceptBatchId))->latest('id')->get() as $batch) {
-            $elsewhere += $this->newPlaces($batch)->all();
+        $batches = PromotionBatch::whereIn('status', ['Pending', 'VP_Approved'])->when($exceptBatchId, fn ($q) => $q->whereKeyNot($exceptBatchId))
+            ->with(['items.student' => fn ($q) => $q->select(Student::BASIC), 'fromSection.academicYear'])->latest('id')->get();
+        $enrollments = Enrollment::with('section.academicYear')->whereIn('student_id', $batches->flatMap(fn ($b) => $b->items->pluck('student_id'))->unique())->get()->groupBy('student_id');
+        // student => class: a student promoted by two waiting batches counts once, by the newer. Any waiting
+        // batch can still be applied, so an older Promote counts even beside a newer Retain.
+        $elsewhere = [];
+        foreach ($batches as $batch) {
+            $elsewhere += $this->newPlaces($batch, $enrollments)->all();
         }
         $waiting = collect($elsewhere)->except($studentIds->all())->countBy();
 
@@ -276,15 +283,13 @@ class PromotionService
     }
 
     /** Who the batch would put into a new class if it were applied now: student id => class id. Not those skipped, or kept in a class they have. */
-    private function newPlaces(PromotionBatch $batch): Collection
+    private function newPlaces(PromotionBatch $batch, ?Collection $enrollments = null): Collection
     {
         $batch->loadMissing(['items.student' => fn ($q) => $q->select(Student::BASIC), 'fromSection.academicYear']);
-        $plan = $this->plan($batch);
-        $has = Enrollment::whereIn('student_id', $batch->items->pluck('student_id'))->where('status', 'Active')->get(['student_id', 'section_id'])->toBase()
-            ->mapToGroups(fn ($e) => [$e->student_id => $e->section_id]);
+        $plan = $this->plan($batch, enrollments: $enrollments);
 
         return $batch->items->filter(fn ($i) => $i->action === 'Promote' && $i->to_section_id && $plan[$i->id]['outcome'] === PromotionBatchItem::APPLIED
-            && ! $has->get($i->student_id, collect())->contains($i->to_section_id))->pluck('to_section_id', 'student_id');
+            && ! $plan[$i->id]['there'])->pluck('to_section_id', 'student_id');
     }
 
     /** The batch, locked and read again. Decided meanwhile: refused, saying what already happened. */

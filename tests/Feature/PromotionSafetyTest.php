@@ -430,10 +430,12 @@ class PromotionSafetyTest extends TestCase
         $students = [$this->student('First One'), $this->student('Second One')];
         $keeps = $this->student('Keeps Class');
         $this->enrol($keeps, $this->other);
+        $this->enrol($students[0], $this->other, 'Withdrawn'); // a closed record there: a batch would skip them
 
         $page = $this->actingAs($this->registrar->user)->get("/registrar/promotions/{$this->from->id}/create")->assertOk()->assertSee('data-over-seats', false);
         $this->assertSame([1, 0], [$page->viewData('seats')[$this->to->id]['seats'], $page->viewData('seats')[$this->to->id]['before']]);
         $this->assertSame(1, substr_count($page->getContent(), 'data-placed-later ')); // the student who keeps a class
+        $page->assertSee('data-closed-in="'.$this->other->id.'"', false);
 
         $post = fn (array $to) => $this->post("/registrar/promotions/{$this->from->id}", ['actions' => array_map(fn ($s, $t) => ['student_id' => $s->id, 'action' => 'Promote', 'to_section_id' => $t->id], $students, $to)]);
         $post([$this->to, $this->to])->assertSessionHas('status')

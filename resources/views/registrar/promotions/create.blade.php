@@ -41,7 +41,7 @@
               this.missing = [...this.$el.querySelectorAll('select[data-action]')].filter((s) => s.value === '').length;
               this.$el.querySelectorAll('tr[data-decision]').forEach((row) => {
                   const target = row.querySelector('select[data-target]').value;
-                  if (target && ! row.hasAttribute('data-placed-later') && row.querySelector('select[data-action]').value === 'Promote') adding[target] = (adding[target] || 0) + 1;
+                  if (target && ! row.hasAttribute('data-placed-later') && ! row.dataset.closedIn.split(' ').includes(target) && row.querySelector('select[data-action]').value === 'Promote') adding[target] = (adding[target] || 0) + 1;
               });
               this.over = Object.keys(adding).filter((id) => this.seats[id] && this.seats[id].before + adding[id] > this.seats[id].seats)
                   .map((id) => this.seats[id].text.replace(':total', this.seats[id].before + adding[id]).replace(':adding', adding[id]));
@@ -68,7 +68,7 @@
                                 $options = $rec['action'] === \App\Services\ResultService::HOLD ? ['Hold', 'Retain'] : ['Promote', 'Retain', 'Graduate'];
                                 $recLabel = \App\Services\ResultService::actionLabel($rec['action']);
                             @endphp
-                            <tr class="border-b border-neutral-100 last:border-0 align-top" data-decision @if ($placedLater->contains($enrollment->student_id)) data-placed-later @endif x-data="{ action: @js($chosen), rec: @js($rec['action']) }">
+                            <tr class="border-b border-neutral-100 last:border-0 align-top" data-decision data-closed-in="{{ $closedIn->get($enrollment->student_id)?->implode(' ') }}" @if ($placedLater->contains($enrollment->student_id)) data-placed-later @endif x-data="{ action: @js($chosen), rec: @js($rec['action']) }">
                                 <td class="py-2.5 pr-3">
                                     {{ $enrollment->student->name }}
                                     <input type="hidden" name="actions[{{ $i }}][student_id]" value="{{ $enrollment->student_id }}">
