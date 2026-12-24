@@ -70,7 +70,7 @@ class ReportCardController extends Controller
         $term = $terms->firstWhere('id', $request->integer('term'))
             ?? $terms->first(fn ($t) => $t->start_date->lte(today()) && $t->end_date->gte(today())) ?? $terms->last();
 
-        $roster = Student::whereIn('id', $this->actions->roster($section))->orderBy('name')->get();
+        $roster = Student::whereIn('id', $this->actions->roster($section, $term))->orderBy('name')->get();
         $att = $attendance->forSectionTerm($section, $term)['students'];
         // A locked term shows the figures frozen with it, as the card does, so the two never disagree.
         $freeze = $term->is_locked ? ResultFreeze::active()->where('term_id', $term->id)->latest('id')->first() : null;
@@ -137,7 +137,7 @@ class ReportCardController extends Controller
             ->filter(fn ($text) => $text !== '');
         $this->assertHomeroom($request, $section, 'Personality ratings', $typed->keys());
         abort_unless($term->academic_year_id === $section->academic_year_id, 404);
-        app(ClassCheck::class)->assertOnList($request->user(), 'Personality ratings', $section, $typed->all(), $this->actions->roster($section));
+        app(ClassCheck::class)->assertOnList($request->user(), 'Personality ratings', $section, $typed->all(), $this->actions->roster($section, $term));
         $changed = $this->actions->savePersonality($section, $term, $data['ratings'] ?? [], $request->user());
 
         return back()->with('status', $changed ? "Saved {$changed} ".str('rating')->plural($changed).'.' : 'No ratings changed.');

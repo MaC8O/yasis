@@ -3,9 +3,11 @@
 namespace App\Support;
 
 use App\Models\AcademicYear;
+use App\Models\ArchivedAccount;
 use App\Models\Enrollment;
 use App\Models\Student;
 use App\Models\StudentLeaving;
+use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -18,27 +20,35 @@ final class FamilyAccess
 {
     /**
      * The children a guardian's pages list: those at the school first, without the ones whose school
-     * year is over. When that would leave none, the Registrar reactivated the account by hand: all stay.
+     * year is over. They stay only on an account the Registrar reactivated by hand after that.
      *
      * @param  Collection<int, Student>  $children
      * @return Collection<int, Student>
      */
-    public static function children(Collection $children): Collection
+    public static function children(User $guardian, Collection $children): Collection
     {
         $left = $children->filter->hasLeft();
         if ($left->isEmpty()) {
             return $children;
         }
         $over = self::over($left->pluck('id'));
-        $open = $children->reject(fn (Student $c) => $over->contains($c->id));
+        if ($over->isNotEmpty() && ! self::reactivatedByHand($guardian)) {
+            $children = $children->reject(fn (Student $c) => $over->contains($c->id));
+        }
 
-        return ($open->isEmpty() ? $children : $open)->sortBy(fn (Student $c) => $c->hasLeft() ? 1 : 0)->values();
+        return $children->sortBy(fn (Student $c) => $c->hasLeft() ? 1 : 0)->values();
     }
 
     /** The last school day of a student who left, when it is recorded. */
     public static function lastDay(Student $student): ?Carbon
     {
         return $student->hasLeft() ? StudentLeaving::open()->where('student_id', $student->id)->latest('id')->first()?->last_day : null;
+    }
+
+    private static function reactivatedByHand(User $guardian): bool
+    {
+        return ArchivedAccount::where('user_id', $guardian->id)->where('reactivated_how', 'by hand')
+            ->whereHas('academicYear', fn ($q) => $q->where('is_active', true))->exists();
     }
 
     /** Of these students who left, the ones who left in a school year before the active one. */

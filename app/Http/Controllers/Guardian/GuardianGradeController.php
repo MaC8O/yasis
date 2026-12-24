@@ -7,6 +7,7 @@ use App\Http\Controllers\Guardian\Concerns\ResolvesChild;
 use App\Http\Controllers\ReportCardController;
 use App\Models\AcademicYear;
 use App\Models\ReportAcknowledgement;
+use App\Models\Student;
 use App\Models\Term;
 use App\Services\FamilyResults;
 use App\Services\ReportCardActionsService;
@@ -44,10 +45,16 @@ class GuardianGradeController extends Controller
         ]);
     }
 
+    /** An old link to a child who is no longer listed never opens a brother's or sister's card. */
+    private function cardChild(Request $request): Student
+    {
+        return $request->filled('child') ? Student::findOrFail($this->chosenChild($request, $request->integer('child'))->id) : $this->selectedChild($request);
+    }
+
     /** The school's report card as a booklet PDF (released terms only). */
     public function reportCard(Request $request, ReportCardService $cards)
     {
-        $child = $this->selectedChild($request);
+        $child = $this->cardChild($request);
         $term = Term::findOrFail($request->integer('term'));
         ReportCardController::assertReleased($term);
 
@@ -57,7 +64,7 @@ class GuardianGradeController extends Controller
     /** The same report card on screen, with "I acknowledge this report". */
     public function showReportCard(Request $request, Term $term, ReportCardService $cards)
     {
-        $child = $this->selectedChild($request);
+        $child = $this->cardChild($request);
         ReportCardController::assertReleased($term);
 
         return view('report-cards.show', [
@@ -73,7 +80,7 @@ class GuardianGradeController extends Controller
 
     public function acknowledge(Request $request, Term $term, ReportCardActionsService $actions)
     {
-        $child = $request->filled('child') ? $this->chosenChild($request, $request->integer('child')) : $this->selectedChild($request);
+        $child = $this->cardChild($request);
         $actions->guardianAcknowledge($child, $term, $request->user());
 
         return back()->with('status', "Thank you. {$child->name}'s {$term->name} report is acknowledged.");

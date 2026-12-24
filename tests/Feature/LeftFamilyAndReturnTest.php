@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\AbsenceNotice;
 use App\Models\AcademicYear;
 use App\Models\Announcement;
+use App\Models\ArchivedAccount;
 use App\Models\AttendanceRecord;
 use App\Models\AuditLog;
 use App\Models\Enrollment;
@@ -19,6 +20,7 @@ use App\Models\Term;
 use App\Models\User;
 use App\Services\AttendanceScoreService;
 use App\Services\AuditService;
+use App\Services\ReportCardActionsService;
 use App\Services\ResultFreezeService;
 use App\Services\ResultService;
 use App\Services\YearStartAccounts;
@@ -136,6 +138,7 @@ class LeftFamilyAndReturnTest extends TestCase
         $this->actingAs($this->guardian->user)->get("/guardian/grades{$child}")->assertOk()->assertDontSee('data-running-subject', false)->assertSee('Leaving Child has left the school.');
         $this->get("/guardian/dashboard{$child}")->assertOk()->assertDontSee('88')->assertDontSee('Let the school know in advance');
         $this->get("/guardian/schedule{$child}")->assertOk()->assertSee('data-no-timetable', false);
+        $this->get("/guardian/schedule/pdf{$child}")->assertNotFound();
         foreach (['attendance', 'fees', 'behavior', 'absence-notices'] as $page) {
             $this->get("/guardian/{$page}{$child}")->assertOk()->assertSee('Leaving Child has left the school.');
         }
@@ -196,6 +199,20 @@ class LeftFamilyAndReturnTest extends TestCase
         $send($stranger)->assertForbidden();
     }
 
+    public function test_a_student_marked_as_left_before_last_days_were_recorded_has_no_timetable_or_class_notices_either(): void
+    {
+        Announcement::create(['title' => 'Class trip (invented)', 'body' => 'x', 'audience_type' => 'Section', 'audience_id' => $this->section->id, 'author_id' => $this->homeroom->user->id, 'published_at' => now()]);
+        $this->actingAs($this->own->fresh())->get('/student/notices')->assertSee('Class trip (invented)');
+        $this->left->update(['enrollment_status' => 'Transferred']); // the place stays Active
+        $this->guardian->students()->detach($this->sibling->id);
+
+        $this->actingAs($this->own->fresh())->get('/student/notices')->assertOk()->assertDontSee('Class trip (invented)');
+        $this->get('/student/dashboard')->assertOk()->assertDontSee('Class trip (invented)')->assertDontSee('Today ·')->assertDontSee('up to that day');
+        $this->get('/student/schedule/pdf')->assertNotFound();
+        $this->actingAs($this->guardian->user)->get('/guardian/notices')->assertOk()->assertDontSee('Class trip (invented)');
+        $this->get("/guardian/schedule/pdf?child={$this->left->id}")->assertNotFound();
+    }
+
     public function test_attendance_shows_the_days_up_to_the_last_one_and_no_examination_rule(): void
     {
         $this->attend(today()->subDays(2)->toDateString());
@@ -228,8 +245,12 @@ class LeftFamilyAndReturnTest extends TestCase
         $this->post("/guardian/report-cards/{$this->terms[0]->id}/acknowledge?child={$this->left->id}")->assertForbidden();
         $this->assertSame(0, ReportAcknowledgement::where('role', ReportAcknowledgement::GUARDIAN)->count());
 
-        // With no child at the school, an account the Registrar reactivated by hand still opens.
+        $this->get("/guardian/report-cards/{$this->terms[0]->id}?child={$this->left->id}")->assertForbidden();
+
+        // With no child at the school the list is empty, unless the Registrar reactivated the account by hand.
         $this->guardian->students()->detach($this->sibling->id);
+        $this->get('/guardian/dashboard')->assertForbidden();
+        ArchivedAccount::create(['user_id' => $this->guardian->user_id, 'academic_year_id' => $next->id, 'kind' => 'guardian', 'status_before' => 'Active', 'archived_at' => now(), 'reactivated_at' => now(), 'reactivated_how' => 'by hand']);
         $this->get('/guardian/dashboard')->assertOk()->assertSee('Leaving Child');
     }
 
@@ -298,6 +319,26 @@ class LeftFamilyAndReturnTest extends TestCase
         $this->assertSame($before, $position());
     }
 
+    public function test_a_student_who_is_back_isnt_listed_in_a_term_they_missed_completely(): void
+    {
+        $this->marks();
+        $this->attend(today()->toDateString());
+        $this->leave($this->terms[0]->start_date->copy()->addWeeks(2)->toDateString());
+        $this->later($this->terms[2]->start_date->copy()->addDay()->setTime(9, 0));
+        app(ResultFreezeService::class)->lock($this->terms[1], $this->principal->user);
+        $this->later(now()->addMinutes(5));
+        $this->comeBack(today()->toDateString())->assertSessionHas('status');
+
+        $actions = app(ReportCardActionsService::class);
+        $ids = fn (int $t) => $actions->toConfirm(collect([$this->section->id]), $this->terms[$t]->fresh())->get($this->section->id)->sort()->values()->all();
+        $both = collect([$this->left->id, $this->sibling->id])->sort()->values()->all();
+        $this->assertSame([$both, [$this->sibling->id], $both], [$ids(0), $ids(1), $ids(2)]);
+        $this->flushSession(); // the return's own message names the student
+        $page = fn (int $t) => $this->actingAs($this->homeroom->user)->get("/report-cards?section={$this->section->id}&term={$this->terms[$t]->id}")->assertOk();
+        $page(1)->assertSee('Staying Child')->assertDontSee('Leaving Child');
+        $page(2)->assertSee('Leaving Child');
+    }
+
     public function test_the_first_day_back_and_the_class_are_checked(): void
     {
         $lastDay = today()->toDateString();
@@ -311,6 +352,9 @@ class LeftFamilyAndReturnTest extends TestCase
         $this->section->update(['capacity' => 1]);
         $refused($this->comeBack(today()->toDateString()), 'no open seat');
         $this->section->update(['capacity' => 30]);
+        $this->section->update(['archived_at' => now()]);
+        $refused($this->comeBack(today()->toDateString()), 'is archived');
+        $this->section->update(['archived_at' => null]);
         $refused($this->actingAs($this->registrar->user)->post("/registrar/students/{$this->sibling->id}/enrol-again", ['first_day' => today()->toDateString(), 'section_id' => $this->section->id]), 'no class to come back to');
         $this->assertSame('Transferred', $this->left->fresh()->enrollment_status);
         foreach ([$this->homeroom->user, $this->principal->user, $this->guardian->user] as $user) {

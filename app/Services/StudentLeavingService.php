@@ -381,7 +381,7 @@ class StudentLeavingService
             if ($kinds = $this->placement->blockersIn($from, [$student->id])[$student->id]) {
                 return "{$student->name} has ".ClassPlacementService::describe($kinds)." in {$from->name} this year, so can only come back to that class.";
             }
-            if ($earlier = Enrollment::where('section_id', $target->id)->where('student_id', $student->id)->value('status')) {
+            if ($earlier = Enrollment::where('section_id', $target->id)->where('student_id', $student->id)->sharedLock()->value('status')) {
                 return "{$student->name} has an earlier {$earlier} enrolment in {$target->name}, so can't be placed there.";
             }
             if ($problem = $this->placement->refusalFor($student, $target)) {
@@ -389,8 +389,14 @@ class StudentLeavingService
             }
         }
 
-        return Enrollment::where('section_id', $target->id)->where('status', 'Active')->count() >= $target->capacity
+        return $this->seatsTaken($target) >= $target->capacity
             ? "{$target->name} has no open seat. Raise its seats on Sections first." : null;
+    }
+
+    /** A locking read: a plain one would miss a place given while this waited for the class's lock. */
+    private function seatsTaken(Section $section): int
+    {
+        return Enrollment::where('section_id', $section->id)->where('status', 'Active')->sharedLock()->pluck('id')->count();
     }
 
     /** Places in planned years that the leaving gave up, given back while the class still has a seat. @return list<string> class names */
@@ -402,7 +408,7 @@ class StudentLeavingService
                 continue;
             }
             $section = Section::whereKey($place->section_id)->lockForUpdate()->firstOrFail();
-            if ($section->isArchived() || Enrollment::where('section_id', $section->id)->where('status', 'Active')->count() >= $section->capacity) {
+            if ($section->isArchived() || $this->seatsTaken($section) >= $section->capacity) {
                 $notes[] = "The place in {$section->name} for {$place->section->academicYear->year_label} was given up and isn't free any more. Place the student for that year again.";
 
                 continue;

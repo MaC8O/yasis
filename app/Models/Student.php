@@ -163,14 +163,15 @@ class Student extends Model
     /**
      * The sections of this student's classes in the active school year (advisor review, 4 December
      * 2026): family pages use only these, never last year's class or a planned year's.
-     * $activeOnly: only enrolments still Active (schedule, notices); otherwise any but Withdrawn.
+     * $activeOnly: only enrolments still Active (schedule, notices), and none once the student left,
+     * also when their last school day was never recorded; otherwise any but Withdrawn.
      *
      * @return \Illuminate\Support\Collection<int, int>
      */
     public function currentSectionIds(bool $activeOnly = true): \Illuminate\Support\Collection
     {
         $yearId = AcademicYear::where('is_active', true)->value('id');
-        if (! $yearId) {
+        if (! $yearId || ($activeOnly && $this->hasLeft())) {
             return collect();
         }
 

@@ -11,7 +11,7 @@ trait ResolvesChild
     /** Who a guardian's pages list (FamilyAccess). $basic: only the columns in Student::BASIC. */
     protected function guardianChildren(Request $request, bool $basic = false)
     {
-        return FamilyAccess::children($request->user()->guardian->students()->when($basic, Student::basic())->with('department')->get());
+        return FamilyAccess::children($request->user(), $request->user()->guardian->students()->when($basic, Student::basic())->with('department')->get());
     }
 
     protected function selectedChild(Request $request): Student
@@ -24,9 +24,9 @@ trait ResolvesChild
         return $selected;
     }
 
-    /** For something the guardian does: the child they chose, never another one in their place. */
+    /** For a report card and for what the guardian does: the child they chose, never another one in their place. */
     protected function chosenChild(Request $request, int $id): Student
     {
-        return $this->guardianChildren($request)->firstWhere('id', $id) ?? abort(403, 'You can only do this for your own children at this school.');
+        return $this->guardianChildren($request, basic: true)->firstWhere('id', $id) ?? abort(403, 'This child is not on your list. Children who left are listed until their school year ends.');
     }
 }
