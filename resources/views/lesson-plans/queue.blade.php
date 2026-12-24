@@ -3,7 +3,7 @@
     $badge = match (true) { $u->hasRole('vp_academic') => 'VP', $u->hasRole('principal') => 'Principal', default => 'Admin' };
 @endphp
 <x-app-layout title="Lesson Plan Reviews"
-              :subtitle="$canReview ? 'Plans waiting for your review, oldest first. Open a plan to approve it or ask for changes.' : 'Plans waiting for the Vice Principal’s review, oldest first. Read only.'"
+              :subtitle="$canReview ? 'Plans waiting for your review, oldest first. Open a plan to approve it or ask for changes.' : 'Plans waiting for review, oldest first. Teachers upload plans and the VP Academic reviews them. You can only view them here.'"
               :badge="$badge">
     @include('lesson-plans.partials.tabs', ['active' => 'queue', 'queueCount' => $plans->count()])
 
