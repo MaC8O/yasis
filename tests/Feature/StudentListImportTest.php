@@ -341,6 +341,20 @@ class StudentListImportTest extends TestCase
         $this->assertSame(['Enrolled', 'Active', 'Completed'], [$student->fresh()->enrollment_status, Enrollment::where('section_id', $again->id)->value('status'), $place->fresh()->status]);
     }
 
+    public function test_a_student_promoted_and_then_marked_graduated_is_pointed_to_undo_leaving(): void
+    {
+        $student = $this->existing(['enrollment_status' => 'Enrolled']);
+        $planned = AcademicYear::create(['year_label' => (now()->year + 1).'-'.(now()->year + 2), 'is_active' => false]);
+        $next = $this->section('3', 'A', 35, $planned->id);
+        Enrollment::create(['student_id' => $student->id, 'section_id' => $this->class2a->id, 'status' => 'Completed']);
+        Enrollment::create(['student_id' => $student->id, 'section_id' => $next->id, 'status' => 'Active']);
+        $this->actingAs($this->registrar)->post("/registrar/students/{$student->id}/graduate", ['last_day' => today()->toDateString()])->assertSessionHas('status');
+
+        $row = $this->row($this->plan($this->stage($this->sheet([3 => StudentListWorkbook::row()]))), 3);
+        $this->assertSame('refused', $row['status']);
+        $this->assertStringContainsString('is marked Graduated. If that was a mistake, use Undo leaving', implode(';', $row['problems']));
+    }
+
     public function test_one_of_name_and_birth_date_matching_needs_a_tick(): void
     {
         $student = $this->existing(['date_of_birth' => '2018-06-05', 'enrollment_status' => 'Enrolled']);
