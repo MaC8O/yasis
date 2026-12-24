@@ -360,4 +360,61 @@ class GradeLevelTest extends TestCase
         $this->assertSame(14, GradeLevel::count());
         $this->assertSame(0, AuditLog::where('entity_type', 'GradeLevel')->count());
     }
+
+    // ------------------------------------------------------------------ position, links, retired levels hidden
+
+    public function test_a_new_level_goes_where_the_admin_chose(): void
+    {
+        $this->actingAs($this->admin->user);
+        $add = fn (string $code, $position) => $this->post('/admin/grade-levels', ['code' => $code, 'name' => "Level {$code}", 'position' => $position]);
+
+        $add('5B', $this->level('5')->id)->assertSessionHas('status', 'Level 5B added after Grade 5.');
+        $add('PRE', 'first')->assertSessionHas('status', 'Level PRE added as the first level.');
+        $add('13', $this->level('12')->id)->assertSessionHas('status', 'Level 13 added at the end of the list.');
+        $add('14', null)->assertSessionHas('status', 'Level 14 added at the end of the list.');
+        $order = ['PRE', 'KG1', 'KG2', '1', '2', '3', '4', '5', '5B', '6', '7', '8', '9', '10', '11', '12', '13', '14'];
+        $this->assertSame($order, GradeLevel::ordered()->pluck('code')->all());
+        $moved = AuditLog::where('action', 'Created grade level')->where('entity_id', $this->level('PRE')->id)->sole();
+        $this->assertSame(array_slice($order, 0, 16), $moved->details['order']); // the levels below moved down
+
+        $add('X', 999999)->assertSessionHasErrors(['position' => 'Choose a position from the list.']);
+        $add('X', 'second')->assertSessionHasErrors('position');
+        $this->assertSame(18, GradeLevel::count());
+    }
+
+    public function test_a_level_in_use_links_to_its_classes_of_each_year(): void
+    {
+        $older = \App\Models\AcademicYear::create(['year_label' => '2001-2002', 'is_active' => false]);
+        $this->section('Grade 9-A', '9');
+        $this->section('Grade 9-B', '9');
+        $this->section('Grade 8-A', '8');
+        $this->section('Grade 9-O', '9', ['academic_year_id' => $older->id]);
+        $this->section('Grade 9-Z', '9')->forceFill(['archived_at' => now()])->save();
+        $now = $this->term->academicYear;
+
+        $this->actingAs($this->admin->user)->get('/admin/grade-levels')->assertOk()
+            ->assertSee(route('admin.classes.index', ['academic_year' => $now->id, 'grade' => '9']))->assertSee("{$now->year_label} (2)")
+            ->assertSee(route('admin.classes.index', ['academic_year' => $older->id, 'grade' => '9']))->assertSee('2001-2002 (1)')
+            ->assertSee('1 archived')->assertDontSee('data-level-classes="7"', false);
+        $this->get(route('admin.classes.index', ['academic_year' => $now->id, 'grade' => '9']))->assertOk()
+            ->assertSee('Grade 9-A')->assertSee('Grade 9-B')->assertDontSee('Grade 8-A')->assertDontSee('Grade 9-O');
+        $this->get(route('admin.classes.index', ['academic_year' => $now->id]))->assertOk()->assertSee('Grade 8-A')->assertSee('Grade 9-A');
+    }
+
+    public function test_retired_levels_are_hidden_on_curriculum_and_grading_schemes_until_asked_for(): void
+    {
+        $principal = $this->makeStaff('principal', 'Principal', 'principal@test.local');
+        $this->level('7')->update(['name' => 'Seven Retired', 'archived_at' => now()]);
+        foreach (['admin' => $this->admin, 'principal' => $principal] as $portal => $staff) {
+            $this->actingAs($staff->user);
+            foreach (['curriculum', 'grading-schemes'] as $page) {
+                $this->get("/{$portal}/{$page}")->assertOk()->assertDontSee('Seven Retired')->assertSee('Show retired (1)');
+                $this->get("/{$portal}/{$page}?retired=1")->assertOk()->assertSee('Seven Retired')->assertSee('Hide retired');
+            }
+            // An address that names the retired level still opens it.
+            $this->get("/{$portal}/curriculum?level=7")->assertOk()->assertSee('Seven Retired')->assertSee('Hide retired');
+        }
+        $this->level('7')->update(['archived_at' => null]);
+        $this->get('/principal/curriculum')->assertOk()->assertSee('Seven Retired')->assertDontSee('data-show-retired', false);
+    }
 }

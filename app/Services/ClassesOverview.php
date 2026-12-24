@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\AcademicYear;
+use App\Models\GradeLevel;
 use App\Models\Section;
 use App\Models\StaffProfile;
 use App\Models\SubjectOffering;
@@ -20,10 +21,12 @@ class ClassesOverview
 
     /**
      * @return array{classes: Collection<int, array>, teachers: Collection<int, array>, unassigned: int}
+     *
+     * With a grade level: that level's classes, and the teachers who teach them.
      */
-    public function forYear(AcademicYear $year): array
+    public function forYear(AcademicYear $year, ?GradeLevel $level = null): array
     {
-        $sections = Section::active()->where('academic_year_id', $year->id)
+        $sections = Section::active()->where('academic_year_id', $year->id)->when($level, fn ($q) => $q->where('grade_level_id', $level->id))
             ->with(['gradeLevel', 'department', 'homeroomTeacher.user', 'teachingAssignments' => fn ($q) => $q->with(['subject', 'teacher.user'])->orderBy('starts_on')])
             ->orderByGradeLevel()->get();
         // The by-teacher list names each assignment's class: point them at the loaded classes.
@@ -50,7 +53,7 @@ class ClassesOverview
         $assignments = $sections->flatMap->teachingAssignments;
         $teacherIds = $assignments->pluck('teacher_id')->merge($sections->pluck('homeroom_teacher_id'))->filter()->unique();
         $teachers = StaffProfile::with('user')
-            ->where(fn ($q) => $q->whereIn('id', $teacherIds)->orWhere(fn ($w) => $w->where('role_type', 'Teacher')->whereIn('status', ['Active', 'Probation'])))
+            ->where(fn ($q) => $q->whereIn('id', $teacherIds)->when(! $level, fn ($q) => $q->orWhere(fn ($w) => $w->where('role_type', 'Teacher')->whereIn('status', ['Active', 'Probation']))))
             ->get()->sortBy(fn ($t) => $t->user?->name)->values()
             ->map(fn (StaffProfile $teacher) => [
                 'teacher' => $teacher,

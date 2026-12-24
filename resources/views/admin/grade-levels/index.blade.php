@@ -1,5 +1,5 @@
 <x-app-layout title="Grade Levels" subtitle="The school's grade levels, in order. Grading, subjects, report cards and fees follow the grade level, not the department." badge="Admin" role="admin">
-    <x-card title="Add a grade level" subtitle="It goes to the end of the list; move it into place afterwards. The code can't be changed later, because the school's rules are looked up by it.">
+    <x-card title="Add a grade level" subtitle="Choose where it goes in the list. The code can't be changed later, because the school's rules are looked up by it.">
         <form method="POST" action="{{ route('admin.grade-levels.store') }}" class="grid grid-cols-1 sm:grid-cols-4 gap-4 items-start">
             @csrf
             @php $adding = old('_level') === 'new'; @endphp
@@ -10,11 +10,22 @@
                        class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm uppercase">
                 <x-field-errors :messages="$adding ? $errors->get('code') : []" />
             </div>
-            <div class="sm:col-span-2">
+            <div>
                 <label for="gl-name" class="block text-sm font-semibold mb-1">Name</label>
                 <input id="gl-name" type="text" name="name" value="{{ $adding ? old('name') : '' }}" maxlength="60" required placeholder="Kindergarten 1"
                        class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                 <x-field-errors :messages="$adding ? $errors->get('name') : []" />
+            </div>
+            <div>
+                <label for="gl-position" class="block text-sm font-semibold mb-1">Position</label>
+                @php $chosen = $adding ? (string) old('position') : (string) $levels->last()?->id; @endphp
+                <select id="gl-position" name="position" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm min-h-[44px]">
+                    <option value="first" @selected($chosen === 'first')>First</option>
+                    @foreach ($levels as $l)
+                        <option value="{{ $l->id }}" @selected($chosen === (string) $l->id)>After {{ $l->name }}{{ $l->isArchived() ? ' (retired)' : '' }}{{ $loop->last ? ' (last)' : '' }}</option>
+                    @endforeach
+                </select>
+                <x-field-errors :messages="$adding ? $errors->get('position') : []" />
             </div>
             <button type="submit" class="sm:mt-6 bg-brand text-white font-semibold rounded-lg px-5 py-2.5 text-sm min-h-[44px] hover:bg-brand-dark transition-colors">Add level</button>
         </form>
@@ -65,6 +76,16 @@
                             @endif
                         </div>
                     </div>
+                    @if ($level->sections_count)
+                        @php [$archived, $inUse] = $level->sections->partition(fn ($s) => $s->archived_at !== null); @endphp
+                        <p class="mt-1 flex flex-wrap items-center gap-x-4 text-xs text-neutral-500 sm:pl-12" data-level-classes="{{ $level->code }}">
+                            <span>Classes:</span>
+                            @foreach ($inUse->groupBy('academic_year_id')->sortByDesc(fn ($group) => $group->first()->academicYear?->year_label) as $yearId => $group)
+                                <a href="{{ route('admin.classes.index', ['academic_year' => $yearId, 'grade' => $level->code]) }}" class="inline-flex items-center min-h-[44px] font-semibold text-info hover:underline">{{ $group->first()->academicYear?->year_label }} ({{ $group->count() }})</a>
+                            @endforeach
+                            @if ($archived->isNotEmpty()) <span>{{ $archived->count() }} archived</span> @endif
+                        </p>
+                    @endif
                     <form x-show="editing" x-cloak method="POST" action="{{ route('admin.grade-levels.update', $level) }}" class="mt-3 flex flex-col sm:flex-row gap-3 sm:items-start sm:pl-12">
                         @csrf @method('PUT')
                         <input type="hidden" name="_level" value="{{ $level->id }}">
