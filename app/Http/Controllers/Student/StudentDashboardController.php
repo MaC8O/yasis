@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Student;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Student\Concerns\ResolvesOwnStudent;
 use App\Models\AcademicYear;
 use App\Models\Announcement;
 use App\Models\TeachingAssignment;
@@ -13,10 +14,11 @@ use Illuminate\Http\Request;
 
 class StudentDashboardController extends Controller
 {
+    use ResolvesOwnStudent;
+
     public function index(Request $request, FamilyResults $results, FamilyAttendanceService $family)
     {
-        $student = $request->user()->student;
-        abort_unless($student, 403, 'No student record linked to this account.');
+        $student = $this->ownStudent($request);
 
         // This school year only, with the school's rules: the same figures as the Attendance page and the report card.
         $attendance = $family->forStudent($student);

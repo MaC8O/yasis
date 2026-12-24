@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Student;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Student\Concerns\ResolvesOwnStudent;
 use App\Http\Controllers\ReportCardController;
 use App\Models\AcademicYear;
 use App\Models\Term;
@@ -16,10 +17,11 @@ use Illuminate\Http\Request;
  */
 class StudentGradeController extends Controller
 {
+    use ResolvesOwnStudent;
+
     public function index(Request $request, FamilyResults $results)
     {
-        $student = $request->user()->student;
-        abort_unless($student, 403);
+        $student = $this->ownStudent($request);
 
         $activeYear = AcademicYear::where('is_active', true)->first();
         $terms = $results->termsFor($student, $activeYear?->terms()->orderBy('sequence')->get() ?? collect());
@@ -40,8 +42,7 @@ class StudentGradeController extends Controller
     /** The school's report card as a booklet PDF (released terms only). */
     public function reportCard(Request $request, ReportCardService $cards)
     {
-        $student = $request->user()->student;
-        abort_unless($student, 403);
+        $student = $this->ownStudent($request);
         $term = Term::findOrFail($request->integer('term'));
         ReportCardController::assertReleased($term);
 
@@ -51,8 +52,7 @@ class StudentGradeController extends Controller
     /** The same report card on screen. */
     public function showReportCard(Request $request, Term $term, ReportCardService $cards)
     {
-        $student = $request->user()->student;
-        abort_unless($student, 403);
+        $student = $this->ownStudent($request);
         ReportCardController::assertReleased($term);
 
         return view('report-cards.show', [

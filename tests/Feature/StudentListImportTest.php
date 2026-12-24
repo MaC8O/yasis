@@ -311,6 +311,36 @@ class StudentListImportTest extends TestCase
         $this->assertTrue(\App\Models\StudentLeaving::sole()->return_date->gt(\App\Models\Term::where('academic_year_id', $this->class2a->academic_year_id)->max('end_date')));
     }
 
+    public function test_a_student_graduated_by_a_promotion_batch_isnt_enrolled_in_the_same_year(): void
+    {
+        $vp = $this->makeStaff('vp_academic', 'VP_Academic', 'vp@test.local')->user;
+        $principal = $this->makeStaff('principal', 'Principal', 'principal@test.local')->user;
+        $student = $this->existing(['enrollment_status' => 'Enrolled']);
+        $place = Enrollment::create(['student_id' => $student->id, 'section_id' => $this->class2a->id, 'status' => 'Active']);
+        app(\App\Services\ResultFreezeService::class)->lock($this->term, $principal);
+        $this->actingAs($this->registrar)->post("/registrar/promotions/{$this->class2a->id}", ['actions' => [['student_id' => $student->id, 'action' => 'Graduate']]])->assertSessionHasNoErrors();
+        $batch = \App\Models\PromotionBatch::sole();
+        $this->actingAs($vp)->post("/vp_academic/approvals/promotions/{$batch->id}/approve")->assertSessionHasNoErrors();
+        $this->actingAs($principal)->post("/principal/approvals/promotions/{$batch->id}/approve")->assertSessionHasNoErrors();
+        $this->assertSame(['Graduated', 'Completed'], [$student->fresh()->enrollment_status, $place->fresh()->status]);
+
+        $token = $this->stage($this->sheet([3 => StudentListWorkbook::row()]));
+        $row = $this->row($this->plan($token), 3);
+        $this->assertSame('refused', $row['status']);
+        $this->assertStringContainsString("the student graduated from Grade 2-A in {$this->class2a->academicYear->year_label}, so they can't be enrolled again in that school year", implode(';', $row['problems']));
+        $this->import($token)->assertSessionHasErrors('file');
+        $this->assertSame(['Graduated', 'Completed'], [$student->fresh()->enrollment_status, $place->fresh()->status]);
+        $this->assertSame(1, Enrollment::count());
+
+        // In a later school year they can come back.
+        $this->class2a->academicYear->update(['is_active' => false]);
+        $next = AcademicYear::create(['year_label' => (now()->year + 1).'-'.(now()->year + 2), 'is_active' => true]);
+        Term::create(['academic_year_id' => $next->id, 'name' => 'First', 'sequence' => 1, 'start_date' => today()->addMonths(10), 'end_date' => today()->addMonths(12)]);
+        $again = $this->section('2', 'A', 35, $next->id);
+        $this->import($this->stage($this->sheet([3 => StudentListWorkbook::row()])))->assertSessionHasNoErrors();
+        $this->assertSame(['Enrolled', 'Active', 'Completed'], [$student->fresh()->enrollment_status, Enrollment::where('section_id', $again->id)->value('status'), $place->fresh()->status]);
+    }
+
     public function test_one_of_name_and_birth_date_matching_needs_a_tick(): void
     {
         $student = $this->existing(['date_of_birth' => '2018-06-05', 'enrollment_status' => 'Enrolled']);

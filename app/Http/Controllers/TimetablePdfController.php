@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Guardian\Concerns\ResolvesChild;
+use App\Http\Controllers\Student\Concerns\ResolvesOwnStudent;
 use App\Models\Section;
 use App\Models\StaffProfile;
 use App\Models\Student;
@@ -23,7 +24,7 @@ use Illuminate\Support\Carbon;
  */
 class TimetablePdfController extends Controller
 {
-    use ResolvesChild;
+    use ResolvesChild, ResolvesOwnStudent;
 
     public function __construct(private TimetablePdf $pdf) {}
 
@@ -52,8 +53,7 @@ class TimetablePdfController extends Controller
 
     public function student(Request $request)
     {
-        $student = $request->user()->student;
-        abort_unless($student, 403);
+        $student = $this->ownStudent($request);
 
         return $this->forStudent($request, $student, true);
     }

@@ -8,10 +8,10 @@ use Illuminate\Http\Request;
 
 trait ResolvesChild
 {
-    /** Who a guardian's pages list (FamilyAccess). $basic: only the columns in Student::BASIC. */
-    protected function guardianChildren(Request $request, bool $basic = false)
+    /** Who a guardian's pages list (FamilyAccess), only the columns in Student::BASIC: they show nothing private. */
+    protected function guardianChildren(Request $request)
     {
-        return FamilyAccess::children($request->user(), $request->user()->guardian->students()->when($basic, Student::basic())->with('department')->get());
+        return FamilyAccess::children($request->user(), $request->user()->guardian->students()->tap(Student::basic())->with('department')->get());
     }
 
     protected function selectedChild(Request $request): Student
@@ -27,6 +27,6 @@ trait ResolvesChild
     /** For a report card and for what the guardian does: the child they chose, never another one in their place. */
     protected function chosenChild(Request $request, int $id): Student
     {
-        return $this->guardianChildren($request, basic: true)->firstWhere('id', $id) ?? abort(403, 'This child is not on your list. Children who left are listed until their school year ends.');
+        return $this->guardianChildren($request)->firstWhere('id', $id) ?? abort(403, 'This child is not on your list. Children who left are listed until their school year ends.');
     }
 }
