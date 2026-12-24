@@ -119,6 +119,19 @@ class ClassPlacementService
                 $problems[] = "{$row->student->name} is already placed in a class this school year. Use Move on Class Placement instead.";
             }
 
+            // One class at a time: not again in a year they finished, nor while they have a class in a
+            // later one. A promoted student has no class left this year, so the page can list them once
+            // the next year has begun and isn't activated yet.
+            $leavings = app(StudentLeavingService::class);
+            $places = Enrollment::with('section.academicYear')->whereIn('student_id', $studentIds)->get()->groupBy('student_id');
+            foreach ($students->except($placed->pluck('student_id')->all()) as $student) {
+                if ($problem = $leavings->returnProblem($student, $section->academic_year_id)) {
+                    $problems[] = "{$student->name} can't be placed: {$problem}.";
+                } elseif ($elsewhere = $leavings->placeElsewhere($places->get($student->id, collect()), $section->academic_year_id)) {
+                    $problems[] = "{$student->name} has a place in {$elsewhere->section->name} ({$elsewhere->section->academicYear->year_label}), so can't be given a second one.";
+                }
+            }
+
             $earlier = Enrollment::with('student')->where('section_id', $section->id)->whereIn('student_id', $studentIds)->where('status', '!=', 'Active')->get();
             foreach ($earlier as $row) {
                 $problems[] = "{$row->student->name} has an earlier {$row->status} enrolment in {$section->name}, so can't be placed there again.";
