@@ -48,7 +48,7 @@ class GuardianGradeController extends Controller
     /** An old link to a child who is no longer listed never opens a brother's or sister's card. */
     private function cardChild(Request $request): Student
     {
-        return $request->filled('child') ? Student::findOrFail($this->chosenChild($request, $request->integer('child'))->id) : $this->selectedChild($request);
+        return $request->filled('child') ? $this->chosenChild($request, $request->integer('child')) : $this->selectedChild($request);
     }
 
     /** The school's report card as a booklet PDF (released terms only). */

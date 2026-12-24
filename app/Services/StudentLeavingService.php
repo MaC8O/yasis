@@ -277,13 +277,31 @@ class StudentLeavingService
             ->whereHas('section', fn ($q) => $q->where('academic_year_id', $academicYearId))->first() : null;
 
         if (! $place) {
-            return null;
+            return $this->graduatedAfter($student, $academicYearId, $leaving !== null);
         }
         $on = $leaving->last_day->format('j M Y');
 
         return $student->enrollment_status === 'Graduated'
             ? "the student is marked Graduated from {$place->section->name} this school year (last school day {$on}). If that was a mistake, use Undo leaving on the student's record"
             : "the student left {$place->section->name} this school year (last school day {$on}). If that was a mistake, use Undo leaving on the student's record. If they came back, use Enrol again there";
+    }
+
+    /**
+     * A Graduated student who finished a class of that year: its place is Completed. Graduated by a promotion
+     * batch there is no leaving record; promoted first and marked Graduated later ($undoable), there is one.
+     */
+    private function graduatedAfter(Student $student, int $academicYearId, bool $undoable): ?string
+    {
+        $place = $student->enrollment_status !== 'Graduated' ? null : Enrollment::with('section.academicYear')->where('student_id', $student->id)
+            ->where('status', 'Completed')->whereHas('section', fn ($q) => $q->where('academic_year_id', $academicYearId))->latest('id')->first();
+
+        if (! $place) {
+            return null;
+        }
+
+        return $undoable
+            ? "the student finished {$place->section->name} in {$place->section->academicYear->year_label} and is marked Graduated. If that was a mistake, use Undo leaving on the student's record"
+            : "the student graduated from {$place->section->name} in {$place->section->academicYear->year_label}, so they can't be enrolled again in that school year. They can come back in a later one";
     }
 
     /** The class place in the active school year that the student left and can come back to, or null. */

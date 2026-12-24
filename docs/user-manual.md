@@ -318,7 +318,7 @@ SUPW has no marks. Choose Pass or Incomplete for each student. When an Incomplet
 - Student photos: one photo per student. On the student's page, choose a file and "Upload photo" (or "Replace photo"), or "Remove photo". JPG or PNG, up to 10 MB; it is scaled to fit 600 × 600 pixels. Without a photo, the student's initials are shown. Photos are private: only the Principal, the VPs, the Admin, the Registrar, the student's teachers this year, the student and the student's own guardians can see them.
 - The school's student list (Student List Import): upload the Excel workbook (.xlsx), one sheet per grade named like "G. 2", with the headings in row 2 and one student per row below. Blank rows and notes such as "Ad = Admission" are skipped; a missing or unknown heading stops the import. Dates are day.month.year (4.6.2026 or 04.06.2026). In Parent Name and Occupation the father comes first, then "/", then the mother. Nothing is saved until you press Import:
   - Choose the class for each sheet: a class of that grade this school year (or the planned next year), or a new one (give its letter and capacity). Students already in another class of the grade this year move only if nothing is recorded for them there yet, as on Class Placement. The class must have the seats.
-  - Each row shows New, Returning (a former student, who comes back as Enrolled), Updated (already enrolled), Please check, or Refused with the reason. A student is matched by ID: when the name and the date of birth both match, it is the same student; when only one matches, tick the row to confirm; when neither matches, the row is refused. An ID that was ever given out is never given to another student. Existing records are only filled where empty; every difference is listed for you to check, nothing is overwritten.
+  - Each row shows New, Returning (a former student, who comes back as Enrolled), Updated (already enrolled), Please check, or Refused with the reason. A student is matched by ID: when the name and the date of birth both match, it is the same student; when only one matches, tick the row to confirm; when neither matches, the row is refused. An ID that was ever given out is never given to another student. A student who left (with a last school day recorded) or graduated this school year is refused for the same year, and the row says why. Existing records are only filled where empty; every difference is listed for you to check, nothing is overwritten.
   - Parents are added as records only, without a sign-in (give a phone login later from the guardian's page). The first phone number goes to the father, the second to the mother, any others to "Other phones", and the e-mail to the father as a contact e-mail. Because the list doesn't say whose number is whose, each is marked "Check which parent": ask the family, correct the guardian's page, and tick "Checked".
   - Rows that share a phone number are suggested as siblings. Tick a suggestion to give them the same parent records; nothing is joined otherwise.
   - Press "Check again" after changing a class, a tick or a family; Import checks everything again and saves all or nothing.
@@ -427,7 +427,7 @@ The family can still sign in until the school year ends. They see released repor
 
 Use "Undo leaving" only when the student never left. Use "Enrol again" when they did. A student marked Graduated can't be enrolled again in the same school year: if Graduated was a mistake, use "Undo leaving".
 
-A student who comes back in a later school year is enrolled through Student List Import or an application.
+A student who comes back in a later school year is enrolled through Student List Import or an application. For a student graduated by a promotion batch, that is the only way back: there is no "Undo leaving".
 
 **No last school day recorded.** Students who were marked as left before December 2026 can be missing the day. Student Records then says how many, with a link that lists them. Open each one, enter the last school day and save.
 
@@ -447,7 +447,7 @@ Admissions, for each application:
 2. Press Start review. The parent's status changes to Under review.
 3. Sign the Registrar box, and sign Chaplain & Disciplinary and Transportation on their behalf, typing the name of the person who signed on paper. The Treasurer, VP and Principal sign their own boxes.
 4. The Principal grants, withholds or denies. You can send a withheld application back to review.
-5. On a granted application, press Create student. Check the pre-filled details, enter the student ID, choose a class, and for each parent choose "create new" or link an existing guardian (for example a sibling's parent). If the child studied here before, the system offers to re-enrol their old record.
+5. On a granted application, press Create student. Check the pre-filled details, enter the student ID, choose a class, and for each parent choose "create new" or link an existing guardian (for example a sibling's parent). If the child studied here before, the system offers to re-enrol their old record. A student who left (with a last school day recorded) or graduated in a school year can't be re-enrolled in that same year this way.
 
 ### Results and documents
 

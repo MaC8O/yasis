@@ -3,15 +3,17 @@
 namespace App\Http\Controllers\Student;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Student\Concerns\ResolvesOwnStudent;
 use App\Services\FamilyAttendanceService;
 use Illuminate\Http\Request;
 
 class StudentAttendanceController extends Controller
 {
+    use ResolvesOwnStudent;
+
     public function index(Request $request, FamilyAttendanceService $family)
     {
-        $student = $request->user()->student;
-        abort_unless($student, 403);
+        $student = $this->ownStudent($request);
 
         // This school year only (advisor review): the same figures as the dashboard and the report
         // card; a tab per term that has started (PR C).

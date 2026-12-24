@@ -356,6 +356,20 @@ class AdmissionReviewTest extends TestCase
         $this->assertSame($held->id, \App\Models\Enrollment::where('student_id', $old->id)->where('status', 'Active')->sole()->section_id);
     }
 
+    public function test_a_student_graduated_by_a_promotion_batch_isnt_re_enrolled_in_the_same_year(): void
+    {
+        $old = Student::create(['student_id_number' => 'YAS-2019-0042', 'name' => 'Invented Pupil', 'date_of_birth' => '2016-05-01',
+            'admission_date' => '2019-06-03', 'department_id' => $this->resultsDepartment->id, 'enrollment_status' => 'Graduated']);
+        $a = $this->granted($this->apply(['applicant_type' => 'returning', 'last_attended_yas' => '2023-2024']));
+        $class = \App\Models\Section::create(['academic_year_id' => $a->period->academic_year_id, 'department_id' => $this->resultsDepartment->id,
+            'grade_level_id' => $a->grade_level_id, 'name' => 'Invented Class', 'capacity' => 30]);
+        $place = \App\Models\Enrollment::create(['student_id' => $old->id, 'section_id' => $class->id, 'status' => 'Completed']); // what an approved batch leaves
+
+        $this->actingAs($this->registrar)->post($this->url($a, '/convert'), $this->convertPayload(['mode' => 'reenrol', 'student_id' => $old->id, 'student_id_number' => null, 'section_id' => $class->id]))
+            ->assertSessionHas('warning', fn ($w) => str_contains($w, 'graduated from Invented Class in') && str_contains($w, "can't be enrolled again in that school year"));
+        $this->assertSame(['Graduated', 'Completed', null], [$old->fresh()->enrollment_status, $place->fresh()->status, $a->fresh()->converted_at]);
+    }
+
     public function test_agreement_wording_shows_only_bold_and_everything_else_as_plain_text(): void
     {
         $texts = $this->period->agreement_texts;

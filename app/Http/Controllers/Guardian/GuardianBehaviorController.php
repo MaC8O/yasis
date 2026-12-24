@@ -14,7 +14,7 @@ class GuardianBehaviorController extends Controller
 
     public function index(Request $request)
     {
-        $children = $this->guardianChildren($request, basic: true);
+        $children = $this->guardianChildren($request);
         abort_if($children->isEmpty(), 403, 'No linked children.');
 
         // Unlike other guardian pages, a child id that isn't theirs is refused, not swapped for their own child.

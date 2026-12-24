@@ -3,15 +3,17 @@
 namespace App\Http\Controllers\Student;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Student\Concerns\ResolvesOwnStudent;
 use App\Models\Announcement;
 use Illuminate\Http\Request;
 
 class StudentNoticeController extends Controller
 {
+    use ResolvesOwnStudent;
+
     public function index(Request $request)
     {
-        $student = $request->user()->student;
-        abort_unless($student, 403);
+        $student = $this->ownStudent($request);
 
         $sectionIds = $student->currentSectionIds(); // this school year's class only
 
