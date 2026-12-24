@@ -186,7 +186,7 @@ A mark in a locked term changes only through a grade change request that the VP 
 
 `TimeAway` is the only place that decides whether a day counts for a student. The last school day counts. Attendance, lesson figures and results all ask it. Read a class's list for a day with `Section::rosterOn($date)`, and never count attendance rows without `TimeAway::exclude()`.
 
-A student away on a term's last day keeps their marks but has no position and isn't in `SectionResults::classTotal()`. A locked term uses the leavings as they were known when it was locked (`TimeAway::forFreeze`), so a later leaving, undo, grade change or reopen moves nobody else. It compares with the freeze's `created_at`, because MariaDB changes `frozen_at` whenever the row is updated.
+A student away on a term's last day keeps their marks but has no position and isn't in `SectionResults::classTotal()`. A locked term uses the leavings as they were known when it was locked (`TimeAway::forFreeze`), so a later leaving, undo, grade change or reopen moves nobody else. The freeze also keeps the term's own dates (`counted_from` and `counted_to` in `result_rules`), so editing them later changes nothing. It compares with the freeze's `created_at`, because MariaDB changes `frozen_at` whenever the row is updated.
 
 ### The school-year change
 
