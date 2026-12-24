@@ -137,13 +137,14 @@ class GradeChangeTwoKeyTest extends TestCase
         $this->assertSame('Rejected', $request->fresh()->status);
         $this->assertSame(58.0, (float) $fixture['grade']->fresh()->score);
 
-        // A decided request cannot be re-approved through either key.
+        // A decided request cannot be re-approved through either key: both see what already happened.
         $this->actingAs($fixture['vp']->user)
             ->post("/vp_academic/approvals/grade-changes/{$request->id}/approve")
-            ->assertForbidden();
+            ->assertSessionHas('warning', fn ($w) => str_contains($w, 'already rejected by the VP'));
         $this->actingAs($fixture['principal']->user)
             ->post("/principal/approvals/grade-changes/{$request->id}/approve")
-            ->assertForbidden();
+            ->assertSessionHas('warning', fn ($w) => str_contains($w, 'already rejected by the VP'));
+        $this->assertSame(['Rejected', 58.0], [$request->fresh()->status, (float) $fixture['grade']->fresh()->score]);
     }
 
     public function test_teacher_can_cancel_only_while_pending_and_only_their_own(): void
@@ -164,10 +165,11 @@ class GradeChangeTwoKeyTest extends TestCase
         // Once decided (cancelled), it is locked — no further cancel or approval.
         $this->actingAs($fixture['teacher']->user)
             ->post("/teacher/gradebook/change-requests/{$request->id}/cancel")
-            ->assertForbidden();
+            ->assertSessionHas('warning', fn ($w) => str_contains($w, 'already cancelled'));
         $this->actingAs($fixture['vp']->user)
             ->post("/vp_academic/approvals/grade-changes/{$request->id}/approve")
-            ->assertForbidden();
+            ->assertSessionHas('warning', fn ($w) => str_contains($w, 'already cancelled by the teacher who asked for it'));
+        $this->assertSame('Cancelled', $request->fresh()->status);
     }
 
     public function test_teacher_cannot_request_changes_for_a_class_they_do_not_teach(): void

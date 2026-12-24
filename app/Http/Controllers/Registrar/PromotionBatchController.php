@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Registrar;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Registrar\PreparePromotionBatchRequest;
+use App\Models\Enrollment;
 use App\Models\PromotionBatch;
 use App\Models\Section;
 use App\Models\SystemSetting;
@@ -43,7 +44,7 @@ class PromotionBatchController extends Controller
         ]);
     }
 
-    public function create(Section $section, ResultService $results)
+    public function create(Section $section, ResultService $results, PromotionService $promotions)
     {
         abort_unless($this->promotionWindowOpen(), 403, 'The promotion window is currently closed by the Principal.');
         \App\Services\TermReopeningService::refuseIfOpen(\App\Models\TermReopening::openFor($section->id), "A promotion batch for {$section->name}");
@@ -52,13 +53,21 @@ class PromotionBatchController extends Controller
         $undecided = PromotionBatch::undecidedStudentIds($section->id);
         $laterYears = PromotionBatch::laterYears($section)->orderBy('year_label')->pluck('year_label');
 
+        $section->load(['enrollments' => fn ($q) => $q->where('status', 'Active')
+            ->whereHas('student', fn ($s) => $s->where('enrollment_status', 'Enrolled'))
+            ->when($undecided !== null, fn ($q) => $q->whereIn('student_id', $undecided))->with('student'), 'department', 'academicYear']);
+        $targets = PromotionBatch::targetSections($section)->with('academicYear')->orderByGradeLevel()->get()
+            ->sortByDesc('academicYear.year_label')->values();
+        $roster = $section->enrollments->pluck('student_id');
+
         return view('registrar.promotions.create', [
-            'section' => $section->load(['enrollments' => fn ($q) => $q->where('status', 'Active')
-                ->whereHas('student', fn ($s) => $s->where('enrollment_status', 'Enrolled'))
-                ->when($undecided !== null, fn ($q) => $q->whereIn('student_id', $undecided))->with('student'), 'department', 'academicYear']),
+            'section' => $section,
             'heldOnly' => $undecided !== null,
-            'targetSections' => PromotionBatch::targetSections($section)->with('academicYear')->orderByGradeLevel()->get()
-                ->sortByDesc('academicYear.year_label')->values(),
+            'targetSections' => $targets,
+            // The seats warning as classes are chosen; a student with a class in a later year keeps it, so isn't counted.
+            'seats' => $promotions->seats($targets, $roster),
+            'placedLater' => Enrollment::whereIn('student_id', $roster)->where('status', 'Active')
+                ->whereHas('section.academicYear', fn ($q) => $q->where('year_label', '>', (string) $section->academicYear?->year_label))->pluck('student_id'),
             'laterYears' => $laterYears,
             'canCreateYear' => OnlineRegistration::enabled(),
             'recommendations' => $results->promotionRecommendations($section),
@@ -66,7 +75,7 @@ class PromotionBatchController extends Controller
         ]);
     }
 
-    public function store(PreparePromotionBatchRequest $request, Section $section, AuditService $audit)
+    public function store(PreparePromotionBatchRequest $request, Section $section, AuditService $audit, PromotionService $promotions)
     {
         abort_unless($this->promotionWindowOpen(), 403, 'The promotion window is currently closed by the Principal.');
         \App\Services\TermReopeningService::refuseIfOpen(\App\Models\TermReopening::openFor($section->id), "A promotion batch for {$section->name}");
@@ -74,7 +83,7 @@ class PromotionBatchController extends Controller
         $data = $request->validated();
         $recommendations = $request->recommendations();
 
-        DB::transaction(function () use ($request, $section, $audit, $data, $recommendations) {
+        $batch = DB::transaction(function () use ($request, $section, $audit, $data, $recommendations) {
             $batch = PromotionBatch::create([
                 'from_section_id' => $section->id,
                 'prepared_by' => $request->user()->id,
@@ -104,9 +113,13 @@ class PromotionBatchController extends Controller
             }
 
             $audit->log($request->user(), 'Prepared promotion batch', 'PromotionBatch', $batch->id, ['overrides' => $overrides]);
+
+            return $batch;
         });
+        $over = $promotions->overSeats($batch);
 
         return redirect()->route('registrar.promotions.index')
-            ->with('status', "Promotion batch prepared for {$section->name} — awaiting VP + Principal co-approval.");
+            ->with('status', "Promotion batch prepared for {$section->name} — awaiting VP + Principal co-approval.")
+            ->with('warning', $over ? 'More students than seats. '.implode(' ', $over).' The batch was still prepared. You can raise the capacity on Classes.' : null);
     }
 }

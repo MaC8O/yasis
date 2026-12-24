@@ -1853,7 +1853,7 @@ Decided by the owner on 24 December 2026:
 - "Set as active" counts students whose SUPW is still Incomplete, as a warning.
 - One migration: `outcome`, `skip_reason` and `kept_section_id` on `promotion_batch_items`. Empty on batches applied before it.
 
-Next PR (not started): the same overlap fix for grade change and transcript approvals, and a warning, not a block, when a batch would take a class over its number of seats (the owner decided this; it isn't a school question).
+**Follow-up (branch approval-overlaps-and-seats):** grade change and transcript decisions, the teacher's cancel and the Registrar's submit work the same way: the first one wins, and the second person sees what happened (`TwoKeyApprovalService`). Preparing a batch warns when a class would go over its seats, with the numbers, and allows it. The owner decided this on 24 December 2026; it isn't a school question. No migration.
 
 **Found, not fixed: Transfer and Mark Graduated don't end the class place.** `enrollments.status` stays Active, so the student is still on their old class's register, gradebook, class lists, tracks and counts, and holds a seat. The statuses are Active, Withdrawn and Completed: Withdrawn would remove the results, and Completed reads as promoted (the data export would blank the whole class). It needs its own "left" status and a look at about 25 places that read enrolments.
 

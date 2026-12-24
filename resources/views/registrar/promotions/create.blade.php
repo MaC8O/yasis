@@ -36,7 +36,16 @@
 
     {{-- QA suggestion: with no recommendation a row starts at "Choose…", and the batch waits for every decision. --}}
     <form method="POST" action="{{ route('registrar.promotions.store', $section) }}"
-          x-data="{ missing: 0, count() { this.missing = [...this.$el.querySelectorAll('select[data-action]')].filter((s) => s.value === '').length; } }"
+          x-data="{ missing: 0, seats: @js($seats), over: [], count() {
+              const adding = {};
+              this.missing = [...this.$el.querySelectorAll('select[data-action]')].filter((s) => s.value === '').length;
+              this.$el.querySelectorAll('tr[data-decision]').forEach((row) => {
+                  const target = row.querySelector('select[data-target]').value;
+                  if (target && ! row.hasAttribute('data-placed-later') && row.querySelector('select[data-action]').value === 'Promote') adding[target] = (adding[target] || 0) + 1;
+              });
+              this.over = Object.keys(adding).filter((id) => this.seats[id] && this.seats[id].before + adding[id] > this.seats[id].seats)
+                  .map((id) => this.seats[id].text.replace(':total', this.seats[id].before + adding[id]).replace(':adding', adding[id]));
+          } }"
           x-init="count()" @change="count()">
         @csrf
         <x-card title="Roster actions" subtitle="Choose Promote / Retain / Graduate for each student. Each decision starts at the calculated recommendation; a different decision needs a reason, which the VP and Principal see.">
@@ -59,7 +68,7 @@
                                 $options = $rec['action'] === \App\Services\ResultService::HOLD ? ['Hold', 'Retain'] : ['Promote', 'Retain', 'Graduate'];
                                 $recLabel = \App\Services\ResultService::actionLabel($rec['action']);
                             @endphp
-                            <tr class="border-b border-neutral-100 last:border-0 align-top" x-data="{ action: @js($chosen), rec: @js($rec['action']) }">
+                            <tr class="border-b border-neutral-100 last:border-0 align-top" data-decision @if ($placedLater->contains($enrollment->student_id)) data-placed-later @endif x-data="{ action: @js($chosen), rec: @js($rec['action']) }">
                                 <td class="py-2.5 pr-3">
                                     {{ $enrollment->student->name }}
                                     <input type="hidden" name="actions[{{ $i }}][student_id]" value="{{ $enrollment->student_id }}">
@@ -90,7 +99,7 @@
                                 </td>
                                 <td class="py-2.5">
                                     <label for="target-{{ $i }}" class="sr-only">Target section for {{ $enrollment->student->name }}</label>
-                                    <select id="target-{{ $i }}" name="actions[{{ $i }}][to_section_id]" class="rounded-lg border border-neutral-200 bg-neutral-50 px-2 py-1.5 text-xs min-h-[36px]">
+                                    <select id="target-{{ $i }}" name="actions[{{ $i }}][to_section_id]" data-target class="rounded-lg border border-neutral-200 bg-neutral-50 px-2 py-1.5 text-xs min-h-[36px]">
                                         <option value="">—</option>
                                         @foreach ($targetSections as $target)
                                             <option value="{{ $target->id }}" @selected(old("actions.{$i}.to_section_id") == $target->id)>{{ $target->name }} ({{ $target->academicYear->year_label }})</option>
@@ -106,6 +115,15 @@
             </div>
             <p class="mt-3 text-xs text-neutral-400">Recommendations come from the year's results (section 9 of the school's rules). “Provisional” means the year is not frozen yet: some terms are still unlocked, and the batch can't be submitted until they are. “Incomplete (SUPW)”: the student passed but SUPW is still Incomplete, so promotion is held until it is Complete (Hold leaves the student in this class). Grade 10 follows MYUM's DHSC result, entered on DHSC Results.</p>
         </x-card>
+
+        {{-- Owner's decision, 24 December 2026: a warning with the numbers, never a block. --}}
+        <div aria-live="polite">
+            <div x-show="over.length > 0" x-cloak class="mt-4 rounded-xl border border-warning-line bg-warning-soft px-4 py-3 text-sm text-warning" data-over-seats>
+                <p class="font-semibold">More students than seats</p>
+                <template x-for="line in over" :key="line"><p class="mt-1" x-text="line"></p></template>
+                <p class="mt-1">You can still prepare the batch, and raise the capacity on <a href="{{ route('registrar.sections.index') }}" class="font-semibold underline">Classes</a>.</p>
+            </div>
+        </div>
 
         <div class="flex gap-3 mt-6">
             @if ($blocker)

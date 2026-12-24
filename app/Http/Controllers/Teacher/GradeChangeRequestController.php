@@ -8,6 +8,7 @@ use App\Models\Grade;
 use App\Models\GradeChangeRequest;
 use App\Services\AuditService;
 use App\Services\TeacherScope;
+use App\Services\TwoKeyApprovalService;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
@@ -84,14 +85,10 @@ class GradeChangeRequestController extends Controller
         return back()->with('status', 'Grade-change request submitted — awaiting VP Academic review, then Principal co-approval.');
     }
 
-    public function cancel(Request $request, GradeChangeRequest $gradeChangeRequest, AuditService $audit)
+    public function cancel(Request $request, GradeChangeRequest $gradeChangeRequest, TwoKeyApprovalService $approvals)
     {
-        $teacher = $request->user()->staffProfile;
-        abort_unless($gradeChangeRequest->requested_by === $teacher->id, 403);
-        abort_unless($gradeChangeRequest->status === 'Pending', 403, 'Only a Pending request can be cancelled.');
-
-        $gradeChangeRequest->update(['status' => 'Cancelled']);
-        $audit->log($request->user(), 'Cancelled grade-change request', 'GradeChangeRequest', $gradeChangeRequest->id);
+        abort_unless($gradeChangeRequest->requested_by === $request->user()->staffProfile->id, 403);
+        $approvals->cancelGradeChange($gradeChangeRequest, $request->user());
 
         return back()->with('status', 'Grade-change request cancelled.');
     }

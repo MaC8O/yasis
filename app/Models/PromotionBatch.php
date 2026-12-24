@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\DecidedText;
 use Illuminate\Database\Eloquent\Model;
 
 class PromotionBatch extends Model
@@ -89,15 +90,13 @@ class PromotionBatch extends Model
         })->values();
     }
 
-    /** "Already returned by the Principal (Daw Example) on 24 Dec 2026 at 10:32.", for someone who decides second. */
+    /** For someone who decides second: what already happened (PromotionService). */
     public function decidedText(): string
     {
-        $byPrincipal = $this->principal_approved_at !== null;
-        $who = $byPrincipal ? $this->principalApprovedBy : $this->vpApprovedBy;
-        $at = $byPrincipal ? $this->principal_approved_at : $this->vp_approved_at;
         $did = ['VP_Approved' => 'approved', 'Applied' => 'approved and applied', 'Rejected' => 'returned'][$this->status] ?? 'decided';
 
-        return "This batch was already {$did} by the ".($byPrincipal ? 'Principal' : 'VP')
-            .($who?->user ? " ({$who->user->name})" : '').($at ? ' on '.$at->format('j M Y').' at '.$at->format('H:i') : '').'.';
+        return $this->principal_approved_at !== null
+            ? DecidedText::for('This batch', $did, 'Principal', $this->principalApprovedBy, $this->principal_approved_at)
+            : DecidedText::for('This batch', $did, 'VP', $this->vpApprovedBy, $this->vp_approved_at);
     }
 }

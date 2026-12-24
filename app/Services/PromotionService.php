@@ -6,12 +6,14 @@ use App\Exceptions\ActionRefused;
 use App\Models\Enrollment;
 use App\Models\PromotionBatch;
 use App\Models\PromotionBatchItem;
+use App\Models\Section;
 use App\Models\Student;
 use App\Models\TermReopening;
 use App\Models\User;
 use App\Notifications\ResultsNotice;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * The two keys of a promotion batch: the VP approves or returns it, then the Principal applies or
@@ -223,6 +225,66 @@ class PromotionService
             ];
         })->filter()->sortByDesc(fn ($row) => $row['section']->academicYear?->year_label)->unique('student.id')
             ->sortBy(fn ($row) => $row['student']->name)->values();
+    }
+
+    /**
+     * For the seats warning when a batch is prepared (owner's decision, 24 December 2026: warn and
+     * allow). For each class: its seats, how many it has before this batch (in it now, or promoted
+     * into it by another batch still waiting), and the sentence, with :total and :adding to fill in.
+     *
+     * @param  Collection<int, Section>  $targets
+     * @param  Collection<int, int>  $studentIds  the students of this batch: another batch's decision for them isn't counted
+     * @return Collection<int, array{seats: int, before: int, text: string}> by class id
+     */
+    public function seats(Collection $targets, Collection $studentIds, ?int $exceptBatchId = null): Collection
+    {
+        // The same count as on Classes and Class Placement.
+        $taken = Enrollment::whereIn('section_id', $targets->pluck('id'))->where('status', 'Active')
+            ->selectRaw('section_id, count(*) as n')->groupBy('section_id')->pluck('n', 'section_id');
+        $elsewhere = []; // student => class; a student in two waiting batches counts once, in the newer one
+        foreach (PromotionBatch::whereIn('status', ['Pending', 'VP_Approved'])->when($exceptBatchId, fn ($q) => $q->whereKeyNot($exceptBatchId))->latest('id')->get() as $batch) {
+            $elsewhere += $this->newPlaces($batch)->all();
+        }
+        $waiting = collect($elsewhere)->except($studentIds->all())->countBy();
+
+        return $targets->mapWithKeys(function (Section $section) use ($taken, $waiting) {
+            $in = (int) ($taken[$section->id] ?? 0);
+            $others = (int) ($waiting[$section->id] ?? 0);
+
+            return [$section->id => [
+                'seats' => (int) $section->capacity,
+                'before' => $in + $others,
+                'text' => "{$section->name} ({$section->academicYear?->year_label}) would have :total students for {$section->capacity} ".Str::plural('seat', $section->capacity)
+                    .": {$in} already in it".($others ? ", {$others} in other batches waiting for approval" : '').' and :adding from this batch.',
+            ]];
+        });
+    }
+
+    /**
+     * The classes this batch would take over their seats, in words. Nothing is blocked.
+     *
+     * @return list<string>
+     */
+    public function overSeats(PromotionBatch $batch): array
+    {
+        $adding = $this->newPlaces($batch)->countBy();
+        $targets = Section::with('academicYear')->whereIn('id', $adding->keys())->orderBy('name')->get();
+
+        return $this->seats($targets, $batch->items->pluck('student_id'), $batch->id)
+            ->filter(fn ($s, $id) => $s['before'] + $adding[$id] > $s['seats'])
+            ->map(fn ($s, $id) => strtr($s['text'], [':total' => $s['before'] + $adding[$id], ':adding' => $adding[$id]]))->values()->all();
+    }
+
+    /** Who the batch would put into a new class if it were applied now: student id => class id. Not those skipped, or kept in a class they have. */
+    private function newPlaces(PromotionBatch $batch): Collection
+    {
+        $batch->loadMissing(['items.student' => fn ($q) => $q->select(Student::BASIC), 'fromSection.academicYear']);
+        $plan = $this->plan($batch);
+        $has = Enrollment::whereIn('student_id', $batch->items->pluck('student_id'))->where('status', 'Active')->get(['student_id', 'section_id'])->toBase()
+            ->mapToGroups(fn ($e) => [$e->student_id => $e->section_id]);
+
+        return $batch->items->filter(fn ($i) => $i->action === 'Promote' && $i->to_section_id && $plan[$i->id]['outcome'] === PromotionBatchItem::APPLIED
+            && ! $has->get($i->student_id, collect())->contains($i->to_section_id))->pluck('to_section_id', 'student_id');
     }
 
     /** The batch, locked and read again. Decided meanwhile: refused, saying what already happened. */
