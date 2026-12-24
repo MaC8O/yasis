@@ -263,7 +263,32 @@ class ResultService
         $last = $terms->last();
 
         return $this->calculate($section, $section->academic_year_id, $marks, $rulesFor, true, [], $curriculumFor,
-            $last ? $this->words($section, $last, $only) : [], $resultRules, $away ?? TimeAway::forSections([$section->id]), $terms->first(), $last, $only);
+            $last ? $this->yearWords($section, $last, $only) : [], $resultRules, $away ?? TimeAway::forSections([$section->id]), $terms->first(), $last, $only);
+    }
+
+    /**
+     * The last term's words, for the year: from its freeze when it has one, like the marks, so a word being
+     * corrected in a reopen doesn't reach the year before the class is locked again.
+     *
+     * @return array<int, array<int, string>>
+     */
+    private function yearWords(Section $section, Term $last, ?array $only): array
+    {
+        $words = $this->words($section, $last, $only);
+        $stored = $this->sectionTerm($section, $last);
+        if (! $stored->frozen) {
+            return $words;
+        }
+        foreach ($stored->students as $studentId => $result) {
+            $words[$studentId] = [];
+            foreach ($result->subjects as $subject) {
+                if ($subject->usesCompletion() && $subject->bandLabel !== null) {
+                    $words[$studentId][$subject->subjectId] = ucfirst(mb_strtolower($subject->bandLabel)); // stored in capitals
+                }
+            }
+        }
+
+        return $words;
     }
 
     /**

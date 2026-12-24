@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\AcademicYear;
 use App\Models\Assessment;
 use App\Models\AuditLog;
 use App\Models\Grade;
@@ -17,6 +18,7 @@ use App\Models\SubjectStatus;
 use App\Models\TeachingAssignment;
 use App\Models\Term;
 use App\Models\TermReopening;
+use App\Models\TermReopeningSection;
 use App\Models\User;
 use App\Services\ReportCardService;
 use App\Services\ResultFreezeService;
@@ -24,6 +26,8 @@ use App\Services\ResultService;
 use App\Services\TermReopeningService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Notifications\DatabaseNotification;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Tests\Feature\Concerns\BuildsResults;
 use Tests\Feature\Concerns\SeedsCoreData;
@@ -250,6 +254,11 @@ class CountStudentAgainTest extends TestCase
             ->assertSee('Position of Second Pupil: none → 2')->assertSee('Position of Third Pupil: 2 → 3')->assertSee('6 released report cards will be marked Revised.');
 
         // Looking changes nothing, and neither do approving and waiting.
+        $stored = fn () => [AuditLog::count(), DatabaseNotification::count(), StudentResult::count(), ReportCardRevision::count(), TermReopeningSection::all()->toArray()];
+        $then = $stored();
+        app(TermReopeningService::class)->countAgainPreview($r->fresh());
+        app(TermReopeningService::class)->summary($r->fresh());
+        $this->assertSame($then, $stored());
         $this->assertSame(TermReopening::REQUESTED, $r->fresh()->status);
         $this->assertSame($before, $this->places($this->terms[0]));
         $this->approve($r)->assertSessionHas('status');
@@ -353,6 +362,89 @@ class CountStudentAgainTest extends TestCase
         $this->assertSame([5, [1, 2, 3, 4, 5]], $year());
     }
 
+    public function test_released_cards_of_later_terms_print_the_total_too(): void
+    {
+        foreach ([1, 2] as $i) {
+            foreach (['First' => 95, 'Second' => 90, 'Third' => 85, 'Fourth' => 80, 'Fifth' => 75] as $name => $mark) {
+                $this->marks($name, $this->terms[$i], $mark);
+            }
+        }
+        $this->markedAsLeftByMistake(release: true);
+        $this->lock($this->terms[1], release: true);
+        $this->lock($this->terms[2], release: true);
+        $r = $this->open(['Second']);
+        $this->assertSame(['now' => 15, 'waiting' => 0], app(TermReopeningService::class)->countAgainPreview($r)[0]['cards'], 'five students, three cards each');
+        $this->close($r);
+        $this->assertSame(15, ReportCardRevision::count());
+    }
+
+    public function test_grade_10s_last_card_prints_the_years_total(): void
+    {
+        $ten = $this->section = $this->levelSection('Grade 10-A', '10');
+        $this->class = ['Stays' => $this->pupil('Stays Here', $ten), 'Second' => $this->pupil('Second Pupil', $ten)];
+        foreach ($this->terms as $term) {
+            $this->setMark($this->class['Stays'], $ten, 'MATH', $term, 70);
+            $this->setMark($this->class['Second'], $ten, 'MATH', $term, 80);
+        }
+        $this->travelTo($this->terms[3]->end_date);
+        foreach ([0, 1, 2] as $i) {
+            $this->lock($this->terms[$i], release: true);
+        }
+        $this->leave('Second', today()->subDay()->toDateString());
+        $this->lock($this->terms[3], release: true);
+        $this->undo('Second');
+        $r = $this->open(['Second'], $this->terms[3]);
+        $this->assertSame(['now' => 2, 'waiting' => 0], app(TermReopeningService::class)->countAgainPreview($r)[0]['cards']);
+        $this->close($r);
+        $this->assertSame(2, ReportCardRevision::count());
+    }
+
+    public function test_a_card_that_doesnt_exist_isnt_counted_or_marked(): void
+    {
+        $this->lock($this->terms[0], release: true);
+        foreach (['First' => 95, 'Second' => 90, 'Third' => 85, 'Fourth' => 80] as $name => $mark) {
+            $this->marks($name, $this->terms[1], $mark);
+        }
+        $this->travelTo($this->terms[1]->start_date->copy()->addDays(5));
+        $this->leave('Fifth', $this->terms[0]->end_date->toDateString());
+        $this->travelTo($this->terms[1]->end_date->copy()->addDay());
+        $this->flushSession();
+        $this->lock($this->terms[1], release: true);
+        $r = $this->open();
+        $this->saveMath('Fifth', 76)->assertSessionHasNoErrors();
+        $this->close($r);
+        $this->assertSame([$this->terms[0]->id], ReportCardRevision::pluck('term_id')->all(), 'they were away for all of Term 2, so only Term 1 has a card');
+    }
+
+    public function test_leaving_again_before_it_is_locked_leaves_them_out_and_the_audit_log_says_so(): void
+    {
+        $this->markedAsLeftByMistake();
+        $before = $this->places($this->terms[0]);
+        $r = $this->open(['Second']);
+        $this->leave('Second', today()->toDateString());
+        $this->close($r);
+        $this->assertSame($before, $this->places($this->terms[0]));
+        $details = AuditLog::where('action', 'Closed reopening')->sole()->details;
+        $this->assertSame([[$this->class['Second']->id], false], [$details['not_counted'], isset($details['counted_again'])]);
+    }
+
+    public function test_the_registrar_is_told_about_a_reopen_only_while_the_year_is_active(): void
+    {
+        $this->leave('Second', today()->toDateString());
+        $this->leave('Third', today()->toDateString());
+        $this->lock($this->terms[0]);
+        $show = fn () => $this->actingAs($this->registrar->user)->get("/registrar/students/{$this->class['Second']->id}")->assertOk()->assertSee('data-locked-without', false);
+        $show()->assertSee('unless the Principal asks to count them again');
+        $this->undo('Third');
+        $this->assertStringContainsString('The Principal can ask to count them again', session('warning'));
+        AcademicYear::create(['year_label' => '2027-2028', 'is_active' => false]);
+        AcademicYear::query()->update(['is_active' => DB::raw("year_label = '2027-2028'")]);
+        $show()->assertDontSee('unless the Principal asks');
+        $this->undo('Second');
+        $this->assertStringNotContainsString('The Principal can ask', (string) session('warning'));
+        $this->assertStringContainsString('no position there', session('warning'));
+    }
+
     public function test_a_withdrawn_release_keeps_the_revisions_waiting(): void
     {
         $this->markedAsLeftByMistake(release: true);
@@ -434,6 +526,60 @@ class CountStudentAgainTest extends TestCase
         $this->assertSame([null, 96.0], [$this->mathOf('Joined'), $this->mathOf('First')]);
         $this->close($r);
         $this->assertSame(0, StudentResult::where('student_id', $id)->count());
+    }
+
+    /** The class is locked again after the page was checked, before the marks are written. */
+    public function test_marks_sent_just_as_the_class_is_locked_again_are_refused(): void
+    {
+        $this->lock($this->terms[0]);
+        $r = $this->open();
+        $id = $this->class['Third'];
+        $file = fn () => UploadedFile::fake()->createWithContent('s.csv', "student_id_number,score\n{$id->student_id_number},60\n");
+        $sends = [
+            fn () => $this->saveMath('Third', 60),
+            fn () => $this->post('/teacher/gradebook/scores', ['section_id' => $this->section->id, 'subject_id' => $this->mathId(), 'term_id' => $this->terms[0]->id, 'scores' => [$this->exam()->id => [$id->id => 60]]]),
+            fn () => $this->post("/teacher/gradebook/assessments/{$this->exam()->id}/scores-import", ['file' => $file()]),
+        ];
+        $armed = false;
+        $checked = 0;
+        DB::listen(function ($query) use (&$armed, &$checked, $r) {
+            if ($armed && str_starts_with($query->sql, 'select') && str_contains($query->sql, 'from `term_reopenings`')) {
+                $armed = false;
+                $checked++;
+                DB::table('term_reopenings')->where('id', $r->id)->update(['status' => TermReopening::CLOSED]);
+            }
+        });
+        foreach ($sends as $n => $send) {
+            DB::table('term_reopenings')->where('id', $r->id)->update(['status' => TermReopening::APPROVED]);
+            $this->actingAs($this->teacher->user)->from('/teacher/gradebook');
+            $armed = true;
+            $send()->assertSessionHasErrors('term');
+            $armed = false;
+            $this->assertSame([$n + 1, 85.0], [$checked, $this->mathOf('Third')], "way {$n}");
+        }
+    }
+
+    public function test_a_word_being_corrected_doesnt_reach_the_locked_year_before_the_class_is_locked_again(): void
+    {
+        $six = $this->section = $this->levelSection('Grade 6-A', '6');
+        $this->class = ['Stays' => $this->pupil('Stays Here', $six)];
+        foreach ($this->terms as $term) {
+            $this->setMark($this->class['Stays'], $six, 'MATH', $term, 70);
+            $this->setWord($this->class['Stays'], $six, $term, 'Pass');
+        }
+        $this->travelTo($this->terms[3]->end_date);
+        array_map(fn ($t) => $this->lock($t), $this->terms);
+        $year = function () {
+            $this->app->forgetInstance(ResultService::class);
+
+            return app(ResultService::class)->sectionYear($this->section)->for($this->class['Stays'])->subject('SUPW')->bandLabel;
+        };
+        $last = $this->open(term: $this->terms[3]);
+        $this->setWord($this->class['Stays'], $six, $this->terms[3], 'Incomplete');
+        app(ResultFreezeService::class)->recalculateSection($six, $this->terms[0], 'a grade change in Term 1');
+        $this->assertSame('PASS', $year());
+        $this->close($last);
+        $this->assertSame('INCOMPLETE', $year());
     }
 
     public function test_supw_words_follow_the_same_rule(): void

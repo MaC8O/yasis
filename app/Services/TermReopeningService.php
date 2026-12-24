@@ -257,8 +257,10 @@ class TermReopeningService
     /**
      * From here the chosen students count: the reopen is closed, and TimeAway and the freeze read it so.
      * Someone who can't be counted any more is left out. Run after the classes' "before" is read.
+     *
+     * @return list<int> the ids left out
      */
-    private function startCounting(TermReopening $reopening, ?User $principal = null): void
+    private function startCounting(TermReopening $reopening, ?User $principal = null): array
     {
         if ($gone = $this->noLongerCountable($reopening)->modelKeys()) {
             foreach ($reopening->sections()->whereNotNull('counted_students')->get() as $row) {
@@ -266,6 +268,8 @@ class TermReopeningService
             }
         }
         TermReopening::whereKey($reopening->id)->update(['status' => TermReopening::CLOSED, 'closed_by' => $principal?->id, 'closed_at' => now()]);
+
+        return $gone;
     }
 
     /**
@@ -435,7 +439,7 @@ class TermReopeningService
             // commit) are written afterwards, so a whole-term freeze doesn't hold it during the work.
             $done = [];
             $before = $sections->mapWithKeys(fn (Section $s) => [$s->id => $this->revisions->snapshot($s, $term)]);
-            $this->startCounting($reopening, $principal);
+            $leftOut = $this->startCounting($reopening, $principal);
             $reopening = $reopening->fresh();
             foreach ($sections as $section) {
                 $result = $this->freezes->recalculateSection($section, $term, "Reopening #{$reopening->id}");
@@ -454,7 +458,7 @@ class TermReopeningService
             [$totals['comments_published'], $totals['ratings_published']] = $this->publishPending($pending, $principal, $reopening);
 
             $reopening->update(['close_summary' => $totals]);
-            $this->audit->log($principal, 'Closed reopening', 'TermReopening', $reopening->id, ['term' => $term->name] + $totals + $this->countedForAudit($reopening));
+            $this->audit->log($principal, 'Closed reopening', 'TermReopening', $reopening->id, ['term' => $term->name] + $totals + $this->countedForAudit($reopening) + ($leftOut ? ['not_counted' => $leftOut] : []));
 
             return $totals;
         });

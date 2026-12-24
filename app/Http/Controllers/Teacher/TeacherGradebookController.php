@@ -100,6 +100,18 @@ class TeacherGradebookController extends Controller
         return $reopening;
     }
 
+    /**
+     * Inside the transaction that writes marks: the term is held, as "Lock again" and locking hold it, and
+     * checked once more, so a mark can't be saved just after the class was locked.
+     */
+    private function holdScoresOpen(?int $termId, int $sectionId, ?TermReopening $reopening): void
+    {
+        $term = $termId ? Term::sharedLock()->findOrFail($termId) : null;
+        if ($this->assertScoresOpen($term, $sectionId)?->id !== $reopening?->id) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['term' => "{$term->name} was locked or reopened while you were saving. Nothing was saved. Open the gradebook again."]);
+        }
+    }
+
     /** The approved reopen of the class, when the term is locked. */
     private function reopeningOf(?Term $term, int $sectionId): ?TermReopening
     {
@@ -618,67 +630,70 @@ class TeacherGradebookController extends Controller
         $changes = [];
         $outside = [];
 
-        foreach ($import->rows as $i => $row) {
-            $rowNum = $i + 2;
+        \Illuminate\Support\Facades\DB::transaction(function () use ($import, $assessment, $category, $section, $teacher, $reopening, $inClass, $rosterIds, &$updated, &$skipped, &$errors, &$changes, &$outside) {
+            $this->holdScoresOpen($category->term_id, $section->id, $reopening);
+            foreach ($import->rows as $i => $row) {
+                $rowNum = $i + 2;
 
-            $idNumber = trim((string) ($row['student_id_number'] ?? ''));
-            $rawScore = trim((string) ($row['score'] ?? ''));
+                $idNumber = trim((string) ($row['student_id_number'] ?? ''));
+                $rawScore = trim((string) ($row['score'] ?? ''));
 
-            if ($idNumber === '') {
-                $errors[] = "Row {$rowNum}: missing student_id_number.";
+                if ($idNumber === '') {
+                    $errors[] = "Row {$rowNum}: missing student_id_number.";
 
-                continue;
+                    continue;
+                }
+
+                if ($rawScore === '') {
+                    $skipped[] = "Row {$rowNum}: {$idNumber} — blank score, skipped.";
+
+                    continue;
+                }
+
+                if (! is_numeric($rawScore)) {
+                    $errors[] = "Row {$rowNum}: {$idNumber} — score \"{$rawScore}\" is not a number.";
+
+                    continue;
+                }
+
+                $score = (float) $rawScore;
+                if ($score < 0 || $score > (float) $assessment->max_score) {
+                    $errors[] = "Row {$rowNum}: {$idNumber} — score {$rawScore} is outside 0–{$assessment->max_score}.";
+
+                    continue;
+                }
+
+                $student = Student::where('student_id_number', $idNumber)->first();
+                if ($student && $reopening && $inClass->contains($student->id) && ! $rosterIds->contains($student->id)) {
+                    $errors[] = "Row {$rowNum}: {$idNumber} has no result in {$category->term->name} — skipped.";
+
+                    continue;
+                }
+                if (! $student || ! $rosterIds->contains($student->id)) {
+                    $errors[] = "Row {$rowNum}: {$idNumber} is not enrolled in {$section->name} — skipped.";
+                    $outside[] = $student?->id;
+
+                    continue;
+                }
+
+                $existing = Grade::where('assessment_id', $assessment->id)->where('student_id', $student->id)->first();
+                if ($existing === null || (float) $existing->score !== $score) {
+                    $changes[] = [
+                        'assessment_id' => $assessment->id,
+                        'student_id' => $student->id,
+                        'from' => $existing?->score,
+                        'to' => $score,
+                    ];
+                }
+
+                Grade::updateOrCreate(
+                    ['assessment_id' => $assessment->id, 'student_id' => $student->id],
+                    ['score' => $score, 'entered_by' => $teacher->id]
+                );
+
+                $updated[] = "Row {$rowNum}: {$idNumber} — {$score}";
             }
-
-            if ($rawScore === '') {
-                $skipped[] = "Row {$rowNum}: {$idNumber} — blank score, skipped.";
-
-                continue;
-            }
-
-            if (! is_numeric($rawScore)) {
-                $errors[] = "Row {$rowNum}: {$idNumber} — score \"{$rawScore}\" is not a number.";
-
-                continue;
-            }
-
-            $score = (float) $rawScore;
-            if ($score < 0 || $score > (float) $assessment->max_score) {
-                $errors[] = "Row {$rowNum}: {$idNumber} — score {$rawScore} is outside 0–{$assessment->max_score}.";
-
-                continue;
-            }
-
-            $student = Student::where('student_id_number', $idNumber)->first();
-            if ($student && $reopening && $inClass->contains($student->id) && ! $rosterIds->contains($student->id)) {
-                $errors[] = "Row {$rowNum}: {$idNumber} has no result in {$category->term->name} — skipped.";
-
-                continue;
-            }
-            if (! $student || ! $rosterIds->contains($student->id)) {
-                $errors[] = "Row {$rowNum}: {$idNumber} is not enrolled in {$section->name} — skipped.";
-                $outside[] = $student?->id;
-
-                continue;
-            }
-
-            $existing = Grade::where('assessment_id', $assessment->id)->where('student_id', $student->id)->first();
-            if ($existing === null || (float) $existing->score !== $score) {
-                $changes[] = [
-                    'assessment_id' => $assessment->id,
-                    'student_id' => $student->id,
-                    'from' => $existing?->score,
-                    'to' => $score,
-                ];
-            }
-
-            Grade::updateOrCreate(
-                ['assessment_id' => $assessment->id, 'student_id' => $student->id],
-                ['score' => $score, 'entered_by' => $teacher->id]
-            );
-
-            $updated[] = "Row {$rowNum}: {$idNumber} — {$score}";
-        }
+        });
 
         // One entry a file for rows of students in another class (a mistyped ID number is no student).
         if ($outside = array_filter($outside)) {
@@ -758,7 +773,10 @@ class TeacherGradebookController extends Controller
         $teacher = $request->user()->staffProfile;
         $changes = [];
 
-        \Illuminate\Support\Facades\DB::transaction(function () use ($scores, $teacher, &$changes) {
+        \Illuminate\Support\Facades\DB::transaction(function () use ($scores, $teacher, $assessments, $sectionId, $reopening, &$changes) {
+            foreach ($assessments->pluck('category.term_id')->unique()->sort() as $id) {
+                $this->holdScoresOpen($id, $sectionId, $reopening);
+            }
             foreach ($scores as $assessmentId => $studentScores) {
                 foreach ((array) $studentScores as $studentId => $score) {
                     if ($score === null || $score === '') {

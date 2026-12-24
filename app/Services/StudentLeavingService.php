@@ -185,12 +185,18 @@ class StudentLeavingService
             : StudentLeaving::open()->where('student_id', $student->id)->latest('id')->first();
     }
 
-    /** Terms locked while the student was marked as left, in which they stay without a position. @return list<string> */
-    public function lockedWithout(StudentLeaving $leaving): array
+    /**
+     * Terms locked while the student was marked as left, in which they stay without a position.
+     * $canReopen: only those the Principal can still reopen, in the active school year.
+     *
+     * @return list<string>
+     */
+    public function lockedWithout(StudentLeaving $leaving, bool $canReopen = false): array
     {
         $years = Section::whereIn('id', Enrollment::whereIn('id', $leaving->places)->select('section_id'))->pluck('academic_year_id');
 
         return Term::whereIn('academic_year_id', $years)->where('is_locked', true)->whereDate('end_date', '>', $leaving->last_day)
+            ->when($canReopen, fn ($q) => $q->whereIn('academic_year_id', AcademicYear::where('is_active', true)->select('id')))
             ->whereHas('resultFreezes', fn ($q) => $q->whereNull('lifted_at')->where('created_at', '>', $leaving->created_at))
             ->orderBy('sequence')->pluck('name')->all();
     }
@@ -233,7 +239,8 @@ class StudentLeavingService
                 $notes[] = 'The exit request is pending again.';
             }
             if ($locked = $this->lockedWithout($leaving)) {
-                $notes[] = implode(' and ', $locked).(count($locked) === 1 ? ' was' : ' were').' locked in the meantime, so the student has no position there. The Principal can ask to count them again, with a reopen.';
+                $notes[] = implode(' and ', $locked).(count($locked) === 1 ? ' was' : ' were').' locked in the meantime, so the student has no position there.'
+                    .($this->lockedWithout($leaving, canReopen: true) ? ' The Principal can ask to count them again, with a reopen.' : '');
             }
             $leaving->update(['undone_by' => $registrar->id, 'undone_at' => now(), 'undo_reason' => $reason]);
 
