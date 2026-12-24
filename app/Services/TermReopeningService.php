@@ -281,6 +281,8 @@ class TermReopeningService
 
         return [
             'sectionOf' => $sectionOf,
+            // Whose card can change: someone who joined after the lock has none in this term.
+            'listed' => $sections->mapWithKeys(fn (Section $s) => [$s->id => $this->freezes->listedIn($term, $s)])->all(),
             'comments' => ReportCardComment::where('term_id', $term->id)->whereIn('student_id', $sectionOf->keys())->whereNotNull('pending_comment')->get(),
             'ratings' => PersonalityRating::where('term_id', $term->id)->whereIn('student_id', $sectionOf->keys())->whereNotNull('pending_rating')->get(),
         ];
@@ -289,13 +291,15 @@ class TermReopeningService
     /** Adds the pending comment and rating edits of a class's students to its changes. */
     private function withPending(array $changes, array $pending, Section $section): array
     {
+        $listed = $pending['listed'][$section->id];
+        $hasCard = fn ($studentId) => $listed === null || in_array((int) $studentId, $listed, true);
         foreach ($pending['comments'] as $c) {
-            if ((int) $pending['sectionOf'][$c->student_id] === $section->id && $c->pending_comment !== $c->comment) {
+            if ((int) $pending['sectionOf'][$c->student_id] === $section->id && $hasCard($c->student_id) && $c->pending_comment !== $c->comment) {
                 $changes[$c->student_id][] = ['label' => 'Comment', 'from' => $c->comment, 'to' => $c->pending_comment];
             }
         }
         foreach ($pending['ratings'] as $r) {
-            if ((int) $pending['sectionOf'][$r->student_id] === $section->id && $r->pending_rating !== $r->rating) {
+            if ((int) $pending['sectionOf'][$r->student_id] === $section->id && $hasCard($r->student_id) && $r->pending_rating !== $r->rating) {
                 $changes[$r->student_id][] = ['label' => 'Personality: '.(PersonalityRating::TRAITS[$r->trait] ?? $r->trait), 'from' => $r->rating, 'to' => $r->pending_rating];
             }
         }

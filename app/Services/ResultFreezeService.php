@@ -7,6 +7,7 @@ use App\Models\GradingScheme;
 use App\Models\ResultFreeze;
 use App\Models\ResultFreezeScheme;
 use App\Models\Section;
+use App\Models\Student;
 use App\Models\StudentResult;
 use App\Models\StudentSubjectResult;
 use App\Models\Subject;
@@ -358,6 +359,23 @@ class ResultFreezeService
     {
         return $freeze->schemes()->orderBy('grading_scheme_id')->get()
             ->mapWithKeys(fn ($s) => [$s->settings['code'] => SchemeRules::fromSnapshot($s)->describe()])->all();
+    }
+
+    /** The students in a locked term's stored results of a class, or null when the term has none stored. @return ?list<int> */
+    public function listedIn(Term $term, Section $section): ?array
+    {
+        $freeze = ResultFreeze::active()->where('term_id', $term->id)->latest('id')->first();
+
+        return $freeze ? $this->listed($freeze, $section) : null;
+    }
+
+    /** Why a mark of a locked term can't be corrected for this student: they aren't in its results. Null when it can. */
+    public function notListedProblem(Term $term, Section $section, Student $student): ?string
+    {
+        $listed = $this->listedIn($term, $section);
+
+        return $listed === null || in_array($student->id, $listed, true) ? null
+            : "{$student->name} wasn't in {$section->name} when {$term->name} was locked, so they have no result in it and no mark to correct.";
     }
 
     /** The students in a class's stored results, in their stored order. @return list<int> */

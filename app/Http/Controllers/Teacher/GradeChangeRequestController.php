@@ -7,9 +7,11 @@ use App\Models\Assessment;
 use App\Models\Grade;
 use App\Models\GradeChangeRequest;
 use App\Models\Section;
+use App\Models\Student;
 use App\Models\Term;
 use App\Services\AuditService;
 use App\Services\ClassCheck;
+use App\Services\ResultFreezeService;
 use App\Services\TeacherScope;
 use App\Services\TwoKeyApprovalService;
 use Illuminate\Http\Request;
@@ -61,6 +63,10 @@ class GradeChangeRequestController extends Controller
                         ? "This class is reopened for corrections: change the score directly in the gradebook."
                         : "A reopen of this class is waiting for the VP Academic. If it is approved, you correct the score directly in the gradebook.",
                 ]);
+            }
+
+            if ($problem = app(ResultFreezeService::class)->notListedProblem($term, $category->section, Student::findBasic($data['student_id']))) {
+                throw ValidationException::withMessages(['student_id' => $problem]);
             }
 
             if ($data['new_score'] > (float) $assessment->max_score) {
