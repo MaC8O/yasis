@@ -54,7 +54,7 @@ class TeacherAttendanceController extends Controller
         // Only the homeroom teacher acknowledges, for the students who are or were in the class when they left.
         $pendingAcknowledgement = app(TeacherScope::class)->isHomeroom($teacher, $section->id)
             ? AbsenceNotice::whereIn('student_id', $section->enrollments()->whereIn('status', ['Active', 'Left'])->pluck('student_id'))
-                ->where('status', 'Submitted')->with('student')->get()
+                ->where('status', 'Submitted')->with(['student' => \App\Models\Student::basic()])->get()
             : collect();
         // A notice for days after the student left has nothing to excuse.
         $away = TimeAway::forStudents($pendingAcknowledgement->pluck('student_id'));
@@ -109,8 +109,7 @@ class TeacherAttendanceController extends Controller
         ], AttendanceRowMessages::for($request->input('statuses'), 'student_id', \App\Models\Student::query()
             // Names of the class's own students only, whatever ids are sent.
             ->whereHas('enrollments', fn ($q) => $q->whereIn('section_id', $sections->pluck('id'))->where('section_id', $request->integer('section_id')))
-            ->whereKey(AttendanceRowMessages::ids($request->input('statuses'), 'student_id'))->get()
-            ->mapWithKeys(fn (\App\Models\Student $s) => [$s->id => $s->name])->all(),
+            ->whereKey(AttendanceRowMessages::ids($request->input('statuses'), 'student_id'))->pluck('name', 'id')->all(),
             'Present, Absent, Late or Excused', 'student') + ['attendance_date.before_or_equal' => 'Attendance can only be taken for today or an earlier day.']);
 
         $data['attendance_date'] = \Carbon\Carbon::parse($data['attendance_date'])->toDateString();

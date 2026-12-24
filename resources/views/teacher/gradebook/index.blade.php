@@ -169,9 +169,11 @@
             ])->values(),
             'preview' => $preview,
         ];
+        // Marks and comments: editable while the term is open, or while this class is reopened (PR B).
+        $readonly = ((bool) $term?->is_locked && ! $reopening) || $readOnly;
         $initialScores = [];
-        // After a refused save: the scores that were typed, for the same gradebook.
-        $typedScores = (int) old('section_id') === $section->id && (int) old('subject_id') === $subject->id && (int) old('term_id') === $term?->id ? old('scores', []) : [];
+        // After a refused save: the scores that were typed, for the same gradebook, while they can still be saved.
+        $typedScores = ! $readonly && (int) old('section_id') === $section->id && (int) old('subject_id') === $subject->id && (int) old('term_id') === $term?->id ? old('scores', []) : [];
         foreach ($gridCategories as $gc) {
             foreach ($gc->assessments as $ga) {
                 foreach ($roster as $gs) {
@@ -180,8 +182,6 @@
                 }
             }
         }
-        // Marks and comments: editable while the term is open, or while this class is reopened (PR B).
-        $readonly = ((bool) $term?->is_locked && ! $reopening) || $readOnly;
     @endphp
 
     <script>
@@ -513,12 +513,13 @@
             <form method="POST" action="{{ route('teacher.gradebook.comments.store-all') }}" data-comments-form>
                 @csrf
                 <input type="hidden" name="term_id" value="{{ $term?->id }}">
+                @php $typedComments = (int) old('term_id') === $term?->id ? old('comments', []) : []; @endphp
                 <div class="space-y-3">
                     @foreach ($roster as $student)
                         <div>
                             <label for="comment-{{ $student->id }}" class="block text-xs font-semibold text-neutral-500 mb-1">{{ $student->name }}</label>
                             <input id="comment-{{ $student->id }}" type="text" name="comments[{{ $student->id }}]" maxlength="500"
-                                value="{{ old('comments.'.$student->id, ($comments[$student->id] ?? null)?->pending_comment ?? ($comments[$student->id] ?? null)?->comment ?? '') }}" placeholder="Consistent effort this term..." @if ($readonly) readonly @endif
+                                value="{{ $typedComments[$student->id] ?? ($comments[$student->id] ?? null)?->pending_comment ?? ($comments[$student->id] ?? null)?->comment ?? '' }}" placeholder="Consistent effort this term..." @if ($readonly) readonly @endif
                                 class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm @error('comments.'.$student->id) border-danger @enderror">
                         </div>
                     @endforeach

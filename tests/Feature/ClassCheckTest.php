@@ -203,6 +203,9 @@ class ClassCheckTest extends TestCase
         app(ClassPlacementService::class)->move($this->registrar->user, [$this->leaves->id], $this->nineB);
         $this->register($this->teacher, [[$this->leaves, 'Present']])->assertSessionHas('warning', fn ($w) => str_starts_with($w, 'Leaves Pupil is no longer in Grade 9-A. Nothing was saved.'));
         $this->assertRefusalRecorded(ClassCheck::NOT_IN_CLASS, 'Daily register', [$this->leaves]);
+        // Left later, from the new class: the old class's teacher isn't told when.
+        $this->leave($this->leaves);
+        $this->register($this->teacher, [[$this->leaves, 'Present']])->assertSessionHas('warning', fn ($w) => str_starts_with($w, 'Leaves Pupil is no longer in Grade 9-A.'));
     }
 
     public function test_a_wrong_row_never_names_a_student_of_another_class(): void
@@ -269,10 +272,30 @@ class ClassCheckTest extends TestCase
         $this->assertSame(0, Grade::count());
     }
 
+    public function test_a_locked_terms_mark_cant_be_changed_by_posting_an_open_term(): void
+    {
+        Grade::create(['assessment_id' => $this->item->id, 'student_id' => $this->stays->id, 'score' => 8, 'entered_by' => $this->teacher->id]);
+        $this->term->update(['is_locked' => true]);
+        $open = Term::create(['academic_year_id' => $this->term->academic_year_id, 'name' => 'Term 2', 'sequence' => 2, 'start_date' => today()->addWeeks(8), 'end_date' => today()->addWeeks(16)]);
+        $this->as($this->teacher)->post('/teacher/gradebook/scores', ['section_id' => $this->nineA->id, 'subject_id' => $this->subject('MATH'), 'term_id' => $open->id,
+            'scores' => [$this->item->id => [$this->stays->id => 20]]])->assertForbidden();
+        $this->assertSame(8.0, (float) Grade::sole()->score);
+        $this->assertRefusalRecorded(ClassCheck::NOT_THEIR_CLASS, 'Scores', [$this->stays]);
+    }
+
+    public function test_a_refusal_for_a_locked_term_doesnt_show_typed_scores_as_the_saved_ones(): void
+    {
+        Grade::create(['assessment_id' => $this->item->id, 'student_id' => $this->stays->id, 'score' => 8, 'entered_by' => $this->teacher->id]);
+        $this->term->update(['is_locked' => true]);   // while the page was open
+        $this->followingRedirects()->as($this->teacher, self::GRADEBOOK."?section={$this->nineA->id}&subject={$this->subject('MATH')}")->post('/teacher/gradebook/scores',
+            ['section_id' => $this->nineA->id, 'subject_id' => $this->subject('MATH'), 'term_id' => $this->term->id, 'scores' => [$this->item->id => [$this->stays->id => 18.25]]])
+            ->assertOk()->assertDontSee('18.25')->assertSee('\u0022'.$this->stays->id.'\u0022:8', false);
+    }
+
     public function test_one_items_scores(): void
     {
         $url = "/teacher/gradebook/assessments/{$this->item->id}/scores";
-        $save = fn (array $scores, ?StaffProfile $by = null) => $this->as($by ?? $this->teacher, $url)->put($url, ['scores' => $scores]);
+        $save = fn (array $scores, ?StaffProfile $by = null) => $this->as($by ?? $this->teacher, $url)->put($url, ['item' => $this->item->id, 'scores' => $scores]);
 
         $save([$this->stranger->id => 15])->assertSessionHas('warning', fn ($w) => ! str_contains($w, 'Stranger'));
         $this->assertRefusalRecorded(ClassCheck::NOT_IN_CLASS, 'Scores for one item', [$this->stranger]);
@@ -381,7 +404,7 @@ class ClassCheckTest extends TestCase
     public function test_personality_ratings(): void
     {
         $page = "/report-cards?section={$this->nineA->id}&term={$this->term->id}";
-        $rate = fn (array $ratings, ?StaffProfile $by = null) => $this->as($by ?? $this->teacher, $page)->put("/report-cards/{$this->nineA->id}/{$this->term->id}/personality", ['ratings' => $ratings]);
+        $rate = fn (array $ratings, ?StaffProfile $by = null) => $this->as($by ?? $this->teacher, $page)->put("/report-cards/{$this->nineA->id}/{$this->term->id}/personality", ['for' => "{$this->nineA->id}-{$this->term->id}", 'ratings' => $ratings]);
 
         $rate([$this->stays->id => ['creative_thinking' => 'A'], $this->stranger->id => ['creative_thinking' => 'A']])->assertSessionHas('warning', fn ($w) => ! str_contains($w, 'Stranger'));
         $this->assertRefusalRecorded(ClassCheck::NOT_IN_CLASS, 'Personality ratings', [$this->stranger]);

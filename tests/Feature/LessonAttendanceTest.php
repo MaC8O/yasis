@@ -203,6 +203,8 @@ class LessonAttendanceTest extends TestCase
         $this->page($this->aung->user, 1, $this->maths)->assertOk()->assertSee('data-lesson-refused', false)->assertSee("Only the lesson's teacher or the homeroom teacher can record it.");
         $this->save($this->aung->user, 1, $this->maths, [$s->id => 'Present'])->assertSessionHas('warning');
         $this->assertSame(0, LessonAttendance::count());
+        $entry = \App\Models\AuditLog::where('action', \App\Services\ClassCheck::NOT_THEIR_CLASS)->sole();
+        $this->assertSame([$this->aung->id, 'Lesson attendance', [$s->id]], [$entry->user_id, $entry->details['tried'], $entry->details['student_ids']]);
 
         // The homeroom teacher may, and the record keeps who did; the lesson's teacher stays.
         $this->save($this->kyaw->user, 1, $this->maths, [$s->id => 'Absent'])->assertSessionHasNoErrors()->assertSessionMissing('warning');
@@ -406,6 +408,10 @@ class LessonAttendanceTest extends TestCase
             'statuses' => [$stays->id => ['status' => 'Tardy', 'remark' => 'Came from the clinic'], $leaves->id => ['status' => 'Absent', 'remark' => 'Not seen']]])->assertOk()
             ->assertSee('Ko Leaves left the school.')->assertSeeInOrder(['data-not-saved', 'Ko Leaves:', 'Absent · Not seen'], false)->assertSee('Came from the clinic');
         $this->assertCount(3, $refusals());
+        $this->assertSame(0, LessonAttendance::count());
+        // The Registrar's own page has the same check.
+        $this->save($this->registrar->user, 1, $this->maths, [$stays->id => 'Present', $stranger->id => 'Absent'], portal: 'registrar')->assertSessionHas('warning');
+        $this->assertCount(4, $refusals());
         $this->assertSame(0, LessonAttendance::count());
         $this->save($this->thida->user, 1, $this->maths, [$stays->id => 'Tardy'])->assertSessionHas('status');
     }

@@ -232,7 +232,7 @@ Homeroom teachers take the class's daily attendance: Present, Absent, Late or Ex
 
 A student who left the school stays on the list up to their last school day. After it, attendance can't be saved for them, and days already recorded don't count.
 
-If a student leaves or changes class while you have the page open, Save Attendance saves nothing, no family gets an e-mail, and a message names the student. Everything else you entered is still on the page: check it and save again. What you typed for that student is shown under the message, so you can copy it. Lesson attendance, scores, SUPW, comments and personality ratings work the same way.
+If a student leaves or changes class while you have the page open, Save Attendance saves nothing, no family gets an e-mail, and a message names the student. Everything else you entered is still on the page: check it and save again. What you typed for that student is shown under the message, so you can copy it. Lesson attendance, scores, SUPW, comments and personality ratings work the same way. A score file is different: the rows of your class are saved, and the others are skipped and listed.
 
 Attendance can't be taken for a day still to come. In a locked term the register can't be changed by teachers: ask the Registrar, who corrects it on Absence Corrections.
 

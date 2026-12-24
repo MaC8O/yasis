@@ -638,7 +638,7 @@ class TeacherGradebookController extends Controller
         $this->assertTeachesFor($request, 'Scores', (int) $data['section_id'], (int) $data['subject_id'], collect($data['scores'] ?? [])->flatMap(fn ($row) => array_keys((array) $row)));
         $reopening = $this->assertScoresOpen(Term::find($data['term_id']), (int) $data['section_id']);
 
-        $changes = $this->writeScores($request, 'Scores', (int) $data['section_id'], (int) $data['subject_id'], $data['scores'] ?? []);
+        $changes = $this->writeScores($request, 'Scores', (int) $data['section_id'], (int) $data['subject_id'], $data['scores'] ?? [], (int) $data['term_id']);
 
         $audit->log($request->user(), 'Entered grades', 'Section', $data['section_id'], array_filter(['changes' => $changes ?: null, 'reopening' => $reopening?->id]) ?: null);
 
@@ -647,12 +647,13 @@ class TeacherGradebookController extends Controller
 
     /**
      * Validate and save [assessmentId => [studentId => score]] for one section + subject, all or
-     * nothing. Every assessment must belong to that section + subject, every student must be on
+     * nothing. Every assessment must belong to that section + subject (and to $termId, the term whose
+     * lock was checked, so an open term's id can't change a locked term's mark), every student must be on
      * its active roster, and each score must be within 0..max_score. Blank scores are skipped.
      *
      * @return list<array{assessment_id: int, student_id: int, from: mixed, to: float}>
      */
-    protected function writeScores(Request $request, string $what, int $sectionId, int $subjectId, array $scores): array
+    protected function writeScores(Request $request, string $what, int $sectionId, int $subjectId, array $scores, ?int $termId = null): array
     {
         $assessments = Assessment::with('category')->whereIn('id', array_keys($scores))->get()->keyBy('id');
         $errors = [];
@@ -661,8 +662,9 @@ class TeacherGradebookController extends Controller
 
         foreach ($scores as $assessmentId => $studentScores) {
             $assessment = $assessments->get((int) $assessmentId);
-            $check->guard($request->user(), $what, fn () => abort_if(! $assessment || $assessment->category->section_id !== $sectionId || $assessment->category->subject_id !== $subjectId,
-                403, 'That item does not belong to your class and subject.'), $sectionId, array_keys((array) $studentScores), details: ['assessment' => (int) $assessmentId]);
+            $check->guard($request->user(), $what, fn () => abort_if(! $assessment || $assessment->category->section_id !== $sectionId || $assessment->category->subject_id !== $subjectId
+                || ($termId !== null && (int) $assessment->category->term_id !== $termId),
+                403, 'That item does not belong to your class and subject in this term.'), $sectionId, array_keys((array) $studentScores), details: ['assessment' => (int) $assessmentId]);
             $this->refuseArchived($assessment);
             foreach (array_filter((array) $studentScores, fn ($score) => $score !== null && $score !== '') as $studentId => $score) {
                 $typed[$studentId][] = "{$assessment->name}: {$score}";

@@ -72,7 +72,8 @@ class ClassCheck
         $this->record($user, self::NOT_IN_CLASS, $what, $sections, $outside);
 
         $names = $this->names($sections, $outside);
-        $away = TimeAway::forStudents($names->keys());
+        // The last school day only for those who left from this class, not for one who moved and left later.
+        $away = TimeAway::forStudents(Enrollment::whereIn('section_id', $sections->pluck('id'))->whereIn('student_id', $names->keys())->where('status', 'Left')->pluck('student_id'));
         $current = $lesson ? Enrollment::whereIn('section_id', $sections->pluck('id'))->whereIn('student_id', $names->keys())->where('status', 'Active')->pluck('student_id') : collect();
         $class = $sections->count() === 1 ? $sections->first()->name : 'your classes';
         $lines = $names->map(fn ($name, $id) => match (true) {

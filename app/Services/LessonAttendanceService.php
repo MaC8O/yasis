@@ -158,7 +158,7 @@ class LessonAttendanceService
         $isTeacher = $me !== null && $lesson['teacher_id'] === $me;
         $isHomeroom = $me !== null && $this->scope->isHomeroom($me, $section->id) && ReportRule::value('lesson_homeroom_may_record', 'yes') === 'yes';
         if (! $isTeacher && ! $isHomeroom) {
-            return $no("Only the lesson's teacher".(ReportRule::value('lesson_homeroom_may_record', 'yes') === 'yes' ? ' or the homeroom teacher' : '').' can record it.');
+            return ['not_theirs' => true] + $no("Only the lesson's teacher".(ReportRule::value('lesson_homeroom_may_record', 'yes') === 'yes' ? ' or the homeroom teacher' : '').' can record it.');
         }
         if ($term->is_locked) {
             return $no("{$term->name} is locked. Only the Registrar can correct its attendance.");
@@ -210,6 +210,9 @@ class LessonAttendanceService
     {
         $check = $this->check($user, $section, $date, $lesson);
         if (! $check['allowed']) {
+            if ($check['not_theirs'] ?? false) {
+                app(ClassCheck::class)->record($user, ClassCheck::NOT_THEIR_CLASS, 'Lesson attendance', collect([$section]), array_keys($statuses), ['subject' => $lesson['subject']]);
+            }
             throw new ActionRefused($check['reason']);
         }
         $roster = $this->roster($section, $lesson, $date);
