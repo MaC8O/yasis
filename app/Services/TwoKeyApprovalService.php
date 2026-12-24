@@ -54,6 +54,10 @@ class TwoKeyApprovalService
             // While the class is reopened its marks are half corrected: freezing it now would show them to families.
             $category = $request->assessment->category;
             TermReopeningService::refuseIfOpen(TermReopening::openFor($category->section_id, $term->id), 'This grade change');
+            // Asked for before this was checked: applying it would change nothing anyone can see.
+            if ($problem = $this->freezes->notListedProblem($category->term, $category->section, Student::findBasic($request->student_id))) {
+                throw new ActionRefused($problem.' Reject the request instead.');
+            }
 
             // The mark stays attributed to the requesting teacher; the approval chain lives on
             // the request row and in the audit log.

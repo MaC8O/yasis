@@ -200,7 +200,7 @@ A box at the top of the pages says your child has left, with the last school day
 - see attendance up to the last school day;
 - see the fees and download the fee statement.
 
-Marks that aren't released, the timetable, class notices and new absence notices are no longer available for that child. Your other children's pages don't change. When the next school year begins, the child is no longer listed, and an account with no other child at the school is closed. Ask the Registrar if you still need something after that.
+Marks that aren't released, the timetable, class and department notices, and new absence notices are no longer available for that child. Your other children's pages and notices don't change. When the next school year begins, the child is no longer listed, and an account with no other child at the school is closed. Ask the Registrar if you still need something after that.
 
 ## Students
 
@@ -278,7 +278,7 @@ Each class and subject has a gradebook with the school's five categories and wei
 2. Add items inside a category, for example "Quiz 1, out of 20", under "Categories & items" (below the scores).
 3. Enter each student's marks in "Enter scores", right under the class picker, and press Save scores. To fill one item from a spreadsheet, open "Bulk import scores from a file". A category's score is the marks earned divided by the marks possible. A mark above the item's maximum turns red with "over 20" (for an item out of 20), the row's result shows "Over max" instead of a figure, and the save is refused until it is corrected.
 
-The Attendance column fills itself in and is read-only. Once the Principal locks a term, its marks are frozen. To correct one mark after that, send a grade change request from the locked gradebook, with a reason: the VP approves it, then the Principal, and the class's results are frozen again. For several marks, comments or ratings, the Principal can reopen the class with a reason, once the VP approves. The locked gradebook has a "How to correct results after a lock" note that says the same.
+The Attendance column fills itself in and is read-only. Once the Principal locks a term, its marks are frozen. To correct one mark after that, send a grade change request from the locked gradebook, with a reason: the VP approves it, then the Principal, and the class's results are frozen again. A student who wasn't in the class when the term was locked has no result in it, so the form doesn't list them. For several marks, comments or ratings, the Principal can reopen the class with a reason, once the VP approves. The locked gradebook has a "How to correct results after a lock" note that says the same.
 
 When the VP approves a reopen of your class, you get a notice under My notifications. While your class is reopened, a blue banner says who reopened it and why. You can correct marks (including blank or excused), SUPW words and comments; items and categories stay as they were. Families keep the frozen report card, and new comments wait, until the Principal locks the class again. When you have finished, press "My corrections for [subject] are done" so the Principal knows: when every subject of the class is done, the Principal is told the class is ready to lock again.
 
@@ -415,7 +415,7 @@ What happens:
 
 If it was a mistake, open "Undo leaving" on the student's page and give a reason. The student is Enrolled again in the same class, their attendance counts again, and drafts not yet sent for approval are removed. If a document was already printed, all are kept: ask for the printed copy back. If a term was locked in the meantime, the student stays without a position there, and the page says so. If the class is now over its seats, you get a warning.
 
-The family can still sign in until the school year ends. They see released report cards, attendance up to the last school day and the fees, and can acknowledge a released report card. Marks that aren't released, the timetable, class notices and new absence notices are closed for that child only.
+The family can still sign in until the school year ends. They see released report cards, attendance up to the last school day and the fees, and can acknowledge a released report card. Marks that aren't released, the timetable, class and department notices, and new absence notices are closed for that child only.
 
 **If the student comes back in the same school year,** open "Enrol again this school year" on the student's page. Enter the first day back (not in the future) and choose the class:
 
@@ -425,7 +425,7 @@ The family can still sign in until the school year ends. They see released repor
 - The class needs an open seat. The certificate drafts from when they left are kept.
 - A place in a planned later year that they gave up is given back if it is still free.
 
-Use "Undo leaving" only when the student never left. Use "Enrol again" when they did.
+Use "Undo leaving" only when the student never left. Use "Enrol again" when they did. A student marked Graduated can't be enrolled again in the same school year: if Graduated was a mistake, use "Undo leaving".
 
 A student who comes back in a later school year is enrolled through Student List Import or an application.
 
@@ -513,7 +513,7 @@ For more than one mark, use "Reopen to fix mistakes" beside the term on the cale
 3. Follow it on the calendar: beside the term, a four-step tracker replaces the button: Requested, Approved by VP, Teachers fixing (for example "3 of 9 subjects done"), Ready to lock again. Each step shows who and when, and the current step is highlighted. When every subject of a class is marked done, you get a notice ("Grade 9-A is ready to lock again"). Open the reopen ("Review and lock again") and check "Before you lock again": how many students change, each change before and after, which subjects marked their corrections done, and a separate warning for students whose pass or fail or promotion outcome changes after the class's promotion was approved or applied.
 4. Press Lock again (or "Close: no changes"). The classes are locked again with the rules they were locked with. Cards that changed after release are marked "Revised" and their families are asked to acknowledge them again; class teachers confirm the changed cards again. A changed promotion outcome isn't applied to the promotion: the Registrar and the VP get a notice to review those students.
 
-Every step is in the audit log. An applied grade change marks a released card "Revised" in the same way.
+Every step is in the audit log. An applied grade change marks a released card "Revised" in the same way. After either one, the class list in that term stays as it was locked: a student who joined the class later isn't added, and the total number in class doesn't change. A grade change can't be requested for that student in that term.
 
 ### Timetables
 

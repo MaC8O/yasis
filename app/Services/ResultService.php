@@ -171,8 +171,11 @@ class ResultService
      * $curriculumFor a grade level id to its curriculum rows (a freeze's copies; null for a level
      * the freeze has none for); by default each scheme's current rules and the current curriculum.
      * $away is who had left (a freeze passes them as known when it was made); by default as of now.
+     * $only lists the students to calculate, whoever is in the class now (a freeze passes the ones it stores).
+     *
+     * @param  ?list<int>  $only
      */
-    public function liveSectionTerm(Section $section, Term $term, ?callable $rulesFor = null, bool $final = false, ?callable $curriculumFor = null, ?array $attendanceRules = null, ?array $resultRules = null, ?TimeAway $away = null): SectionResults
+    public function liveSectionTerm(Section $section, Term $term, ?callable $rulesFor = null, bool $final = false, ?callable $curriculumFor = null, ?array $attendanceRules = null, ?array $resultRules = null, ?TimeAway $away = null, ?array $only = null): SectionResults
     {
         $away ??= TimeAway::forSections([$section->id]);
         $marks = $this->grades->sectionMarks($section, $term, $attendanceRules, $away);
@@ -189,8 +192,8 @@ class ResultService
             }
         }
 
-        return $this->calculate($section, $term->academic_year_id, $marks, $rulesFor, false, $noExam, $curriculumFor, $this->words($section, $term), $resultRules,
-            $away, $term, $term);
+        return $this->calculate($section, $term->academic_year_id, $marks, $rulesFor, false, $noExam, $curriculumFor, $this->words($section, $term, $only), $resultRules,
+            $away, $term, $term, $only);
     }
 
     /**
@@ -199,9 +202,9 @@ class ResultService
      *
      * @return array<int, array<int, string>>
      */
-    public function words(Section $section, Term $term): array
+    public function words(Section $section, Term $term, ?array $only = null): array
     {
-        $roster = Enrollment::where('section_id', $section->id)->where('status', '!=', 'Withdrawn')->pluck('student_id');
+        $roster = $only ?? Enrollment::where('section_id', $section->id)->where('status', '!=', 'Withdrawn')->pluck('student_id');
         $words = [];
         foreach (SubjectStatus::where('term_id', $term->id)->whereIn('student_id', $roster)->get() as $row) {
             $words[$row->student_id][$row->subject_id] = $row->status;
@@ -230,8 +233,10 @@ class ResultService
      * Calculate a section's year results now. A subject's year mark is the simple average of its
      * rounded term marks (Q3); it has none until every term of the year has a mark. Each term's
      * marks come from that term's freeze when it has one. SUPW's year word is the last term's.
+     *
+     * @param  ?list<int>  $only  as for liveSectionTerm
      */
-    public function liveSectionYear(Section $section, ?callable $rulesFor = null, ?callable $curriculumFor = null, ?array $resultRules = null, ?TimeAway $away = null): SectionResults
+    public function liveSectionYear(Section $section, ?callable $rulesFor = null, ?callable $curriculumFor = null, ?array $resultRules = null, ?TimeAway $away = null, ?array $only = null): SectionResults
     {
         $terms = Term::where('academic_year_id', $section->academic_year_id)->orderBy('sequence')->get();
         $termMarks = []; // student id => subject id => list of rounded term marks
@@ -258,7 +263,7 @@ class ResultService
         $last = $terms->last();
 
         return $this->calculate($section, $section->academic_year_id, $marks, $rulesFor, true, [], $curriculumFor,
-            $last ? $this->words($section, $last) : [], $resultRules, $away ?? TimeAway::forSections([$section->id]), $terms->first(), $last);
+            $last ? $this->words($section, $last, $only) : [], $resultRules, $away ?? TimeAway::forSections([$section->id]), $terms->first(), $last, $only);
     }
 
     /**
@@ -370,11 +375,12 @@ class ResultService
      * @param  array<int, array<int, string>>  $words  student id => subject id => SUPW word
      * @param  ?Term  $first  the first term of the period, $last its last one: a student away on $last's end date
      *                        keeps their marks but has no position; one away from $first's start to that date isn't listed
+     * @param  ?list<int>  $only  the students to list, instead of the class as it is now
      */
     private function calculate(
         Section $section, int $yearId, array $marks, ?callable $rulesFor, bool $isYear, array $noExam = [],
         ?callable $curriculumFor = null, array $words = [], ?array $resultRules = null,
-        ?TimeAway $away = null, ?Term $first = null, ?Term $last = null,
+        ?TimeAway $away = null, ?Term $first = null, ?Term $last = null, ?array $only = null,
     ): SectionResults {
         $section->loadMissing('gradeLevel');
         $level = $section->gradeLevel;
@@ -387,9 +393,10 @@ class ResultService
         $slots = $offerings->whereNotNull('elective_slot')->pluck('elective_slot')->unique()->sort()->values();
         $hasTracks = $offerings->whereNotNull('track')->isNotEmpty();
 
-        $roster = Enrollment::where('section_id', $section->id)->where('status', '!=', 'Withdrawn')
+        $roster = $only !== null ? collect($only) : Enrollment::where('section_id', $section->id)->where('status', '!=', 'Withdrawn')
             ->orderBy('id')->pluck('student_id')->unique()
             ->reject(fn ($id) => $away && $first && $last && $away->missedPeriod((int) $id, $first, $last))->values();
+        $marks = $only !== null ? array_intersect_key($marks, array_flip($only)) : $marks;
         $choices = StudentElective::where('academic_year_id', $yearId)->whereIn('student_id', $roster)->get()
             ->groupBy('student_id')->map(fn ($rows) => $rows->pluck('subject_offering_id', 'elective_slot'));
         $tracks = StudentTrack::where('academic_year_id', $yearId)->whereIn('student_id', $roster)->pluck('track', 'student_id');

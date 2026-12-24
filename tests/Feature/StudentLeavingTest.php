@@ -7,12 +7,16 @@ use App\Models\AttendanceRecord;
 use App\Models\AuditLog;
 use App\Models\DocumentRequest;
 use App\Models\Enrollment;
+use App\Models\Grade;
 use App\Models\GradeChangeRequest;
 use App\Models\ReportAcknowledgement;
+use App\Models\ReportCardComment;
+use App\Models\ReportCardRevision;
 use App\Models\Section;
 use App\Models\StaffProfile;
 use App\Models\Student;
 use App\Models\StudentLeaving;
+use App\Models\StudentResult;
 use App\Models\Subject;
 use App\Models\TeachingAssignment;
 use App\Models\Term;
@@ -153,6 +157,114 @@ class StudentLeavingTest extends TestCase
         $after = $this->places($this->terms[0]);
         $this->assertSame(['First' => 2, 'Second' => 3, 'Third' => 4, 'Fourth' => 5, 'Fifth' => 1], array_map(fn ($p) => $p[0], $after));
         $this->assertSame([5, 5, 5, 5, 5], array_column($after, 2));
+    }
+
+    /** Someone placed in the class after its lock, with better marks than everyone in the term that is locked. */
+    private function joinLater(array $terms): Student
+    {
+        $this->travel(1)->minutes();
+        $joined = $this->pupil('Joined Later', $this->section);
+        foreach ($terms as $term) {
+            $this->setMarks($joined, $this->section, $term, array_fill_keys(self::KG_CODES, 100));
+        }
+
+        return $joined;
+    }
+
+    private function assertNoStoredResult(Student $student, string $when): void
+    {
+        $this->assertSame(0, StudentResult::where('student_id', $student->id)->count(), "{$when}: no row for the one who joined later");
+    }
+
+    public function test_someone_who_joined_after_the_lock_changes_nothing_in_it(): void
+    {
+        $this->lock($this->terms[0]);
+        $before = $this->places($this->terms[0]);
+        $this->travelTo($this->terms[1]->start_date->copy()->addDays(10));
+        $joined = $this->joinLater([$this->terms[0]]);
+        $this->leave($this->class['Second'], today()->subDay()->toDateString())->assertSessionHas('status');
+
+        $this->actingAs($this->teacher->user)->post('/teacher/gradebook/change-requests', [
+            'assessment_id' => $this->mathExam()->id, 'student_id' => $this->class['Fifth']->id, 'new_score' => 77, 'reason' => 'Added up wrongly (invented).',
+        ])->assertSessionHasNoErrors();
+        $request = GradeChangeRequest::sole();
+        $this->actingAs($this->vp->user)->post("/vp_academic/approvals/grade-changes/{$request->id}/approve")->assertSessionHas('status');
+        $this->actingAs($this->principal->user)->post("/principal/approvals/grade-changes/{$request->id}/approve")->assertSessionHas('status');
+        $this->assertSame('77', app(ResultService::class)->sectionTerm($this->section, $this->terms[0])->for($this->class['Fifth'])->subject('MATH')->roundedMark);
+        $this->assertNoStoredResult($joined, 'the grade change');
+        $this->assertSame($before, $this->places($this->terms[0]), 'the grade change');
+
+        $this->reopenAndCorrect($this->class['Fifth'], 79);
+        $this->assertSame('79', app(ResultService::class)->sectionTerm($this->section, $this->terms[0])->for($this->class['Fifth'])->subject('MATH')->roundedMark);
+        $this->assertNoStoredResult($joined, 'the reopen');
+        $this->assertSame($before, $this->places($this->terms[0]), 'the reopen');
+        // Only the corrected student's card changed.
+        $this->assertSame(1, TermReopening::latest('id')->first()->close_summary['changed']);
+
+        // A term locked after they joined counts them as usual.
+        $this->lock($this->terms[1]);
+        $this->assertNotNull(app(ResultService::class)->sectionTerm($this->section, $this->terms[1])->for($joined));
+    }
+
+    public function test_a_grade_change_is_refused_for_someone_with_no_result_in_the_locked_term(): void
+    {
+        $this->lock($this->terms[0]);
+        $joined = $this->joinLater([]);
+        $ask = ['assessment_id' => $this->mathExam()->id, 'student_id' => $joined->id, 'new_score' => 77, 'reason' => 'Invented.'];
+        $page = "/teacher/gradebook?section={$this->section->id}&subject={$this->mathId()}&term={$this->terms[0]->id}";
+        $this->actingAs($this->teacher->user)->get($page)->assertOk()
+            ->assertSee('<option value="'.$this->class['Fifth']->id.'"', false)->assertDontSee('<option value="'.$joined->id.'"', false);
+        $this->post('/teacher/gradebook/change-requests', $ask)->assertSessionHasErrors(['student_id' => "Joined Later wasn't in Grade 2-A when First was locked, so they have no result in it and no mark to correct."]);
+        $this->assertSame(0, GradeChangeRequest::count());
+
+        // One that was already waiting can only be rejected.
+        $waiting = GradeChangeRequest::create($ask + ['term_id' => $this->terms[0]->id, 'status' => 'VP_Approved', 'requested_by' => $this->teacher->id]);
+        $this->actingAs($this->principal->user)->post("/principal/approvals/grade-changes/{$waiting->id}/approve");
+        $this->assertSame('VP_Approved', $waiting->fresh()->status);
+        $this->assertSame(0, Grade::where('student_id', $joined->id)->count());
+        $this->post("/principal/approvals/grade-changes/{$waiting->id}/reject")->assertSessionHasNoErrors();
+        $this->assertSame('Rejected', $waiting->fresh()->status);
+    }
+
+    public function test_a_comment_in_a_reopen_revises_no_card_for_someone_who_joined_after_the_lock(): void
+    {
+        $this->lock($this->terms[0]);
+        $this->terms[0]->update(['results_released' => true]);
+        $joined = $this->joinLater([]);
+        $this->actingAs($this->principal->user)->post('/principal/reopenings', ['term_id' => $this->terms[0]->id, 'scope' => 'classes', 'sections' => [$this->section->id], 'reason' => 'Invented reason.'])->assertSessionHasNoErrors();
+        $reopening = TermReopening::latest('id')->first();
+        $this->actingAs($this->vp->user)->post("/vp_academic/approvals/reopenings/{$reopening->id}/approve")->assertSessionHas('status');
+        foreach ([$joined, $this->class['First']] as $student) {
+            ReportCardComment::create(['student_id' => $student->id, 'term_id' => $this->terms[0]->id, 'staff_id' => $this->homeroom->id, 'comment' => null, 'pending_comment' => 'Invented comment.']);
+        }
+        $this->actingAs($this->principal->user)->post("/principal/reopenings/{$reopening->id}/close")->assertSessionHas('status');
+
+        $this->assertSame([$this->class['First']->id], ReportCardRevision::pluck('student_id')->all());
+        $this->assertSame(1, $reopening->fresh()->close_summary['changed']);
+        $this->assertSame(2, ReportCardComment::where('comment', 'Invented comment.')->count(), 'both comments are kept');
+    }
+
+    public function test_someone_who_joined_after_the_year_was_locked_changes_nothing_in_the_year_either(): void
+    {
+        foreach ([1, 2, 3] as $i) {
+            foreach (['First' => 95, 'Second' => 90, 'Third' => 85, 'Fourth' => 80, 'Fifth' => 75] as $name => $mark) {
+                $this->setMarks($this->class[$name], $this->section, $this->terms[$i], array_fill_keys(self::KG_CODES, $mark));
+            }
+        }
+        foreach ($this->terms as $term) {
+            $this->lock($term);
+        }
+        $year = function () {
+            $results = app(ResultService::class)->sectionYear($this->section);
+
+            return [$results->classTotal(), $results->students->map(fn ($r) => [$r->position, $r->rankedCount])->all()];
+        };
+        $before = $year();
+        $this->assertSame(5, $before[0]);
+        $joined = $this->joinLater($this->terms);
+        $this->reopenAndCorrect($this->class['Fifth'], 76);
+        $this->assertSame($before, $year());
+        $this->assertNoStoredResult($joined, 'the year');
     }
 
     private function reopenAndCorrect(Student $student, int $score, array $alsoSubjects = []): void

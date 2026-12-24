@@ -247,6 +247,7 @@ class StudentController extends Controller
             'leaving' => $leaving = $leavings->undoable($student),
             'lockedWithout' => $leaving ? $leavings->lockedWithout($leaving) : [],
             'returnChoices' => $leavings->returnChoices($student),
+            'graduatedProblem' => $leavings->graduatedProblem($student),
             'timesAway' => $student->leavings()->inForce()->whereNotNull('return_date')->orderBy('last_day')->get(),
             'noLastDay' => StudentLeavingService::withoutLastDay()->whereKey($student->id)->exists(),
             'leavingDocuments' => $leaving ? DocumentRequest::whereIn('id', $leaving->documents)->get() : collect(),

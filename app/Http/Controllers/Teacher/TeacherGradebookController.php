@@ -214,6 +214,8 @@ class TeacherGradebookController extends Controller
         $scheme = $section->gradeLevel?->grading_scheme_id ? GradingScheme::find($section->gradeLevel->grading_scheme_id) : null;
         $previewRules = $scheme && $offering ? $resultService->rules($scheme) : null;
 
+        $listed = $term?->is_locked ? app(\App\Services\ResultFreezeService::class)->listedIn($term, $section) : null;
+
         return view('teacher.gradebook.index', [
             'changeRequests' => $changeRequests,
             'openReopening' => $openReopening,
@@ -235,6 +237,8 @@ class TeacherGradebookController extends Controller
             'notices' => $notices,
             'roster' => $roster,
             'left' => $left,
+            // The grade change form lists only students with a result in the locked term.
+            'correctable' => $listed === null ? $roster->concat($left) : $roster->concat($left)->whereIn('id', $listed)->values(),
             'leftLines' => $left->mapWithKeys(fn ($s) => [$s->id => $this->leftLine($s->id, $categories, $sectionResults?->for($s)?->subject($subject->code)?->roundedMark)])->all(),
             'frozenRows' => $frozenRows,
             'frozenAt' => $sectionResults?->freeze?->frozen_at,

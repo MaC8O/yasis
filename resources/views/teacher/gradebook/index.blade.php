@@ -88,10 +88,10 @@
                     <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Student</label>
                     <select id="{{ $__fid }}" name="student_id" required class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                         {{-- After a refusal the student isn't on the list: choose again, so the score can't go to someone else. --}}
-                        @if (old('student_id') && ! $roster->concat($left)->contains('id', (int) old('student_id')))
+                        @if (old('student_id') && ! $correctable->contains('id', (int) old('student_id')))
                             <option value="" selected>Choose a student</option>
                         @endif
-                        @foreach ($roster->concat($left) as $student)
+                        @foreach ($correctable as $student)
                             <option value="{{ $student->id }}" @selected((int) old('student_id') === $student->id)>{{ $student->name }}{{ $student->left_on ? ' (left)' : '' }}</option>
                         @endforeach
                     </select>
