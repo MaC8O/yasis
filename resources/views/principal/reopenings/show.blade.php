@@ -15,6 +15,9 @@
             @if ($reopening->closed_at && $reopening->status === 'Closed')
                 <div><dt class="inline font-semibold">Locked again:</dt> <dd class="inline">{{ $reopening->closedBy?->name }}, {{ $reopening->closed_at->format('j M Y, H:i') }}</dd></div>
             @endif
+            @foreach ($counted as $class => $names)
+                <div data-counted><dt class="inline font-semibold">Count again in {{ $class }}:</dt> <dd class="inline">{{ $names->implode(', ') }}</dd></div>
+            @endforeach
         </dl>
         @if ($reopening->status === 'Closed' && $reopening->close_summary)
             @php $c = $reopening->close_summary; @endphp
@@ -51,6 +54,10 @@
                     </li>
                 @endforeach
             </ul>
+
+            @if ($summary['no_longer_counted']->isNotEmpty())
+                <p class="mt-3 text-sm text-warning" data-not-counted>{{ $summary['no_longer_counted']->implode(', ') }} left again since, so they won't be counted.</p>
+            @endif
 
             @if ($summary['promotion'] > 0)
                 <div class="mt-4 rounded-xl border border-warning-line bg-warning-soft p-3 text-sm text-warning" data-promotion-warning>

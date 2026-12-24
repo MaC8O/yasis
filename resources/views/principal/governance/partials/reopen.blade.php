@@ -19,12 +19,12 @@
     @if ($reopenTerms->isEmpty())
         <p class="text-sm text-neutral-500">No term of {{ $activeYear?->year_label ?? 'this year' }} is locked, so there is nothing to reopen.</p>
     @else
-        <form method="POST" action="{{ route('principal.reopenings.store') }}" id="reopen-request" class="space-y-3" x-data="{ scope: '{{ old('scope', 'classes') }}' }"
+        <form method="POST" action="{{ route('principal.reopenings.store') }}" id="reopen-request" class="space-y-3" x-data="{ scope: '{{ old('scope', 'classes') }}', term: '{{ ($reopenTerms->firstWhere('id', (int) old('term_id', request('reopen_term'))) ?? $reopenTerms->first())->id }}' }"
             onsubmit="return confirm('Ask the VP Academic to approve this reopen?')">
             @csrf
             <div>
                 <label for="reopen-term" class="block text-sm font-semibold mb-1">Term</label>
-                <select id="reopen-term" name="term_id" class="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm min-h-[44px]">
+                <select id="reopen-term" name="term_id" x-model="term" class="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm min-h-[44px]">
                     @foreach ($reopenTerms as $t)<option value="{{ $t->id }}" @selected((int) old('term_id', request('reopen_term')) === $t->id)>{{ $t->name }}</option>@endforeach
                 </select>
             </div>
@@ -38,6 +38,20 @@
                 </div>
                 <label class="flex items-center gap-2 text-sm"><input type="radio" name="scope" value="whole" x-model="scope"> The whole term (every class)</label>
             </fieldset>
+            @foreach ($reopenTerms as $t)
+                @if ($countable->has($t->id))
+                    <fieldset class="rounded-xl border border-neutral-200 p-3 space-y-1" x-show="term === '{{ $t->id }}'" :disabled="term !== '{{ $t->id }}'" data-count-again="{{ $t->id }}">
+                        <legend class="px-1 text-sm font-semibold">Count this student again</legend>
+                        <p class="text-xs text-neutral-500">Marked as left by mistake when {{ $t->name }} was locked, so they have no position in it. Tick a student and reopen their class. The VP Academic sees which positions change before approving.</p>
+                        @foreach ($yearSections as $s)
+                            @foreach ($countable[$t->id][$s->id] ?? [] as $studentId => $row)
+                                <label class="flex items-start gap-2 text-sm min-h-[44px] py-2"><input type="checkbox" class="mt-0.5" name="count_again[{{ $s->id }}][]" value="{{ $studentId }}" @checked((int) old('term_id') === $t->id && in_array((string) $studentId, array_map('strval', (array) old('count_again.'.$s->id, [])), true))>
+                                    <span>{{ $row['student']->name }}, {{ $s->name }} <span class="block text-xs text-neutral-500">Marked as left on {{ \Illuminate\Support\Carbon::parse($row['last_day'])->format('j M Y') }}, undone since</span></span></label>
+                            @endforeach
+                        @endforeach
+                    </fieldset>
+                @endif
+            @endforeach
             <div>
                 <label for="reopen-reason" class="block text-sm font-semibold mb-1">Why? (required, kept in the audit log and shown to the teachers)</label>
                 <textarea id="reopen-reason" name="reason" rows="2" maxlength="1000" required class="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm">{{ old('reason') }}</textarea>

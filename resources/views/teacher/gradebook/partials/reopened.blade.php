@@ -3,6 +3,7 @@
     <p><span class="font-semibold">{{ $openReopening->banner() }}</span></p>
     @if ($reopening)
         <p>You can correct this class's marks{{ ($isHomeroom ?? false) ? ', comments' : '' }} and SUPW words now. Items and categories stay as they were. Families keep the frozen report card until the Principal locks the class again{{ ($isHomeroom ?? false) ? '; comments wait until then' : '' }}.</p>
+        @include('teacher.gradebook.partials.without-result')
         @php $done = $reopening->sections->firstWhere('section_id', $section->id)?->done_subjects[$subject->id] ?? null; @endphp
         @if ($done)
             <p data-corrections-done>Corrections for {{ $subject->name }} marked as done by {{ $done['by'] }}.</p>

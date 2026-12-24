@@ -233,7 +233,7 @@ class StudentLeavingService
                 $notes[] = 'The exit request is pending again.';
             }
             if ($locked = $this->lockedWithout($leaving)) {
-                $notes[] = implode(' and ', $locked).(count($locked) === 1 ? ' was' : ' were').' locked in the meantime, so the student has no position there.';
+                $notes[] = implode(' and ', $locked).(count($locked) === 1 ? ' was' : ' were').' locked in the meantime, so the student has no position there. The Principal can ask to count them again, with a reopen.';
             }
             $leaving->update(['undone_by' => $registrar->id, 'undone_at' => now(), 'undo_reason' => $reason]);
 

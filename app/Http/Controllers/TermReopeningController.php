@@ -26,6 +26,9 @@ class TermReopeningController extends Controller
             'scope' => ['required', 'in:whole,classes'],
             'sections' => ['required_if:scope,classes', 'array'],
             'sections.*' => ['integer', 'exists:sections,id'],
+            'count_again' => ['array'],
+            'count_again.*' => ['array'],
+            'count_again.*.*' => ['integer'],
             'reason' => ['required', 'string', 'max:1000'],
         ], [
             'reason.required' => 'Say why the classes are being reopened.',
@@ -33,7 +36,7 @@ class TermReopeningController extends Controller
         ]);
         $term = Term::findOrFail($data['term_id']);
         $ids = $data['scope'] === 'whole' ? null : array_map('intval', $data['sections']);
-        $reopening = $this->reopenings->request($term, $ids, $data['reason'], $request->user());
+        $reopening = $this->reopenings->request($term, $ids, $data['reason'], $request->user(), $data['count_again'] ?? []);
 
         return redirect()->route('principal.reopenings.show', $reopening)
             ->with('status', "Reopen of {$term->name} requested for {$reopening->sections()->count()} class(es). It waits for the VP Academic's approval.");
@@ -45,6 +48,7 @@ class TermReopeningController extends Controller
 
         return view('principal.reopenings.show', [
             'reopening' => $reopening,
+            'counted' => $this->reopenings->countedNames($reopening),
             'summary' => $reopening->status === TermReopening::APPROVED ? $this->reopenings->summary($reopening) : null,
         ]);
     }

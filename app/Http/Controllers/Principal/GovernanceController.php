@@ -66,8 +66,9 @@ class GovernanceController extends Controller
             ],
             'onlineRegistration' => OnlineRegistration::enabled(),
             // PR B: the controlled reopen.
-            'reopenTerms' => $activeYear ? $activeYear->terms()->where('is_locked', true)->orderBy('sequence')->get() : collect(),
-            'yearSections' => $activeYear ? \App\Models\Section::where('academic_year_id', $activeYear->id)->orderBy('name')->get() : collect(),
+            'reopenTerms' => $reopenTerms = $activeYear ? $activeYear->terms()->where('is_locked', true)->orderBy('sequence')->get() : collect(),
+            'yearSections' => $yearSections = $activeYear ? \App\Models\Section::where('academic_year_id', $activeYear->id)->orderBy('name')->get() : collect(),
+            'countable' => $reopenTerms->mapWithKeys(fn (Term $t) => [$t->id => app(TermReopeningService::class)->countable($t, $yearSections)])->filter(),
             'reopenings' => $activeYear ? TermReopening::with('term')->withCount('sections')
                 ->whereHas('term', fn ($q) => $q->where('academic_year_id', $activeYear->id))->latest('id')->limit(10)->get() : collect(),
             // The calendar's tracker: each term's reopens waiting or in progress, with the subjects done.

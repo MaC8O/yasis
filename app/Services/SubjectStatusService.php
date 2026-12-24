@@ -12,6 +12,7 @@ use App\Models\StudentSubjectResult;
 use App\Models\Subject;
 use App\Models\SubjectStatus;
 use App\Models\Term;
+use App\Models\TermReopening;
 use App\Models\User;
 use App\Services\Results\StudentResultData;
 use Illuminate\Support\Facades\DB;
@@ -34,11 +35,11 @@ class SubjectStatusService
 
     public function __construct(private AuditService $audit, private StatementOfMarksService $statements, private ResultRevisionService $revisions) {}
 
-    /** student id => word, for the section's active roster in a term. */
-    public function words(Section $section, int $subjectId, Term $term): array
+    /** student id => word, for the section's active roster in a term, or a reopened class's own list. */
+    public function words(Section $section, int $subjectId, Term $term, ?TermReopening $reopening = null): array
     {
         return SubjectStatus::where('term_id', $term->id)->where('subject_id', $subjectId)
-            ->whereIn('student_id', $this->roster($section))->pluck('status', 'student_id')->all();
+            ->whereIn('student_id', $this->roster($section, $reopening))->pluck('status', 'student_id')->all();
     }
 
     /**
@@ -57,7 +58,7 @@ class SubjectStatusService
             // PR B: while the class is reopened, words change as in an open term; freezing again stores them.
             $reopening = $term->is_locked ? \App\Models\TermReopening::approvedFor($section->id, $term->id) : null;
             $locked = $term->is_locked && ! $reopening;
-            $roster = $this->roster($section)->all();
+            $roster = $this->roster($section, $reopening)->all();
             $existing = SubjectStatus::where('term_id', $term->id)->where('subject_id', $subject->id)
                 ->whereIn('student_id', $roster)->lockForUpdate()->get()->keyBy('student_id');
             $changes = [];
@@ -155,9 +156,13 @@ class SubjectStatusService
             ->update(['band_label' => 'COMPLETE', 'updated_at' => now()]);
     }
 
-    /** A student who left keeps the words they have; new ones can't be entered. */
-    private function roster(Section $section)
+    /** A student who left keeps the words they have; new ones can't be entered, unless the class is reopened. */
+    private function roster(Section $section, ?TermReopening $reopening = null)
     {
+        if ($reopening) {
+            return app(TermReopeningService::class)->correctable($reopening, $section);
+        }
+
         return Enrollment::where('section_id', $section->id)->whereNotIn('status', ['Withdrawn', 'Left'])->pluck('student_id')->map(fn ($id) => (int) $id);
     }
 }
