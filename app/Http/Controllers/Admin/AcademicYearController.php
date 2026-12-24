@@ -12,6 +12,7 @@ use App\Support\TermDates;
 use App\Support\YearDates;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class AcademicYearController extends Controller
@@ -113,23 +114,48 @@ class AcademicYearController extends Controller
             'terms.*.end_date.after' => 'The end date must be after the start date.',
         ], ['starts_on' => 'start date', 'ends_on' => 'end date']);
 
-        $before = ['starts_on' => $academicYear->starts_on?->toDateString(), 'ends_on' => $academicYear->ends_on?->toDateString()];
-        $leaveYear->guard(function () use ($academicYear, $data) {
-            $academicYear->update(['year_label' => $data['year_label'], 'starts_on' => $data['starts_on'] ?? null, 'ends_on' => $data['ends_on'] ?? null]);
-            foreach ($data['terms'] ?? [] as $termData) {
-                $term = $academicYear->terms()->findOrFail($termData['id']);
-                $term->update(['start_date' => $termData['start_date'], 'end_date' => $termData['end_date']]);
-            }
-            // Terms in order, not overlapping, within the year's dates, and the year itself against
-            // its name and the other years: every problem at once.
-            YearDates::check($academicYear->fresh());
+        // The dates and their audit entry together.
+        DB::transaction(function () use ($request, $academicYear, $audit, $leaveYear, $data) {
+            $changes = $leaveYear->guard(function () use ($academicYear, $data) {
+                $before = $this->yearFacts($academicYear->fresh());
+                $academicYear->update(['year_label' => $data['year_label'], 'starts_on' => $data['starts_on'] ?? null, 'ends_on' => $data['ends_on'] ?? null]);
+                foreach ($data['terms'] ?? [] as $termData) {
+                    $term = $academicYear->terms()->findOrFail($termData['id']);
+                    $term->update(['start_date' => $termData['start_date'], 'end_date' => $termData['end_date']]);
+                }
+                // Terms in order, not overlapping, within the year's dates, and the year itself against
+                // its name and the other years: every problem at once.
+                YearDates::check($academicYear->fresh());
+                $after = $this->yearFacts($academicYear->fresh());
+
+                return collect($after)->filter(fn ($to, $label) => $to !== ($before[$label] ?? null))
+                    ->map(fn ($to, $label) => ['label' => $label, 'from' => $before[$label] ?? null, 'to' => $to])->values()->all();
+            });
+
+            $audit->log($request->user(), 'Edited academic year', 'AcademicYear', $academicYear->id, $changes ? ['changes' => $changes] : null);
         });
 
-        $after = ['starts_on' => $data['starts_on'] ?? null, 'ends_on' => $data['ends_on'] ?? null];
-        $changes = collect($after)->filter(fn ($v, $k) => $v !== $before[$k])->map(fn ($v, $k) => ['from' => $before[$k], 'to' => $v])->all();
-        $audit->log($request->user(), 'Edited academic year', 'AcademicYear', $academicYear->id, $changes ? ['dates' => $changes] : null);
-
         return redirect()->route('admin.academic-year.index')->with('status', "{$academicYear->year_label} updated.");
+    }
+
+    /**
+     * What an edit of a school year can change, by the label the audit log shows.
+     *
+     * @return array<string, ?string>
+     */
+    private function yearFacts(AcademicYear $year): array
+    {
+        $facts = [
+            'School year name' => $year->year_label,
+            'School year start' => $year->starts_on?->toDateString(),
+            'School year end' => $year->ends_on?->toDateString(),
+        ];
+        foreach ($year->terms()->orderBy('sequence')->get() as $term) {
+            $facts["{$term->name} start"] = $term->start_date?->toDateString();
+            $facts["{$term->name} end"] = $term->end_date?->toDateString();
+        }
+
+        return $facts;
     }
 
     /**

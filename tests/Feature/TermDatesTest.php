@@ -139,4 +139,37 @@ class TermDatesTest extends TestCase
         $this->assertCount(4, $new->terms);
         $this->assertSame([], TermDates::problems($new, $new->terms));
     }
+
+    public function test_the_audit_log_shows_each_changed_date_with_its_old_and_new_value(): void
+    {
+        $terms = $this->year->terms()->orderBy('sequence')->get();
+        $old = $terms[1]->end_date->toDateString();
+        $new = $terms[1]->end_date->copy()->subDay()->toDateString();
+        $dates = $terms->map(fn (Term $t) => ['id' => $t->id, 'start_date' => $t->start_date->toDateString(), 'end_date' => $t->end_date->toDateString()])->all();
+        $dates[1]['end_date'] = $new;
+        $this->year->refresh();
+        $save = fn (array $rows) => $this->actingAs($this->admin->user)->put(route('admin.academic-year.update', $this->year), [
+            'year_label' => $this->year->year_label, 'starts_on' => $this->year->starts_on?->toDateString(),
+            'ends_on' => $this->year->ends_on?->toDateString(), 'terms' => $rows,
+        ])->assertSessionHasNoErrors();
+
+        $save($dates);
+        $log = \App\Models\AuditLog::where('action', 'Edited academic year')->sole();
+        $this->assertSame([['label' => $terms[1]->name.' end', 'from' => $old, 'to' => $new]], $log->details['changes']);
+        $this->get('/admin/audit-logs')->assertOk()->assertSee($terms[1]->name.' end')->assertSee($old)->assertSee($new);
+
+        // Saved again with nothing changed: the entry lists no change.
+        $save($dates);
+        $this->assertSame(0, \App\Models\AuditLog::where('action', 'Edited academic year')->latest('id')->first()->changeCount());
+
+        // The year's name and own dates are listed with the terms' dates.
+        $dates[3]['end_date'] = '2027-03-15';
+        $this->put(route('admin.academic-year.update', $this->year), ['year_label' => $this->year->year_label, 'starts_on' => '2026-05-30', 'ends_on' => null, 'terms' => $dates])->assertSessionHasNoErrors();
+        $this->assertSame(['School year start', 'School year end', $terms[3]->name.' end'],
+            array_column(\App\Models\AuditLog::where('action', 'Edited academic year')->latest('id')->first()->details['changes'], 'label'));
+
+        // An entry from before this change kept its two dates under another name: they show too.
+        $older = new \App\Models\AuditLog(['entity_type' => 'AcademicYear', 'details' => ['dates' => ['starts_on' => ['from' => null, 'to' => '2026-05-18']]]]);
+        $this->assertSame([['label' => 'Starts on', 'from' => '—', 'to' => '2026-05-18', 'value' => null]], $older->changeLines());
+    }
 }

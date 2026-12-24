@@ -202,7 +202,10 @@ class LeaveYearSwitchTest extends TestCase
         $this->editYear($year, ['starts_on' => '2026-05-18', 'ends_on' => '2027-05-16'])->assertSessionHasNoErrors()->assertSessionHas('status');
         $this->assertSame(['2026-05-18', '2027-05-16'], [$year->fresh()->starts_on->toDateString(), $year->fresh()->ends_on->toDateString()]);
         $log = AuditLog::where('action', 'Edited academic year')->latest('id')->first();
-        $this->assertSame(['starts_on' => ['from' => null, 'to' => '2026-05-18'], 'ends_on' => ['from' => null, 'to' => '2027-05-16']], $log->details['dates']);
+        $this->assertSame([
+            ['label' => 'School year start', 'from' => null, 'to' => '2026-05-18'],
+            ['label' => 'School year end', 'from' => null, 'to' => '2027-05-16'],
+        ], $log->details['changes']);
 
         SystemSetting::set(LeaveYear::SETTING, 'school');
         $this->assertSame('2026-2027 (18 May 2026 to 16 May 2027)', LeaveYear::describe(LeaveYear::of('2026-12-01')));
