@@ -14,7 +14,7 @@ class GuardianNoticeController extends Controller
     public function index(Request $request)
     {
         $children = $this->guardianChildren($request);
-        $departmentIds = $children->pluck('department_id')->unique();
+        $departmentIds = $children->reject->hasLeft()->pluck('department_id')->unique(); // a child who left no longer brings these
         // Class announcements from teachers target the children's current sections.
         $sectionIds = $children->flatMap(fn ($c) => $c->currentSectionIds())->unique()->values(); // this school year's classes only
 

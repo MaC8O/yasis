@@ -23,6 +23,7 @@ use App\Services\AuditService;
 use App\Services\ReportCardActionsService;
 use App\Services\ResultFreezeService;
 use App\Services\ResultService;
+use App\Services\StudentLeavingService;
 use App\Services\YearStartAccounts;
 use Carbon\CarbonInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -211,6 +212,51 @@ class LeftFamilyAndReturnTest extends TestCase
         $this->get('/student/schedule/pdf')->assertNotFound();
         $this->actingAs($this->guardian->user)->get('/guardian/notices')->assertOk()->assertDontSee('Class trip (invented)');
         $this->get("/guardian/schedule/pdf?child={$this->left->id}")->assertNotFound();
+    }
+
+    public function test_department_notices_stop_for_the_child_who_left_only(): void
+    {
+        $elsewhere = $this->seedDepartment('Another Department');
+        $this->sibling->update(['department_id' => $elsewhere->id]);
+        $notice = fn (string $title, string $type, ?int $to) => Announcement::create(['title' => $title, 'body' => 'x', 'audience_type' => $type, 'audience_id' => $to, 'author_id' => $this->homeroom->id, 'published_at' => now()]);
+        $notice('For their department', 'Department', $this->left->department_id);
+        $notice('For the other department', 'Department', $elsewhere->id);
+        $notice('For the whole school', 'School', null);
+        $this->actingAs($this->own->fresh())->get('/student/notices')->assertSee('For their department');
+        $this->get('/student/dashboard')->assertSee('For their department');
+        $this->actingAs($this->guardian->user)->get('/guardian/notices')->assertSee('For their department')->assertSee('For the other department');
+
+        $this->leave(today()->toDateString());
+        $this->actingAs($this->own->fresh())->get('/student/notices')->assertOk()->assertDontSee('For their department')->assertSee('For the whole school');
+        $this->get('/student/dashboard')->assertOk()->assertDontSee('For their department')->assertSee('For the whole school');
+        $this->actingAs($this->guardian->user)->get('/guardian/notices')->assertOk()->assertDontSee('For their department')
+            ->assertSee('For the other department')->assertSee('For the whole school');
+
+        // A brother or sister still in that department brings its notices.
+        $this->sibling->update(['department_id' => $this->left->department_id]);
+        $this->actingAs($this->guardian->user->fresh())->get('/guardian/notices')->assertSee('For their department');
+    }
+
+    public function test_a_graduated_student_isnt_enrolled_again_this_year_only_undone(): void
+    {
+        $this->actingAs($this->registrar->user)->post("/registrar/students/{$this->left->id}/graduate", ['last_day' => today()->toDateString()])->assertSessionHas('status');
+        $this->later(today()->addDay());
+        $this->actingAs($this->registrar->user)->get("/registrar/students/{$this->left->id}")->assertOk()
+            ->assertDontSee('data-enrol-again', false)->assertSee('data-graduated-no-return', false)->assertSee('data-undo-leaving', false);
+
+        $rows = fn () => [$this->left->fresh()->enrollment_status, Enrollment::where('student_id', $this->left->id)->sole()->status, StudentLeaving::sole()->return_date];
+        $before = $rows();
+        $this->assertSame(['Graduated', 'Left', null], $before);
+        $this->from("/registrar/students/{$this->left->id}");
+        $refused = $this->comeBack(today()->toDateString());
+        $this->assertSame($before, $rows());
+        $this->followRedirects($refused)->assertSee('is marked Graduated, so they can\'t be enrolled again this school year. If that was a mistake, use "Undo leaving". Nothing was changed.');
+        $problem = app(StudentLeavingService::class)->returnProblem($this->left->fresh(), $this->section->academic_year_id);
+        $this->assertStringContainsString('use Undo leaving', $problem);
+        $this->assertStringNotContainsString('Enrol again', $problem);
+
+        $this->post("/registrar/students/{$this->left->id}/undo-leaving", ['undo_reason' => 'Wrong student (invented).'])->assertSessionHas('status');
+        $this->assertSame(['Enrolled', 'Active', null], $rows());
     }
 
     public function test_attendance_shows_the_days_up_to_the_last_one_and_no_examination_rule(): void

@@ -276,7 +276,14 @@ class StudentLeavingService
         $place = $leaving ? Enrollment::with('section')->whereIn('id', $leaving->places)->where('status', 'Left')
             ->whereHas('section', fn ($q) => $q->where('academic_year_id', $academicYearId))->first() : null;
 
-        return $place ? "the student left {$place->section->name} this school year (last school day {$leaving->last_day->format('j M Y')}). If that was a mistake, use Undo leaving on the student's record. If they came back, use Enrol again there" : null;
+        if (! $place) {
+            return null;
+        }
+        $on = $leaving->last_day->format('j M Y');
+
+        return $student->enrollment_status === 'Graduated'
+            ? "the student is marked Graduated from {$place->section->name} this school year (last school day {$on}). If that was a mistake, use Undo leaving on the student's record"
+            : "the student left {$place->section->name} this school year (last school day {$on}). If that was a mistake, use Undo leaving on the student's record. If they came back, use Enrol again there";
     }
 
     /** The class place in the active school year that the student left and can come back to, or null. */
@@ -288,6 +295,13 @@ class StudentLeavingService
             ->whereHas('section.academicYear', fn ($q) => $q->where('is_active', true))->latest('id')->first() : null;
     }
 
+    /** Why a student marked Graduated this school year can't be enrolled again in it, or null. Their way back is undo(). */
+    public function graduatedProblem(Student $student): ?string
+    {
+        return $student->enrollment_status === 'Graduated' && $this->returnPlace($student)
+            ? "{$student->name} is marked Graduated, so they can't be enrolled again this school year. If that was a mistake, use \"Undo leaving\"." : null;
+    }
+
     /**
      * The classes the student can come back to: their own, and the others of the grade when nothing is
      * recorded for them in it (Class Placement's rule for a move).
@@ -296,7 +310,7 @@ class StudentLeavingService
      */
     public function returnChoices(Student $student): ?array
     {
-        if (! $place = $this->returnPlace($student)) {
+        if ($this->graduatedProblem($student) || ! $place = $this->returnPlace($student)) {
             return null;
         }
         $kinds = $this->placement->blockersIn($place->section, [$student->id])[$student->id];
@@ -318,6 +332,9 @@ class StudentLeavingService
 
         return DB::transaction(function () use ($registrar, $student, $firstDay, $target, $years) {
             $student = $this->lock($student, $years);
+            if ($problem = $this->graduatedProblem($student)) {
+                throw new ActionRefused($problem.' Nothing was changed.');
+            }
             $leaving = $this->undoable($student);
             $place = $leaving ? $this->returnPlace($student) : null;
             if (! $place) {

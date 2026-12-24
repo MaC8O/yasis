@@ -156,6 +156,8 @@
                                 <button type="submit" class="bg-neutral-900 text-white font-semibold rounded-lg px-4 py-2.5 text-sm min-h-[44px] hover:bg-neutral-700">Enrol again</button>
                             </form>
                         </details>
+                    @elseif ($graduatedProblem)
+                        <p class="mt-3 text-sm text-neutral-600" data-graduated-no-return>{{ $graduatedProblem }}</p>
                     @endif
                     <details class="mt-3" data-undo-leaving @if ($errors->has('undo_reason')) open @endif>
                         <summary class="cursor-pointer inline-flex items-center min-h-[44px] text-sm font-semibold text-brand">Undo leaving</summary>

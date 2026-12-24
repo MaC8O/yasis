@@ -16,7 +16,7 @@ class StudentNoticeController extends Controller
         $sectionIds = $student->currentSectionIds(); // this school year's class only
 
         $announcements = Announcement::where(fn ($q) => $q->whereIn('audience_type', ['School', 'Students'])
-            ->orWhere(fn ($q2) => $q2->where('audience_type', 'Department')->where('audience_id', $student->department_id))
+            ->orWhere(fn ($q2) => $q2->where('audience_type', 'Department')->whereIn('audience_id', $student->hasLeft() ? [] : [$student->department_id]))
             ->orWhere(fn ($q3) => $q3->where('audience_type', 'Section')->whereIn('audience_id', $sectionIds)))
             ->latest('published_at')->get();
 

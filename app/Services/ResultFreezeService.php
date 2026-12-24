@@ -153,6 +153,8 @@ class ResultFreezeService
     /**
      * Replace a section's stored term results (and the year's, if the year is frozen) with a fresh
      * calculation under the freeze's own rules; the old rows are kept, superseded. Null when the term has no freeze.
+     * It lists the students the stored results list: someone who joined the class after the lock gets no
+     * row and changes nobody's position or total, and someone who left since stays.
      *
      * @return ?array{freeze: int, year_freeze: ?int, students: int}
      */
@@ -163,15 +165,17 @@ class ResultFreezeService
             return null;
         }
 
+        $listed = $this->listed($freeze, $section); // before supersede(), which leaves no current row
         $this->supersede($freeze, $section, $reason);
         $count = $this->store($freeze, $this->results->liveSectionTerm($section, $term, $this->snapshotResolver($freeze), final: true,
-            curriculumFor: $this->curriculumResolver($freeze), attendanceRules: $freeze->attendance_rules, resultRules: $freeze->result_rules, away: $this->away($freeze, $section)),
+            curriculumFor: $this->curriculumResolver($freeze), attendanceRules: $freeze->attendance_rules, resultRules: $freeze->result_rules, away: $this->away($freeze, $section), only: $listed),
             $this->attendance->forSectionTerm($section, $term, $freeze->attendance_rules, $this->away($freeze, $section)));
 
         $year = ResultFreeze::active()->whereNull('term_id')->where('academic_year_id', $term->academic_year_id)->lockForUpdate()->first();
         if ($year) {
+            $listed = $this->listed($year, $section);
             $this->supersede($year, $section, $reason);
-            $this->store($year, $this->results->liveSectionYear($section, $this->snapshotResolver($year), $this->curriculumResolver($year), $year->result_rules, $this->away($year, $section)));
+            $this->store($year, $this->results->liveSectionYear($section, $this->snapshotResolver($year), $this->curriculumResolver($year), $year->result_rules, $this->away($year, $section), $listed));
         }
 
         return ['freeze' => $freeze->id, 'year_freeze' => $year?->id, 'students' => $count];
@@ -354,6 +358,13 @@ class ResultFreezeService
     {
         return $freeze->schemes()->orderBy('grading_scheme_id')->get()
             ->mapWithKeys(fn ($s) => [$s->settings['code'] => SchemeRules::fromSnapshot($s)->describe()])->all();
+    }
+
+    /** The students in a class's stored results, in their stored order. @return list<int> */
+    private function listed(ResultFreeze $freeze, Section $section): array
+    {
+        return StudentResult::where('result_freeze_id', $freeze->id)->where('section_id', $section->id)->current()
+            ->orderBy('id')->pluck('student_id')->map(fn ($id) => (int) $id)->all();
     }
 
     private function supersede(ResultFreeze $freeze, Section $section, string $reason): void

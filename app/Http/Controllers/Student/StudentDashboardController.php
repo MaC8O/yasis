@@ -30,9 +30,9 @@ class StudentDashboardController extends Controller
         // The same figures as the Grades page: only what this term's stage allows.
         $view = $results->for($student, $currentTerm);
 
-        $departmentId = $student->department_id;
+        $departmentIds = $student->hasLeft() ? [] : [$student->department_id]; // department notices stop with the class notices
         $notices = Announcement::where(fn ($q) => $q->whereIn('audience_type', ['School', 'Students'])
-            ->orWhere(fn ($q2) => $q2->where('audience_type', 'Department')->where('audience_id', $departmentId))
+            ->orWhere(fn ($q2) => $q2->where('audience_type', 'Department')->whereIn('audience_id', $departmentIds))
             ->orWhere(fn ($q3) => $q3->where('audience_type', 'Section')->whereIn('audience_id', $sectionIds)))
             ->latest('published_at')->take(5)->get();
 
