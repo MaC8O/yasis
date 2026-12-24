@@ -19,6 +19,7 @@ use App\Models\Term;
 use App\Models\User;
 use App\Notifications\StudentLeavingNotice;
 use App\Services\Behavior\StudentExitRequestService;
+use App\Support\StudentId;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -174,7 +175,7 @@ class StudentLeavingService
     /** The leaving Undo would take back: the student is marked as left by it and isn't back. */
     public function undoable(Student $student): ?StudentLeaving
     {
-        return $student->enrollment_status === 'Enrolled' ? null
+        return $student->enrollment_status === 'Enrolled' || StudentId::isErased($student->student_id_number) ? null
             : StudentLeaving::open()->where('student_id', $student->id)->latest('id')->first();
     }
 
@@ -241,7 +242,7 @@ class StudentLeavingService
         }, AuditService::ATTEMPTS);
     }
 
-    /** @return list<string> the types removed. A draft was made by the leaving alone, so it goes with it. */
+    /** @return list<string> the types removed: drafts nobody has decided on. What was sent for approval or printed is kept. */
     private function cancelDrafts(StudentLeaving $leaving, array &$notes): array
     {
         $documents = DocumentRequest::whereIn('id', $leaving->documents)->orderBy('id')->lockForUpdate()->get();
@@ -251,9 +252,13 @@ class StudentLeavingService
 
             return [];
         }
-        $documents->each->delete();
+        [$drafts, $sent] = $documents->partition(fn (DocumentRequest $d) => $d->status === 'Draft');
+        if ($sent->isNotEmpty()) {
+            $notes[] = $sent->pluck('type')->implode(' and ').' was already sent for approval, so it was kept on Documents.';
+        }
+        $drafts->each->delete();
 
-        return $documents->pluck('type')->all();
+        return $drafts->pluck('type')->values()->all();
     }
 
     // --- Coming back ----------------------------------------------------------------------------
@@ -268,12 +273,17 @@ class StudentLeavingService
         return $place ? "the student left {$place->section->name} this school year (last school day {$leaving->last_day->format('j M Y')}). If that was a mistake, use Undo leaving on the student's record" : null;
     }
 
-    /** A student who left starts again in a later school year: the time away ends when that year begins. */
+    /**
+     * A student who left starts again in a later school year. The time away ends when that year begins,
+     * never before the year they left is over: a planned year may have no dates or terms yet.
+     */
     public function returned(User $actor, Student $student, int $academicYearId): void
     {
-        $start = $this->yearStart($academicYearId) ?? today();
+        $start = AcademicYear::find($academicYearId)?->starts_on ?? $this->yearStart($academicYearId);
         foreach (StudentLeaving::open()->where('student_id', $student->id)->get() as $leaving) {
-            $leaving->update(['return_date' => $start->copy()->max($leaving->last_day->copy()->addDay())->toDateString(), 'returned_by' => $actor->id, 'returned_at' => now()]);
+            $yearEnd = Term::whereIn('academic_year_id', Section::whereIn('id', Enrollment::whereIn('id', $leaving->places)->where('status', 'Left')->select('section_id'))->select('academic_year_id'))->max('end_date');
+            $earliest = Carbon::parse($yearEnd ?? $leaving->last_day)->startOfDay()->max($leaving->last_day)->addDay();
+            $leaving->update(['return_date' => ($start ? $earliest->max($start) : $earliest)->toDateString(), 'returned_by' => $actor->id, 'returned_at' => now()]);
         }
     }
 

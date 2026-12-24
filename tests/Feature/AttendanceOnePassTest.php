@@ -161,7 +161,7 @@ class AttendanceOnePassTest extends TestCase
 /** The calculation before the one-pass change, kept unchanged as the reference for the test above. */
 class PreviousAttendanceScores extends AttendanceScoreService
 {
-    public function forSectionTerm(Section $section, Term $term, ?array $rules = null): array
+    public function forSectionTerm(Section $section, Term $term, ?array $rules = null, ?\App\Support\TimeAway $away = null): array
     {
         return $this->previous($section, [$term->id], $rules);
     }

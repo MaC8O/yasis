@@ -268,7 +268,8 @@ class ResultFreezeService
             'reason' => $termFreeze->reason,
             'curriculum' => $termFreeze->curriculum,
             'attendance_rules' => $termFreeze->attendance_rules,
-            'result_rules' => $termFreeze->result_rules,
+            'result_rules' => ['counted_from' => $terms->sortBy('sequence')->first()->start_date->toDateString(),
+                'counted_to' => $terms->sortBy('sequence')->last()->end_date->toDateString()] + ($termFreeze->result_rules ?? []),
             'frozen_at' => now(),
             'frozen_by' => $actor->id,
         ]);
@@ -310,7 +311,9 @@ class ResultFreezeService
         $freeze->update([
             'curriculum' => $curriculum,
             'attendance_rules' => $from?->attendance_rules ?? AttendanceScoreService::rules(),
-            'result_rules' => ResultService::resultRulesFrom($from?->result_rules),
+            // With the term's own dates, which decide who had left before its last day.
+            'result_rules' => ['counted_from' => $freeze->term->start_date->toDateString(), 'counted_to' => $freeze->term->end_date->toDateString()]
+                + ResultService::resultRulesFrom($from?->result_rules),
         ]);
 
         $previous = $from ? $from->schemes->keyBy('grading_scheme_id') : collect();

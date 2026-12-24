@@ -6,6 +6,7 @@ use App\Http\Controllers\Principal\GovernanceController;
 use App\Models\AcademicYear;
 use App\Models\AttendanceRecord;
 use App\Models\ReportRule;
+use App\Models\ResultFreeze;
 use App\Models\Section;
 use App\Models\Student;
 use App\Models\Term;
@@ -47,7 +48,9 @@ class FamilyAttendanceService
     {
         $figures = self::emptyFigures($term->academicYear);
         foreach (Section::whereIn('id', $student->currentSectionIds(activeOnly: false))->get() as $section) {
-            $row = $this->scores->forSectionTerm($section, $term)['students'][$student->id] ?? null;
+            // A locked term's days count as they did when it was locked, like its stored figure below.
+            $freeze = $student->enrollment_status !== 'Enrolled' && $term->is_locked ? ResultFreeze::active()->where('term_id', $term->id)->latest('id')->first() : null;
+            $row = $this->scores->forSectionTerm($section, $term, away: $freeze ? TimeAway::forFreeze($freeze, [$section->id]) : null)['students'][$student->id] ?? null;
             if (! $row) {
                 continue;
             }

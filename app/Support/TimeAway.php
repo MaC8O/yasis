@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\Enrollment;
 use App\Models\ResultFreeze;
 use App\Models\StudentLeaving;
+use App\Models\Term;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 
@@ -17,8 +18,11 @@ use Illuminate\Support\Collection;
  */
 final class TimeAway
 {
-    /** @param  array<int, list<array{last: string, back: ?string}>>  $periods  by student id */
-    private function __construct(private readonly array $periods) {}
+    /**
+     * @param  array<int, list<array{last: string, back: ?string}>>  $periods  by student id
+     * @param  ?array{0: string, 1: string}  $counted  a freeze's own first and last day, kept when it was made
+     */
+    private function __construct(private readonly array $periods, private readonly ?array $counted = null) {}
 
     /** @param  iterable<int>  $studentIds */
     public static function forStudents(iterable $studentIds, ?CarbonInterface $asOf = null): self
@@ -34,11 +38,15 @@ final class TimeAway
 
     /**
      * As known when the results were locked. By created_at: MariaDB moves frozen_at to its own clock
-     * whenever the row is updated. @param  iterable<int>  $sectionIds
+     * whenever the row is updated. The period's dates are the freeze's too, so editing a locked term's
+     * dates doesn't change who had left. @param  iterable<int>  $sectionIds
      */
     public static function forFreeze(ResultFreeze $freeze, iterable $sectionIds): self
     {
-        return self::forSections($sectionIds, $freeze->created_at);
+        [$from, $to] = [$freeze->result_rules['counted_from'] ?? null, $freeze->result_rules['counted_to'] ?? null];
+        $away = self::forSections($sectionIds, $freeze->created_at);
+
+        return $from && $to ? new self($away->periods, [$from, $to]) : $away;
     }
 
     /** Strictly before $asOf: the lock and a leaving wait for each other, so one in the same second is read the same way every time. */
@@ -73,6 +81,18 @@ final class TimeAway
         return null;
     }
 
+    /** The last school day of a student who was away at the end of the term (or of the year, ending with $last). */
+    public function leftBeforeEnd(int $studentId, Term $last): ?string
+    {
+        return $this->leftBefore($studentId, $this->counted[1] ?? $last->end_date);
+    }
+
+    /** Away from the first day of $first to the last of $last: not in the class for that period at all. */
+    public function missedPeriod(int $studentId, Term $first, Term $last): bool
+    {
+        return $this->throughout($studentId, $this->counted[0] ?? $first->start_date, $this->counted[1] ?? $last->end_date);
+    }
+
     /** Away on every day from $from to $to: not in the class for that term at all. */
     public function throughout(int $studentId, CarbonInterface|string $from, CarbonInterface|string $to): bool
     {
@@ -84,12 +104,6 @@ final class TimeAway
         }
 
         return false;
-    }
-
-    /** The latest last school day on record, or null. */
-    public function lastDay(int $studentId): ?string
-    {
-        return collect($this->periods[$studentId] ?? [])->last()['last'] ?? null;
     }
 
     /** Leave out the rows dated while the student was away (attendance_records, lesson_attendance). */

@@ -79,9 +79,10 @@ class Section extends Model
     {
         $rows = $this->enrollments()->whereIn('status', ['Active', 'Left'])->with(['student' => fn ($q) => $q->select(Student::BASIC)])->get()->filter(fn ($e) => $e->student);
         $away = TimeAway::forStudents($rows->pluck('student_id'));
+        $last = StudentLeaving::lastDays($rows);
         $day = $date instanceof CarbonInterface ? $date->toDateString() : $date;
 
-        return $rows->reject(fn ($e) => $away->leftBefore($e->student_id, $day) !== null || ($e->status === 'Left' && $day > $away->lastDay($e->student_id)))
+        return $rows->reject(fn ($e) => $away->leftBefore($e->student_id, $day) !== null || ($e->status === 'Left' && $day > ($last[$e->id] ?? '')))
             ->pluck('student')->values();
     }
 
@@ -89,9 +90,9 @@ class Section extends Model
     public function leftPlaces(): Collection
     {
         $rows = $this->enrollments()->where('status', 'Left')->with(['student' => fn ($q) => $q->select(Student::BASIC)])->get()->filter(fn ($e) => $e->student);
-        $away = TimeAway::forStudents($rows->pluck('student_id'));
+        $last = StudentLeaving::lastDays($rows);
 
-        return $rows->each(fn ($e) => $e->setAttribute('last_day', $away->lastDay($e->student_id)))->sortBy(fn ($e) => $e->student->name)->values();
+        return $rows->each(fn ($e) => $e->setAttribute('last_day', $last[$e->id] ?? null))->sortBy(fn ($e) => $e->student->name)->values();
     }
 
     public function teachingAssignments()

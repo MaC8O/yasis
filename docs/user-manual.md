@@ -397,7 +397,7 @@ What happens:
 - The class's homeroom teacher and subject teachers get a notice.
 - The certificate drafts are created on Documents.
 
-If it was a mistake, open "Undo leaving" on the student's page and give a reason. The student is Enrolled again in the same class, their attendance counts again and the unprinted drafts are removed. If a draft was already printed, all are kept: ask for the printed copy back. If a term was locked in the meantime, the student stays without a position there, and the page says so. If the class is now over its seats, you get a warning.
+If it was a mistake, open "Undo leaving" on the student's page and give a reason. The student is Enrolled again in the same class, their attendance counts again, and drafts not yet sent for approval are removed. If a document was already printed, all are kept: ask for the printed copy back. If a term was locked in the meantime, the student stays without a position there, and the page says so. If the class is now over its seats, you get a warning.
 
 A student who left can be enrolled again in a later school year, through Student List Import or an application. Coming back in the same year isn't possible yet, except by undoing a mistake.
 

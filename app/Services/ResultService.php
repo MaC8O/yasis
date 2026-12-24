@@ -389,7 +389,7 @@ class ResultService
 
         $roster = Enrollment::where('section_id', $section->id)->where('status', '!=', 'Withdrawn')
             ->orderBy('id')->pluck('student_id')->unique()
-            ->reject(fn ($id) => $away && $first && $last && $away->throughout((int) $id, $first->start_date, $last->end_date))->values();
+            ->reject(fn ($id) => $away && $first && $last && $away->missedPeriod((int) $id, $first, $last))->values();
         $choices = StudentElective::where('academic_year_id', $yearId)->whereIn('student_id', $roster)->get()
             ->groupBy('student_id')->map(fn ($rows) => $rows->pluck('subject_offering_id', 'elective_slot'));
         $tracks = StudentTrack::where('academic_year_id', $yearId)->whereIn('student_id', $roster)->pluck('track', 'student_id');
@@ -417,7 +417,7 @@ class ResultService
     private function markLeft(Collection $students, ?TimeAway $away, ?Term $last): void
     {
         if ($away && $last) {
-            $students->each(fn (StudentResultData $r) => $r->leftOn = $away->leftBefore($r->studentId, $last->end_date));
+            $students->each(fn (StudentResultData $r) => $r->leftOn = $away->leftBeforeEnd($r->studentId, $last));
         }
     }
 

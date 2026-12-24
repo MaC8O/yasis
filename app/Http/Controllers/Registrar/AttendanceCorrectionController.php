@@ -65,7 +65,8 @@ class AttendanceCorrectionController extends Controller
             'status' => ['required', Rule::in(['Present', 'Absent', 'Tardy', 'Excused'])],
         ]);
 
-        if ($last = TimeAway::forStudents([$attendanceRecord->student_id])->leftBefore($attendanceRecord->student_id, $attendanceRecord->attendance_date)) {
+        // A locked term keeps who had left when it was locked, so its days can still be corrected.
+        if (! $attendanceRecord->term?->is_locked && $last = TimeAway::forStudents([$attendanceRecord->student_id])->leftBefore($attendanceRecord->student_id, $attendanceRecord->attendance_date)) {
             throw new ActionRefused("{$attendanceRecord->student->name} left the school. Their last school day was ".Carbon::parse($last)->format('j M Y').", so this day doesn't count. Nothing was changed.");
         }
 

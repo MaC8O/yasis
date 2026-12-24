@@ -104,7 +104,7 @@
             @forelse ($student->enrollments as $enrollment)
                 <div class="flex justify-between items-center py-2 border-b border-neutral-100 last:border-0 text-sm">
                     <span>{{ $enrollment->section?->name }}</span>
-                    <x-badge :color="$enrollment->status === 'Left' ? 'neutral' : 'blue'">{{ $enrollment->status }}{{ $enrollment->status === 'Left' && $leaving ? ' on '.$leaving->last_day->format('j M Y') : '' }}</x-badge>
+                    <x-badge :color="$enrollment->status === 'Left' ? 'neutral' : 'blue'">{{ $enrollment->status }}{{ isset($leftOn[$enrollment->id]) ? ' on '.\Illuminate\Support\Carbon::parse($leftOn[$enrollment->id])->format('j M Y') : '' }}</x-badge>
                 </div>
             @empty
                 <p class="text-sm text-neutral-400">Not enrolled in a section yet.</p>
@@ -133,7 +133,7 @@
                         <summary class="cursor-pointer inline-flex items-center min-h-[44px] text-sm font-semibold text-brand">Undo leaving</summary>
                         <form method="POST" action="{{ route('registrar.students.undo-leaving', $student) }}" class="mt-2 space-y-3">
                             @csrf
-                            <p class="text-sm text-neutral-600">Only for a mistake. The student is Enrolled again in the same class, their attendance after that day counts again, and the drafts made when they left are removed.</p>
+                            <p class="text-sm text-neutral-600">Only for a mistake. The student is Enrolled again in the same class, their attendance after that day counts again, and the drafts made when they left are removed if they weren't sent for approval yet.</p>
                             @if ($leavingDocuments->contains(fn ($d) => $d->generated_at || $d->status === 'Printed'))
                                 <p class="text-sm text-warning font-semibold">A document from this leaving was already printed, so the documents will be kept. Ask for the printed copy back.</p>
                             @endif

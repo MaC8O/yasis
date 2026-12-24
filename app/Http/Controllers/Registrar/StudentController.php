@@ -236,6 +236,7 @@ class StudentController extends Controller
         return view('registrar.students.show', [
             'student' => $student->load(['user', 'department', 'guardians.user', 'enrollments.section', 'documentRequests']),
             'pendingExitRequests' => $student->exitRequests()->pending()->latest('id')->get(),
+            'leftOn' => \App\Models\StudentLeaving::lastDays($student->enrollments),
             'leaving' => $leaving = $leavings->undoable($student),
             'lockedWithout' => $leaving ? $leavings->lockedWithout($leaving) : [],
             'leavingDocuments' => $leaving ? DocumentRequest::whereIn('id', $leaving->documents)->get() : collect(),

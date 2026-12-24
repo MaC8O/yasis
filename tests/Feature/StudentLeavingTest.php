@@ -291,7 +291,7 @@ class StudentLeavingTest extends TestCase
         $this->get("/results-review?section={$this->section->id}&term={$this->terms[0]->id}")->assertOk()->assertSee('data-left-on', false);
         $this->actingAs($this->teacher->user)->get("/teacher/gradebook?section={$this->section->id}")->assertOk()
             ->assertSee('data-left-student="'.$x->id.'"', false)->assertSee('Exam: 90 / 100. Result: 90')->assertDontSee("[{$x->id}]\"", false);
-        $this->get('/teacher/classes')->assertOk()->assertSee('4');
+        $this->get('/teacher/classes')->assertOk()->assertSeeInOrder(['Grade 2-A', '4'])->assertDontSee('5 students');
         $this->actingAs($this->homeroom->user)->get("/report-cards?section={$this->section->id}&term={$this->terms[0]->id}")->assertOk()->assertSee('data-left-students', false);
         $this->get("/report-cards/{$this->section->id}/{$this->terms[0]->id}/{$x->id}")->assertOk();
 
@@ -308,6 +308,8 @@ class StudentLeavingTest extends TestCase
         $actions = app(ReportCardActionsService::class);
         $this->assertSame(5, $actions->confirm($this->section, $this->terms[0], $this->homeroom->user));
         $this->assertSame(1, ReportAcknowledgement::where('student_id', $this->class['Second']->id)->count());
+        $this->actingAs($this->homeroom->user)->get("/report-cards?section={$this->section->id}&term={$this->terms[0]->id}")->assertOk()
+            ->assertSee('Every report in Grade 2-A is confirmed.')->assertSee('· Confirmed');
         $this->travelTo($this->terms[1]->end_date);
         $this->lock($this->terms[1]);
         $this->assertSame(4, $actions->confirm($this->section, $this->terms[1], $this->homeroom->user));
@@ -378,13 +380,115 @@ class StudentLeavingTest extends TestCase
         $service = app(StudentLeavingService::class);
         $this->assertStringContainsString('left Grade 2-A this school year', $service->returnProblem($x->fresh(), $this->year->id));
 
-        $next = \App\Models\AcademicYear::create(['year_label' => '2027-2028', 'is_active' => false]);
-        Term::create(['academic_year_id' => $next->id, 'name' => 'First', 'sequence' => 1, 'start_date' => '2028-06-01', 'end_date' => '2028-08-01']);
+        $next = \App\Models\AcademicYear::create(['year_label' => '2027-2028', 'is_active' => false, 'starts_on' => '2028-06-01']);
         $this->assertNull($service->returnProblem($x->fresh(), $next->id));
         $service->returned($this->registrar->user, $x->fresh(), $next->id);
         $this->assertSame('2028-06-01', StudentLeaving::sole()->return_date->toDateString());
         $this->assertNull($service->undoable($x->fresh()), 'nothing left to undo');
         $this->assertNull($this->places($this->terms[0])['Second'][0], 'still away in the year they left');
+    }
+
+    public function test_coming_back_into_a_planned_year_without_dates_waits_for_the_end_of_the_year_they_left(): void
+    {
+        $x = $this->class['Second'];
+        $this->leave($x, today()->toDateString())->assertSessionHas('status');
+        $before = $this->places($this->terms[0]);
+        $next = \App\Models\AcademicYear::create(['year_label' => '2027-2028', 'is_active' => false]);
+        app(StudentLeavingService::class)->returned($this->registrar->user, $x->fresh(), $next->id);
+        $this->assertSame($this->terms[3]->end_date->copy()->addDay()->toDateString(), StudentLeaving::sole()->return_date->toDateString());
+        $this->assertSame($before, $this->places($this->terms[0]));
+        $this->assertNull($before['Second'][0]);
+    }
+
+    // --- More on locked terms -------------------------------------------------------------------
+
+    public function test_editing_a_locked_terms_dates_doesnt_change_who_had_left(): void
+    {
+        $this->leave($this->class['Second'], today()->toDateString())->assertSessionHas('status');
+        $this->travel(1)->minutes();
+        $this->lock($this->terms[0]);
+        $before = $this->places($this->terms[0]);
+        $this->assertSame([null, null, 4], $before['Second']);
+        $this->terms[0]->update(['end_date' => today()->subDay()]);
+        $this->assertSame($before, $this->places($this->terms[0]));
+        $this->reopenAndCorrect($this->class['Fifth'], 79);
+        $this->assertSame($before, $this->places($this->terms[0]));
+    }
+
+    public function test_the_locked_year_keeps_its_places_too(): void
+    {
+        foreach ([1, 2, 3] as $i) {
+            foreach (['First' => 95, 'Second' => 90, 'Third' => 85, 'Fourth' => 80, 'Fifth' => 75] as $name => $mark) {
+                $this->setMarks($this->class[$name], $this->section, $this->terms[$i], array_fill_keys(self::KG_CODES, $mark));
+            }
+        }
+        $this->travelTo($this->terms[3]->end_date);
+        $this->leave($this->class['Fourth'], today()->subDay()->toDateString())->assertSessionHas('status');
+        $this->travel(1)->minutes();
+        foreach ($this->terms as $term) {
+            $this->lock($term);
+        }
+        $year = fn () => app(ResultService::class)->sectionYear($this->section)->students->map(fn ($r) => [$r->position, $r->rankedCount])->all();
+        $before = $year();
+        $id = fn ($name) => $this->class[$name]->id;
+        $this->assertSame([[2, 4], [null, null], [4, 4]], [$before[$id('Second')], $before[$id('Fourth')], $before[$id('Fifth')]]);
+        $this->assertSame(4, app(ResultService::class)->sectionYear($this->section)->classTotal());
+
+        $this->travel(1)->minutes();
+        $this->leave($this->class['Second'], today()->subDay()->toDateString())->assertSessionHas('status');
+        $this->undo($this->class['Fourth'])->assertSessionHas('status');
+        $this->reopenAndCorrect($this->class['Fifth'], 76);
+        $this->assertSame($before, $year());
+        $this->assertSame(4, app(ResultService::class)->sectionYear($this->section)->classTotal());
+    }
+
+    // --- Access, corrections and erasure --------------------------------------------------------
+
+    public function test_only_the_registrar_can_record_or_undo_a_leaving(): void
+    {
+        $x = $this->class['Second'];
+        foreach ([$this->teacher, $this->vp, $this->principal, $this->makeStaff('admin', 'Admin', 'admin@test.local')] as $staff) {
+            foreach (['transfer', 'graduate', 'undo-leaving'] as $what) {
+                $this->actingAs($staff->user)->post("/registrar/students/{$x->id}/{$what}", ['last_day' => today()->toDateString(), 'undo_reason' => 'x'])->assertForbidden();
+            }
+        }
+        $this->assertSame(['Enrolled', 0], [$x->fresh()->enrollment_status, StudentLeaving::count()]);
+    }
+
+    public function test_a_day_after_the_last_one_cant_be_corrected(): void
+    {
+        $record = $this->attend($this->class['Second'], today()->toDateString(), 'Absent');
+        $this->leave($this->class['Second'], today()->subDay()->toDateString())->assertSessionHas('status');
+        $this->actingAs($this->registrar->user)->put("/registrar/attendance-corrections/{$record->id}", ['status' => 'Present'])
+            ->assertSessionHas('warning', fn ($w) => str_contains($w, "so this day doesn't count"));
+        $this->assertSame('Absent', $record->fresh()->status);
+    }
+
+    public function test_an_erased_leaver_cant_be_enrolled_again_by_undo_and_the_notice_is_cleared(): void
+    {
+        $x = $this->class['Second'];
+        $this->leave($x, today()->toDateString())->assertSessionHas('status');
+        app(RetentionService::class)->eraseStudent($x->fresh(), 'Invented request', $this->registrar->user);
+        $this->assertSame('Notice erased', $this->teacher->user->notifications()->sole()->data['title']);
+        $this->undo($x->fresh())->assertSessionHas('warning', fn ($w) => str_contains($w, 'There is no leaving to undo'));
+        $this->assertSame('Left', Enrollment::where('student_id', $x->id)->value('status'));
+    }
+
+    public function test_undo_keeps_a_document_that_was_sent_for_approval(): void
+    {
+        $x = $this->class['Second'];
+        $this->leave($x, today()->toDateString(), 'graduate')->assertSessionHas('status');
+        DocumentRequest::where('student_id', $x->id)->where('type', 'Transcript')->update(['status' => 'Pending Approval']);
+        $this->undo($x)->assertSessionHas('warning', 'Transcript was already sent for approval, so it was kept on Documents.');
+        $this->assertSame(['Transcript'], DocumentRequest::where('student_id', $x->id)->pluck('type')->all());
+    }
+
+    public function test_the_export_shows_left_and_never_a_date(): void
+    {
+        $this->leave($this->class['Second'], today()->toDateString())->assertSessionHas('status');
+        $row = DB::table('enrollments')->where('student_id', $this->class['Second']->id)->first(['id', 'student_id', 'section_id', 'status']);
+        $this->assertSame('Left', app(\App\Services\UnreleasedOutcomes::class)->clean('enrollments', $row)->status);
+        $this->assertNotContains('student_leavings', app(\App\Http\Controllers\Admin\DataExportController::class)->tableNames());
     }
 
     // --- The migration --------------------------------------------------------------------------

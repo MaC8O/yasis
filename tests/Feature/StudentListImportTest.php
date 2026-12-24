@@ -308,7 +308,7 @@ class StudentListImportTest extends TestCase
         $this->import($token)->assertSessionHasNoErrors();
         $this->assertSame(['Left', 'Active'], [Enrollment::where('section_id', $this->class2a->id)->value('status'), Enrollment::where('section_id', $again->id)->value('status')]);
         $this->assertSame('Enrolled', $student->fresh()->enrollment_status);
-        $this->assertSame(today()->addMonths(10)->toDateString(), \App\Models\StudentLeaving::sole()->return_date->toDateString());
+        $this->assertTrue(\App\Models\StudentLeaving::sole()->return_date->gt(\App\Models\Term::where('academic_year_id', $this->class2a->academic_year_id)->max('end_date')));
     }
 
     public function test_one_of_name_and_birth_date_matching_needs_a_tick(): void

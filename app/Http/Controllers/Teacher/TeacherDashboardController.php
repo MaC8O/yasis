@@ -34,8 +34,9 @@ class TeacherDashboardController extends Controller
             ?? $activeYear?->terms()->orderBy('sequence')->first();
 
         $attendancePending = $allSections->filter(function ($section) {
-            $rosterCount = $section->rosterOn(today())->count();
-            $markedCount = AttendanceRecord::where('section_id', $section->id)->where('attendance_date', today())->count();
+            $roster = $section->rosterOn(today())->pluck('id');
+            $rosterCount = $roster->count();
+            $markedCount = AttendanceRecord::where('section_id', $section->id)->where('attendance_date', today())->whereIn('student_id', $roster)->count();
 
             return $rosterCount > 0 && $markedCount < $rosterCount;
         })->values();

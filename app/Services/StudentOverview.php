@@ -65,12 +65,12 @@ class StudentOverview
     private function classes(Student $student): array
     {
         $active = AcademicYear::where('is_active', true)->first();
-        $away = TimeAway::forStudents([$student->id]);
         $rows = Enrollment::where('student_id', $student->id)
             ->with(['section.academicYear', 'section.homeroomTeacher:id', 'section.homeroomTeacher.user:id,name'])->orderByDesc('id')->get()
             ->filter(fn ($e) => $e->section)
-            ->each(fn ($e) => $e->setAttribute('left_on', $e->status === 'Left' ? $away->lastDay($student->id) : null))
             ->sortByDesc(fn ($e) => $e->section->academicYear?->year_label, SORT_STRING)->values();
+        $lastDays = \App\Models\StudentLeaving::lastDays($rows);
+        $rows->each(fn ($e) => $e->setAttribute('left_on', $lastDays[$e->id] ?? null));
         $isCurrent = fn ($e) => $active && $e->section->academic_year_id === $active->id && $e->status !== 'Withdrawn';
         $isLater = fn ($e) => $active && $e->section->academicYear?->year_label > $active->year_label && $e->status !== 'Withdrawn';
 

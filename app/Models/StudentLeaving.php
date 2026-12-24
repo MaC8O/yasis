@@ -32,6 +32,24 @@ class StudentLeaving extends Model
         return $query->inForce()->whereNull('return_date');
     }
 
+    /**
+     * The last school day behind each Left place: a student can have left more than once.
+     *
+     * @param  iterable<Enrollment>  $places
+     * @return array<int, string> enrolment id => Y-m-d
+     */
+    public static function lastDays(iterable $places): array
+    {
+        $days = [];
+        foreach (self::inForce()->whereIn('student_id', collect($places)->where('status', 'Left')->pluck('student_id'))->orderBy('id')->get() as $leaving) {
+            foreach ($leaving->places as $id) {
+                $days[$id] = $leaving->last_day->toDateString();
+            }
+        }
+
+        return $days;
+    }
+
     public function student()
     {
         return $this->belongsTo(Student::class)->select(Student::BASIC);
