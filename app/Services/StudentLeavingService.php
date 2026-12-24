@@ -269,7 +269,7 @@ class StudentLeavingService
 
     // --- Coming back ----------------------------------------------------------------------------
 
-    /** Why a student who left can't be put in a class of this school year here, or null. */
+    /** Why a student who left, or finished their class, can't be put in a class of this school year here, or null. */
     public function returnProblem(Student $student, int $academicYearId): ?string
     {
         $leaving = $this->undoable($student);
@@ -277,7 +277,7 @@ class StudentLeavingService
             ->whereHas('section', fn ($q) => $q->where('academic_year_id', $academicYearId))->first() : null;
 
         if (! $place) {
-            return $this->graduatedAfter($student, $academicYearId, $leaving !== null);
+            return $this->finishedProblem($student, $academicYearId, $leaving !== null);
         }
         $on = $leaving->last_day->format('j M Y');
 
@@ -287,16 +287,21 @@ class StudentLeavingService
     }
 
     /**
-     * A Graduated student who finished a class of that year: its place is Completed. Graduated by a promotion
-     * batch there is no leaving record; promoted first and marked Graduated later ($undoable), there is one.
+     * A student who finished a class of that year: its place is Completed, and is never opened again. Graduated
+     * by a promotion batch there is no leaving record; promoted first and marked Graduated later ($undoable),
+     * there is one.
      */
-    private function graduatedAfter(Student $student, int $academicYearId, bool $undoable): ?string
+    private function finishedProblem(Student $student, int $academicYearId, bool $undoable): ?string
     {
-        $place = $student->enrollment_status !== 'Graduated' ? null : Enrollment::with('section.academicYear')->where('student_id', $student->id)
-            ->where('status', 'Completed')->whereHas('section', fn ($q) => $q->where('academic_year_id', $academicYearId))->latest('id')->first();
+        $places = Enrollment::with('section.academicYear')->where('student_id', $student->id)->whereIn('status', ['Active', 'Completed'])
+            ->whereHas('section', fn ($q) => $q->where('academic_year_id', $academicYearId))->latest('id')->get();
+        $place = $places->firstWhere('status', 'Completed');
 
-        if (! $place) {
+        if (! $place || $places->contains('status', 'Active')) {
             return null;
+        }
+        if ($student->enrollment_status !== 'Graduated') {
+            return "the student finished {$place->section->name} in {$place->section->academicYear->year_label}, and a finished class isn't opened again";
         }
 
         return $undoable
