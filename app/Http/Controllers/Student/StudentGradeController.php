@@ -22,7 +22,7 @@ class StudentGradeController extends Controller
         abort_unless($student, 403);
 
         $activeYear = AcademicYear::where('is_active', true)->first();
-        $terms = $activeYear?->terms()->orderBy('sequence')->get() ?? collect();
+        $terms = $results->termsFor($student, $activeYear?->terms()->orderBy('sequence')->get() ?? collect());
         $term = Term::familyDefault($terms, $request->integer('term') ?: null);
         $view = $results->for($student, $term);
 

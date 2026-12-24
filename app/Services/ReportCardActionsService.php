@@ -147,6 +147,9 @@ class ReportCardActionsService
             if (! Term::sharedLock()->findOrFail($term->id)->results_released) {
                 throw new ActionRefused("{$term->name}'s report has not been released yet.");
             }
+            if (app(FamilyResults::class)->termsFor($student, collect([$term]))->isEmpty()) {
+                throw new ActionRefused("{$student->name} has no report for {$term->name}: they weren't at the school then.");
+            }
             $exists = ReportAcknowledgement::current()->where('term_id', $term->id)->where('student_id', $student->id)
                 ->where('role', ReportAcknowledgement::GUARDIAN)->lockForUpdate()->exists();
             if ($exists) {

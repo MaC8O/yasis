@@ -471,6 +471,8 @@ Route::middleware(['auth', 'role:registrar'])->prefix('registrar')->name('regist
     Route::post('/students/{student}/transfer', [StudentLeavingController::class, 'transfer'])->name('students.transfer');
     Route::post('/students/{student}/graduate', [StudentLeavingController::class, 'graduate'])->name('students.graduate');
     Route::post('/students/{student}/undo-leaving', [StudentLeavingController::class, 'undo'])->name('students.undo-leaving');
+    Route::post('/students/{student}/enrol-again', [StudentLeavingController::class, 'comeBack'])->name('students.enrol-again');
+    Route::post('/students/{student}/last-day', [StudentLeavingController::class, 'lastDay'])->name('students.last-day');
     Route::post('/students/{student}/login', [StudentController::class, 'storeLogin'])->name('students.login.store');
 
     // Guardian and student portal accounts only — the service refuses (403) any other account id.

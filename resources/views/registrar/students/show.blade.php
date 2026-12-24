@@ -129,6 +129,34 @@
                 <x-badge color="blue">Already {{ $student->enrollment_status }}</x-badge>
                 @if ($leaving)
                     <p class="mt-3 text-sm" data-last-day>Last school day: <span class="font-semibold">{{ $leaving->last_day->format('j M Y') }}</span>. Recorded by {{ $leaving->recordedBy?->name ?? 'a former account' }} on {{ $leaving->created_at->format('j M Y') }}.</p>
+                    @if ($returnChoices)
+                        <details class="mt-3" data-enrol-again @if ($errors->hasAny(['first_day', 'section_id'])) open @endif>
+                            <summary class="cursor-pointer inline-flex items-center min-h-[44px] text-sm font-semibold text-brand">Enrol again this school year</summary>
+                            <form method="POST" action="{{ route('registrar.students.enrol-again', $student) }}" class="mt-2 space-y-3">
+                                @csrf
+                                <p class="text-sm text-neutral-600">For a student who really left and came back. The days away don't count in attendance. The certificate drafts made when they left are kept. The class's teachers get a notice.</p>
+                                @if ($lockedWithout)
+                                    <p class="text-sm text-warning font-semibold">{{ implode(' and ', $lockedWithout) }} {{ count($lockedWithout) === 1 ? 'was' : 'were' }} locked while the student was away. They stay without a position there.</p>
+                                @endif
+                                <div>
+                                    <label for="first_day" class="block text-sm font-semibold mb-1">First day back</label>
+                                    <input id="first_day" type="date" name="first_day" required min="{{ $leaving->last_day->copy()->addDay()->toDateString() }}" max="{{ today()->toDateString() }}" value="{{ old('first_day', today()->toDateString()) }}" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm min-h-[44px]">
+                                    @error('first_day')<p class="mt-1 text-sm text-danger">{{ $message }}</p>@enderror
+                                </div>
+                                <div>
+                                    <label for="return_section" class="block text-sm font-semibold mb-1">Class</label>
+                                    <select id="return_section" name="section_id" required class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm min-h-[44px]">
+                                        @foreach ($returnChoices['sections'] as $section)
+                                            <option value="{{ $section->id }}" @selected((int) old('section_id', $returnChoices['place']->section_id) === $section->id)>{{ $section->name }}</option>
+                                        @endforeach
+                                    </select>
+                                    @if ($returnChoices['recorded'])<p class="mt-1 text-xs text-neutral-500" data-only-their-class>They have {{ $returnChoices['recorded'] }} in {{ $returnChoices['place']->section->name }}, so they can only come back to that class.</p>@endif
+                                    @error('section_id')<p class="mt-1 text-sm text-danger">{{ $message }}</p>@enderror
+                                </div>
+                                <button type="submit" class="bg-neutral-900 text-white font-semibold rounded-lg px-4 py-2.5 text-sm min-h-[44px] hover:bg-neutral-700">Enrol again</button>
+                            </form>
+                        </details>
+                    @endif
                     <details class="mt-3" data-undo-leaving @if ($errors->has('undo_reason')) open @endif>
                         <summary class="cursor-pointer inline-flex items-center min-h-[44px] text-sm font-semibold text-brand">Undo leaving</summary>
                         <form method="POST" action="{{ route('registrar.students.undo-leaving', $student) }}" class="mt-2 space-y-3">
@@ -148,8 +176,22 @@
                             <button type="submit" class="bg-neutral-900 text-white font-semibold rounded-lg px-4 py-2.5 text-sm min-h-[44px] hover:bg-neutral-700">Undo leaving</button>
                         </form>
                     </details>
+                @elseif ($noLastDay)
+                    <form method="POST" action="{{ route('registrar.students.last-day', $student) }}" class="mt-3 space-y-3" data-add-last-day>
+                        @csrf
+                        <p class="text-sm text-neutral-600">No last school day is recorded. Add it, so attendance after that day doesn't count and the student moves to Left in their class. Terms already locked don't change.</p>
+                        <div>
+                            <label for="last_day" class="block text-sm font-semibold mb-1">Last school day</label>
+                            <input id="last_day" type="date" name="last_day" required max="{{ today()->toDateString() }}" value="{{ old('last_day') }}" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm min-h-[44px]">
+                            @error('last_day')<p class="mt-1 text-sm text-danger">{{ $message }}</p>@enderror
+                        </div>
+                        <button type="submit" class="bg-neutral-900 text-white font-semibold rounded-lg px-4 py-2.5 text-sm min-h-[44px] hover:bg-neutral-700">Save last school day</button>
+                    </form>
                 @endif
             @endif
+            @foreach ($timesAway as $away)
+                <p class="mt-3 text-sm text-neutral-600" data-time-away>Away after {{ $away->last_day->format('j M Y') }}, back on {{ $away->return_date->format('j M Y') }}.</p>
+            @endforeach
         </x-card>
     </div>
 

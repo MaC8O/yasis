@@ -1,13 +1,16 @@
 <x-app-layout title="Notify Absence" subtitle="Let the school know in advance when your child will be away." badge="Guardian · Read + Notify" role="guardian">
     <x-child-switcher :children="$children" :child="$child" route="guardian.absence-notices.index" />
 
+    @unless ($child->hasLeft())
     <x-card>
         <p class="text-sm text-warning bg-warning-soft border border-warning-line rounded-lg px-4 py-3">
             Not a request — this notifies your homeroom teacher and flags the date(s); Excused applies at attendance time.
         </p>
     </x-card>
+    @endunless
 
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <div class="grid grid-cols-1 {{ $child->hasLeft() ? '' : 'lg:grid-cols-2' }} gap-6">
+        @unless ($child->hasLeft())
         <x-card title="New absence notice" :subtitle="'For '.$child->name.' · '.($child->department->name ?? '')">
             <form method="POST" action="{{ route('guardian.absence-notices.store') }}" class="space-y-4">
                 @csrf
@@ -30,6 +33,7 @@
                 <span class="text-xs text-neutral-400 ml-2">Your teacher will be notified right away.</span>
             </form>
         </x-card>
+        @endunless
 
         <x-card title="My notices" :subtitle="'Status of past requests for '.$child->name.'.'">
             <div class="space-y-4">
@@ -42,7 +46,7 @@
                                 {{ $notice->status === 'Acknowledged' ? 'Acknowledged by Homeroom Teacher' : $notice->status }}
                             </x-badge>
                         </div>
-                        @if (in_array($notice->status, ['Submitted', 'Acknowledged']) && $notice->from_date->isFuture())
+                        @if (in_array($notice->status, ['Submitted', 'Acknowledged']) && $notice->from_date->isFuture() && ! $child->hasLeft())
                             <div class="flex gap-3 mt-2">
                                 <button type="button" @click="editing = !editing" class="text-xs font-semibold text-neutral-700 border border-neutral-300 rounded-lg px-3 py-1.5 hover:bg-neutral-50 transition-colors">Edit</button>
                                 <form method="POST" action="{{ route('guardian.absence-notices.cancel', $notice) }}" onsubmit="return confirm('Cancel this absence notice?');">
@@ -58,7 +62,7 @@
                             </form>
                         @else
                             <p class="text-xs text-neutral-400 mt-1">
-                                {{ $notice->status === 'Cancelled' ? 'Withdrawn before the date.' : 'Locked: the absence has started.' }}
+                                {{ match (true) { $notice->status === 'Cancelled' => 'Withdrawn before the date.', $child->hasLeft() => 'Kept as a record.', default => 'Locked: the absence has started.' } }}
                             </p>
                         @endif
                         <hr class="mt-4 border-neutral-100">

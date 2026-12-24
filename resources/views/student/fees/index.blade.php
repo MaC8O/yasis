@@ -1,4 +1,5 @@
 <x-app-layout title="Fees" subtitle="Your fee account, from the school's finance office. Read-only." :badge="$student->name" role="student">
+    <x-left-school :student="$student" own />
     @include('fees.partials.summary', ['latest' => $statements->first(), 'student' => $student, 'pdfUrl' => route('student.fees.statement')])
 
     @include('fees.partials.statements', ['statements' => $statements])

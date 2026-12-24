@@ -141,6 +141,12 @@ class Student extends Model
         return $this->hasMany(StudentLeaving::class);
     }
 
+    /** Transferred or Graduated: no longer at the school. */
+    public function hasLeft(): bool
+    {
+        return $this->enrollment_status !== 'Enrolled';
+    }
+
     /** The class to name beside the student: their current one, or for a student who left the last one, marked "(left)". */
     public function classLabel(): ?string
     {

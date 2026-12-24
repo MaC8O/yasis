@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Guardian;
 
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Guardian\Concerns\ResolvesChild;
+use App\Exceptions\ActionRefused;
 use App\Models\AbsenceNotice;
+use App\Models\Student;
 use App\Services\AuditService;
 use Illuminate\Http\Request;
 
@@ -36,7 +38,7 @@ class GuardianAbsenceNoticeController extends Controller
         ]);
 
         $guardian = $request->user()->guardian;
-        abort_unless($guardian->students()->where('students.id', $data['student_id'])->exists(), 403);
+        $this->assertAtSchool($this->chosenChild($request, (int) $data['student_id']));
 
         $notice = AbsenceNotice::create([
             'student_id' => $data['student_id'],
@@ -52,11 +54,20 @@ class GuardianAbsenceNoticeController extends Controller
         return back()->with('status', 'The school has been notified. Your homeroom teacher will see this.');
     }
 
+    /** A family that left can read its notices, not send or change them. */
+    private function assertAtSchool(Student $child): void
+    {
+        if ($child->hasLeft()) {
+            throw new ActionRefused("{$child->name} is no longer at the school, so there is nothing to notify. Nothing was changed.");
+        }
+    }
+
     protected function authorizeUpcoming(Request $request, AbsenceNotice $notice): void
     {
         $guardian = $request->user()->guardian;
         abort_unless($notice->guardian_id === $guardian->id, 403);
         abort_unless(in_array($notice->status, ['Submitted', 'Acknowledged']) && $notice->from_date->isFuture(), 403, 'This notice can no longer be edited.');
+        $this->assertAtSchool($this->chosenChild($request, (int) $notice->student_id));
     }
 
     public function update(Request $request, AbsenceNotice $absenceNotice, AuditService $audit)

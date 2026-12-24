@@ -118,6 +118,7 @@ erDiagram
     staff_profiles ||--o{ sections : "homeroom teacher"
     sections ||--o{ enrollments : contains
     students ||--o{ enrollments : "placed by"
+    students ||--o{ student_leavings : "away from school"
     sections ||--o{ teaching_assignments : "taught in"
     subjects ||--o{ teaching_assignments : "subject of"
     staff_profiles ||--o{ teaching_assignments : teaches
@@ -184,7 +185,9 @@ A mark in a locked term changes only through a grade change request that the VP 
 
 ### A student who leaves
 
-`StudentLeavingService` handles Transfer / Drop, Mark Graduated and Undo leaving. Leaving sets the student's class place (`enrollments.status`) to `Left`, or to `Withdrawn` for a place in a later year, and adds a `student_leavings` row with the last school day. The row also lists the places and documents the leaving changed, so an undo puts back exactly those. A row is never deleted: an undo fills `undone_at`, and coming back in a later school year fills `return_date`.
+`StudentLeavingService` handles Transfer / Drop, Mark Graduated, Undo leaving and coming back in the same school year (`comeBack()`). Leaving sets the student's class place (`enrollments.status`) to `Left`, or to `Withdrawn` for a place in a later year, and adds a `student_leavings` row with the last school day. The row also lists the places and documents the leaving changed, so an undo puts back exactly those. A row is never deleted: an undo fills `undone_at`, and coming back, in the same school year or a later one, fills `return_date`. Students marked as left before these rows existed get theirs from `recordLastDay()`, used by the Registrar's page and by `students:record-last-days`.
+
+What a family keeps after a student leaves is decided per child. `Student::hasLeft()` says whether the student is still at the school. `FamilyAccess::children()` is the list every guardian page uses: children at the school first, without a child who left in an earlier school year. `FamilyResults` shows a student who left released results only, and only the terms they were in (`termsFor()`). Family pages show the `<x-left-school>` box. The accounts themselves are closed by the school-year change below.
 
 `TimeAway` is the only place that decides whether a day counts for a student. The last school day counts. Attendance, lesson figures and results all ask it. Read a class's list for a day with `Section::rosterOn($date)`, and never count attendance rows without `TimeAway::exclude()`.
 

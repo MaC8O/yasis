@@ -8,6 +8,8 @@ use App\Models\Student;
 use App\Models\Term;
 use App\Models\TermReopening;
 use App\Services\Results\FamilyTermView;
+use App\Support\TimeAway;
+use Illuminate\Support\Collection;
 
 /**
  * What a guardian or a student may see of a term's marks (privacy PR, December 2026). The Grades
@@ -17,7 +19,8 @@ use App\Services\Results\FamilyTermView;
  * - released by the Principal: the official results (every release needs a locked term, L41);
  * - ended or locked, but not released: nothing;
  * - during the term: item marks and each subject's running mark, or nothing when the setting
- *   "Families see marks during the term" (L40) is off.
+ *   "Families see marks during the term" (L40) is off;
+ * - a student who left: released results only, never the running marks.
  *
  * Report cards: ReportCardService::build(family: true).
  */
@@ -31,6 +34,9 @@ class FamilyResults
 
     public const HIDDEN = 'hidden';
 
+    /** During the term, for a student who left. */
+    public const LEFT = 'left';
+
     public function __construct(private ResultService $results, private GradeService $grades) {}
 
     public static function stage(Term $term): string
@@ -43,12 +49,29 @@ class FamilyResults
         };
     }
 
+    /**
+     * The terms a family can choose: without those the student was away from the school for, start to
+     * end, unless they have a result there (the same rule as the report card).
+     *
+     * @param  Collection<int, Term>  $terms
+     * @return Collection<int, Term>
+     */
+    public function termsFor(Student $student, Collection $terms): Collection
+    {
+        $away = TimeAway::forStudents([$student->id]);
+
+        return $terms->reject(fn (Term $t) => $away->throughout($student->id, $t->start_date, $t->end_date) && ! $this->results->studentTerm($student, $t)->result)->values();
+    }
+
     public function for(Student $student, ?Term $term): ?FamilyTermView
     {
         if (! $term) {
             return null;
         }
         $stage = self::stage($term);
+        if ($stage === self::DURING && $student->hasLeft()) {
+            $stage = self::LEFT;
+        }
         $section = $this->results->sectionFor($student, $term);
 
         return match ($stage) {

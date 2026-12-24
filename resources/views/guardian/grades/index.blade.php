@@ -19,7 +19,7 @@
     @if ($view)
         @include('grades.partials.family-term')
     @else
-        <x-card><p class="text-sm text-neutral-400">No terms are set up for this school year yet.</p></x-card>
+        <x-card><p class="text-sm text-neutral-400">No terms to show for this school year.</p></x-card>
     @endif
 
     <x-card title="Report cards" subtitle="Open a released report card to read it, download it, and acknowledge it.">

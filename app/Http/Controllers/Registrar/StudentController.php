@@ -56,6 +56,12 @@ class StudentController extends Controller
             $query->whereHas('enrollments', fn ($q) => $q->where('section_id', $sectionId)->where('status', 'Active'));
         }
 
+        // Marked as left before last school days were recorded: the Registrar adds the day on their page.
+        $withoutLastDay = StudentLeavingService::withoutLastDay()->count();
+        if ($request->boolean('no_last_day')) {
+            $query->whereIn('students.id', StudentLeavingService::withoutLastDay()->select('students.id'));
+        }
+
         // Master-detail: the panel opens only for an explicitly chosen ?selected=<id> — unlike
         // User Management it does not auto-select the first row, because every panel view is
         // logged as access to that student's record (§3.8) and must reflect a deliberate choice.
@@ -69,6 +75,7 @@ class StudentController extends Controller
             'students' => $query->orderBy('name')->paginate(PerPage::resolve($request))->withQueryString(),
             'departments' => Department::academic()->orderBy('name')->get(),
             'sections' => Section::whereHas('academicYear', fn ($q) => $q->where('is_active', true))->orderByRaw('LENGTH(name), name')->get(),
+            'withoutLastDay' => $withoutLastDay,
             'filters' => $request->only(['search', 'department', 'section']),
             // QA finding 6: a class in another year (a planned one, most often) is shown with its year.
             'activeYearId' => $activeYear?->id,
@@ -239,6 +246,9 @@ class StudentController extends Controller
             'leftOn' => \App\Models\StudentLeaving::lastDays($student->enrollments),
             'leaving' => $leaving = $leavings->undoable($student),
             'lockedWithout' => $leaving ? $leavings->lockedWithout($leaving) : [],
+            'returnChoices' => $leavings->returnChoices($student),
+            'timesAway' => $student->leavings()->inForce()->whereNotNull('return_date')->orderBy('last_day')->get(),
+            'noLastDay' => StudentLeavingService::withoutLastDay()->whereKey($student->id)->exists(),
             'leavingDocuments' => $leaving ? DocumentRequest::whereIn('id', $leaving->documents)->get() : collect(),
         ]);
     }

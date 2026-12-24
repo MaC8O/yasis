@@ -2,6 +2,8 @@
 <x-app-layout title="Behavior" :subtitle="$role === 'guardian' ? $student->name.'’s behavior record' : 'Your behavior record'" :role="$role">
     @if ($children && $children->count() > 1)
         <x-child-switcher :children="$children" :child="$student" route="guardian.behavior.index" />
+    @else
+        <x-left-school :student="$student" :own="$role === 'student'" />
     @endif
 
     @php

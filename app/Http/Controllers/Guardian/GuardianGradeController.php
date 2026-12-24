@@ -28,7 +28,7 @@ class GuardianGradeController extends Controller
         $child = $this->selectedChild($request);
 
         $activeYear = AcademicYear::where('is_active', true)->first();
-        $terms = $activeYear?->terms()->orderBy('sequence')->get() ?? collect();
+        $terms = $results->termsFor($child, $activeYear?->terms()->orderBy('sequence')->get() ?? collect());
         $term = Term::familyDefault($terms, $request->integer('term') ?: null);
         $view = $results->for($child, $term);
 
@@ -73,7 +73,7 @@ class GuardianGradeController extends Controller
 
     public function acknowledge(Request $request, Term $term, ReportCardActionsService $actions)
     {
-        $child = $this->selectedChild($request);
+        $child = $request->filled('child') ? $this->chosenChild($request, $request->integer('child')) : $this->selectedChild($request);
         $actions->guardianAcknowledge($child, $term, $request->user());
 
         return back()->with('status', "Thank you. {$child->name}'s {$term->name} report is acknowledged.");

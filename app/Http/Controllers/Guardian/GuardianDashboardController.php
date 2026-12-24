@@ -25,7 +25,7 @@ class GuardianDashboardController extends Controller
 
         $activeYear = AcademicYear::where('is_active', true)->first();
         // Item 1 of the usability review: the latest term with released results, as the Grades page opens on.
-        $currentTerm = Term::familyDefault($activeYear?->terms()->orderBy('sequence')->get() ?? collect(), $request->integer('term') ?: null);
+        $currentTerm = Term::familyDefault($results->termsFor($child, $activeYear?->terms()->orderBy('sequence')->get() ?? collect()), $request->integer('term') ?: null);
 
         // The same figures as the Grades page: only what this term's stage allows.
         $view = $results->for($child, $currentTerm);
