@@ -9,6 +9,7 @@ use App\Models\ResultFreeze;
 use App\Models\Student;
 use App\Services\AuditService;
 use App\Services\StatementOfMarksService;
+use App\Services\TwoKeyApprovalService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 
@@ -89,12 +90,10 @@ class DocumentRequestController extends Controller
         return redirect()->route('registrar.documents.index')->with('status', "{$data['type']} draft created for {$student->name}.");
     }
 
-    public function submitForApproval(Request $request, DocumentRequest $documentRequest, AuditService $audit)
+    public function submitForApproval(Request $request, DocumentRequest $documentRequest, TwoKeyApprovalService $approvals)
     {
-        abort_unless($documentRequest->type === 'Transcript' && $documentRequest->status === 'Draft', 403);
-
-        $documentRequest->update(['status' => 'Pending Approval']);
-        $audit->log($request->user(), 'Submitted transcript for two-key approval', 'DocumentRequest', $documentRequest->id);
+        abort_unless($documentRequest->type === 'Transcript', 403);
+        $approvals->submitTranscript($documentRequest, $request->user());
 
         return back()->with('status', 'Transcript submitted — awaiting VP Academic then Principal approval.');
     }

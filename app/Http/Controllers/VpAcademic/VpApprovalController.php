@@ -6,48 +6,41 @@ use App\Http\Controllers\Controller;
 use App\Models\DocumentRequest;
 use App\Models\GradeChangeRequest;
 use App\Models\PromotionBatch;
-use App\Services\AuditService;
+use App\Models\Student;
 use App\Services\PromotionService;
+use App\Services\TwoKeyApprovalService;
 use Illuminate\Http\Request;
 
 class VpApprovalController extends Controller
 {
     public function index(PromotionService $promotions)
     {
-        $batches = PromotionBatch::where('status', 'Pending')->with(['fromSection.department', 'fromSection.academicYear', 'preparedBy.user', 'items.student' => fn ($q) => $q->select(\App\Models\Student::BASIC), 'items.toSection'])->get();
+        // Never the whole student record: religion and other private fields are for the Registrar and Principal.
+        $basic = fn ($q) => $q->select(Student::BASIC);
+        $batches = PromotionBatch::where('status', 'Pending')->with(['fromSection.department', 'fromSection.academicYear', 'preparedBy.user', 'items.student' => $basic, 'items.toSection'])->get();
 
         return view('vp_academic.approvals.index', [
             'promotionBatches' => $batches,
             'promotionChanges' => $batches->mapWithKeys(fn ($b) => [$b->id => $promotions->sentences($b, $promotions->plan($b))]),
-            'transcripts' => DocumentRequest::where('type', 'Transcript')->where('status', 'Pending Approval')->with(['student', 'preparedBy.user'])->get(),
+            'transcripts' => DocumentRequest::where('type', 'Transcript')->where('status', 'Pending Approval')->with(['student' => $basic, 'preparedBy.user'])->get(),
             'gradeChanges' => GradeChangeRequest::where('status', 'Pending')
-                ->with(['assessment.category.section', 'assessment.category.subject', 'student', 'term', 'requestedBy.user'])
+                ->with(['assessment.category.section', 'assessment.category.subject', 'student' => $basic, 'term', 'requestedBy.user'])
                 ->latest()->get(),
             'reopenings' => \App\Models\TermReopening::where('status', \App\Models\TermReopening::REQUESTED)
                 ->with(['term', 'sections.section', 'requestedBy'])->oldest('id')->get(),
         ]);
     }
 
-    public function approveGradeChange(Request $request, GradeChangeRequest $gradeChangeRequest, AuditService $audit)
+    public function approveGradeChange(Request $request, GradeChangeRequest $gradeChangeRequest, TwoKeyApprovalService $approvals)
     {
-        abort_unless($gradeChangeRequest->status === 'Pending', 403);
-
-        $vp = $request->user()->staffProfile;
-        $gradeChangeRequest->update(['status' => 'VP_Approved', 'vp_approved_by' => $vp->id, 'vp_approved_at' => now()]);
-
-        $audit->log($request->user(), 'VP approved grade-change request (first key)', 'GradeChangeRequest', $gradeChangeRequest->id);
+        $approvals->vpDecideGradeChange($gradeChangeRequest, true, $request->user());
 
         return back()->with('status', 'Grade change approved — awaiting Principal co-approval.');
     }
 
-    public function rejectGradeChange(Request $request, GradeChangeRequest $gradeChangeRequest, AuditService $audit)
+    public function rejectGradeChange(Request $request, GradeChangeRequest $gradeChangeRequest, TwoKeyApprovalService $approvals)
     {
-        abort_unless($gradeChangeRequest->status === 'Pending', 403);
-
-        $vp = $request->user()->staffProfile;
-        $gradeChangeRequest->update(['status' => 'Rejected', 'vp_approved_by' => $vp->id, 'vp_approved_at' => now()]);
-
-        $audit->log($request->user(), 'VP rejected grade-change request', 'GradeChangeRequest', $gradeChangeRequest->id);
+        $approvals->vpDecideGradeChange($gradeChangeRequest, false, $request->user());
 
         return back()->with('status', 'Grade-change request rejected.');
     }
@@ -66,27 +59,18 @@ class VpApprovalController extends Controller
         return back()->with('status', 'Promotion batch returned to Registrar.');
     }
 
-    public function approveTranscript(Request $request, DocumentRequest $documentRequest, AuditService $audit)
+    public function approveTranscript(Request $request, DocumentRequest $documentRequest, TwoKeyApprovalService $approvals)
     {
-        abort_unless($documentRequest->type === 'Transcript' && $documentRequest->status === 'Pending Approval', 403);
-        \App\Services\TermReopeningService::refuseIfOpen(\App\Models\TermReopening::openForStudent($documentRequest->student_id), "{$documentRequest->student->name}'s transcript");
-
-        $vp = $request->user()->staffProfile;
-        $documentRequest->update(['status' => 'Approved', 'approved_by' => $vp->id, 'approved_at' => now()]);
-
-        $audit->log($request->user(), 'VP approved transcript (first key)', 'DocumentRequest', $documentRequest->id);
+        abort_unless($documentRequest->type === 'Transcript', 403);
+        $approvals->vpDecideTranscript($documentRequest, true, $request->user());
 
         return back()->with('status', 'Transcript approved — awaiting Principal co-approval.');
     }
 
-    public function rejectTranscript(Request $request, DocumentRequest $documentRequest, AuditService $audit)
+    public function rejectTranscript(Request $request, DocumentRequest $documentRequest, TwoKeyApprovalService $approvals)
     {
-        abort_unless($documentRequest->type === 'Transcript' && $documentRequest->status === 'Pending Approval', 403);
-
-        $vp = $request->user()->staffProfile;
-        $documentRequest->update(['status' => 'Returned', 'approved_by' => $vp->id, 'approved_at' => now()]);
-
-        $audit->log($request->user(), 'VP returned transcript to Registrar', 'DocumentRequest', $documentRequest->id);
+        abort_unless($documentRequest->type === 'Transcript', 403);
+        $approvals->vpDecideTranscript($documentRequest, false, $request->user());
 
         return back()->with('status', 'Transcript returned to Registrar.');
     }

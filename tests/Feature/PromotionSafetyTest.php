@@ -392,4 +392,57 @@ class PromotionSafetyTest extends TestCase
         $this->assertStringStartsWith('select * from `students`', $queries[0]);
         $this->assertStringEndsWith('for update', $queries[0]);
     }
+
+    public function test_the_seats_numbers_count_each_student_once(): void
+    {
+        $this->to->update(['capacity' => 3]);
+        $this->student('Already There', $this->to);
+        $b = Section::create(['academic_year_id' => $this->from->academic_year_id, 'department_id' => $this->from->department_id, 'name' => 'Grade 9-B', 'capacity' => 35]);
+        $elsewhere = $this->student('Other Batch', $b);
+        $gone = $this->student('Gone Since', $b);
+        $this->batch([[$elsewhere, 'Promote'], [$gone, 'Promote']], 'Pending', $b);
+        $gone->update(['enrollment_status' => 'Transferred']);
+        $this->batch([[$elsewhere, 'Promote']], 'VP_Approved', $b); // the same student again
+        $this->batch([[$this->student('Sent Back', $b), 'Promote']], 'Pending', $b)->update(['status' => 'Rejected']);
+
+        $kept = $this->student('Keeps Class');
+        $this->enrol($kept, $this->other);
+        $placed = $this->student('Placed Already');
+        $this->enrol($placed, $this->to);
+        $one = [$this->student('New One'), 'Promote'];
+        $rest = [[$kept, 'Promote'], [$placed, 'Promote'], [$this->student('Stays Back'), 'Retain']];
+
+        // 2 in the class, 1 in other waiting batches, 1 new: over by one.
+        $this->assertSame(['Grade 10-A (2090-2091) would have 4 students for 3 seats: 2 already in it, 1 in other batches waiting for approval and 1 from this batch.'],
+            app(PromotionService::class)->overSeats($this->batch([$one, ...$rest], 'Pending')));
+        $this->to->update(['capacity' => 4]); // exactly full is fine
+        $this->assertSame([], app(PromotionService::class)->overSeats(PromotionBatch::latest('id')->first()));
+    }
+
+    public function test_preparing_a_batch_over_the_seats_warns_with_the_numbers_and_is_allowed(): void
+    {
+        \App\Models\Term::where('academic_year_id', $this->from->academic_year_id)->update(['is_locked' => true]);
+        $this->mock(\App\Services\ResultService::class, function ($m) {
+            $m->shouldReceive('promotionBlocker')->andReturn(null);
+            $m->shouldReceive('promotionRecommendations')->andReturn([]);
+        });
+        $this->to->update(['capacity' => 1]);
+        $students = [$this->student('First One'), $this->student('Second One')];
+        $keeps = $this->student('Keeps Class');
+        $this->enrol($keeps, $this->other);
+        $this->enrol($students[0], $this->other, 'Withdrawn'); // a closed record there: a batch would skip them
+
+        $page = $this->actingAs($this->registrar->user)->get("/registrar/promotions/{$this->from->id}/create")->assertOk()->assertSee('data-over-seats', false);
+        $this->assertSame([1, 0], [$page->viewData('seats')[$this->to->id]['seats'], $page->viewData('seats')[$this->to->id]['before']]);
+        $this->assertSame(1, substr_count($page->getContent(), 'data-placed-later ')); // the student who keeps a class
+        $page->assertSee('data-closed-in="'.$this->other->id.'"', false);
+
+        $post = fn (array $to) => $this->post("/registrar/promotions/{$this->from->id}", ['actions' => array_map(fn ($s, $t) => ['student_id' => $s->id, 'action' => 'Promote', 'to_section_id' => $t->id], $students, $to)]);
+        $post([$this->to, $this->to])->assertSessionHas('status')
+            ->assertSessionHas('warning', fn ($w) => str_contains($w, 'Grade 10-A (2090-2091) would have 2 students for 1 seat: 0 already in it and 2 from this batch.') && str_contains($w, 'The batch was still prepared.'));
+        $this->assertSame([1, 2], [PromotionBatch::count(), PromotionBatchItem::where('to_section_id', $this->to->id)->count()]);
+
+        PromotionBatch::query()->delete();
+        $post([$this->to, $this->other])->assertSessionHas('status')->assertSessionMissing('warning');
+    }
 }

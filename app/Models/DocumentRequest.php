@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\DecidedText;
 use Illuminate\Database\Eloquent\Model;
 
 class DocumentRequest extends Model
@@ -30,6 +31,19 @@ class DocumentRequest extends Model
             'Approved' => $this->type === 'Transcript' ? 'Awaiting Principal approval' : 'Approved',
             default => (string) $this->status,
         };
+    }
+
+    /** For someone who decides a transcript second: what already happened (TwoKeyApprovalService). */
+    public function decidedText(): string
+    {
+        if ($this->status === 'Pending Approval') {
+            return 'This transcript was already submitted for approval.';
+        }
+        $did = $this->status === 'Returned' ? 'returned' : 'approved';
+
+        return $this->principal_approved_at !== null
+            ? DecidedText::for('This transcript', $did, 'Principal', $this->principalApprovedBy, $this->principal_approved_at)
+            : DecidedText::for('This transcript', $did, 'VP', $this->approvedBy, $this->approved_at);
     }
 
     public function student()

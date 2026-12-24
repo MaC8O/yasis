@@ -2,17 +2,13 @@
 
 namespace App\Http\Controllers\Principal;
 
-use App\Exceptions\ActionRefused;
 use App\Http\Controllers\Controller;
 use App\Models\DocumentRequest;
-use App\Models\Grade;
 use App\Models\GradeChangeRequest;
 use App\Models\PromotionBatch;
-use App\Services\AuditService;
 use App\Services\PromotionService;
-use App\Services\ResultFreezeService;
+use App\Services\TwoKeyApprovalService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 class PrincipalApprovalController extends Controller
 {
@@ -30,55 +26,16 @@ class PrincipalApprovalController extends Controller
         ]);
     }
 
-    public function approveGradeChange(Request $request, GradeChangeRequest $gradeChangeRequest, AuditService $audit, ResultFreezeService $freezes)
+    public function approveGradeChange(Request $request, GradeChangeRequest $gradeChangeRequest, TwoKeyApprovalService $approvals)
     {
-        abort_unless($gradeChangeRequest->status === 'VP_Approved', 403);
-
-        $principal = $request->user()->staffProfile;
-        // Loaded before the transaction: a plain read inside it, before the lock, would fix an old view of the releases.
-        $term = $gradeChangeRequest->term;
-
-        DB::transaction(function () use ($request, $gradeChangeRequest, $principal, $audit, $freezes, $term) {
-            // Held to the end, so the release can't change while the correction is recorded.
-            $term->lockYear();
-            // Second key: apply the change. The mark stays attributed to the requesting
-            // teacher; the approval chain lives on the request row and in the audit log.
-            Grade::updateOrCreate(
-                ['assessment_id' => $gradeChangeRequest->assessment_id, 'student_id' => $gradeChangeRequest->student_id],
-                ['score' => $gradeChangeRequest->new_score, 'entered_by' => $gradeChangeRequest->requested_by]
-            );
-
-            $gradeChangeRequest->update([
-                'status' => 'Applied',
-                'principal_approved_by' => $principal->id,
-                'principal_approved_at' => now(),
-                'applied_at' => now(),
-            ]);
-
-            // A locked term's stored results are re-frozen for that section, with the freeze's own rules;
-            // what changed is followed up as after a reopen (PR B): revisions, re-acknowledgement, promotion review.
-            $category = $gradeChangeRequest->assessment->category;
-            $revisions = app(\App\Services\ResultRevisionService::class);
-            $before = $revisions->snapshot($category->section, $category->term);
-            $freezes->refreezeSection($category->section, $category->term, $request->user(), "Grade change #{$gradeChangeRequest->id} applied");
-            $changes = $revisions->diff($before, $revisions->snapshot($category->section, $category->term));
-            $revisions->record($category->term, $category->section, $changes, $request->user(), gradeChange: $gradeChangeRequest);
-
-            // Last, so the audit chain's turn isn't held during the recalculation above.
-            $audit->log($request->user(), 'Principal co-approved and applied grade change', 'GradeChangeRequest', $gradeChangeRequest->id);
-        });
+        $approvals->applyGradeChange($gradeChangeRequest, $request->user());
 
         return back()->with('status', 'Grade change approved and applied.');
     }
 
-    public function rejectGradeChange(Request $request, GradeChangeRequest $gradeChangeRequest, AuditService $audit)
+    public function rejectGradeChange(Request $request, GradeChangeRequest $gradeChangeRequest, TwoKeyApprovalService $approvals)
     {
-        abort_unless($gradeChangeRequest->status === 'VP_Approved', 403);
-
-        $principal = $request->user()->staffProfile;
-        $gradeChangeRequest->update(['status' => 'Rejected', 'principal_approved_by' => $principal->id, 'principal_approved_at' => now()]);
-
-        $audit->log($request->user(), 'Principal rejected grade-change request', 'GradeChangeRequest', $gradeChangeRequest->id);
+        $approvals->principalRejectGradeChange($gradeChangeRequest, $request->user());
 
         return back()->with('status', 'Grade-change request rejected.');
     }
@@ -100,28 +57,18 @@ class PrincipalApprovalController extends Controller
         return back()->with('status', 'Promotion batch rejected.');
     }
 
-    public function approveTranscript(Request $request, DocumentRequest $documentRequest, AuditService $audit)
+    public function approveTranscript(Request $request, DocumentRequest $documentRequest, TwoKeyApprovalService $approvals)
     {
-        abort_unless($documentRequest->type === 'Transcript' && $documentRequest->status === 'Approved', 403);
-        \App\Services\TermReopeningService::refuseIfOpen(\App\Models\TermReopening::openForStudent($documentRequest->student_id), "{$documentRequest->student->name}'s transcript");
-
-        $principal = $request->user()->staffProfile;
-        $documentRequest->update(['status' => 'Ready', 'principal_approved_by' => $principal->id, 'principal_approved_at' => now()]);
-
-        $audit->log($request->user(), 'Principal co-approved transcript release', 'DocumentRequest', $documentRequest->id);
+        abort_unless($documentRequest->type === 'Transcript', 403);
+        $approvals->principalDecideTranscript($documentRequest, true, $request->user());
 
         return back()->with('status', 'Transcript approved — ready for the Registrar to issue.');
     }
 
-    public function rejectTranscript(Request $request, DocumentRequest $documentRequest, AuditService $audit)
+    public function rejectTranscript(Request $request, DocumentRequest $documentRequest, TwoKeyApprovalService $approvals)
     {
-        abort_unless($documentRequest->type === 'Transcript' && $documentRequest->status === 'Approved', 403);
-        $reason = $this->optionalReason($request);
-
-        $principal = $request->user()->staffProfile;
-        $documentRequest->update(['status' => 'Returned', 'principal_approved_by' => $principal->id, 'principal_approved_at' => now(), 'return_reason' => $reason]);
-
-        $audit->log($request->user(), 'Principal returned transcript to Registrar', 'DocumentRequest', $documentRequest->id, $reason !== null ? ['reason' => $reason] : null);
+        abort_unless($documentRequest->type === 'Transcript', 403);
+        $approvals->principalDecideTranscript($documentRequest, false, $request->user(), $this->optionalReason($request));
 
         return back()->with('status', 'Transcript returned to Registrar.');
     }
