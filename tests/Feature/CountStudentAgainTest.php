@@ -540,11 +540,10 @@ class CountStudentAgainTest extends TestCase
             fn () => $this->post('/teacher/gradebook/scores', ['section_id' => $this->section->id, 'subject_id' => $this->mathId(), 'term_id' => $this->terms[0]->id, 'scores' => [$this->exam()->id => [$id->id => 60]]]),
             fn () => $this->post("/teacher/gradebook/assessments/{$this->exam()->id}/scores-import", ['file' => $file()]),
         ];
-        $armed = false;
+        $armed = 0; // the reopen is closed right after this many reads of it, the last before the write
         $checked = 0;
         DB::listen(function ($query) use (&$armed, &$checked, $r) {
-            if ($armed && str_starts_with($query->sql, 'select') && str_contains($query->sql, 'from `term_reopenings`')) {
-                $armed = false;
+            if ($armed && str_starts_with($query->sql, 'select') && str_contains($query->sql, 'from `term_reopenings`') && --$armed === 0) {
                 $checked++;
                 DB::table('term_reopenings')->where('id', $r->id)->update(['status' => TermReopening::CLOSED]);
             }
@@ -552,11 +551,39 @@ class CountStudentAgainTest extends TestCase
         foreach ($sends as $n => $send) {
             DB::table('term_reopenings')->where('id', $r->id)->update(['status' => TermReopening::APPROVED]);
             $this->actingAs($this->teacher->user)->from('/teacher/gradebook');
-            $armed = true;
+            $armed = 1;
             $send()->assertSessionHasErrors('term');
-            $armed = false;
             $this->assertSame([$n + 1, 85.0], [$checked, $this->mathOf('Third')], "way {$n}");
         }
+
+        DB::table('term_reopenings')->where('id', $r->id)->update(['status' => TermReopening::APPROVED]);
+        $armed = 2;
+        $this->post('/teacher/gradebook/comments', ['student_id' => $id->id, 'term_id' => $this->terms[0]->id, 'comment' => 'Invented.'])->assertSessionHasErrors('term');
+        $this->assertSame([4, 0], [$checked, ReportCardComment::count()]);
+    }
+
+    /** An open term, locked after the page was read and before the ratings or marks are written. */
+    public function test_ratings_and_marks_sent_just_as_the_term_is_locked_are_refused(): void
+    {
+        $stale = $this->terms[3]->fresh();
+        $this->terms[3]->update(['is_locked' => true]);
+        try {
+            app(\App\Services\ReportCardActionsService::class)->savePersonality($this->section, $stale, [$this->class['First']->id => [array_key_first(\App\Models\PersonalityRating::TRAITS) => 'A']], $this->teacher->user);
+            $this->fail('A rating was saved in a locked term.');
+        } catch (\App\Exceptions\ActionRefused $e) {
+            $this->assertStringContainsString('is locked', $e->getMessage());
+        }
+        $this->assertSame(0, \App\Models\PersonalityRating::count());
+
+        $armed = true;
+        DB::listen(function ($query) use (&$armed) {
+            if ($armed && str_starts_with($query->sql, 'select') && str_contains($query->sql, 'from `grades`') === false && str_contains($query->sql, 'from `enrollments`')) {
+                $armed = false;
+                DB::table('terms')->where('id', $this->terms[0]->id)->update(['is_locked' => true]);
+            }
+        });
+        $this->saveMath('Third', 60)->assertSessionHasErrors('term');
+        $this->assertSame([false, 85.0], [$armed, $this->mathOf('Third')]);
     }
 
     public function test_a_word_being_corrected_doesnt_reach_the_locked_year_before_the_class_is_locked_again(): void

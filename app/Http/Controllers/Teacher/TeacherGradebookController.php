@@ -102,11 +102,17 @@ class TeacherGradebookController extends Controller
 
     /**
      * Inside the transaction that writes marks: the term is held, as "Lock again" and locking hold it, and
-     * checked once more, so a mark can't be saved just after the class was locked.
+     * checked once more, so a mark or comment can't be saved just after the class was locked. Then the items,
+     * so two saves of the same item wait for each other. Both before any plain read.
+     *
+     * @param  array<int>  $assessmentIds
      */
-    private function holdScoresOpen(?int $termId, int $sectionId, ?TermReopening $reopening): void
+    private function holdScoresOpen(?int $termId, int $sectionId, ?TermReopening $reopening, array $assessmentIds = []): void
     {
         $term = $termId ? Term::sharedLock()->findOrFail($termId) : null;
+        if ($assessmentIds) {
+            Assessment::whereIn('id', $assessmentIds)->orderBy('id')->lockForUpdate()->get(['id']);
+        }
         if ($this->assertScoresOpen($term, $sectionId)?->id !== $reopening?->id) {
             throw \Illuminate\Validation\ValidationException::withMessages(['term' => "{$term->name} was locked or reopened while you were saving. Nothing was saved. Open the gradebook again."]);
         }
@@ -631,7 +637,7 @@ class TeacherGradebookController extends Controller
         $outside = [];
 
         \Illuminate\Support\Facades\DB::transaction(function () use ($import, $assessment, $category, $section, $teacher, $reopening, $inClass, $rosterIds, &$updated, &$skipped, &$errors, &$changes, &$outside) {
-            $this->holdScoresOpen($category->term_id, $section->id, $reopening);
+            $this->holdScoresOpen($category->term_id, $section->id, $reopening, [$assessment->id]);
             foreach ($import->rows as $i => $row) {
                 $rowNum = $i + 2;
 
@@ -774,8 +780,9 @@ class TeacherGradebookController extends Controller
         $changes = [];
 
         \Illuminate\Support\Facades\DB::transaction(function () use ($scores, $teacher, $assessments, $sectionId, $reopening, &$changes) {
-            foreach ($assessments->pluck('category.term_id')->unique()->sort() as $id) {
-                $this->holdScoresOpen($id, $sectionId, $reopening);
+            if ($assessments->isNotEmpty()) {
+                // One page is one term's: every item was checked against it above.
+                $this->holdScoresOpen($assessments->first()->category->term_id, $sectionId, $reopening, $assessments->modelKeys());
             }
             foreach ($scores as $assessmentId => $studentScores) {
                 foreach ((array) $studentScores as $studentId => $score) {
@@ -880,7 +887,11 @@ class TeacherGradebookController extends Controller
         $homeroomSection = $this->commentSections($request, 'Report-card comment', [$data['student_id'] => $data['comment']], Term::find($data['term_id']), single: true)->get((int) $data['student_id']);
         $reopening = $this->assertScoresOpen(Term::find($data['term_id']), (int) $homeroomSection);
 
-        $comment = $this->writeComment((int) $data['student_id'], (int) $data['term_id'], $teacher->id, $data['comment'], $reopening);
+        $comment = \Illuminate\Support\Facades\DB::transaction(function () use ($data, $homeroomSection, $teacher, $reopening) {
+            $this->holdScoresOpen((int) $data['term_id'], (int) $homeroomSection, $reopening);
+
+            return $this->writeComment((int) $data['student_id'], (int) $data['term_id'], $teacher->id, $data['comment'], $reopening);
+        });
 
         $audit->log($request->user(), 'Saved report-card comment', 'ReportCardComment', $comment->id, $reopening ? ['reopening' => $reopening->id, 'pending' => true] : null);
 

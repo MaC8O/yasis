@@ -240,8 +240,10 @@ class ResultService
     {
         $terms = Term::where('academic_year_id', $section->academic_year_id)->orderBy('sequence')->get();
         $termMarks = []; // student id => subject id => list of rounded term marks
+        $results = null; // the last term's, after the loop
         foreach ($terms as $term) {
-            foreach ($this->sectionTerm($section, $term)->students as $studentId => $result) {
+            $results = $this->sectionTerm($section, $term);
+            foreach ($results->students as $studentId => $result) {
                 foreach ($result->subjects as $subject) {
                     if ($subject->roundedMark !== null) {
                         $termMarks[$studentId][$subject->subjectId][] = $subject->roundedMark;
@@ -263,7 +265,7 @@ class ResultService
         $last = $terms->last();
 
         return $this->calculate($section, $section->academic_year_id, $marks, $rulesFor, true, [], $curriculumFor,
-            $last ? $this->yearWords($section, $last, $only) : [], $resultRules, $away ?? TimeAway::forSections([$section->id]), $terms->first(), $last, $only);
+            $last ? $this->yearWords($section, $last, $results, $only) : [], $resultRules, $away ?? TimeAway::forSections([$section->id]), $terms->first(), $last, $only);
     }
 
     /**
@@ -272,10 +274,9 @@ class ResultService
      *
      * @return array<int, array<int, string>>
      */
-    private function yearWords(Section $section, Term $last, ?array $only): array
+    private function yearWords(Section $section, Term $last, SectionResults $stored, ?array $only): array
     {
         $words = $this->words($section, $last, $only);
-        $stored = $this->sectionTerm($section, $last);
         if (! $stored->frozen) {
             return $words;
         }

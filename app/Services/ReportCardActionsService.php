@@ -86,18 +86,20 @@ class ReportCardActionsService
      */
     public function savePersonality(Section $section, Term $term, array $ratings, User $actor): int
     {
-        // PR B: while the class is reopened, ratings are saved as pending edits, published when it is frozen again.
-        $reopening = $term->is_locked ? \App\Models\TermReopening::approvedFor($section->id, $term->id) : null;
-        if ($term->is_locked && ! $reopening) {
-            throw new ActionRefused("{$term->name} is locked, so its personality ratings can no longer change.");
-        }
         // Q14: rated once a year, on the last term.
         $last = Term::where('academic_year_id', $term->academic_year_id)->orderByDesc('sequence')->first();
         if (ReportRule::personalityOncePerYear() && $last && $last->id !== $term->id) {
             throw new ActionRefused("Personality traits are rated once a year, on {$last->name}.");
         }
 
-        return DB::transaction(function () use ($section, $term, $ratings, $actor, $reopening) {
+        return DB::transaction(function () use ($section, $term, $ratings, $actor) {
+            // Held to the end, so the class can't be locked while the ratings are saved.
+            $term = Term::sharedLock()->findOrFail($term->id);
+            // PR B: while the class is reopened, ratings are saved as pending edits, published when it is frozen again.
+            $reopening = $term->is_locked ? \App\Models\TermReopening::approvedFor($section->id, $term->id) : null;
+            if ($term->is_locked && ! $reopening) {
+                throw new ActionRefused("{$term->name} is locked, so its personality ratings can no longer change.");
+            }
             $roster = $this->roster($section)->all();
             $changes = [];
             foreach ($ratings as $studentId => $traits) {
