@@ -107,7 +107,7 @@
                     <div class="space-y-1">
                         @forelse ($upcoming as $event)
                             @php $c = $typeColors[$event->event_type] ?? '#6b7280'; @endphp
-                            <button type="button" @click="view({{ $payload($event) }})"
+                            <button type="button" x-show="shown('{{ $event->event_type }}')" @click="view({{ $payload($event) }})"
                                     class="w-full flex items-start gap-3 rounded-xl p-2 -mx-2 hover:bg-neutral-50 text-left">
                                 <div class="shrink-0 w-11 text-center rounded-lg py-1" style="background: {{ $c }}14;">
                                     <p class="text-[10px] uppercase font-semibold tabular-nums" style="color: {{ $c }};">{{ $event->start_date->format('M') }}</p>
@@ -128,6 +128,9 @@
                         @empty
                             <p class="text-sm text-neutral-400 text-center py-6">No upcoming events.</p>
                         @endforelse
+                        @if ($upcoming->isNotEmpty())
+                            <p x-show="! {{ \Illuminate\Support\Js::from($upcoming->pluck('event_type')->unique()->values()) }}.some((t) => shown(t))" x-cloak class="text-sm text-neutral-400 text-center py-6" data-none-of-type>None of the next events are of the chosen type.</p>
+                        @endif
                     </div>
                 </x-card>
 

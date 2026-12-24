@@ -34,6 +34,9 @@
 <x-app-layout title="Academic Calendar"
     subtitle="{{ $ctx['role'] === 'admin' ? 'Create, edit, approve and publish school events for all users.' : 'Add academic events (enrollment, exams, deadlines, holidays). Submissions are published once an Admin approves them.' }}"
     badge="{{ ucfirst($ctx['role']) }}" :role="$ctx['role']">
+    @if ($ctx['role'] === 'admin')
+        <p class="text-sm text-neutral-600">The school year's dates and its terms are set on <a href="{{ route('admin.academic-year.index') }}" class="font-semibold text-info hover:underline" data-to-academic-year>Academic Year</a>.</p>
+    @endif
     <div x-data="{
         open: {{ $failedForm ? 'true' : 'false' }},
         mode: '{{ $failedEvent ? 'edit' : 'create' }}',
@@ -195,7 +198,7 @@
                     <div class="space-y-1">
                         @forelse ($upcoming as $event)
                             @php $c = $typeColors[$event->event_type] ?? '#6b7280'; @endphp
-                            <button type="button" @click="openEdit({{ $payload($event) }})"
+                            <button type="button" x-show="shown('{{ $event->event_type }}')" @click="openEdit({{ $payload($event) }})"
                                     class="w-full flex items-start gap-3 rounded-xl p-2 -mx-2 hover:bg-neutral-50 text-left">
                                 <div class="shrink-0 w-11 text-center rounded-lg py-1" style="background: {{ $c }}14;">
                                     <p class="text-[10px] uppercase font-semibold tabular-nums" style="color: {{ $c }};">{{ $event->start_date->format('M') }}</p>
@@ -214,6 +217,9 @@
                         @empty
                             <p class="text-sm text-neutral-400 text-center py-6">No upcoming events.</p>
                         @endforelse
+                        @if ($upcoming->isNotEmpty())
+                            <p x-show="! {{ \Illuminate\Support\Js::from($upcoming->pluck('event_type')->unique()->values()) }}.some((t) => shown(t))" x-cloak class="text-sm text-neutral-400 text-center py-6" data-none-of-type>None of the next events are of the chosen type.</p>
+                        @endif
                     </div>
                 </x-card>
 
