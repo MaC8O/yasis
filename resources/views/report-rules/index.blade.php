@@ -22,9 +22,18 @@
                 @csrf @method('PUT')
                 @foreach ($rules as $rule)
                     @php [$label, $options] = \App\Models\ReportRule::RULES[$rule->key] ?? [$rule->key, null]; @endphp
+                    @php $single = is_array($options) && count($options) === 1; @endphp
                     <div class="rounded-xl border border-neutral-200 p-4">
+                        @if ($single)
+                            {{-- A rule with one choice has nothing to choose: shown as text, and still saved. --}}
+                            <p class="text-sm font-semibold mb-1">{{ $label }}</p>
+                            <p class="text-sm text-neutral-600" data-single-choice="{{ $rule->key }}">{{ reset($options) }}</p>
+                            <input type="hidden" name="values[{{ $rule->key }}]" value="{{ array_key_first($options) }}">
+                        @else
                         <label for="rule-{{ $rule->key }}" class="block text-sm font-semibold mb-1">{{ $label }}</label>
-                        @if ($options === 'text')
+                        @endif
+                        @if ($single)
+                        @elseif ($options === 'text')
                             <input id="rule-{{ $rule->key }}" name="values[{{ $rule->key }}]" type="text" maxlength="120" required value="{{ old('values.'.$rule->key, $rule->value) }}" class="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2.5 text-sm">
                         @elseif ($options === 'count')
                             <input id="rule-{{ $rule->key }}" name="values[{{ $rule->key }}]" type="number" min="0" max="10" value="{{ old('values.'.$rule->key, $rule->value) }}" class="w-32 rounded-lg border border-neutral-200 bg-white px-3 py-2.5 text-sm">
