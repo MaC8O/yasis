@@ -17,10 +17,10 @@
 
 <x-app-layout title="Academic Calendar" subtitle="School events, holidays, exams and term breaks." badge="{{ \App\Support\RoleName::label($role) }}" :role="$role">
     <div x-data="{
-        active: {{ \Illuminate\Support\Js::from(array_keys($typeColors)) }},
+        active: [], {{-- the types chosen; none chosen = all of them --}}
         detail: null,
-        toggle(t) { this.active.includes(t) ? this.active = this.active.filter(x => x !== t) : this.active.push(t); },
-        shown(t) { return this.active.includes(t); },
+        toggle(t) { this.active = this.active.includes(t) ? this.active.filter(x => x !== t) : [...this.active, t]; },
+        shown(t) { return this.active.length === 0 || this.active.includes(t); },
         view(ev) { this.detail = ev; },
     }">
         <x-card class="!py-4">
@@ -45,8 +45,12 @@
             </div>
             <div class="flex flex-wrap items-center gap-2 mt-4 pt-4 border-t border-neutral-100">
                 <span class="text-xs font-semibold uppercase tracking-wide text-neutral-400 mr-1">Filter</span>
+                <button type="button" @click="active = []" :aria-pressed="active.length === 0" data-filter-all
+                        :class="active.length === 0 ? 'border-brand text-brand' : 'border-neutral-200'"
+                        class="inline-flex items-center rounded-full border px-3 py-1 min-h-[44px] text-xs font-medium">All</button>
                 @foreach ($typeColors as $type => $color)
                     <button type="button" @click="toggle('{{ $type }}')"
+                            :aria-pressed="active.includes('{{ $type }}')" data-filter-type="{{ $type }}"
                             :class="shown('{{ $type }}') ? '' : 'opacity-40'"
                             class="inline-flex items-center gap-1.5 rounded-full border border-neutral-200 px-3 py-1 min-h-[44px] text-xs font-medium hover:border-neutral-300">
                         <span class="w-2.5 h-2.5 rounded-full" style="background: {{ $color }}"></span>
