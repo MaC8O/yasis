@@ -236,6 +236,8 @@ in_predicate_conversion_threshold = 0
 
 More detail is in `sdp_doc/testing/environment-notes.md`.
 
+MariaDB before 10.10 also gives the first required `timestamp` column of a new table `ON UPDATE current_timestamp()`, so that date moves whenever its row is updated. The migration `2027_09_20_090000_stop_dates_changing_on_update` removes it from the five columns that had it: when results were locked, a report card was acknowledged, an account was archived, a reopen was requested and a card was revised. It changes no stored date, so a date that had already moved stays wrong. The right time of a lock is in the row's `created_at` and in the audit log. In a new migration, write `->useCurrent()` or `->nullable()` on a timestamp; a test fails if any column changes by itself.
+
 ## Security
 
 - Use HTTPS only. Keep `APP_DEBUG=false` and `APP_ENV=production` on the server.

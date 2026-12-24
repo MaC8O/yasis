@@ -4,9 +4,9 @@ namespace App\Services\Behavior;
 
 use App\Models\BehaviorReport;
 use App\Models\Enrollment;
-use App\Models\Section;
 use App\Models\Student;
 use App\Models\User;
+use App\Services\TeacherScope;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -16,15 +16,14 @@ use Illuminate\Support\Collection;
  *
  * - VP, Principal, Admin, Registrar: all students (only the VP writes; the Principal also decides cases).
  * - Teacher: students with an Active enrollment in a non-archived section of the ACTIVE school year
- *   that they teach (teaching assignment) or are homeroom teacher of. Not earlier years.
+ *   that they teach (an assignment that has started and hasn't ended) or are homeroom teacher of
+ *   (TeacherScope, as on every teacher page). Not earlier years.
  *   They may always open reports they wrote themselves, without the rest of that student's record.
  * - Student: their own record. Guardian: their linked children only.
  */
 class BehaviorAccess
 {
     public const ALL_STUDENT_ROLES = ['vp_academic', 'principal', 'admin', 'registrar'];
-
-    public function __construct(private BehaviorStanding $standing) {}
 
     public function seesAllStudents(User $user): bool
     {
@@ -34,17 +33,7 @@ class BehaviorAccess
     /** Student ids in a teacher's scope for the active school year. */
     public function teacherStudentIds(int $staffId): Collection
     {
-        $yearId = $this->standing->activeYearId();
-        if (! $yearId) {
-            return collect();
-        }
-
-        $sectionIds = Section::where('academic_year_id', $yearId)->whereNull('archived_at')
-            ->where(fn ($q) => $q->where('homeroom_teacher_id', $staffId)
-                ->orWhereIn('id', fn ($sub) => $sub->select('section_id')->from('teaching_assignments')->where('teacher_id', $staffId)))
-            ->pluck('id');
-
-        return Enrollment::whereIn('section_id', $sectionIds)->where('status', 'Active')->distinct()->pluck('student_id');
+        return Enrollment::whereIn('section_id', app(TeacherScope::class)->sections($staffId)->pluck('id'))->where('status', 'Active')->distinct()->pluck('student_id');
     }
 
     /** Students whose full behavior record $user may open (staff lists). */

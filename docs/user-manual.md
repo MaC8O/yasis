@@ -232,6 +232,8 @@ Homeroom teachers take the class's daily attendance: Present, Absent, Late or Ex
 
 A student who left the school stays on the list up to their last school day. After it, attendance can't be saved for them, and days already recorded don't count.
 
+If a student leaves or changes class while you have the page open, Save Attendance saves nothing, no family gets an e-mail, and a message names the student. Everything else you entered is still on the page: check it and save again. What you typed for that student is shown under the message, so you can copy it. Lesson attendance, scores, SUPW, comments and personality ratings work the same way. A score file is different: the rows of your class are saved, and the others are skipped and listed.
+
 Attendance can't be taken for a day still to come. In a locked term the register can't be changed by teachers: ask the Registrar, who corrects it on Absence Corrections.
 
 ### Lesson attendance
@@ -270,7 +272,9 @@ When the VP approves a reopen of your class, you get a notice under My notificat
 
 When a student leaves the school, or a leaving recorded by mistake is undone, you get a notice under My notifications. The student moves to the "Left" list below the scores, with their last school day and the marks they have. New marks can't be entered for them.
 
-If a class is moved to another teacher during the year, you can still open what you entered under "Earlier this year (read-only)", but you can't save.
+If a class is moved to another teacher during the year, you can still open what you entered under "Earlier this year (read-only)", but you can't save. You also no longer see that class's behaviour records or report on its students, except the reports you wrote yourself.
+
+You can only save for students in your own classes. An attempt for any other student is refused and recorded in the audit log.
 
 ### SUPW (Grades 5 to 12)
 
@@ -614,6 +618,7 @@ Each account page shows the ledger lines with Debit, Credit and Balance (in Ks, 
 | A student or parent can't sign in after the new school year started | Their account was deactivated because the student isn't enrolled in the new year (see Archived accounts). Enrolling the student in a class brings the student's and the guardians' accounts back; or the Registrar reactivates the account by hand |
 | A teacher can't see a class | The Registrar checks the teacher's assignment for this school year |
 | Marks can't be saved | The term is locked. For one mark, send a grade change request from the gradebook (the VP, then the Principal, approve it). For more, ask the Principal to reopen the class |
+| "Nothing was saved" with a student's name | The student left the school or changed class while your page was open. Check the page, where the rest of what you entered is still filled in, and save again |
 | A report card isn't visible to a family | The Principal hasn't released the term yet |
 | "Release" is refused | The term isn't locked yet, the Registrar hasn't reviewed every class, or a reopen of the term is waiting or in progress. The calendar says which |
 | A promotion can't be applied for a student | SUPW is still Incomplete. Record Complete first, or hold the student |

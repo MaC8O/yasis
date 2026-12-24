@@ -3,7 +3,9 @@
     $maxLabel = rtrim(rtrim(number_format($max, 2), '0'), '.');
     // PR B: an approved reopen of this class opens its scores (not its items).
     $locked = (bool) $term?->is_locked && ! \App\Models\TermReopening::approvedFor($category->section_id, $term->id);
-    $initial = $roster->mapWithKeys(fn ($s) => [$s->id => old('scores.'.$s->id, $grades->get($s->id)?->score !== null ? rtrim(rtrim(number_format((float) $grades->get($s->id)->score, 2), '0'), '.') : '')]);
+    // After a refused save: what was typed, for this item, while it can still be saved.
+    $typed = ! $locked && (int) old('item') === $assessment->id ? old('scores', []) : [];
+    $initial = $roster->mapWithKeys(fn ($s) => [$s->id => $typed[$s->id] ?? ($grades->get($s->id)?->score !== null ? rtrim(rtrim(number_format((float) $grades->get($s->id)->score, 2), '0'), '.') : '')]);
 @endphp
 <x-app-layout :title="$assessment->name"
               :subtitle="$section->name.' · '.($subject?->name ?? '').' · '.($term?->name ?? '').' · '.$category->name.' ('.rtrim(rtrim(number_format($category->weight_pct, 2), '0'), '.').'%)'"
@@ -32,6 +34,7 @@
     <form method="POST" action="{{ route('teacher.gradebook.assessments.scores.save', $assessment) }}"
           x-data="itemScores(@js($initial), {{ $max }})" @submit="dirty = false" class="space-y-0">
         @csrf @method('PUT')
+        <input type="hidden" name="item" value="{{ $assessment->id }}">
         <x-card :title="'Class scores — '.$roster->count().' '.Str::plural('student', $roster->count())"
                 subtitle="Type a score and press Enter to move to the next student (Tab works too). Leave a box empty to skip that student. One Save stores the whole class.">
             <div class="mb-3 flex flex-wrap items-center gap-3 text-sm">
@@ -81,7 +84,7 @@
     <script>
         function itemScores(initial, max) {
             return {
-                scores: { ...initial }, max, dirty: false,
+                scores: { ...initial }, max, dirty: {{ $typed ? 'true' : 'false' }},
                 init() {
                     window.addEventListener('beforeunload', (e) => { if (this.dirty) { e.preventDefault(); e.returnValue = ''; } });
                     this.$nextTick(() => document.querySelector('[data-score-input]:not([disabled])')?.focus());

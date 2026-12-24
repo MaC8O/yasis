@@ -132,13 +132,16 @@
         <x-card :title="'Personality record · '.($onceAYear ? 'the year' : $term->name)" :subtitle="! $ratingsOpen ? 'Locked: these ratings can no longer change.' : ($term->is_locked ? 'Reopened: changes are saved and shown to families when the class is locked again.' : ($onceAYear ? 'Rated once a year. Rate each trait A, B or C; the ratings print on the final report.' : 'Rate each trait A, B or C. Saved ratings print on the card.'))">
             <form method="POST" action="{{ route('report-cards.personality', [$section, $term]) }}">
                 @csrf @method('PUT')
+                <input type="hidden" name="for" value="{{ $section->id }}-{{ $term->id }}">
+                {{-- After a refused save: what was chosen, for this class and term, while it can still be saved. --}}
+                @php $typed = $ratingsOpen && old('for') === "{$section->id}-{$term->id}" ? old('ratings', []) : []; @endphp
                 <div class="space-y-4">
                     @foreach ($roster as $student)
                         <fieldset class="rounded-xl border border-neutral-200 p-3">
                             <legend class="px-1 text-sm font-semibold">{{ $student->name }}</legend>
                             <div class="grid grid-cols-1 sm:grid-cols-5 gap-3">
                                 @foreach ($traits as $key => $label)
-                                    @php $current = $ratings[$student->id][$key] ?? null; @endphp
+                                    @php $current = array_key_exists($key, $typed[$student->id] ?? []) ? $typed[$student->id][$key] : ($ratings[$student->id][$key] ?? null); @endphp
                                     <div>
                                         <label for="r-{{ $student->id }}-{{ $key }}" class="block text-xs font-semibold mb-1">{{ ucwords(strtolower($label)) }}</label>
                                         <select id="r-{{ $student->id }}-{{ $key }}" name="ratings[{{ $student->id }}][{{ $key }}]" @disabled(! $ratingsOpen)

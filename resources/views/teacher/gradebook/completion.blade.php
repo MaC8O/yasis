@@ -58,9 +58,15 @@
                     <input type="hidden" name="section_id" value="{{ $section->id }}">
                     <input type="hidden" name="subject_id" value="{{ $subject->id }}">
                     <input type="hidden" name="term_id" value="{{ $term->id }}">
+                    {{-- After a refused save: the words that were chosen, for the same gradebook. --}}
+                    @php $typed = (int) old('section_id') === $section->id && (int) old('subject_id') === $subject->id && (int) old('term_id') === $term->id ? old('words', []) : []; @endphp
                     <ul class="divide-y divide-neutral-100">
                         @foreach ($roster as $student)
-                            @php $current = $words[$student->id] ?? null; $locked = $readOnly || ($supwLocked && $current !== 'Incomplete'); @endphp
+                            @php
+                                $current = $words[$student->id] ?? null;
+                                $locked = $readOnly || ($supwLocked && $current !== 'Incomplete');
+                                $chosen = ! $locked && array_key_exists($student->id, $typed) ? $typed[$student->id] : $current;
+                            @endphp
                             <li class="py-3 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4" data-supw-row="{{ $student->id }}">
                                 <label for="w-{{ $student->id }}" class="min-w-0 flex-1">
                                     <span class="font-semibold">{{ $student->name }}</span>
@@ -71,7 +77,7 @@
                                     <option value="">—</option>
                                     @foreach (\App\Models\SubjectStatus::STATUSES as $word)
                                         @if (! $supwLocked || $word === $current || ($current === 'Incomplete' && $word === 'Complete'))
-                                            <option value="{{ $word }}" @selected($current === $word)>{{ $word }}</option>
+                                            <option value="{{ $word }}" @selected($chosen === $word)>{{ $word }}</option>
                                         @endif
                                     @endforeach
                                 </select>

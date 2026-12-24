@@ -10,6 +10,7 @@ use App\Models\AttendanceRecord;
 use App\Models\Section;
 use App\Services\AttendanceScoreService;
 use App\Services\AuditService;
+use App\Services\ClassCheck;
 use App\Services\NotificationService;
 use App\Services\TeacherScope;
 use App\Support\AttendanceRowMessages;
@@ -50,10 +51,11 @@ class TeacherAttendanceController extends Controller
             ->where('to_date', '>=', $date->toDateString())
             ->get()->keyBy('student_id');
 
-        $pendingAcknowledgement = AbsenceNotice::whereIn('student_id', $section->enrollments()->pluck('student_id'))
-            ->where('status', 'Submitted')
-            ->with('student')
-            ->get();
+        // Only the homeroom teacher acknowledges, for the students who are or were in the class when they left.
+        $pendingAcknowledgement = app(TeacherScope::class)->isHomeroom($teacher, $section->id)
+            ? AbsenceNotice::whereIn('student_id', $section->enrollments()->whereIn('status', ['Active', 'Left'])->pluck('student_id'))
+                ->where('status', 'Submitted')->with(['student' => \App\Models\Student::basic()])->get()
+            : collect();
         // A notice for days after the student left has nothing to excuse.
         $away = TimeAway::forStudents($pendingAcknowledgement->pluck('student_id'));
         $pendingAcknowledgement = $pendingAcknowledgement->filter(fn ($n) => $away->leftBefore($n->student_id, $n->from_date) === null)->values();
@@ -90,7 +92,7 @@ class TeacherAttendanceController extends Controller
         ]);
     }
 
-    public function store(Request $request, AuditService $audit, NotificationService $notifier)
+    public function store(Request $request, AuditService $audit, NotificationService $notifier, ClassCheck $check)
     {
         $teacher = $request->user()->staffProfile;
         $sections = $this->accessibleSections($teacher);
@@ -105,11 +107,14 @@ class TeacherAttendanceController extends Controller
             'statuses.*.status' => ['required', Rule::in(['Present', 'Absent', 'Tardy', 'Excused'])],
             'statuses.*.remark' => ['nullable', 'string', 'max:150'],
         ], AttendanceRowMessages::for($request->input('statuses'), 'student_id', \App\Models\Student::query()
-            ->whereKey(AttendanceRowMessages::ids($request->input('statuses'), 'student_id'))->get()
-            ->mapWithKeys(fn (\App\Models\Student $s) => [$s->id => $s->name])->all(),
+            // Names of the class's own students only, whatever ids are sent.
+            ->whereHas('enrollments', fn ($q) => $q->whereIn('section_id', $sections->pluck('id'))->where('section_id', $request->integer('section_id')))
+            ->whereKey(AttendanceRowMessages::ids($request->input('statuses'), 'student_id'))->pluck('name', 'id')->all(),
             'Present, Absent, Late or Excused', 'student') + ['attendance_date.before_or_equal' => 'Attendance can only be taken for today or an earlier day.']);
 
-        abort_unless($sections->contains('id', (int) $data['section_id']), 403, 'You can only take attendance for your classes this school year.');
+        $data['attendance_date'] = \Carbon\Carbon::parse($data['attendance_date'])->toDateString();
+        $check->guard($request->user(), 'Daily register', fn () => abort_unless($sections->contains('id', (int) $data['section_id']), 403, 'You can only take attendance for your classes this school year.'),
+            (int) $data['section_id'], array_column($data['statuses'], 'student_id'));
         // The term must be one of the class's own school year.
         $section = $sections->firstWhere('id', (int) $data['section_id']);
         abort_unless(\App\Models\Term::whereKey($data['term_id'])->value('academic_year_id') === $section->academic_year_id, 403,
@@ -120,13 +125,12 @@ class TeacherAttendanceController extends Controller
             throw new \App\Exceptions\ActionRefused("{$lockedTerm} is locked. Ask the Registrar to correct its attendance.");
         }
 
-        // A student who left has no attendance after their last school day (an open page can still list them).
-        $ids = collect($data['statuses'])->pluck('student_id');
-        $away = TimeAway::forStudents($ids);
-        if ($left = $ids->first(fn ($id) => $away->leftBefore((int) $id, $data['attendance_date']) !== null)) {
-            throw new \App\Exceptions\ActionRefused(\App\Models\Student::whereKey($left)->value('name').' left the school. Their last school day was '
-                .\Carbon\Carbon::parse($away->leftBefore((int) $left, $data['attendance_date']))->format('j M Y').'. Nothing was saved. Open the register again: they are no longer on the list for this day.');
-        }
+        // Only the students on the class's list for that day (an open page can still show one who left or moved).
+        // Before anything is saved, so no family is e-mailed about a register that was refused.
+        $date = \Carbon\Carbon::parse($data['attendance_date']);
+        $check->assertOnList($request->user(), 'Daily register', $section, collect($data['statuses'])
+            ->mapWithKeys(fn ($row) => [$row['student_id'] => \App\Support\AttendanceStatus::label($row['status']).(($row['remark'] ?? '') !== '' ? ' · '.$row['remark'] : '')])->all(),
+            $section->rosterOn($date)->pluck('id'), $date);
 
         foreach ($data['statuses'] as $row) {
             $notice = AbsenceNotice::where('student_id', $row['student_id'])
@@ -176,13 +180,14 @@ class TeacherAttendanceController extends Controller
     }
 
     /** The homeroom classes this notice's student is in, for this teacher; 403 if none. */
-    private function noticeSections(Request $request, AbsenceNotice $absenceNotice)
+    private function noticeSections(Request $request, AbsenceNotice $absenceNotice, string $what)
     {
         $teacher = $request->user()->staffProfile;
         $homeroomSectionIds = app(TeacherScope::class)->homerooms($teacher)->pluck('id');
         $sectionIds = \App\Models\Enrollment::where('student_id', $absenceNotice->student_id)
-            ->whereIn('section_id', $homeroomSectionIds)->pluck('section_id');
-        abort_if($sectionIds->isEmpty(), 403);
+            ->whereIn('section_id', $homeroomSectionIds)->whereIn('status', ['Active', 'Left'])->pluck('section_id');
+        app(ClassCheck::class)->guard($request->user(), $what, fn () => abort_if($sectionIds->isEmpty(), 403, 'Only the class teacher of the student\'s class, this school year, can do this.'),
+            null, [$absenceNotice->student_id], ClassCheck::NOT_IN_CLASS, ['absence_notice' => $absenceNotice->id]);
 
         return $sectionIds;
     }
@@ -203,7 +208,7 @@ class TeacherAttendanceController extends Controller
     public function acknowledge(Request $request, AbsenceNotice $absenceNotice, AuditService $audit)
     {
         $teacher = $request->user()->staffProfile;
-        $sectionIds = $this->noticeSections($request, $absenceNotice);
+        $sectionIds = $this->noticeSections($request, $absenceNotice, 'Acknowledge an absence notice');
 
         $absenceNotice->update([
             'status' => 'Acknowledged',
@@ -226,7 +231,7 @@ class TeacherAttendanceController extends Controller
     /** Change the notice's already-saved days to Excused, linked to the notice, as re-saving the sheet would. */
     public function excuse(Request $request, AbsenceNotice $absenceNotice, AuditService $audit)
     {
-        $sectionIds = $this->noticeSections($request, $absenceNotice);
+        $sectionIds = $this->noticeSections($request, $absenceNotice, 'Excuse days from an absence notice');
         abort_unless($absenceNotice->status === 'Acknowledged', 403, 'Acknowledge the notice first.');
         $days = $this->daysToExcuse($absenceNotice, $sectionIds);
         if ($days->isEmpty()) {

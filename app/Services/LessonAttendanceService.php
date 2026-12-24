@@ -158,7 +158,7 @@ class LessonAttendanceService
         $isTeacher = $me !== null && $lesson['teacher_id'] === $me;
         $isHomeroom = $me !== null && $this->scope->isHomeroom($me, $section->id) && ReportRule::value('lesson_homeroom_may_record', 'yes') === 'yes';
         if (! $isTeacher && ! $isHomeroom) {
-            return $no("Only the lesson's teacher".(ReportRule::value('lesson_homeroom_may_record', 'yes') === 'yes' ? ' or the homeroom teacher' : '').' can record it.');
+            return ['not_theirs' => true] + $no("Only the lesson's teacher".(ReportRule::value('lesson_homeroom_may_record', 'yes') === 'yes' ? ' or the homeroom teacher' : '').' can record it.');
         }
         if ($term->is_locked) {
             return $no("{$term->name} is locked. Only the Registrar can correct its attendance.");
@@ -204,19 +204,21 @@ class LessonAttendanceService
 
     /**
      * Save the list for every period of the lesson. $statuses[studentId] = ['status', 'remark'].
-     * Refused (ActionRefused) when check() says no, or a student isn't on the list.
+     * Refused (ActionRefused) when check() says no, or a student isn't on the list (ClassCheck).
      */
     public function save(User $user, Section $section, Carbon $date, array $lesson, array $statuses): array
     {
         $check = $this->check($user, $section, $date, $lesson);
         if (! $check['allowed']) {
+            if ($check['not_theirs'] ?? false) {
+                app(ClassCheck::class)->record($user, ClassCheck::NOT_THEIR_CLASS, 'Lesson attendance', collect([$section]), array_keys($statuses), ['subject' => $lesson['subject']]);
+            }
             throw new ActionRefused($check['reason']);
         }
         $roster = $this->roster($section, $lesson, $date);
-        $unknown = array_diff(array_map('intval', array_keys($statuses)), $roster->pluck('id')->all());
-        if ($unknown !== []) {
-            throw new ActionRefused('A student on the list is not in this lesson. Reload the page and try again.');
-        }
+        app(ClassCheck::class)->assertOnList($user, 'Lesson attendance', $section, collect($statuses)
+            ->map(fn ($row) => \App\Support\AttendanceStatus::label($row['status']).(($row['remark'] ?? '') !== '' ? ' · '.$row['remark'] : ''))->all(),
+            $roster->pluck('id'), $date, lesson: $lesson['subject']);
         $term = $this->termOn($section, $date);
         $notices = $this->notices($roster->pluck('id'), $date);
         $by = $user->staffProfile?->id ?? throw new ActionRefused('Your account has no staff profile, so it cannot record attendance.');

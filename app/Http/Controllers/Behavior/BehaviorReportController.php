@@ -10,14 +10,18 @@ use App\Http\Requests\Behavior\VpCreateReportRequest;
 use App\Models\BehaviorCategory;
 use App\Models\BehaviorReport;
 use App\Models\Student;
+use App\Models\User;
 use App\Services\Behavior\BehaviorAccess;
 use App\Services\Behavior\BehaviorService;
+use App\Services\ClassCheck;
+use App\Services\TeacherScope;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 
 class BehaviorReportController extends Controller
 {
-    public function __construct(private BehaviorService $behavior, private BehaviorAccess $access) {}
+    public function __construct(private BehaviorService $behavior, private BehaviorAccess $access, private ClassCheck $check) {}
 
     /** One report. Teachers can always open reports they wrote, even for students no longer in their scope. */
     public function show(Request $request, BehaviorReport $report)
@@ -48,10 +52,39 @@ class BehaviorReportController extends Controller
     public function store(StoreReportRequest $request, string $student)
     {
         $student = Student::findBasic($student);
-        $report = $this->behavior->submitReport($request->user(), $student, $request->validatedReport());
+        $data = $request->validatedReport();
+        $this->assertCanReport($request->user(), $student, $data);
+        $report = $this->behavior->submitReport($request->user(), $student, $data);
 
         return redirect()->route('behavior.reports.show', $report)
             ->with('status', "Report submitted. {$student->name} and their guardians can see it as “Awaiting review”; it does not change the score until the Vice Principal reviews it.");
+    }
+
+    /**
+     * A student who left or moved while the teacher was writing: the form can't be opened again for
+     * them, so the teacher goes to the Behavior page, where what they typed is shown. Any other
+     * student is a 403. Both are recorded.
+     */
+    private function assertCanReport(User $user, Student $student, array $data): void
+    {
+        $inClass = $this->access->teacherStudentIds($user->id);
+        $sections = app(TeacherScope::class)->sections($user);
+        if (! $inClass->contains($student->id) && $this->check->names($sections, collect([$student->id]))->isNotEmpty()) {
+            $category = BehaviorCategory::whereKey($data['behavior_category_id'])->value('name');
+            $this->check->assertOnList($user, 'Behaviour report', $sections, [$student->id => Carbon::parse($data['incident_date'])->format('j M Y').' · '.$category.' · '.$data['description']
+                .(($data['is_office_referral'] ?? false) ? ' · Sent to the office' : '')], $inClass, single: true, to: route('behavior.index'));
+        }
+        $this->check->guard($user, 'Behaviour report', fn () => $this->access->assertTeacherCanReport($user, $student), null, [$student->id], ClassCheck::NOT_IN_CLASS);
+    }
+
+    /** Only the teacher who wrote a report edits or withdraws it, also after the student left their class. */
+    private function assertWrote(User $user, BehaviorReport $report, string $verb): void
+    {
+        $this->check->guard($user, ucfirst($verb).' a behaviour report', function () use ($user, $report, $verb) {
+            if ((int) $report->reported_by !== (int) $user->id || $report->source !== 'Teacher') {
+                throw new AuthorizationException("You can only {$verb} reports you wrote yourself.");
+            }
+        }, null, [$report->student_id], ClassCheck::NOT_THEIR_OWN, ['behavior_report' => $report->id]);
     }
 
     public function edit(Request $request, BehaviorReport $report)
@@ -70,6 +103,7 @@ class BehaviorReportController extends Controller
 
     public function update(StoreReportRequest $request, BehaviorReport $report)
     {
+        $this->assertWrote($request->user(), $report, 'edit');
         $this->behavior->editReport($request->user(), $report, $request->validatedReport());
 
         return redirect()->route('behavior.reports.show', $report)->with('status', 'Report updated. The earlier version is kept and shown on the report.');
@@ -77,6 +111,7 @@ class BehaviorReportController extends Controller
 
     public function void(ReasonRequest $request, BehaviorReport $report)
     {
+        $this->assertWrote($request->user(), $report, 'withdraw');
         $this->behavior->voidReport($request->user(), $report, $request->reason());
 
         return redirect()->route('behavior.reports.show', $report)->with('status', 'Report withdrawn. It stays visible as “Withdrawn” with your reason.');

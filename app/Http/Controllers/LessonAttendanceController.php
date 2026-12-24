@@ -78,7 +78,7 @@ class LessonAttendanceController extends Controller
             'statuses.*.remark' => ['nullable', 'string', 'max:150'],
         ], ['date.before_or_equal' => 'This lesson is still to come. Attendance is taken on the day.']);
         $section = $this->sections($request, $portal)->firstWhere('id', (int) $data['section_id']);
-        abort_unless($section, 403, 'That class is not one of yours.');
+        app(\App\Services\ClassCheck::class)->guard($request->user(), 'Lesson attendance', fn () => abort_unless($section, 403, 'That class is not one of yours.'), (int) $data['section_id'], array_keys($data['statuses']));
         $date = Carbon::parse($data['date'])->startOfDay();
         $lesson = $this->lessons->lesson($section, $date, (int) $data['period'], (int) $data['subject_id']);
         abort_unless($lesson, 404, 'No such lesson on the timetable that day.');
