@@ -138,7 +138,7 @@
                             <legend class="px-1 text-sm font-semibold">{{ $student->name }}</legend>
                             <div class="grid grid-cols-1 sm:grid-cols-5 gap-3">
                                 @foreach ($traits as $key => $label)
-                                    @php $current = $ratings[$student->id][$key] ?? null; @endphp
+                                    @php $current = old("ratings.{$student->id}.{$key}", $ratings[$student->id][$key] ?? null); @endphp
                                     <div>
                                         <label for="r-{{ $student->id }}-{{ $key }}" class="block text-xs font-semibold mb-1">{{ ucwords(strtolower($label)) }}</label>
                                         <select id="r-{{ $student->id }}-{{ $key }}" name="ratings[{{ $student->id }}][{{ $key }}]" @disabled(! $ratingsOpen)

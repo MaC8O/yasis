@@ -6,8 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Models\Assessment;
 use App\Models\Grade;
 use App\Models\GradeChangeRequest;
+use App\Models\Section;
 use App\Models\Term;
 use App\Services\AuditService;
+use App\Services\ClassCheck;
 use App\Services\TeacherScope;
 use App\Services\TwoKeyApprovalService;
 use Illuminate\Http\Request;
@@ -22,7 +24,7 @@ use Illuminate\Validation\ValidationException;
  */
 class GradeChangeRequestController extends Controller
 {
-    public function store(Request $request, AuditService $audit)
+    public function store(Request $request, AuditService $audit, ClassCheck $check)
     {
         $data = $request->validate([
             'assessment_id' => ['required', 'exists:assessments,id'],
@@ -37,7 +39,13 @@ class GradeChangeRequestController extends Controller
         $term = $category->term;
 
         // Only the teacher who teaches this class and subject this school year may request a change for it.
-        app(TeacherScope::class)->assertTeaches($teacher, $category->section_id, $category->subject_id);
+        $check->guard($request->user(), 'Grade change request', fn () => app(TeacherScope::class)->assertTeaches($teacher, $category->section_id, $category->subject_id),
+            $category->section_id, [$data['student_id']]);
+        // And only for a student of the class, or one who left it: their locked marks can still be corrected.
+        $section = Section::findOrFail($category->section_id);
+        $check->assertOnList($request->user(), 'Grade change request', $section,
+            [$data['student_id'] => "{$assessment->name}: corrected score {$data['new_score']}. Reason: {$data['reason']}"],
+            $section->enrollments()->whereIn('status', ['Active', 'Left'])->pluck('student_id'), single: true);
 
         DB::transaction(function () use ($request, $data, $teacher, $assessment, $category, $term, $audit) {
             // The term first: a reopen of the class, or a second click, waits and then sees this request.
@@ -91,9 +99,10 @@ class GradeChangeRequestController extends Controller
         return back()->with('status', 'Grade-change request submitted — awaiting VP Academic review, then Principal co-approval.');
     }
 
-    public function cancel(Request $request, GradeChangeRequest $gradeChangeRequest, TwoKeyApprovalService $approvals)
+    public function cancel(Request $request, GradeChangeRequest $gradeChangeRequest, TwoKeyApprovalService $approvals, ClassCheck $check)
     {
-        abort_unless($gradeChangeRequest->requested_by === $request->user()->staffProfile->id, 403);
+        $check->guard($request->user(), 'Cancel a grade change request', fn () => abort_unless($gradeChangeRequest->requested_by === $request->user()->staffProfile->id, 403),
+            null, [$gradeChangeRequest->student_id], ClassCheck::NOT_THEIR_OWN, ['grade_change_request' => $gradeChangeRequest->id]);
         $approvals->cancelGradeChange($gradeChangeRequest, $request->user());
 
         return back()->with('status', 'Grade-change request cancelled.');

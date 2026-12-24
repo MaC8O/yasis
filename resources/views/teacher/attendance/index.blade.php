@@ -109,11 +109,19 @@
                         <th class="py-2 font-semibold">Remark</th>
                     </tr>
                 </thead>
+                @php
+                    // After a refused save: what was typed, for the same class and day.
+                    $typed = (int) old('section_id') === $section->id && old('attendance_date') === $date->toDateString()
+                        ? collect(old('statuses', []))->filter(fn ($row) => is_array($row))->keyBy('student_id') : collect();
+                @endphp
                 <tbody class="block sm:table-row-group">
                     @foreach ($roster as $student)
                         @php
                             $currentStatus = $existing->get($student->id)?->status ?? ($activeNotices->has($student->id) ? 'Excused' : 'Present');
                             $currentRemark = $existing->get($student->id)?->remark ?? ($activeNotices->has($student->id) ? 'Excused notice on file' : '');
+                            if ($row = $typed->get($student->id)) {
+                                [$currentStatus, $currentRemark] = [$row['status'] ?? $currentStatus, $row['remark'] ?? ''];
+                            }
                         @endphp
                         <tr class="block sm:table-row border-b border-neutral-100 last:border-0 py-3 sm:py-0" data-attendance-row>
                             <td class="hidden sm:table-cell py-2.5 pr-3 whitespace-nowrap">{{ $student->student_id_number }}</td>

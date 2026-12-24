@@ -86,6 +86,8 @@ Pages shared by several roles (report cards, behaviour, lesson plans, results re
 
 The role middleware decides who can open a page. The controller or service then decides which records that person may see: a teacher only their own classes (`TeacherScope`), a guardian only their own children, a student only their own record. A request for another person's record is refused with 403 or 404, never shown.
 
+`ClassCheck` guards every teacher action on a student. It asks `TeacherScope` whether the class is the teacher's, checks that each student is on the list, and records a refused attempt in the audit log ("Refused: ...") with ids, never names. Call it before `DB::transaction()`, or the refusal would undo its own audit entry. When a student is no longer on the list it throws `NotOnList`: nothing is saved, the page is filled in again from `old()`, and the warning names the student. A student who was never in the class is counted, not named.
+
 Every signed-in route also passes these middleware:
 
 - `EnsureAccountIsActive` signs out an account that was deactivated.
@@ -186,7 +188,7 @@ A mark in a locked term changes only through a grade change request that the VP 
 
 `TimeAway` is the only place that decides whether a day counts for a student. The last school day counts. Attendance, lesson figures and results all ask it. Read a class's list for a day with `Section::rosterOn($date)`, and never count attendance rows without `TimeAway::exclude()`.
 
-A student away on a term's last day keeps their marks but has no position and isn't in `SectionResults::classTotal()`. A locked term uses the leavings as they were known when it was locked (`TimeAway::forFreeze`), so a later leaving, undo, grade change or reopen moves nobody else. The freeze also keeps the term's own dates (`counted_from` and `counted_to` in `result_rules`), so editing them later changes nothing. It compares with the freeze's `created_at`, because MariaDB changes `frozen_at` whenever the row is updated.
+A student away on a term's last day keeps their marks but has no position and isn't in `SectionResults::classTotal()`. A locked term uses the leavings as they were known when it was locked (`TimeAway::forFreeze`), so a later leaving, undo, grade change or reopen moves nobody else. The freeze also keeps the term's own dates (`counted_from` and `counted_to` in `result_rules`), so editing them later changes nothing. It compares with the freeze's `created_at`, because MariaDB 10.4 used to change `frozen_at` whenever the row was updated, and older rows can still have a wrong one (see [the operations manual](operations-manual.md#mariadb-103-and-104)).
 
 ### The school-year change
 

@@ -81,7 +81,7 @@
     <script>
         function itemScores(initial, max) {
             return {
-                scores: { ...initial }, max, dirty: false,
+                scores: { ...initial }, max, dirty: {{ old('scores') ? 'true' : 'false' }},
                 init() {
                     window.addEventListener('beforeunload', (e) => { if (this.dirty) { e.preventDefault(); e.returnValue = ''; } });
                     this.$nextTick(() => document.querySelector('[data-score-input]:not([disabled])')?.focus());

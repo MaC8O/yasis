@@ -290,7 +290,8 @@ class TeacherScopeTest extends TestCase
         $comment = fn (StaffProfile $t, Term $term) => $this->as($t)->post('/teacher/gradebook/comments', ['student_id' => $this->pupil->id, 'term_id' => $term->id, 'comment' => 'Invented comment.']);
         $comment($this->homeroom, $this->term)->assertSessionHas('status');
         $comment($this->a, $this->lastTerm)->assertForbidden();   // the pupil's homeroom teacher last year
-        $comment($this->b, $this->term)->assertForbidden();
+        $comment($this->b, $this->term)->assertSessionHas('warning')->assertSessionMissing('status');   // homeroom of 9-B only
+        $this->assertSame(1, \App\Models\ReportCardComment::count());
 
         // Confirmation, once the terms are locked: last year's cards can't be confirmed after the rollover.
         Term::query()->update(['is_locked' => true]);

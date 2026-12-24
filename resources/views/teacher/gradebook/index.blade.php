@@ -80,26 +80,30 @@
                     <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Assessment</label>
                     <select id="{{ $__fid }}" name="assessment_id" required class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                         @foreach ($allAssessments as $assessment)
-                            <option value="{{ $assessment->id }}">{{ $assessment->name }} (max {{ rtrim(rtrim(number_format($assessment->max_score, 2), '0'), '.') }})</option>
+                            <option value="{{ $assessment->id }}" @selected((int) old('assessment_id') === $assessment->id)>{{ $assessment->name }} (max {{ rtrim(rtrim(number_format($assessment->max_score, 2), '0'), '.') }})</option>
                         @endforeach
                     </select>
                 </div>
                 <div>
                     <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Student</label>
                     <select id="{{ $__fid }}" name="student_id" required class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
+                        {{-- After a refusal the student isn't on the list: choose again, so the score can't go to someone else. --}}
+                        @if (old('student_id') && ! $roster->concat($left)->contains('id', (int) old('student_id')))
+                            <option value="" selected>Choose a student</option>
+                        @endif
                         @foreach ($roster->concat($left) as $student)
-                            <option value="{{ $student->id }}">{{ $student->name }}{{ $student->left_on ? ' (left)' : '' }}</option>
+                            <option value="{{ $student->id }}" @selected((int) old('student_id') === $student->id)>{{ $student->name }}{{ $student->left_on ? ' (left)' : '' }}</option>
                         @endforeach
                     </select>
                 </div>
                 <div>
                     <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Corrected score</label>
-                    <input id="{{ $__fid }}" type="number" name="new_score" step="0.01" min="0" required
+                    <input id="{{ $__fid }}" type="number" name="new_score" step="0.01" min="0" required value="{{ old('new_score') }}"
                         class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                 </div>
                 <div>
                     <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Reason</label>
-                    <input id="{{ $__fid }}" type="text" name="reason" required maxlength="255" placeholder="e.g. transcription error"
+                    <input id="{{ $__fid }}" type="text" name="reason" required maxlength="255" placeholder="e.g. transcription error" value="{{ old('reason') }}"
                         class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                 </div>
                 <button type="submit" class="bg-brand text-white font-semibold rounded-lg px-4 py-2.5 text-sm hover:bg-brand-dark transition-colors">Submit request</button>
@@ -166,11 +170,13 @@
             'preview' => $preview,
         ];
         $initialScores = [];
+        // After a refused save: the scores that were typed, for the same gradebook.
+        $typedScores = (int) old('section_id') === $section->id && (int) old('subject_id') === $subject->id && (int) old('term_id') === $term?->id ? old('scores', []) : [];
         foreach ($gridCategories as $gc) {
             foreach ($gc->assessments as $ga) {
                 foreach ($roster as $gs) {
                     $g = $ga->grades->firstWhere('student_id', $gs->id);
-                    $initialScores[$ga->id][$gs->id] = $g ? (float) $g->score : null;
+                    $initialScores[$ga->id][$gs->id] = array_key_exists($gs->id, $typedScores[$ga->id] ?? []) ? $typedScores[$ga->id][$gs->id] : ($g ? (float) $g->score : null);
                 }
             }
         }

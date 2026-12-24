@@ -21,6 +21,7 @@ use App\Models\SubjectStatus;
 use App\Models\Term;
 use App\Services\AttendanceScoreService;
 use App\Services\AuditService;
+use App\Services\ClassCheck;
 use App\Services\GradebookTemplateService;
 use App\Services\ResultService;
 use App\Services\SubjectStatusService;
@@ -41,6 +42,12 @@ class TeacherGradebookController extends Controller
     protected function assertTeaches(Request $request, int $sectionId, int $subjectId): void
     {
         app(TeacherScope::class)->assertTeaches($request->user()->staffProfile, $sectionId, $subjectId);
+    }
+
+    /** The same for a save about students: a refused attempt is recorded in the audit log. */
+    private function assertTeachesFor(Request $request, string $what, int $sectionId, int $subjectId, iterable $studentIds = []): void
+    {
+        app(ClassCheck::class)->guard($request->user(), $what, fn () => $this->assertTeaches($request, $sectionId, $subjectId), $sectionId, $studentIds);
     }
 
     /** Active roster student ids for a section. */
@@ -256,12 +263,14 @@ class TeacherGradebookController extends Controller
             'words' => ['array'],
             'words.*' => ['nullable', 'in:'.implode(',', SubjectStatus::STATUSES)],
         ], ['words.*.in' => 'SUPW is Pass, Incomplete or Complete.']);
-        $this->assertTeaches($request, (int) $data['section_id'], (int) $data['subject_id']);
+        $typed = collect($data['words'] ?? [])->filter(fn ($word) => $word !== null && $word !== '');
+        $this->assertTeachesFor($request, 'SUPW words', (int) $data['section_id'], (int) $data['subject_id'], $typed->keys());
         $section = Section::with('gradeLevel')->findOrFail($data['section_id']);
         $offering = SubjectOffering::where('grade_level_id', $section->grade_level_id)->where('subject_id', $data['subject_id'])->active()->first();
         abort_unless($offering?->usesCompletion(), 404);
         $term = Term::findOrFail($data['term_id']);
         abort_unless($term->academic_year_id === $section->academic_year_id, 404);
+        app(ClassCheck::class)->assertOnList($request->user(), 'SUPW words', $section, $typed->all(), $this->rosterIds($section->id));
 
         try {
             $changed = $statuses->save($section, Subject::findOrFail($data['subject_id']), $term, $data['words'] ?? [], $request->user());
@@ -525,7 +534,9 @@ class TeacherGradebookController extends Controller
      */
     public function importScores(Request $request, Assessment $assessment, AuditService $audit)
     {
-        $category = $this->assertTeachesAssessment($request, $assessment);
+        abort_if($assessment->category === null, 404);
+        $category = $assessment->category;
+        $this->assertTeachesFor($request, 'Score file', $category->section_id, $category->subject_id);
         $reopening = $this->assertScoresOpen($category->term, $category->section_id);
         $this->refuseArchived($assessment);
 
@@ -544,6 +555,7 @@ class TeacherGradebookController extends Controller
         $skipped = [];
         $errors = [];
         $changes = [];
+        $outside = [];
 
         foreach ($import->rows as $i => $row) {
             $rowNum = $i + 2;
@@ -579,6 +591,7 @@ class TeacherGradebookController extends Controller
             $student = Student::where('student_id_number', $idNumber)->first();
             if (! $student || ! $rosterIds->contains($student->id)) {
                 $errors[] = "Row {$rowNum}: {$idNumber} is not enrolled in {$section->name} — skipped.";
+                $outside[] = $student?->id;
 
                 continue;
             }
@@ -601,6 +614,10 @@ class TeacherGradebookController extends Controller
             $updated[] = "Row {$rowNum}: {$idNumber} — {$score}";
         }
 
+        // One entry a file for rows of students in another class (a mistyped ID number is no student).
+        if ($outside = array_filter($outside)) {
+            app(ClassCheck::class)->record($request->user(), ClassCheck::NOT_IN_CLASS, 'Score file', collect([$section]), $outside);
+        }
         $audit->log($request->user(), "Bulk-imported scores for assessment \"{$assessment->name}\" (".count($updated).' saved)', 'Assessment', $assessment->id, ($changes || $reopening ? array_filter(['changes' => $changes ?: null, 'reopening' => $reopening?->id]) : null));
 
         return back()
@@ -618,10 +635,10 @@ class TeacherGradebookController extends Controller
             'scores.*.*' => ['nullable', 'numeric', 'min:0'],
         ]);
 
-        $this->assertTeaches($request, (int) $data['section_id'], (int) $data['subject_id']);
+        $this->assertTeachesFor($request, 'Scores', (int) $data['section_id'], (int) $data['subject_id'], collect($data['scores'] ?? [])->flatMap(fn ($row) => array_keys((array) $row)));
         $reopening = $this->assertScoresOpen(Term::find($data['term_id']), (int) $data['section_id']);
 
-        $changes = $this->writeScores($request, (int) $data['section_id'], (int) $data['subject_id'], $data['scores'] ?? []);
+        $changes = $this->writeScores($request, 'Scores', (int) $data['section_id'], (int) $data['subject_id'], $data['scores'] ?? []);
 
         $audit->log($request->user(), 'Entered grades', 'Section', $data['section_id'], array_filter(['changes' => $changes ?: null, 'reopening' => $reopening?->id]) ?: null);
 
@@ -635,25 +652,31 @@ class TeacherGradebookController extends Controller
      *
      * @return list<array{assessment_id: int, student_id: int, from: mixed, to: float}>
      */
-    protected function writeScores(Request $request, int $sectionId, int $subjectId, array $scores): array
+    protected function writeScores(Request $request, string $what, int $sectionId, int $subjectId, array $scores): array
     {
         $assessments = Assessment::with('category')->whereIn('id', array_keys($scores))->get()->keyBy('id');
-        $rosterIds = $this->rosterIds($sectionId);
         $errors = [];
+        $typed = [];
+        $check = app(ClassCheck::class);
 
         foreach ($scores as $assessmentId => $studentScores) {
             $assessment = $assessments->get((int) $assessmentId);
-            abort_if(! $assessment || $assessment->category->section_id !== $sectionId || $assessment->category->subject_id !== $subjectId,
-                403, 'That item does not belong to your class and subject.');
+            $check->guard($request->user(), $what, fn () => abort_if(! $assessment || $assessment->category->section_id !== $sectionId || $assessment->category->subject_id !== $subjectId,
+                403, 'That item does not belong to your class and subject.'), $sectionId, array_keys((array) $studentScores), details: ['assessment' => (int) $assessmentId]);
             $this->refuseArchived($assessment);
+            foreach (array_filter((array) $studentScores, fn ($score) => $score !== null && $score !== '') as $studentId => $score) {
+                $typed[$studentId][] = "{$assessment->name}: {$score}";
+            }
+        }
+        $check->assertOnList($request->user(), $what, Section::findOrFail($sectionId), array_map(fn ($lines) => implode(' · ', $lines), $typed), $this->rosterIds($sectionId));
 
+        foreach ($scores as $assessmentId => $studentScores) {
+            $assessment = $assessments->get((int) $assessmentId);
             foreach ((array) $studentScores as $studentId => $score) {
                 if ($score === null || $score === '') {
                     continue;
                 }
-                if (! $rosterIds->contains((int) $studentId)) {
-                    $errors["scores.{$assessmentId}.{$studentId}"] = 'A student in this save is not on the class roster. Refresh the page and try again.';
-                } elseif ((float) $score > (float) $assessment->max_score) {
+                if ((float) $score > (float) $assessment->max_score) {
                     $errors["scores.{$assessmentId}.{$studentId}"] = "A score of {$score} is above the maximum of ".rtrim(rtrim(number_format($assessment->max_score, 2), '0'), '.')." for {$assessment->name}.";
                 }
             }
@@ -731,7 +754,9 @@ class TeacherGradebookController extends Controller
 
     public function saveItemScores(Request $request, Assessment $assessment, AuditService $audit)
     {
-        $category = $this->assertTeachesAssessment($request, $assessment);
+        abort_if($assessment->category === null, 404);
+        $category = $assessment->category;
+        $this->assertTeachesFor($request, 'Scores for one item', $category->section_id, $category->subject_id, array_keys((array) $request->input('scores')));
         $reopening = $this->assertScoresOpen($category->term, $category->section_id);
         $this->refuseArchived($assessment);
 
@@ -740,7 +765,7 @@ class TeacherGradebookController extends Controller
             'scores.*' => ['nullable', 'numeric', 'min:0'],
         ], ['scores.*.numeric' => 'Scores must be numbers.', 'scores.*.min' => 'Scores cannot be negative.']);
 
-        $changes = $this->writeScores($request, $category->section_id, $category->subject_id, [$assessment->id => $data['scores'] ?? []]);
+        $changes = $this->writeScores($request, 'Scores for one item', $category->section_id, $category->subject_id, [$assessment->id => $data['scores'] ?? []]);
 
         $audit->log($request->user(), "Entered scores for item \"{$assessment->name}\"", 'Assessment', $assessment->id, array_filter(['changes' => $changes ?: null, 'reopening' => $reopening?->id]) ?: null);
 
@@ -760,9 +785,7 @@ class TeacherGradebookController extends Controller
         $teacher = $request->user()->staffProfile;
 
         // Report-card comments are written by the student's homeroom teacher only, this school year.
-        $homeroomSection = \App\Models\Enrollment::where('student_id', $data['student_id'])->where('status', 'Active')
-            ->whereIn('section_id', app(TeacherScope::class)->homerooms($teacher)->pluck('id'))->value('section_id');
-        abort_unless($homeroomSection, 403, 'Only the homeroom teacher can write this student\'s report-card comment.');
+        $homeroomSection = $this->commentSections($request, 'Report-card comment', [$data['student_id'] => $data['comment']], single: true)->get((int) $data['student_id']);
         $reopening = $this->assertScoresOpen(Term::find($data['term_id']), (int) $homeroomSection);
 
         $comment = $this->writeComment((int) $data['student_id'], (int) $data['term_id'], $teacher->id, $data['comment'], $reopening);
@@ -788,10 +811,7 @@ class TeacherGradebookController extends Controller
         $teacher = $request->user()->staffProfile;
 
         $written = collect($data['comments'])->map(fn ($c) => trim((string) $c))->filter(fn ($c) => $c !== '');
-        $sectionOf = \App\Models\Enrollment::where('status', 'Active')
-            ->whereIn('section_id', app(TeacherScope::class)->homerooms($teacher)->pluck('id'))
-            ->whereIn('student_id', $written->keys())->pluck('section_id', 'student_id');
-        abort_if($written->keys()->map(fn ($id) => (int) $id)->diff($sectionOf->keys()->map(fn ($id) => (int) $id))->isNotEmpty(), 403, 'Only the homeroom teacher can write these students\' report-card comments.');
+        $sectionOf = $this->commentSections($request, 'Report-card comments', $written->all());
         if ($sectionOf->isEmpty()) {
             $this->assertTermUnlocked($term);
         }
@@ -818,6 +838,25 @@ class TeacherGradebookController extends Controller
 
         return back()->with('status', $changed === 0 ? 'No comments changed.' : "{$changed} ".str('comment')->plural($changed).' saved.'
             .($reopenings->filter()->isNotEmpty() ? ' Families see them when the class is locked again.' : ''));
+    }
+
+    /**
+     * The homeroom class of each student a comment is written for. A teacher with no homeroom class gets
+     * a 403; a student not in it (any more) refuses the save and keeps what was typed.
+     *
+     * @param  array<int|string, string>  $written  student id => comment
+     * @return \Illuminate\Support\Collection<int, int> student id => section id
+     */
+    private function commentSections(Request $request, string $what, array $written, bool $single = false): \Illuminate\Support\Collection
+    {
+        $check = app(ClassCheck::class);
+        $homerooms = app(TeacherScope::class)->homerooms($request->user()->staffProfile);
+        $check->guard($request->user(), $what, fn () => abort_if($homerooms->isEmpty(), 403, 'Only the homeroom teacher can write report-card comments.'), null, array_keys($written));
+        $sectionOf = \App\Models\Enrollment::where('status', 'Active')->whereIn('section_id', $homerooms->pluck('id'))
+            ->whereIn('student_id', array_keys($written))->pluck('section_id', 'student_id');
+        $check->assertOnList($request->user(), $what, $homerooms, $written, $sectionOf->keys(), single: $single);
+
+        return $sectionOf;
     }
 
     /** Saves a comment, or while the class is reopened a pending edit published when it is frozen again. */

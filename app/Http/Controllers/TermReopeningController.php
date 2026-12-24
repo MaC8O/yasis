@@ -87,7 +87,7 @@ class TermReopeningController extends Controller
     public function done(Request $request, TermReopening $reopening)
     {
         $data = $request->validate(['section_id' => ['required', 'exists:sections,id'], 'subject_id' => ['required', 'exists:subjects,id']]);
-        app(TeacherScope::class)->assertTeaches($request->user()->staffProfile, (int) $data['section_id'], (int) $data['subject_id']);
+        app(\App\Services\ClassCheck::class)->guard($request->user(), 'Mark corrections as done', fn () => app(TeacherScope::class)->assertTeaches($request->user()->staffProfile, (int) $data['section_id'], (int) $data['subject_id']), (int) $data['section_id']);
         $subject = Subject::findOrFail($data['subject_id']);
         $this->reopenings->markDone($reopening, Section::findOrFail($data['section_id']), $subject, $request->user());
 

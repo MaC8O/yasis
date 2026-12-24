@@ -37,8 +37,8 @@ final class TimeAway
     }
 
     /**
-     * As known when the results were locked. By created_at: MariaDB moves frozen_at to its own clock
-     * whenever the row is updated. The period's dates are the freeze's too, so editing a locked term's
+     * As known when the results were locked. By created_at, not frozen_at: on MariaDB
+     * 10.4 updating the row moved frozen_at until 2027_09_20_090000 (older rows can still have a wrong one). The period's dates are the freeze's too, so editing a locked term's
      * dates doesn't change who had left. @param  iterable<int>  $sectionIds
      */
     public static function forFreeze(ResultFreeze $freeze, iterable $sectionIds): self

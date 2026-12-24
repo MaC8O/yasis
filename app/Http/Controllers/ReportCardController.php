@@ -13,6 +13,7 @@ use App\Models\Student;
 use App\Models\StudentResult;
 use App\Models\Term;
 use App\Services\AttendanceScoreService;
+use App\Services\ClassCheck;
 use App\Services\ReportCardActionsService;
 use App\Services\ReportCardService;
 use App\Services\TeacherScope;
@@ -50,9 +51,9 @@ class ReportCardController extends Controller
      * rollover last year's cards can't be confirmed; the Principal's release is the sign-off, and
      * the Principal is shown last year's unconfirmed classes.
      */
-    private function assertHomeroom(Request $request, Section $section): void
+    private function assertHomeroom(Request $request, Section $section, string $what, iterable $studentIds = []): void
     {
-        app(TeacherScope::class)->assertHomeroom($request->user()->staffProfile ?? 0, $section->id);
+        app(ClassCheck::class)->guard($request->user(), $what, fn () => app(TeacherScope::class)->assertHomeroom($request->user()->staffProfile ?? 0, $section->id), $section->id, $studentIds);
     }
 
     private function assertCanSee(Request $request, Section $section): void
@@ -130,9 +131,13 @@ class ReportCardController extends Controller
 
     public function savePersonality(SavePersonalityRatingsRequest $request, Section $section, Term $term)
     {
-        $this->assertHomeroom($request, $section);
-        abort_unless($term->academic_year_id === $section->academic_year_id, 404);
         $data = $request->validated();
+        $label = fn ($trait) => ucfirst(strtolower(PersonalityRating::TRAITS[$trait] ?? (string) $trait));
+        $typed = collect($data['ratings'] ?? [])->map(fn ($traits) => collect($traits)->filter(fn ($r) => $r !== null && $r !== '')->map(fn ($r, $trait) => $label($trait).': '.$r)->implode(' · '))
+            ->filter(fn ($text) => $text !== '');
+        $this->assertHomeroom($request, $section, 'Personality ratings', $typed->keys());
+        abort_unless($term->academic_year_id === $section->academic_year_id, 404);
+        app(ClassCheck::class)->assertOnList($request->user(), 'Personality ratings', $section, $typed->all(), $this->actions->roster($section));
         $changed = $this->actions->savePersonality($section, $term, $data['ratings'] ?? [], $request->user());
 
         return back()->with('status', $changed ? "Saved {$changed} ".str('rating')->plural($changed).'.' : 'No ratings changed.');
@@ -140,7 +145,7 @@ class ReportCardController extends Controller
 
     public function confirm(Request $request, Section $section, Term $term)
     {
-        $this->assertHomeroom($request, $section);
+        $this->assertHomeroom($request, $section, 'Confirm reports');
         abort_unless($term->academic_year_id === $section->academic_year_id, 404);
         $count = $this->actions->confirm($section, $term, $request->user());
 

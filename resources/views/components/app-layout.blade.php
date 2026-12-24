@@ -171,6 +171,17 @@
                 </button>
             </div>
         @endforeach
+        @if (session('not_saved'))
+            {{-- A save refused because a student is no longer on the list (App\Exceptions\NotOnList): what was typed for them. --}}
+            <div class="bg-warning-soft border border-warning-line text-sm rounded-xl px-4 py-3" data-not-saved>
+                <p class="font-semibold text-warning">Not saved. Copy it if you still need it:</p>
+                <dl class="mt-1 space-y-1">
+                    @foreach (session('not_saved') as $row)
+                        <div><dt class="inline font-semibold">{{ $row['name'] }}:</dt> <dd class="inline break-words">{{ $row['typed'] }}</dd></div>
+                    @endforeach
+                </dl>
+            </div>
+        @endif
         @if ($errors->any())
             <div role="alert" class="flex items-start gap-3 bg-danger-soft border border-danger-line text-danger text-sm rounded-xl px-4 py-3">
                 <x-icon name="alert" class="w-5 h-5 mt-0.5" />

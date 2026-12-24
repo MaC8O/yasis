@@ -204,7 +204,7 @@ class LessonAttendanceService
 
     /**
      * Save the list for every period of the lesson. $statuses[studentId] = ['status', 'remark'].
-     * Refused (ActionRefused) when check() says no, or a student isn't on the list.
+     * Refused (ActionRefused) when check() says no, or a student isn't on the list (ClassCheck).
      */
     public function save(User $user, Section $section, Carbon $date, array $lesson, array $statuses): array
     {
@@ -213,10 +213,9 @@ class LessonAttendanceService
             throw new ActionRefused($check['reason']);
         }
         $roster = $this->roster($section, $lesson, $date);
-        $unknown = array_diff(array_map('intval', array_keys($statuses)), $roster->pluck('id')->all());
-        if ($unknown !== []) {
-            throw new ActionRefused('A student on the list is not in this lesson. Reload the page and try again.');
-        }
+        app(ClassCheck::class)->assertOnList($user, 'Lesson attendance', $section, collect($statuses)
+            ->map(fn ($row) => \App\Support\AttendanceStatus::label($row['status']).(($row['remark'] ?? '') !== '' ? ' · '.$row['remark'] : ''))->all(),
+            $roster->pluck('id'), $date, lesson: $lesson['subject']);
         $term = $this->termOn($section, $date);
         $notices = $this->notices($roster->pluck('id'), $date);
         $by = $user->staffProfile?->id ?? throw new ActionRefused('Your account has no staff profile, so it cannot record attendance.');

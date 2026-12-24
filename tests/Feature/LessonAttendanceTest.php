@@ -386,4 +386,27 @@ class LessonAttendanceTest extends TestCase
         $this->save($this->thida->user, 1, $this->maths, [$leaves->id => 'Present'])->assertSessionHas('warning');
         $this->assertSame('Absent', LessonAttendance::where('student_id', $leaves->id)->value('status'));
     }
+
+    public function test_a_refused_lesson_keeps_the_page_names_only_the_classs_own_students_and_is_recorded(): void
+    {
+        [$stays, $leaves] = [$this->student('Ma Stays'), $this->student('Ko Leaves')];
+        $stranger = $this->student('Ko Stranger', $this->section('9', 'B'));
+        $refusals = fn () => \App\Models\AuditLog::where('action', 'like', 'Refused: %')->orderBy('id')->get()->map(fn ($log) => [$log->action, $log->details['tried'], $log->details['student_ids'], $log->user_id])->all();
+
+        $this->save($this->thida->user, 1, $this->maths, [$stays->id => 'Present', $stranger->id => 'Absent'])
+            ->assertSessionHas('warning', fn ($w) => str_starts_with($w, "1 student in this save isn't in Grade 9-A.") && ! str_contains($w, 'Stranger'));
+        $this->save($this->aung->user, 1, $this->maths, [$stranger->id => 'Absent'], $stranger->enrollments()->first()->section)->assertForbidden();
+        $expected = [[\App\Services\ClassCheck::NOT_IN_CLASS, 'Lesson attendance', [$stranger->id], $this->thida->id], [\App\Services\ClassCheck::NOT_THEIR_CLASS, 'Lesson attendance', [$stranger->id], $this->aung->id]];
+        $this->assertSame($expected, $refusals());
+
+        // Left while the page was open.
+        app(\App\Services\StudentLeavingService::class)->leave($this->registrar->user, $leaves->fresh(), 'Transferred', today()->subDay());
+        $url = "/teacher/lesson-attendance?section={$this->nineA->id}&date=".self::MONDAY."&period=1&subject={$this->maths}";
+        $this->actingAs($this->thida->user)->from($url)->followingRedirects()->post('/teacher/lesson-attendance', ['section_id' => $this->nineA->id, 'date' => self::MONDAY, 'period' => 1, 'subject_id' => $this->maths,
+            'statuses' => [$stays->id => ['status' => 'Tardy', 'remark' => 'Came from the clinic'], $leaves->id => ['status' => 'Absent', 'remark' => 'Not seen']]])->assertOk()
+            ->assertSee('Ko Leaves left the school.')->assertSeeInOrder(['data-not-saved', 'Ko Leaves:', 'Absent · Not seen'], false)->assertSee('Came from the clinic');
+        $this->assertCount(3, $refusals());
+        $this->assertSame(0, LessonAttendance::count());
+        $this->save($this->thida->user, 1, $this->maths, [$stays->id => 'Tardy'])->assertSessionHas('status');
+    }
 }

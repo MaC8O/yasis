@@ -102,6 +102,11 @@
                             class="bg-neutral-100 text-neutral-800 font-semibold rounded-lg px-4 py-2 text-sm min-h-[44px] hover:bg-neutral-200">All present</button>
                     @endif
                 </div>
+                @php
+                    // After a refused save: what was typed, for the same lesson.
+                    $typed = (int) old('section_id') === $section->id && old('date') === $date->toDateString() && (int) old('period') === $lesson['periods'][0]
+                        && (int) old('subject_id') === $lesson['subject_id'] ? old('statuses', []) : [];
+                @endphp
                 <table class="w-full text-sm">
                     <thead class="hidden sm:table-header-group">
                         <tr class="text-left text-neutral-500 border-b border-neutral-200">
@@ -112,12 +117,17 @@
                     </thead>
                     <tbody class="block sm:table-row-group">
                         @foreach ($sheet['roster'] as $student)
-                            @php $row = $sheet['rows'][$student->id]; @endphp
+                            @php
+                                $row = $sheet['rows'][$student->id];
+                                if ($check['allowed'] && isset($typed[$student->id]['status'])) {
+                                    $row = ['status' => $typed[$student->id]['status'], 'remark' => $typed[$student->id]['remark'] ?? null] + $row;
+                                }
+                            @endphp
                             <tr class="block sm:table-row border-b border-neutral-100 last:border-0 py-3 sm:py-0" data-lesson-row="{{ $student->id }}" data-from="{{ $row['from'] }}">
                                 <td class="block sm:table-cell sm:py-2.5 pr-3 font-semibold">
                                     {{ $student->name }}
                                     @if ($student->no_track)<span class="ml-1 text-xs font-normal text-neutral-500" data-no-track>· no track yet</span>@endif
-                                    @if ($row['from'] === 'daily')<span class="block text-xs font-normal text-neutral-500">{{ \App\Support\AttendanceStatus::label($row['status']) }} in the daily register</span>
+                                    @if ($row['from'] === 'daily')<span class="block text-xs font-normal text-neutral-500">{{ \App\Support\AttendanceStatus::label($sheet['rows'][$student->id]['status']) }} in the daily register</span>
                                     @elseif ($row['from'] === 'notice')<span class="block text-xs font-normal text-neutral-500">Guardian's absence notice</span>@endif
                                 </td>
                                 <td class="block sm:table-cell mt-2 sm:mt-0 sm:py-2.5 pr-3">

@@ -166,7 +166,7 @@ class GradebookFlexibleItemsTest extends TestCase
         $outsider = Student::create(['student_id_number' => 'S-999', 'name' => 'Not In Class', 'date_of_birth' => now()->subYears(14), 'gender' => 'M',
             'department_id' => $this->section->department_id, 'enrollment_status' => 'Enrolled', 'admission_date' => now()->subYear()]);
 
-        $this->asTeacher()->put("/teacher/gradebook/assessments/{$quiz->id}/scores", ['scores' => [$outsider->id => 10]])->assertSessionHasErrors();
+        $this->asTeacher()->put("/teacher/gradebook/assessments/{$quiz->id}/scores", ['scores' => [$outsider->id => 10]])->assertSessionHas('warning');
         $this->assertSame(0, Grade::count());
     }
 
@@ -264,7 +264,7 @@ class GradebookFlexibleItemsTest extends TestCase
         // A student outside the homeroom refuses the whole save; so does another teacher, and a locked term.
         $outsider = Student::create(['student_id_number' => 'S-998', 'name' => 'Not In Class', 'date_of_birth' => now()->subYears(14), 'gender' => 'M',
             'department_id' => $this->section->department_id, 'enrollment_status' => 'Enrolled', 'admission_date' => now()->subYear()]);
-        $this->asTeacher()->post('/teacher/gradebook/comments/all', ['term_id' => $this->term->id, 'comments' => [$b->id => 'New.', $outsider->id => 'Sneaky.']])->assertForbidden();
+        $this->asTeacher()->post('/teacher/gradebook/comments/all', ['term_id' => $this->term->id, 'comments' => [$b->id => 'New.', $outsider->id => 'Sneaky.']])->assertSessionHas('warning');
         $this->actingAs($this->otherTeacher->user)->post('/teacher/gradebook/comments/all', ['term_id' => $this->term->id, 'comments' => [$b->id => 'New.']])->assertForbidden();
         $this->assertNull(ReportCardComment::where('student_id', $b->id)->first());
         $this->term->update(['is_locked' => true]);
