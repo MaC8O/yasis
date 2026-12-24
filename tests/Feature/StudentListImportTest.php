@@ -394,14 +394,28 @@ class StudentListImportTest extends TestCase
 
         // A place next year already: this year's list doesn't add one.
         $place = Enrollment::create(['student_id' => $student->id, 'section_id' => $next->id, 'status' => 'Active']);
-        $this->assertSame(['the student already has a place in Grade 2-A (2099-2100), and a student has one place at a time'], $this->row($this->plan($token, $toThis), 3)['problems']);
+        $this->assertSame(['the student has a place in Grade 2-A (2099-2100), and this import never gives a second one'], $this->row($this->plan($token, $toThis), 3)['problems']);
+
+        // The same when that year has begun and isn't activated yet, so it is neither active nor planned.
+        $planned->update(['year_label' => (substr($year->year_label, 0, 4) + 1).'-'.(substr($year->year_label, 0, 4) + 2), 'starts_on' => today()->subDay()]);
+        Term::create(['academic_year_id' => $planned->id, 'name' => 'First', 'sequence' => 1, 'start_date' => today()->subDay(), 'end_date' => today()->addMonths(2)]);
+        $this->assertFalse(app(StudentListImport::class)->years()->contains('id', $planned->id));
+        $this->assertSame('refused', $this->row($this->plan($token, $toThis), 3)['status']);
+        Term::where('academic_year_id', $planned->id)->delete();
+        $planned->update(['starts_on' => today()->addMonths(6)]);
 
         // In class this year: next year's list waits for the promotion or the new year.
         $place->update(['section_id' => $this->class2a->id]);
-        $this->assertSame(["the student already has a place in Grade 2-A ({$year->year_label}), and a student has one place at a time."
+        $this->assertSame(["the student has a place in Grade 2-A ({$year->year_label}), and this import never gives a second one."
             .' Import this list again after their promotion is applied, or after the new school year starts'], $this->row($this->plan($token, $toNext), 3)['problems']);
         $this->import($token, $toNext)->assertSessionHasNoErrors();
         $this->assertSame([1, 1], [$student->enrollments()->count(), Enrollment::where('section_id', $next->id)->count()]);
+
+        // Marked as left without a last school day: that comes first.
+        $student->update(['enrollment_status' => 'Transferred']);
+        $token = $this->stage($this->sheet([3 => StudentListWorkbook::row()]));
+        $this->assertStringEndsWith("Record the last school day on the student's page first", $this->row($this->plan($token, $toNext), 3)['problems'][0]);
+        $student->update(['enrollment_status' => 'Enrolled']);
 
         // Never promoted: the old year is over, its place stays as it is and the new year's list places them.
         Term::where('academic_year_id', $year->id)->update(['start_date' => today()->subYear(), 'end_date' => today()->subMonths(9)]);
@@ -409,6 +423,26 @@ class StudentListImportTest extends TestCase
         $planned->update(['is_active' => true]);
         $this->import($this->stage($this->sheet([3 => StudentListWorkbook::row()])))->assertSessionHasNoErrors();
         $this->assertSame([$this->class2a->id, $next->id], $student->enrollments()->where('status', 'Active')->orderBy('id')->pluck('section_id')->all());
+    }
+
+    public function test_a_place_that_was_left_isnt_opened_again(): void
+    {
+        // Left this year and already enrolled again for a later one, without a class yet.
+        $student = $this->existing(['enrollment_status' => 'Enrolled']);
+        Enrollment::create(['student_id' => $student->id, 'section_id' => $this->class2a->id, 'status' => 'Left']);
+        $row = $this->row($this->plan($this->stage($this->sheet([3 => StudentListWorkbook::row()]))), 3);
+        $this->assertSame(["the student left Grade 2-A in {$this->class2a->academicYear->year_label}, and a class place that has ended isn't opened again"], $row['problems']);
+    }
+
+    public function test_a_student_promoted_and_then_marked_transferred_is_pointed_to_undo_leaving(): void
+    {
+        $student = $this->existing(['enrollment_status' => 'Enrolled']);
+        $planned = AcademicYear::create(['year_label' => '2099-2100', 'is_active' => false, 'starts_on' => '2099-06-01', 'ends_on' => '2100-03-31']);
+        Enrollment::create(['student_id' => $student->id, 'section_id' => $this->class2a->id, 'status' => 'Completed']);
+        Enrollment::create(['student_id' => $student->id, 'section_id' => $this->section('3', 'A', 35, $planned->id)->id, 'status' => 'Active']);
+        $this->actingAs($this->registrar)->post("/registrar/students/{$student->id}/transfer", ['last_day' => today()->toDateString()])->assertSessionHas('status');
+        $row = $this->row($this->plan($this->stage($this->sheet([3 => StudentListWorkbook::row()]))), 3);
+        $this->assertStringEndsWith("a finished class isn't opened again. If marking them as left was a mistake, use Undo leaving on the student's record", $row['problems'][0]);
     }
 
     public function test_a_move_back_to_a_class_with_an_earlier_place_is_refused(): void

@@ -225,7 +225,7 @@ class StudentListImport
         }
 
         foreach ($sheets as &$sheet) {
-            $this->placeRows($sheet, $years);
+            $this->placeRows($sheet);
         }
         unset($sheet);
         $this->checkSeats($sheets);
@@ -406,11 +406,11 @@ class StudentListImport
     }
 
     /** How each included row gets into the target class: enrol, move, stay, or a problem. */
-    private function placeRows(array &$sheet, $years): void
+    private function placeRows(array &$sheet): void
     {
         $target = $sheet['target'];
         $ids = collect($sheet['rows'])->filter(fn ($r) => $r['student_model'])->map(fn ($r) => $r['student_model']->id)->values();
-        $places = $target && $ids->isNotEmpty() ? Enrollment::with('section')->whereIn('student_id', $ids)->get() : collect();
+        $places = $target && $ids->isNotEmpty() ? Enrollment::with('section.academicYear')->whereIn('student_id', $ids)->get() : collect();
         $current = $places->filter(fn ($e) => $e->status === 'Active' && (int) $e->section->academic_year_id === (int) $target['year_id'])->keyBy('student_id');
         $blockers = [];
         foreach ($current->groupBy('section_id') as $rows) {
@@ -428,9 +428,13 @@ class StudentListImport
             $row['from_id'] = $enrolment ? (int) $enrolment->section_id : null;
             if (! $enrolment && $row['student_model'] && ($problem = $this->leavings->returnProblem($row['student_model'], $target['year_id']))) {
                 $row['problems'][] = $problem;
-            } elseif (! $enrolment && $row['student_model'] && ($place = $this->otherPlace($places->where('student_id', $row['student_model']->id), $target['year_id'], $years))) {
-                $row['problems'][] = "the student already has a place in {$place->section->name} ({$years->firstWhere('id', $place->section->academic_year_id)->year_label}), and a student has one place at a time"
-                    .((int) $place->section->academic_year_id === (int) $years->firstWhere('is_active', true)?->id ? '. Import this list again after their promotion is applied, or after the new school year starts' : '');
+            } elseif (! $enrolment && $row['student_model'] && ($place = $this->leavings->placeElsewhere($places->where('student_id', $row['student_model']->id), $target['year_id']))) {
+                $row['problems'][] = "the student has a place in {$place->section->name} ({$place->section->academicYear->year_label}), and this import never gives a second one"
+                    .match (true) {
+                        $row['student_model']->enrollment_status !== 'Enrolled' => ". Record the last school day on the student's page first",
+                        (bool) $place->section->academicYear->is_active => '. Import this list again after their promotion is applied, or after the new school year starts',
+                        default => '',
+                    };
             } elseif (! $enrolment) {
                 $row['placement'] = 'enrol';
             } elseif ($target['section'] && (int) $enrolment->section_id === (int) $target['section']->id) {
@@ -452,16 +456,6 @@ class StudentListImport
             }
         }
         unset($row);
-    }
-
-    /**
-     * The student's active place in another school year that is running or planned, or null. A place
-     * left active in a year that is over (a student held or never promoted) doesn't count.
-     */
-    private function otherPlace($places, int $yearId, $years): ?Enrollment
-    {
-        return $places->first(fn ($e) => $e->status === 'Active' && (int) $e->section->academic_year_id !== $yearId
-            && $years->contains('id', $e->section->academic_year_id));
     }
 
     /** Each target class must have the seats for every student this import adds to it. */
@@ -666,7 +660,7 @@ class StudentListImport
 
     /**
      * The preview's facts, read again with the students locked: status, class that year, nothing
-     * recorded for a student who moves, and no finished or other place for one who gets a place. If
+     * recorded for a student who moves, and no ended or other place for one who gets a place. If
      * someone changed one meanwhile, nothing is imported.
      */
     private function refuseIfChanged(array $plan): void
@@ -674,11 +668,10 @@ class StudentListImport
         $rows = collect($plan['sheets'])->flatMap(fn ($sheet) => collect($sheet['rows'])
             ->filter(fn ($r) => $r['included'] && $r['student_model'])->map(fn ($r) => $r + ['year_id' => $sheet['target']['year_id']]));
         $students = Student::lockForPlacement($rows->map(fn ($r) => $r['student_model']->id));
-        $places = Enrollment::with('section')->whereIn('student_id', $students->keys())->whereIn('status', ['Active', 'Completed'])->orderBy('id')->lockForUpdate()->get()
+        $places = Enrollment::with('section.academicYear')->whereIn('student_id', $students->keys())->whereIn('status', ['Active', 'Completed', 'Left'])->orderBy('id')->lockForUpdate()->get()
             ->groupBy('student_id');
-        $years = $this->years();
 
-        $moved = $rows->filter(function ($r) use ($students, $places, $years) {
+        $moved = $rows->filter(function ($r) use ($students, $places) {
             $id = $r['student_model']->id;
             $own = $places->get($id, collect());
             $thatYear = $own->filter(fn ($e) => (int) $e->section->academic_year_id === (int) $r['year_id']);
@@ -686,7 +679,7 @@ class StudentListImport
 
             return $students->get($id)?->enrollment_status !== $r['student_model']->enrollment_status
                 || ($place ? (int) $place->section_id : null) !== $r['from_id']
-                || ($r['placement'] === 'enrol' && ($thatYear->contains('status', 'Completed') || $this->otherPlace($own, (int) $r['year_id'], $years)))
+                || ($r['placement'] === 'enrol' && ($thatYear->contains(fn ($e) => $e->status !== 'Active') || $this->leavings->placeElsewhere($own, (int) $r['year_id'])))
                 || ($r['placement'] === 'move' && $this->placement->blockersIn($place->section, [$id])[$id] !== []);
         });
         if ($moved->isNotEmpty()) {

@@ -28,14 +28,17 @@ class BehaviorPageFieldsTest extends TestCase
 
     private const CASES = ['behavior/cases' => 'Aye Student', 'behavior/cases/{case}' => 'S-AYE'];
 
-    private const POLICY = ['behavior/policy' => 'name="', 'behavior/policy/preview' => ''];
+    /** Open by permission: the VP both, the Principal the first; the others are refused (null). */
+    private const PREVIEW = 'behavior/policy/preview?warning=80&final_warning=60&expulsion_review=40';
+
+    private const NO_POLICY = ['behavior/policy' => null, self::PREVIEW => null];
 
     private const PAGES = [
-        'vp_academic' => self::EVERYONE + self::CASES + ['behavior/categories' => 'Classroom disruption'] + self::POLICY,
-        'principal' => self::EVERYONE + self::CASES + self::POLICY,
-        'admin' => self::EVERYONE + self::CASES + self::POLICY,
-        'registrar' => self::EVERYONE + self::CASES + self::POLICY,
-        'teacher' => self::EVERYONE + ['behavior/students/{student}/reports/create' => 'S-AYE', 'behavior/reports/{report}/edit' => 'S-AYE'] + self::POLICY,
+        'vp_academic' => self::EVERYONE + self::CASES + ['behavior/categories' => 'Classroom disruption', 'behavior/policy' => 'name="warning"', self::PREVIEW => 'stages'],
+        'principal' => self::EVERYONE + self::CASES + ['behavior/policy' => 'Warning', self::PREVIEW => null],
+        'admin' => self::EVERYONE + self::CASES + self::NO_POLICY,
+        'registrar' => self::EVERYONE + self::CASES + self::NO_POLICY,
+        'teacher' => self::EVERYONE + ['behavior/students/{student}/reports/create' => 'S-AYE', 'behavior/reports/{report}/edit' => 'S-AYE'] + self::NO_POLICY,
     ];
 
     protected function setUp(): void
@@ -55,7 +58,7 @@ class BehaviorPageFieldsTest extends TestCase
     {
         foreach (self::PAGES as $role => $pages) {
             $routes = array_values(array_filter($this->pagesFor($role), fn ($uri) => str_starts_with($uri, 'behavior')));
-            $this->assertEqualsCanonicalizing($routes, array_keys($pages), "a new behaviour page for {$role}: add it to the list, so what it loads is checked");
+            $this->assertEqualsCanonicalizing($routes, array_map(fn ($page) => strtok($page, '?'), array_keys($pages)), "a new behaviour page for {$role}: add it to the list, so what it loads is checked");
         }
     }
 
@@ -74,12 +77,8 @@ class BehaviorPageFieldsTest extends TestCase
             $url = str_replace(['{student}', '{report}', '{case}'], [$this->student->id, $report->id, BehaviorCase::value('id')], $page);
             $this->loaded = [];
             $response = $this->actingAs(User::findOrFail($user->id))->get('/'.$url);
-            if (in_array($page, array_keys(self::POLICY), true)) {
-                $this->assertContains($response->getStatusCode(), [200, 302, 403], $page); // by permission, not by role
-            } else {
-                $this->assertSame(200, $response->getStatusCode(), $page);
-                $response->assertSee($text, false);
-            }
+            $this->assertSame($text === null ? 403 : 200, $response->getStatusCode(), $page);
+            $response->assertSee($text ?? '', false);
             if ($this->loaded !== []) {
                 $found[$page] = implode(', ', array_keys($this->loaded));
             }
