@@ -18,7 +18,9 @@ class GradeLevelController extends Controller
     public function index()
     {
         return view('admin.grade-levels.index', [
-            'levels' => GradeLevel::ordered()->withCount('sections')->get(),
+            // The classes that keep a level in use, per school year (newest first), for the links.
+            'levels' => GradeLevel::ordered()->withCount('sections')
+                ->with(['sections' => fn ($q) => $q->select('id', 'grade_level_id', 'academic_year_id', 'archived_at')->with('academicYear:id,year_label')])->get(),
         ]);
     }
 
@@ -26,7 +28,10 @@ class GradeLevelController extends Controller
     {
         $level = $this->levels->create($request->validated(), $request->user());
 
-        return back()->with('status', "{$level->name} added at the end of the list.");
+        $before = GradeLevel::where('sort_order', '<', $level->sort_order)->ordered()->get()->last();
+        $last = ! GradeLevel::where('sort_order', '>', $level->sort_order)->exists();
+
+        return back()->with('status', "{$level->name} added ".($last ? 'at the end of the list.' : ($before ? "after {$before->name}." : 'as the first level.')));
     }
 
     public function update(RenameGradeLevelRequest $request, GradeLevel $gradeLevel)

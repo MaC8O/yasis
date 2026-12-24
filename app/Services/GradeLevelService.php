@@ -19,12 +19,25 @@ class GradeLevelService
     {
     }
 
+    /** $data['position']: 'first', or the id of the level it comes after; none = at the end. */
     public function create(array $data, User $actor): GradeLevel
     {
         return DB::transaction(function () use ($data, $actor) {
-            $next = ((int) GradeLevel::lockForUpdate()->max('sort_order')) + 1;
-            $level = GradeLevel::create(['code' => $data['code'], 'name' => $data['name'], 'sort_order' => $next]);
-            $this->audit->log($actor, 'Created grade level', 'GradeLevel', $level->id, ['code' => $level->code, 'name' => $level->name]);
+            $levels = GradeLevel::lockForUpdate()->ordered()->get();
+            $position = $data['position'] ?? null;
+            $below = match (true) {
+                $position === 'first' => $levels,
+                filled($position) => $levels->where('sort_order', '>', $levels->firstOrFail('id', (int) $position)->sort_order),
+                default => $levels->take(0),
+            };
+            $order = $below->isEmpty() ? ((int) $levels->max('sort_order')) + 1 : (int) $below->min('sort_order');
+            // sort_order is unique, so the levels below move down one from the last upwards.
+            foreach ($below->sortByDesc('sort_order') as $other) {
+                $other->update(['sort_order' => $other->sort_order + 1]);
+            }
+            $level = GradeLevel::create(['code' => $data['code'], 'name' => $data['name'], 'sort_order' => $order]);
+            $this->audit->log($actor, 'Created grade level', 'GradeLevel', $level->id,
+                ['code' => $level->code, 'name' => $level->name] + ($below->isEmpty() ? [] : ['order' => GradeLevel::ordered()->pluck('code')->all()]));
 
             return $level;
         });

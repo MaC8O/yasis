@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\AcademicYear;
 use App\Models\AuditLog;
 use App\Models\Enrollment;
 use App\Models\PromotionBatch;
@@ -33,7 +34,8 @@ class PromotionTwoKeyApprovalTest extends TestCase
         $principal = $this->makeStaff('principal', 'Principal', 'principal@test.local');
 
         $fromSection = Section::create(['academic_year_id' => $term->academic_year_id, 'department_id' => $department->id, 'name' => 'Grade 9-A', 'capacity' => 35]);
-        $toSection = Section::create(['academic_year_id' => $term->academic_year_id, 'department_id' => $department->id, 'name' => 'Grade 10-A', 'capacity' => 35]);
+        $next = AcademicYear::create(['year_label' => (now()->year + 1).'-'.(now()->year + 2), 'is_active' => false]);
+        $toSection = Section::create(['academic_year_id' => $next->id, 'department_id' => $department->id, 'name' => 'Grade 10-A', 'capacity' => 35]);
 
         $promotee = Student::create(['student_id_number' => 'P-0001', 'name' => 'Promote Me', 'admission_date' => now()->subYear(), 'department_id' => $department->id, 'enrollment_status' => 'Enrolled']);
         $graduate = Student::create(['student_id_number' => 'P-0002', 'name' => 'Graduate Me', 'admission_date' => now()->subYears(4), 'department_id' => $department->id, 'enrollment_status' => 'Enrolled']);
@@ -137,5 +139,85 @@ class PromotionTwoKeyApprovalTest extends TestCase
         $registrar = User::where('email', 'registrar@test.local')->firstOrFail();
         $this->actingAs($registrar)->get('/registrar/promotions')->assertOk()
             ->assertSee("Principal's reason:", false)->assertSee('Check the two repeaters with the class teacher (invented).');
+    }
+
+    public function test_the_target_list_has_only_later_years_with_the_year_beside_each_class(): void
+    {
+        ['fromSection' => $from, 'toSection' => $to, 'promotee' => $promotee, 'graduate' => $graduate] = $this->makeBatch();
+        $registrar = User::where('email', 'registrar@test.local')->firstOrFail();
+        $later = $to->academicYear->year_label;
+        $same = Section::create(['academic_year_id' => $from->academic_year_id, 'department_id' => $from->department_id, 'name' => 'Grade 10-S', 'capacity' => 35]);
+        $old = Section::create(['academic_year_id' => AcademicYear::create(['year_label' => '2001-2002', 'is_active' => false])->id, 'department_id' => $from->department_id, 'name' => 'Grade 10-O', 'capacity' => 35]);
+        $archived = Section::create(['academic_year_id' => $to->academic_year_id, 'department_id' => $from->department_id, 'name' => 'Grade 10-Z', 'capacity' => 35]);
+        $archived->forceFill(['archived_at' => now()])->save();
+
+        $this->actingAs($registrar)->get("/registrar/promotions/{$from->id}/create")->assertOk()
+            ->assertSee("Grade 9-A ({$from->academicYear->year_label})")->assertSee("Grade 10-A ({$later})")
+            ->assertDontSee('Grade 10-S')->assertDontSee('Grade 10-O')->assertDontSee('Grade 10-Z')
+            ->assertDontSee('data-no-later-year', false)->assertDontSee('data-no-target-class', false);
+        $this->get('/registrar/promotions')->assertOk()->assertSee("Grade 9-A ({$from->academicYear->year_label}, High School)");
+
+        // The server refuses the others too.
+        foreach ([$same, $old, $archived] as $wrong) {
+            $this->post("/registrar/promotions/{$from->id}", ['actions' => [
+                ['student_id' => $promotee->id, 'action' => 'Promote', 'to_section_id' => $wrong->id],
+                ['student_id' => $graduate->id, 'action' => 'Graduate'],
+            ]])->assertSessionHasErrors(['actions.0.to_section_id' => "Promote Me: choose a class in use in a school year after {$from->academicYear->year_label}."]);
+        }
+        $this->assertSame(1, PromotionBatch::count());
+    }
+
+    public function test_a_batch_prepared_earlier_for_an_old_class_is_not_applied(): void
+    {
+        ['batch' => $batch, 'vp' => $vp, 'principal' => $principal, 'fromSection' => $from, 'promotee' => $promotee, 'graduate' => $graduate, 'promoteeEnrollment' => $enrollment] = $this->makeBatch();
+        $same = Section::create(['academic_year_id' => $from->academic_year_id, 'department_id' => $from->department_id, 'name' => 'Grade 10-S', 'capacity' => 35]);
+        $batch->items()->where('student_id', $promotee->id)->update(['to_section_id' => $same->id]);
+        $this->actingAs($vp->user)->post("/vp_academic/approvals/promotions/{$batch->id}/approve");
+
+        $this->actingAs($principal->user)->post("/principal/approvals/promotions/{$batch->id}/approve")
+            ->assertSessionHas('warning', "Not applied: the class chosen for Promote Me isn't a class in use in a later school year. Reject the batch so the Registrar can prepare it again.");
+        $this->assertSame(['VP_Approved', 'Active', 'Enrolled'], [$batch->fresh()->status, $enrollment->fresh()->status, $graduate->fresh()->enrollment_status]);
+    }
+
+    public function test_with_no_later_year_the_page_says_to_create_it_first(): void
+    {
+        ['fromSection' => $from, 'toSection' => $to, 'batch' => $batch] = $this->makeBatch();
+        $registrar = User::where('email', 'registrar@test.local')->firstOrFail();
+        $batch->items()->delete();
+        $batch->delete();
+        $page = fn () => $this->actingAs($registrar)->get("/registrar/promotions/{$from->id}/create")->assertOk();
+        $year = $to->academicYear;
+
+        // A later year with no classes: add them.
+        $to->delete();
+        $page()->assertSee('data-no-target-class', false)->assertSee("{$year->year_label} has no classes yet")->assertDontSee('data-no-later-year', false);
+
+        // No later year. Only the Admin can create one while online registration is off.
+        $year->delete();
+        $page()->assertSee('Create the next school year first')->assertSee('Ask the Admin to create it on Academic Year')
+            ->assertDontSee('data-no-target-class', false);
+        \App\Models\SystemSetting::set(\App\Support\OnlineRegistration::SETTING, '1');
+        $page()->assertSee('Create the next school year first')->assertSee(route('admissions.periods.create'), false)->assertDontSee('Ask the Admin');
+    }
+
+    public function test_a_student_held_in_an_earlier_year_can_go_into_the_current_year(): void
+    {
+        ['batch' => $batch, 'fromSection' => $from, 'toSection' => $to, 'promotee' => $promotee] = $this->makeBatch();
+        $registrar = User::where('email', 'registrar@test.local')->firstOrFail();
+        $batch->items()->where('student_id', $promotee->id)->update(['action' => 'Hold', 'to_section_id' => null]);
+        $batch->update(['status' => 'Applied']);
+        $from->academicYear->update(['is_active' => false]);
+        $to->academicYear->update(['is_active' => true]);
+
+        // Last year's class is still in the list, for the student it held.
+        $this->actingAs($registrar)->get('/registrar/promotions')->assertOk()->assertSee(route('registrar.promotions.create', $from), false);
+        $this->get("/registrar/promotions/{$from->id}/create")->assertOk()->assertSee('data-held-only', false)
+            ->assertSee("Grade 10-A ({$to->academicYear->year_label})");
+        $this->post("/registrar/promotions/{$from->id}", ['actions' => [['student_id' => $promotee->id, 'action' => 'Promote', 'to_section_id' => $to->id, 'override_reason' => 'x']]])
+            ->assertSessionHasNoErrors();
+
+        // Once nobody is held there, it leaves the list.
+        Enrollment::where('student_id', $promotee->id)->update(['status' => 'Completed']);
+        $this->get('/registrar/promotions')->assertOk()->assertDontSee(route('registrar.promotions.create', $from), false);
     }
 }

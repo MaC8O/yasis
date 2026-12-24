@@ -5,10 +5,12 @@ namespace App\Http\Controllers\Registrar;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Registrar\PreparePromotionBatchRequest;
 use App\Models\PromotionBatch;
+use App\Models\PromotionBatchItem;
 use App\Models\Section;
 use App\Models\SystemSetting;
 use App\Services\AuditService;
 use App\Services\ResultService;
+use App\Support\OnlineRegistration;
 use Illuminate\Support\Facades\DB;
 
 class PromotionBatchController extends Controller
@@ -24,9 +26,18 @@ class PromotionBatchController extends Controller
 
     public function index()
     {
+        // This year's classes, and an earlier year's class that still has students its batch held.
+        $earlier = PromotionBatchItem::where('action', PromotionBatchItem::HOLD)
+            ->whereHas('batch', fn ($q) => $q->where('status', 'Applied')
+                ->whereHas('fromSection.academicYear', fn ($y) => $y->where('is_active', false)))
+            ->with('batch')->get()->pluck('batch.from_section_id')->unique()
+            ->filter(fn ($id) => PromotionBatch::heldStudentIds((int) $id)?->isNotEmpty());
+
         return view('registrar.promotions.index', [
-            'batches' => PromotionBatch::with(['fromSection.department', 'preparedBy.user', 'items'])->latest()->get(),
-            'sections' => Section::with('department')->whereHas('academicYear', fn ($q) => $q->where('is_active', true))->orderBy('name')->get(),
+            'batches' => PromotionBatch::with(['fromSection.department', 'fromSection.academicYear', 'preparedBy.user', 'items'])->latest()->get(),
+            'sections' => Section::with(['department', 'academicYear'])
+                ->where(fn ($q) => $q->whereHas('academicYear', fn ($y) => $y->where('is_active', true))->orWhereIn('id', $earlier))
+                ->orderBy('name')->get()->sortByDesc('academicYear.year_label')->values(),
             'promotionWindowOpen' => $this->promotionWindowOpen(),
         ]);
     }
@@ -38,12 +49,16 @@ class PromotionBatchController extends Controller
 
         // L3: after a batch has been applied, a new one is for the students it held (SUPW Incomplete).
         $held = PromotionBatch::heldStudentIds($section->id);
+        $laterYears = PromotionBatch::laterYears($section)->orderBy('year_label')->pluck('year_label');
 
         return view('registrar.promotions.create', [
             'section' => $section->load(['enrollments' => fn ($q) => $q->where('status', '!=', 'Withdrawn')
-                ->when($held !== null, fn ($q) => $q->whereIn('student_id', $held))->with('student'), 'department']),
+                ->when($held !== null, fn ($q) => $q->whereIn('student_id', $held))->with('student'), 'department', 'academicYear']),
             'heldOnly' => $held !== null,
-            'targetSections' => Section::where('id', '!=', $section->id)->orderBy('name')->get(),
+            'targetSections' => PromotionBatch::targetSections($section)->with('academicYear')->orderByGradeLevel()->get()
+                ->sortByDesc('academicYear.year_label')->values(),
+            'laterYears' => $laterYears,
+            'canCreateYear' => OnlineRegistration::enabled(),
             'recommendations' => $results->promotionRecommendations($section),
             'blocker' => $results->promotionBlocker($section),
         ]);

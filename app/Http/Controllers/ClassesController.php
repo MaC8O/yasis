@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\GradeLevel;
 use App\Services\ClassesOverview;
 use Illuminate\Http\Request;
 
@@ -17,11 +18,16 @@ class ClassesController extends Controller
     {
         $year = $overview->year($request->integer('academic_year') ?: null);
 
+        $levels = GradeLevel::ordered()->get();
+        $level = $levels->firstWhere('code', $request->string('grade')->value());
+
         return view('classes.index', [
             'portal' => strtok($request->route()->getName(), '.'),
             'years' => $overview->years(),
             'year' => $year,
-            'overview' => $year ? $overview->forYear($year) : ['classes' => collect(), 'teachers' => collect(), 'unassigned' => 0],
+            'levels' => $levels->filter(fn ($l) => ! $l->isArchived() || $l->is($level)),
+            'level' => $level,
+            'overview' => $year ? $overview->forYear($year, $level) : ['classes' => collect(), 'teachers' => collect(), 'unassigned' => 0],
             'tab' => $request->query('tab') === 'teachers' ? 'teachers' : 'classes',
         ]);
     }

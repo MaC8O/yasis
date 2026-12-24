@@ -34,13 +34,16 @@
 <x-app-layout title="Academic Calendar"
     subtitle="{{ $ctx['role'] === 'admin' ? 'Create, edit, approve and publish school events for all users.' : 'Add academic events (enrollment, exams, deadlines, holidays). Submissions are published once an Admin approves them.' }}"
     badge="{{ ucfirst($ctx['role']) }}" :role="$ctx['role']">
+    @if ($ctx['role'] === 'admin')
+        <p class="text-sm text-neutral-600">The school year's dates and its terms are set on <a href="{{ route('admin.academic-year.index') }}" class="font-semibold text-info hover:underline" data-to-academic-year>Academic Year</a>.</p>
+    @endif
     <div x-data="{
         open: {{ $failedForm ? 'true' : 'false' }},
         mode: '{{ $failedEvent ? 'edit' : 'create' }}',
         failed: {{ $failedForm ? 'true' : 'false' }},
         base: '{{ $ctx['base'] }}',
         storeUrl: '{{ $ctx['storeUrl'] }}',
-        active: {{ \Illuminate\Support\Js::from(array_keys($typeColors)) }},
+        active: [], {{-- the types chosen; none chosen = all of them --}}
         form: {{ \Illuminate\Support\Js::from($failedForm ?? ['id' => null, 'title' => '', 'event_type' => 'Activity', 'start_date' => '', 'end_date' => '', 'description' => '', 'academic_year_id' => (string) $activeYear?->id, 'can_delete' => true]) }},
         openCreate(date = '') {
             this.failed = false;
@@ -49,8 +52,8 @@
             this.open = true;
         },
         openEdit(ev) { this.failed = false; this.mode = 'edit'; this.form = { ...ev }; this.open = true; },
-        toggle(t) { this.active.includes(t) ? this.active = this.active.filter(x => x !== t) : this.active.push(t); },
-        shown(t) { return this.active.includes(t); },
+        toggle(t) { this.active = this.active.includes(t) ? this.active.filter(x => x !== t) : [...this.active, t]; },
+        shown(t) { return this.active.length === 0 || this.active.includes(t); },
     }">
         {{-- Toolbar --}}
         <x-card class="!py-4">
@@ -80,8 +83,12 @@
             </div>
             <div class="flex flex-wrap items-center gap-2 mt-4 pt-4 border-t border-neutral-100">
                 <span class="text-xs font-semibold uppercase tracking-wide text-neutral-400 mr-1">Filter</span>
+                <button type="button" @click="active = []" :aria-pressed="active.length === 0" data-filter-all
+                        :class="active.length === 0 ? 'border-brand text-brand' : 'border-neutral-200'"
+                        class="inline-flex items-center rounded-full border px-3 py-1 min-h-[44px] text-xs font-medium">All</button>
                 @foreach ($typeColors as $type => $color)
                     <button type="button" @click="toggle('{{ $type }}')"
+                            :aria-pressed="active.includes('{{ $type }}')" data-filter-type="{{ $type }}"
                             :class="shown('{{ $type }}') ? '' : 'opacity-40'"
                             class="inline-flex items-center gap-1.5 rounded-full border border-neutral-200 px-3 py-1 min-h-[44px] text-xs font-medium hover:border-neutral-300">
                         <span class="w-2.5 h-2.5 rounded-full" style="background: {{ $color }}"></span>
@@ -191,7 +198,7 @@
                     <div class="space-y-1">
                         @forelse ($upcoming as $event)
                             @php $c = $typeColors[$event->event_type] ?? '#6b7280'; @endphp
-                            <button type="button" @click="openEdit({{ $payload($event) }})"
+                            <button type="button" x-show="shown('{{ $event->event_type }}')" @click="openEdit({{ $payload($event) }})"
                                     class="w-full flex items-start gap-3 rounded-xl p-2 -mx-2 hover:bg-neutral-50 text-left">
                                 <div class="shrink-0 w-11 text-center rounded-lg py-1" style="background: {{ $c }}14;">
                                     <p class="text-[10px] uppercase font-semibold tabular-nums" style="color: {{ $c }};">{{ $event->start_date->format('M') }}</p>
@@ -210,6 +217,9 @@
                         @empty
                             <p class="text-sm text-neutral-400 text-center py-6">No upcoming events.</p>
                         @endforelse
+                        @if ($upcoming->isNotEmpty())
+                            <p x-show="! {{ \Illuminate\Support\Js::from($upcoming->pluck('event_type')->unique()->values()) }}.some((t) => shown(t))" x-cloak class="text-sm text-neutral-400 text-center py-6" data-none-of-type>None of the next events are of the chosen type.</p>
+                        @endif
                     </div>
                 </x-card>
 

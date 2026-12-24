@@ -60,7 +60,7 @@ class SystemSettingsTest extends TestCase
     public function test_the_page_has_the_five_sections_and_none_of_the_settings_that_did_nothing(): void
     {
         $page = $this->actingAs($this->admin)->get(route('admin.settings.index'))->assertOk();
-        foreach (['School profile', 'Security', 'Email', 'System information', 'Backups', 'School name (Myanmar)', 'Mail test', 'Check now'] as $text) {
+        foreach (['School profile', 'Security', 'Email', 'System information', 'Backups', 'School name (Myanmar)', 'Setting up mail', 'Check now'] as $text) {
             $page->assertSee($text);
         }
         foreach (['SMTP host', 'Maintenance mode', 'Date format', 'Week starts on', 'Absence alerts to guardians', 'Short name / acronym', 'Established year'] as $gone) {

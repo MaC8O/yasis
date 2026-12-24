@@ -26,6 +26,7 @@ class StoreGradeLevelRequest extends FormRequest
         return [
             'code' => ['required', 'string', 'max:10', 'regex:/^[A-Z0-9]+$/', Rule::unique('grade_levels', 'code')],
             'name' => ['required', 'string', 'max:60', Rule::unique('grade_levels', 'name')],
+            'position' => ['nullable', $this->input('position') === 'first' ? 'string' : Rule::exists('grade_levels', 'id')],
         ];
     }
 
@@ -34,6 +35,7 @@ class StoreGradeLevelRequest extends FormRequest
         return [
             'code.regex' => 'Use letters and digits only, for example KG1 or 7.',
             'code.unique' => 'A grade level with this code already exists.',
+            'position.exists' => 'Choose a position from the list.',
             'name.unique' => 'A grade level with this name already exists.',
         ];
     }

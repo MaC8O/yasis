@@ -20,7 +20,7 @@ class PrincipalApprovalController extends Controller
     public function index()
     {
         return view('principal.approvals.index', [
-            'promotionBatches' => PromotionBatch::where('status', 'VP_Approved')->with(['fromSection.department', 'vpApprovedBy.user', 'items.student', 'items.toSection'])->get(),
+            'promotionBatches' => PromotionBatch::where('status', 'VP_Approved')->with(['fromSection.department', 'fromSection.academicYear', 'vpApprovedBy.user', 'items.student', 'items.toSection'])->get(),
             'transcripts' => DocumentRequest::where('type', 'Transcript')->where('status', 'Approved')->with(['student', 'approvedBy.user'])->get(),
             'gradeChanges' => GradeChangeRequest::where('status', 'VP_Approved')
                 ->with(['assessment.category.section', 'assessment.category.subject', 'student', 'term', 'requestedBy.user', 'vpApprovedBy.user'])
@@ -97,26 +97,41 @@ class PrincipalApprovalController extends Controller
 
         $principal = $request->user()->staffProfile;
 
-        foreach ($promotionBatch->items as $item) {
-            $currentEnrollment = Enrollment::where('student_id', $item->student_id)
-                ->where('section_id', $promotionBatch->from_section_id)->where('status', 'Active')->first();
+        // All or nothing: every student's decision, the batch and the audit entry, or none of them.
+        DB::transaction(function () use ($request, $promotionBatch, $principal, $audit) {
+            // Locked and read again, so a batch sent twice at the same moment is applied once.
+            $batch = PromotionBatch::lockForUpdate()->findOrFail($promotionBatch->id);
+            abort_unless($batch->status === 'VP_Approved', 403);
 
-            if ($item->action === 'Graduate') {
-                $item->student->update(['enrollment_status' => 'Graduated']);
-                $currentEnrollment?->update(['status' => 'Completed']);
-            } elseif ($item->action === 'Promote' && $item->to_section_id) {
-                $currentEnrollment?->update(['status' => 'Completed']);
-                Enrollment::firstOrCreate(
-                    ['student_id' => $item->student_id, 'section_id' => $item->to_section_id],
-                    ['status' => 'Active']
-                );
+            // A batch prepared earlier can still name a class of the same or an older year, or one archived since.
+            $targets = PromotionBatch::targetSections($batch->fromSection)->pluck('id')->all();
+            $wrong = $batch->items->filter(fn ($item) => $item->action === 'Promote' && $item->to_section_id && ! in_array($item->to_section_id, $targets, true));
+            if ($wrong->isNotEmpty()) {
+                throw new ActionRefused('Not applied: the class chosen for '.$wrong->map(fn ($item) => $item->student->name)->implode(', ')
+                    ." isn't a class in use in a later school year. Reject the batch so the Registrar can prepare it again.");
             }
-            // 'Retain' and 'Promote' without a target section are left for the Registrar to place manually.
-        }
 
-        $promotionBatch->update(['status' => 'Applied', 'principal_approved_by' => $principal->id, 'principal_approved_at' => now(), 'applied_at' => now()]);
+            foreach ($batch->items as $item) {
+                $currentEnrollment = Enrollment::where('student_id', $item->student_id)
+                    ->where('section_id', $batch->from_section_id)->where('status', 'Active')->first();
 
-        $audit->log($request->user(), 'Principal co-approved and applied promotion batch', 'PromotionBatch', $promotionBatch->id);
+                if ($item->action === 'Graduate') {
+                    $item->student->update(['enrollment_status' => 'Graduated']);
+                    $currentEnrollment?->update(['status' => 'Completed']);
+                } elseif ($item->action === 'Promote' && $item->to_section_id) {
+                    $currentEnrollment?->update(['status' => 'Completed']);
+                    Enrollment::firstOrCreate(
+                        ['student_id' => $item->student_id, 'section_id' => $item->to_section_id],
+                        ['status' => 'Active']
+                    );
+                }
+                // 'Retain' and 'Promote' without a target section are left for the Registrar to place manually.
+            }
+
+            $batch->update(['status' => 'Applied', 'principal_approved_by' => $principal->id, 'principal_approved_at' => now(), 'applied_at' => now()]);
+
+            $audit->log($request->user(), 'Principal co-approved and applied promotion batch', 'PromotionBatch', $batch->id);
+        }, AuditService::ATTEMPTS); // a deadlock tries the whole batch again
 
         return back()->with('status', 'Promotion batch approved and applied.');
     }

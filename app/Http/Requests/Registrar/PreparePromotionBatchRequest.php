@@ -14,7 +14,7 @@ use Illuminate\Validation\Validator;
  * Prepare a promotion batch for a section (route has {section}). Section 9: a decision that differs
  * from the calculated recommendation needs a reason. L3: a student held by SUPW Incomplete can't
  * be promoted (Hold, or Retain with a reason), and after an applied batch only held students can
- * be in a new one.
+ * be in a new one. A student is promoted only into a class of a later school year.
  */
 class PreparePromotionBatchRequest extends FormRequest
 {
@@ -77,7 +77,11 @@ class PreparePromotionBatchRequest extends FormRequest
                 return;
             }
             $held = PromotionBatch::heldStudentIds($this->route('section')->id);
+            $targets = PromotionBatch::targetSections($this->route('section'))->pluck('id')->all();
             foreach ($this->input('actions') as $i => $row) {
+                if ($row['action'] === 'Promote' && ! empty($row['to_section_id']) && ! in_array((int) $row['to_section_id'], $targets, true)) {
+                    $validator->errors()->add("actions.{$i}.to_section_id", "{$names[$row['student_id']]}: choose a class in use in a school year after {$this->route('section')->academicYear?->year_label}.");
+                }
                 $recommended = $this->recommendations()[(int) $row['student_id']]['action'] ?? null;
                 $name = $names[$row['student_id']];
                 if ($held !== null && ! $held->contains((int) $row['student_id'])) {

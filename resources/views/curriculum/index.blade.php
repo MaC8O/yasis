@@ -18,14 +18,15 @@
     <x-card title="Grade level">
         <nav aria-label="Grade levels" class="flex flex-wrap gap-2">
             @foreach ($levels as $l)
-                <a href="{{ route($portal.'.curriculum.index', ['level' => $l->code]) }}"
+                <a href="{{ route($portal.'.curriculum.index', ['level' => $l->code] + ($showRetired ? ['retired' => 1] : [])) }}"
                    @if ($level && $l->id === $level->id) aria-current="page" @endif
                    class="inline-flex items-center gap-1 min-h-[44px] px-4 rounded-lg border text-sm font-semibold {{ $level && $l->id === $level->id ? 'border-brand bg-brand text-white' : 'border-neutral-200 hover:bg-neutral-50' }} {{ $l->isArchived() ? 'opacity-60' : '' }}">
-                    {{ $l->name }}
+                    {{ $l->name }}{{ $l->isArchived() ? ' (retired)' : '' }}
                     @if ($l->flagged_count) <span class="text-xs {{ $level && $l->id === $level->id ? 'text-white' : 'text-warning' }}" title="{{ $l->flagged_count }} {{ Str::plural('row', $l->flagged_count) }} need confirmation from the school">●</span> @endif
                 </a>
             @endforeach
         </nav>
+        <x-show-retired :count="$retiredCount" :shown="$showRetired" :url="fn (array $q) => route($portal.'.curriculum.index', $q + ($level && ! $level->isArchived() ? ['level' => $level->code] : []))" />
         <p class="mt-3 text-xs text-neutral-400">● = rows using a default that needs confirmation from the school. Nursery has no grade level, so it has no curriculum.</p>
     </x-card>
 

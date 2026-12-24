@@ -1,4 +1,4 @@
-<x-app-layout title="Prepare Promotion Batch" :subtitle="$section->name.' — '.$section->department->name" badge="Registrar" role="registrar">
+<x-app-layout title="Prepare Promotion Batch" :subtitle="$section->name.' ('.$section->academicYear?->year_label.'), '.$section->department->name" badge="Registrar" role="registrar">
     @if ($blocker)
         <div id="promotion-blocker" role="note" class="rounded-xl border border-warning-line bg-warning-soft px-4 py-3 text-sm text-warning">
             <p class="font-semibold">Provisional: this batch can't be submitted yet</p>
@@ -10,6 +10,27 @@
         <div id="held-only" role="note" class="rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-3 text-sm text-neutral-700" data-held-only>
             A batch for {{ $section->name }} was already applied. This batch is for the students it held because SUPW was Incomplete.
             @if ($section->enrollments->isEmpty()) No student is held now. @endif
+            @unless ($section->academicYear?->is_active)
+                <span class="block mt-1" data-held-earlier-year>This class is from an earlier school year, so its teacher can no longer record SUPW Complete. A student whose SUPW is still Incomplete can only be held or retained.</span>
+            @endunless
+        </div>
+    @endif
+
+    @if ($laterYears->isEmpty())
+        <div id="no-later-year" role="note" class="rounded-xl border border-warning-line bg-warning-soft px-4 py-3 text-sm text-warning" data-no-later-year>
+            <p class="font-semibold">Create the next school year first</p>
+            <p class="mt-1">There is no school year after {{ $section->academicYear?->year_label }} yet, so there is no class to promote students into.
+                @if ($canCreateYear)
+                    Create it on the <a href="{{ route('admissions.periods.create') }}" class="font-semibold underline">registration period form</a>, then add its classes under <a href="{{ route('registrar.sections.index') }}" class="font-semibold underline">Classes</a>.
+                @else
+                    Ask the Admin to create it on Academic Year, then add its classes under <a href="{{ route('registrar.sections.index') }}" class="font-semibold underline">Classes</a>.
+                @endif
+            </p>
+        </div>
+    @elseif ($targetSections->isEmpty())
+        <div id="no-target-class" role="note" class="rounded-xl border border-warning-line bg-warning-soft px-4 py-3 text-sm text-warning" data-no-target-class>
+            <p class="font-semibold">Add the next school year's classes first</p>
+            <p class="mt-1">{{ $laterYears->join(', ', ' and ') }} {{ $laterYears->count() === 1 ? 'has' : 'have' }} no classes yet, so there is no class to promote students into. Add them under <a href="{{ route('registrar.sections.index') }}" class="font-semibold underline">Classes</a>.</p>
         </div>
     @endif
 
@@ -19,7 +40,7 @@
           x-init="count()" @change="count()">
         @csrf
         <x-card title="Roster actions" subtitle="Choose Promote / Retain / Graduate for each student. Each decision starts at the calculated recommendation; a different decision needs a reason, which the VP and Principal see.">
-            <div class="overflow-x-auto">
+            <div class="relative overflow-x-auto">
                 <table class="w-full text-sm">
                     <thead>
                         <tr class="text-left text-neutral-500 border-b border-neutral-200">
@@ -72,7 +93,7 @@
                                     <select id="target-{{ $i }}" name="actions[{{ $i }}][to_section_id]" class="rounded-lg border border-neutral-200 bg-neutral-50 px-2 py-1.5 text-xs min-h-[36px]">
                                         <option value="">—</option>
                                         @foreach ($targetSections as $target)
-                                            <option value="{{ $target->id }}" @selected(old("actions.{$i}.to_section_id") == $target->id)>{{ $target->name }}</option>
+                                            <option value="{{ $target->id }}" @selected(old("actions.{$i}.to_section_id") == $target->id)>{{ $target->name }} ({{ $target->academicYear->year_label }})</option>
                                         @endforeach
                                     </select>
                                 </td>

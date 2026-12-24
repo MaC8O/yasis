@@ -6,7 +6,7 @@
                     <label for="section-select" class="block text-sm font-semibold mb-1">Section</label>
                     <select id="section-select" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
                         @foreach ($sections as $section)
-                            <option value="{{ route('registrar.promotions.create', $section) }}">{{ $section->name }} ({{ $section->department->name }})</option>
+                            <option value="{{ route('registrar.promotions.create', $section) }}">{{ $section->name }} ({{ $section->academicYear?->year_label }}, {{ $section->department->name }})</option>
                         @endforeach
                     </select>
                 </div>
@@ -39,7 +39,7 @@
             <tbody>
                 @forelse ($batches as $batch)
                     <tr class="border-b border-neutral-100 last:border-0">
-                        <td class="py-2.5">{{ $batch->fromSection->name }}</td>
+                        <td class="py-2.5">{{ $batch->fromSection->name }} ({{ $batch->fromSection->academicYear?->year_label }})</td>
                         <td class="py-2.5">{{ $batch->items->count() }}</td>
                         <td class="py-2.5 text-neutral-500">{{ $batch->preparedBy->user->name ?? '—' }}</td>
                         <td class="py-2.5">

@@ -6,7 +6,7 @@
     $subtitle = match (true) {
         $canSubmit && ! $canViewAll => 'Upload a lesson plan for a class you teach. The Vice Principal reviews it.',
         $u->hasRole('vp_academic') => 'Every lesson plan. Review the ones waiting in the review queue.',
-        default => 'Every lesson plan and its review history. Read only.',
+        default => 'Every lesson plan and its review history. Teachers upload plans and the VP Academic reviews them. You can only view them here.',
     };
     $input = 'w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm';
 @endphp

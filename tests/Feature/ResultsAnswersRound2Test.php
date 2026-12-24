@@ -94,6 +94,7 @@ class ResultsAnswersRound2Test extends TestCase
     {
         [$section, $held, $passes] = $this->gradeFive();
         $grade6 = $this->levelSection('Grade 6-A', '6');
+        $grade6->update(['academic_year_id' => \App\Models\AcademicYear::create(['year_label' => '2090-2091', 'is_active' => false])->id]);
         $this->lockAll();
 
         $year = app(ResultService::class)->sectionYear($section);
@@ -296,5 +297,29 @@ class ResultsAnswersRound2Test extends TestCase
         $this->assertSame(['Point total', '63', '80', 'Point total 63 · class pending school answer (Q19)'], [$r->resultLabel, $r->value, $r->average, $r->summary()]);
         $card = app(ReportCardService::class)->build($student, $this->terms[0]);
         $this->assertSame('80', $card['gpaRow'][1]);
+    }
+
+    public function test_a_student_still_incomplete_when_the_year_changes_can_only_be_held_or_retained(): void
+    {
+        [$section, $held, $passes] = $this->gradeFive();
+        $next = \App\Models\AcademicYear::create(['year_label' => '2090-2091', 'is_active' => false]);
+        $grade6 = $this->levelSection('Grade 6-A', '6');
+        $grade6->update(['academic_year_id' => $next->id]);
+        $this->lockAll();
+        $this->batch($section, [['student_id' => $held->id, 'action' => 'Hold'], ['student_id' => $passes->id, 'action' => 'Promote', 'to_section_id' => $grade6->id]])->assertSessionHasNoErrors();
+        $this->approve(PromotionBatch::sole())->assertSessionHas('status');
+        $page = fn () => $this->actingAs($this->registrar->user)->get("/registrar/promotions/{$section->id}/create")->assertOk();
+        $page()->assertDontSee('data-held-earlier-year', false);
+
+        $this->year->update(['is_active' => false]);
+        $next->update(['is_active' => true]);
+        $page()->assertSee('data-held-earlier-year', false)->assertSee('Held Five');
+        $this->batch($section, [['student_id' => $held->id, 'action' => 'Promote', 'to_section_id' => $grade6->id, 'override_reason' => 'x']])->assertSessionHasErrors('actions.0.action');
+
+        // A held student who has left the school no longer keeps the class in the list.
+        $list = fn () => $this->get('/registrar/promotions')->assertOk();
+        $list()->assertSee(route('registrar.promotions.create', $section), false);
+        $held->update(['enrollment_status' => 'Transferred']);
+        $list()->assertDontSee(route('registrar.promotions.create', $section), false);
     }
 }

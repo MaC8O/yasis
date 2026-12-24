@@ -45,6 +45,7 @@
             <div class="bg-warning-soft border border-warning-line text-warning text-sm rounded-xl px-5 py-3" data-supw-locked>
                 <span class="font-semibold">{{ $term->name }} is locked.</span>
                 Only Incomplete can still change, to Complete, when the student finishes the work. The report card and, for the last term, the Statement of Marks show it straight away.
+                @if ($familiesHaveIt) Families already have this report card: it is marked Revised, and they get a notice to read it again. @endif
             </div>
         @endif
 

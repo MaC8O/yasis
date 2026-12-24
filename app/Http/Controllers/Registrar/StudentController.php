@@ -356,22 +356,21 @@ class StudentController extends Controller
 
     public function graduate(Request $request, Student $student, AuditService $audit)
     {
-        $student->update(['enrollment_status' => 'Graduated']);
+        // All or nothing: never a graduated student without the two drafts, or drafts without the status.
+        DB::transaction(function () use ($request, $student, $audit) {
+            $student->update(['enrollment_status' => 'Graduated']);
 
-        DocumentRequest::create([
-            'student_id' => $student->id,
-            'type' => 'Completion Certificate',
-            'status' => 'Draft',
-            'prepared_by' => $request->user()->id,
-        ]);
-        DocumentRequest::create([
-            'student_id' => $student->id,
-            'type' => 'Transcript',
-            'status' => 'Draft',
-            'prepared_by' => $request->user()->id,
-        ]);
+            foreach (['Completion Certificate', 'Transcript'] as $type) {
+                DocumentRequest::create([
+                    'student_id' => $student->id,
+                    'type' => $type,
+                    'status' => 'Draft',
+                    'prepared_by' => $request->user()->id,
+                ]);
+            }
 
-        $audit->log($request->user(), 'Processed graduation/exit', 'Student', $student->id);
+            $audit->log($request->user(), 'Processed graduation/exit', 'Student', $student->id);
+        });
 
         return redirect()->route('registrar.students.show', $student)
             ->with('status', "{$student->name} marked Graduated. Completion Certificate and final transcript drafts were created.");

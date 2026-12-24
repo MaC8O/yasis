@@ -19,13 +19,14 @@
 
     <div class="rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-3 text-sm text-neutral-600">
         These schemes give every grade shown to teachers, students and guardians. A locked term keeps the rules it was locked with, so editing a scheme changes only unlocked terms.
+        @unless ($readOnly) A new scheme can't be added here, because the way each one calculates results is built into the system. @endunless
     </div>
 
     <x-card title="Scheme">
         <nav aria-label="Grading schemes" class="flex flex-wrap gap-2">
             @foreach ($schemes as $s)
                 @php $isFlagged = $s->pending_question || $s->flagged_bands_count; @endphp
-                <a href="{{ route($portal.'.grading-schemes.index', ['scheme' => $s->code]) }}"
+                <a href="{{ route($portal.'.grading-schemes.index', ['scheme' => $s->code] + ($showRetired ? ['retired' => 1] : [])) }}"
                    @if ($scheme && $s->id === $scheme->id) aria-current="page" @endif
                    class="inline-flex items-center gap-1 min-h-[44px] px-4 rounded-lg border text-sm font-semibold {{ $scheme && $s->id === $scheme->id ? 'border-brand bg-brand text-white' : 'border-neutral-200 hover:bg-neutral-50' }}">
                     {{ $s->name }}
@@ -299,5 +300,6 @@
                 </li>
             @endforeach
         </ul>
+        <x-show-retired :count="$retiredCount" :shown="$showRetired" :url="fn (array $q) => route($portal.'.grading-schemes.index', $q + ($scheme ? ['scheme' => $scheme->code] : []))" />
     </x-card>
 </x-app-layout>

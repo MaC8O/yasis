@@ -11,7 +11,7 @@
             @forelse ($promotionBatches as $batch)
                 <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 border-b border-neutral-100 last:border-0 pb-4">
                     <div>
-                        <p class="font-semibold text-sm">{{ $batch->fromSection->name }} — {{ $batch->items->count() }} students</p>
+                        <p class="font-semibold text-sm">{{ $batch->fromSection->name }} ({{ $batch->fromSection->academicYear?->year_label }}): {{ $batch->items->count() }} {{ Str::plural('student', $batch->items->count()) }}</p>
                         <p class="text-xs text-neutral-500">
                             VP: {{ $batch->vpApprovedBy->user->name ?? '—' }} &check; {{ $batch->vp_approved_at?->format('j M') }}
                         </p>

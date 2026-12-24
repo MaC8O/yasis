@@ -266,7 +266,7 @@ class ResultRevisionService
      * Keeps corrections families can't see yet until the release that shows them (publish). A waiting
      * row has no freeze and appears on no page. Returns the audit row for write().
      */
-    private function wait(Term $term, array $waiting, Section $section, User $actor, ?int $reopeningId = null, ?int $gradeChangeId = null): array
+    private function wait(Term $term, array $waiting, Section $section, User $actor, ?int $reopeningId = null, ?int $gradeChangeId = null, ?string $source = null): array
     {
         foreach ($waiting as $studentId => $cards) {
             foreach ($cards as $cardId => $list) {
@@ -279,20 +279,48 @@ class ResultRevisionService
         }
 
         return ['Corrected results while a release was withdrawn', 'Section', $section->id,
-            ['term' => $term->name, 'students' => array_keys($waiting)] + array_filter(['reopening' => $reopeningId, 'grade_change' => $gradeChangeId])];
+            ['term' => $term->name, 'students' => array_keys($waiting)] + array_filter(['reopening' => $reopeningId, 'grade_change' => $gradeChangeId, 'source' => $source])];
     }
 
     /**
      * A late SUPW Complete (Q5) changes a locked term without a reopen. What families can't see yet
      * waits like any correction, so the next release marks the card; what is released they see at
-     * once, as before. $before: the class's snapshot.
+     * once, so each card that prints the word is marked "Revised", the family's acknowledgement is
+     * withdrawn and the family told (Carolyn's review, 24 December 2026). It needs no VP approval,
+     * and the class teacher's confirmation stays: only the word changed. $before: the class's
+     * snapshot. Returns the number of cards marked now.
      */
-    public function recordLateComplete(Term $term, Section $section, array $before, User $actor): void
+    public function recordLateComplete(Term $term, Section $section, array $before, User $actor): int
     {
-        [, $waiting] = $this->byCard($term, $section, $this->diff($before, $this->snapshot($section, $term)));
-        if ($waiting) {
-            $this->write($actor, [$this->wait($term, $waiting, $section, $actor)]);
+        [$seen, $waiting] = $this->byCard($term, $section, $this->diff($before, $this->snapshot($section, $term)));
+        $audits = [];
+        $marked = 0;
+        foreach ($seen as $studentId => $cards) {
+            [, $rows] = $this->revise((int) $studentId, $cards, $section->id, $actor, null, null, 'Late SUPW Complete');
+            $audits = array_merge($audits, $rows);
+            $marked += count($cards);
         }
+        if ($waiting) {
+            $audits[] = $this->wait($term, $waiting, $section, $actor, source: 'Late SUPW Complete');
+        }
+        $this->write($actor, $audits);
+
+        return $marked;
+    }
+
+    /**
+     * Whether families now have a card that prints this class's SUPW word of the term: the term's own
+     * card, or for the year's last term its Final column, which is empty until every term is released
+     * and isn't printed for Grade 10 (MYUM's result). For the teacher's page.
+     */
+    public function lateCompleteShows(Term $term, Section $section): bool
+    {
+        $terms = Term::where('academic_year_id', $term->academic_year_id)->orderBy('sequence')->get();
+        if (! $term->is($terms->last())) {
+            return (bool) $term->results_released;
+        }
+
+        return $terms->every('results_released', true) && $section->gradeLevel?->gradingScheme?->result_basis !== 'point_total';
     }
 
     /**
@@ -340,7 +368,7 @@ class ResultRevisionService
      * @param  array<int, list<array>>  $cards  the card's term id => changes
      * @return array{0: int, 1: list<array>} the accounts notified, and the audit rows for write()
      */
-    private function revise(int $studentId, array $cards, int $sectionId, User $actor, ?int $reopeningId, ?int $gradeChangeId): array
+    private function revise(int $studentId, array $cards, int $sectionId, User $actor, ?int $reopeningId, ?int $gradeChangeId, ?string $source = null): array
     {
         $terms = Term::whereIn('id', array_keys($cards))->orderBy('sequence')->get();
         $student = Student::with('guardians.user')->find($studentId);
@@ -365,7 +393,7 @@ class ResultRevisionService
             $audits[] = ['Report card revised', 'Student', $studentId, [
                 'term' => $card->name, 'revision' => $revision->id, 'changes' => count($changes),
                 'guardian_acknowledgements_withdrawn' => $acks->all(), 'families_notified' => $users->count(),
-            ] + array_filter(['reopening' => $reopeningId, 'grade_change' => $gradeChangeId])];
+            ] + array_filter(['reopening' => $reopeningId, 'grade_change' => $gradeChangeId, 'source' => $source])];
         }
         $many = $terms->count() > 1;
         foreach ($users as $user) {

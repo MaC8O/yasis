@@ -123,7 +123,7 @@ class AuditLog extends Model
      */
     public function changeLines(): array
     {
-        $changes = $this->details['changes'] ?? null;
+        $changes = $this->changeList();
         if (! is_array($changes)) {
             return [];
         }
@@ -156,10 +156,16 @@ class AuditLog extends Model
         return $lines;
     }
 
+    /** The row's changes. A school year edited before December 2026 kept its two dates under 'dates'. */
+    private function changeList(): mixed
+    {
+        return $this->details['changes'] ?? ($this->entity_type === 'AcademicYear' ? $this->details['dates'] ?? null : null);
+    }
+
     /** How many values the row says changed: the list's length, or the number some actions store. */
     public function changeCount(): int
     {
-        $changes = $this->details['changes'] ?? null;
+        $changes = $this->changeList();
 
         return is_array($changes) ? count($changes) : (is_numeric($changes) ? (int) $changes : 0);
     }
