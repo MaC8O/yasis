@@ -355,6 +355,154 @@ class StudentListImportTest extends TestCase
         $this->assertStringContainsString('is marked Graduated. If that was a mistake, use Undo leaving', implode(';', $row['problems']));
     }
 
+    public function test_a_finished_place_is_never_opened_again_and_the_rest_imports(): void
+    {
+        $student = $this->existing(['enrollment_status' => 'Enrolled', 'last_school' => null]);
+        $planned = AcademicYear::create(['year_label' => '2099-2100', 'is_active' => false, 'starts_on' => '2099-06-01', 'ends_on' => '2100-03-31']);
+        $next = $this->section('3', 'A', 35, $planned->id);
+        Enrollment::create(['student_id' => $student->id, 'section_id' => $this->class2a->id, 'status' => 'Completed']);
+        Enrollment::create(['student_id' => $student->id, 'section_id' => $next->id, 'status' => 'Active']);
+        $class2b = $this->section('2', 'B', 35);
+        $new = StudentListWorkbook::row(['Name of Students' => 'Naw Invented Second', 'ID' => 'Q103']);
+
+        // The class they finished, and another class of the year they finished.
+        foreach ([$this->class2a, $class2b] as $i => $class) {
+            $choices = ['sheets' => [0 => ['target' => "section:{$class->id}"]]];
+            $token = $this->stage($this->sheet([3 => StudentListWorkbook::row(), 5 => ['ID' => "Q103{$i}"] + $new]));
+            $row = $this->row($this->plan($token, $choices), 3);
+            $this->assertSame(['refused', false, null], [$row['status'], $row['included'], $row['placement']]);
+            $this->assertSame(["the student finished Grade 2-A in {$this->class2a->academicYear->year_label}, and a finished class isn't opened again"], $row['problems']);
+
+            $this->import($token, $choices)->assertSessionHasNoErrors();
+            $this->assertSame(['Completed', 'Active'], $student->enrollments()->orderBy('id')->pluck('status')->all());
+            $this->assertNull($student->fresh()->last_school, 'a skipped row changes nothing');
+            $this->assertSame($i + 1, Enrollment::whereIn('section_id', [$this->class2a->id, $class2b->id])->where('status', 'Active')->count(), 'the other row is imported');
+            $details = AuditLog::where('action', 'Imported student list')->latest('id')->first()->details;
+            $this->assertSame([1, 1, 0], [$details['refused_rows'], $details['new'], $details['updated']]);
+        }
+    }
+
+    public function test_a_student_never_gets_a_second_active_place(): void
+    {
+        $student = $this->existing(['enrollment_status' => 'Enrolled']);
+        $year = $this->class2a->academicYear;
+        $planned = AcademicYear::create(['year_label' => '2099-2100', 'is_active' => false, 'starts_on' => '2099-06-01', 'ends_on' => '2100-03-31']);
+        $next = $this->section('2', 'A', 35, $planned->id);
+        $token = $this->stage($this->sheet([3 => StudentListWorkbook::row(), 5 => StudentListWorkbook::row(['Name of Students' => 'Naw Invented Second', 'ID' => 'Q103'])]));
+        $toNext = ['sheets' => [0 => ['target' => "section:{$next->id}"]]];
+        $toThis = ['sheets' => [0 => ['target' => "section:{$this->class2a->id}"]]];
+
+        // A place next year already: this year's list doesn't add one.
+        $place = Enrollment::create(['student_id' => $student->id, 'section_id' => $next->id, 'status' => 'Active']);
+        $this->assertSame(['the student has a place in Grade 2-A (2099-2100), and this import never gives a second one'], $this->row($this->plan($token, $toThis), 3)['problems']);
+
+        // The same when that year has begun and isn't activated yet, so it is neither active nor planned.
+        $planned->update(['year_label' => (substr($year->year_label, 0, 4) + 1).'-'.(substr($year->year_label, 0, 4) + 2), 'starts_on' => today()->subDay()]);
+        Term::create(['academic_year_id' => $planned->id, 'name' => 'First', 'sequence' => 1, 'start_date' => today()->subDay(), 'end_date' => today()->addMonths(2)]);
+        $this->assertFalse(app(StudentListImport::class)->years()->contains('id', $planned->id));
+        $this->assertSame('refused', $this->row($this->plan($token, $toThis), 3)['status']);
+        Term::where('academic_year_id', $planned->id)->delete();
+        $planned->update(['starts_on' => today()->addMonths(6)]);
+
+        // In class this year: next year's list waits for the promotion or the new year.
+        $place->update(['section_id' => $this->class2a->id]);
+        $this->assertSame(["the student has a place in Grade 2-A ({$year->year_label}), and this import never gives a second one."
+            .' Apply their promotion first, then import this list again. If they are held or repeating the grade, wait until the new school year is active'], $this->row($this->plan($token, $toNext), 3)['problems']);
+        $this->import($token, $toNext)->assertSessionHasNoErrors();
+        $this->assertSame([1, 1], [$student->enrollments()->count(), Enrollment::where('section_id', $next->id)->count()]);
+
+        // Marked as left without a last school day: that comes first.
+        $student->update(['enrollment_status' => 'Transferred']);
+        $token = $this->stage($this->sheet([3 => StudentListWorkbook::row()]));
+        $this->assertStringEndsWith("Record the last school day on the student's page first", $this->row($this->plan($token, $toNext), 3)['problems'][0]);
+        $student->update(['enrollment_status' => 'Enrolled']);
+
+        // Never promoted: the old year is over, its place stays as it is and the new year's list places them.
+        Term::where('academic_year_id', $year->id)->update(['start_date' => today()->subYear(), 'end_date' => today()->subMonths(9)]);
+        $year->update(['is_active' => false]);
+        $planned->update(['is_active' => true]);
+        $this->import($this->stage($this->sheet([3 => StudentListWorkbook::row()])))->assertSessionHasNoErrors();
+        $this->assertSame([$this->class2a->id, $next->id], $student->enrollments()->where('status', 'Active')->orderBy('id')->pluck('section_id')->all());
+    }
+
+    public function test_held_and_repeating_students_are_placed_normally_once_the_new_year_is_active(): void
+    {
+        $vp = $this->makeStaff('vp_academic', 'VP_Academic', 'vp@test.local')->user;
+        $principal = $this->makeStaff('principal', 'Principal', 'principal@test.local')->user;
+        $admin = $this->makeStaff('admin', 'Admin', 'admin@test.local')->user;
+        $repeats = $this->existing(['enrollment_status' => 'Enrolled']);
+        $held = $this->existing(['student_id_number' => 'Q103', 'name' => 'Naw Invented Second', 'date_of_birth' => '2018-07-01', 'enrollment_status' => 'Enrolled']);
+        $login = $this->makeAccount('student', 'held@test.local');
+        $held->update(['user_id' => $login->id]);
+        foreach ([$repeats, $held] as $student) {
+            Enrollment::create(['student_id' => $student->id, 'section_id' => $this->class2a->id, 'status' => 'Active']);
+        }
+        $start = (int) substr($this->class2a->academicYear->year_label, 0, 4) + 1;
+        $next = AcademicYear::create(['year_label' => $start.'-'.($start + 1), 'is_active' => false]);
+        $class = $this->section('2', 'A', 35, $next->id);
+        $token = $this->stage($this->sheet([3 => StudentListWorkbook::row()]));
+        $toNext = ['sheets' => [0 => ['target' => "section:{$class->id}"]]];
+
+        // The batch is applied: both keep this year's class, so next year's list still says to wait.
+        $batch = \App\Models\PromotionBatch::create(['from_section_id' => $this->class2a->id, 'prepared_by' => $this->registrar->id, 'status' => 'VP_Approved',
+            'vp_approved_by' => $vp->id, 'vp_approved_at' => now()]);
+        $batch->items()->createMany([['student_id' => $repeats->id, 'action' => 'Retain'], ['student_id' => $held->id, 'action' => 'Hold']]);
+        $this->actingAs($principal)->post("/principal/approvals/promotions/{$batch->id}/approve")->assertSessionHas('status');
+        $this->assertSame('Applied', $batch->fresh()->status);
+        $this->assertSame(['Active', 'Active'], Enrollment::orderBy('id')->pluck('status')->all());
+        $this->assertStringEndsWith('If they are held or repeating the grade, wait until the new school year is active', $this->row($this->plan($token, $toNext), 3)['problems'][0]);
+
+        // The Admin activates the new year; the held student's sign-in is off until they have a class.
+        $expected = app(\App\Services\YearStartAccounts::class)->plan($next)['archive']->count();
+        $this->actingAs($admin)->post("/admin/academic-year/{$next->id}/activate", ['expected' => $expected, 'confirm_low_enrolment' => 1])->assertSessionHas('status');
+        $this->assertTrue($next->fresh()->is_active);
+        $this->assertSame('Inactive', $login->fresh()->status);
+
+        // Both are listed as not placed. One comes in with the new year's list, the other on Class Placement.
+        $listed = $this->actingAs($this->registrar)->get('/registrar/placement')->assertOk()->viewData('unplaced')->pluck('id');
+        $this->assertEqualsCanonicalizing([$repeats->id, $held->id], $listed->all());
+        $this->import($token, $toNext)->assertSessionHasNoErrors();
+        $this->actingAs($this->registrar)->post('/registrar/placement/place', ['student_ids' => [$held->id], 'section_id' => $class->id])->assertSessionHasNoErrors();
+        foreach ([$repeats, $held] as $student) {
+            $this->assertSame([[$this->class2a->id, 'Active'], [$class->id, 'Active']], $student->enrollments()->orderBy('id')->get()->map(fn ($e) => [$e->section_id, $e->status])->all());
+            $this->assertSame([$class->id], $student->fresh()->currentSectionIds()->all(), 'one class in the active year; the old year keeps its record');
+        }
+        $this->assertSame('Active', $login->fresh()->status);
+        $this->assertCount(0, $this->actingAs($this->registrar)->get('/registrar/placement')->viewData('unplaced'));
+    }
+
+    public function test_a_place_that_was_left_isnt_opened_again(): void
+    {
+        // Left this year and already enrolled again for a later one, without a class yet.
+        $student = $this->existing(['enrollment_status' => 'Enrolled']);
+        Enrollment::create(['student_id' => $student->id, 'section_id' => $this->class2a->id, 'status' => 'Left']);
+        $row = $this->row($this->plan($this->stage($this->sheet([3 => StudentListWorkbook::row()]))), 3);
+        $this->assertSame(["the student left Grade 2-A in {$this->class2a->academicYear->year_label}, and a class place that has ended isn't opened again"], $row['problems']);
+    }
+
+    public function test_a_student_promoted_and_then_marked_transferred_is_pointed_to_undo_leaving(): void
+    {
+        $student = $this->existing(['enrollment_status' => 'Enrolled']);
+        $planned = AcademicYear::create(['year_label' => '2099-2100', 'is_active' => false, 'starts_on' => '2099-06-01', 'ends_on' => '2100-03-31']);
+        Enrollment::create(['student_id' => $student->id, 'section_id' => $this->class2a->id, 'status' => 'Completed']);
+        Enrollment::create(['student_id' => $student->id, 'section_id' => $this->section('3', 'A', 35, $planned->id)->id, 'status' => 'Active']);
+        $this->actingAs($this->registrar)->post("/registrar/students/{$student->id}/transfer", ['last_day' => today()->toDateString()])->assertSessionHas('status');
+        $row = $this->row($this->plan($this->stage($this->sheet([3 => StudentListWorkbook::row()]))), 3);
+        $this->assertStringEndsWith("a finished class isn't opened again. If marking them as left was a mistake, use Undo leaving on the student's record", $row['problems'][0]);
+    }
+
+    public function test_a_move_back_to_a_class_with_an_earlier_place_is_refused(): void
+    {
+        $student = $this->existing(['enrollment_status' => 'Enrolled']);
+        Enrollment::create(['student_id' => $student->id, 'section_id' => $this->class2a->id, 'status' => 'Completed']);
+        Enrollment::create(['student_id' => $student->id, 'section_id' => $this->section('2', 'B', 35)->id, 'status' => 'Active']);
+        $token = $this->stage($this->sheet([3 => StudentListWorkbook::row(), 5 => StudentListWorkbook::row(['Name of Students' => 'Naw Invented Second', 'ID' => 'Q103'])]));
+        $choices = ['sheets' => [0 => ['target' => "section:{$this->class2a->id}"]]];
+        $this->assertSame(["the student has an earlier Completed place in Grade 2-A, so can't be moved there from Grade 2-B"], $this->row($this->plan($token, $choices), 3)['problems']);
+        $this->import($token, $choices)->assertSessionHasNoErrors();
+        $this->assertSame(['Completed', 'Active'], $student->enrollments()->orderBy('id')->pluck('status')->all());
+    }
+
     public function test_one_of_name_and_birth_date_matching_needs_a_tick(): void
     {
         $student = $this->existing(['date_of_birth' => '2018-06-05', 'enrollment_status' => 'Enrolled']);
@@ -508,6 +656,12 @@ class StudentListImportTest extends TestCase
         };
         $race(fn () => Enrollment::create(['student_id' => $student->id, 'section_id' => $class2b->id, 'status' => 'Active']));
         // (The simulated change shares the connection, so it is rolled back with the import.)
+        $this->assertSame([1, 0], [Student::count(), Enrollment::count()]);
+        // A class finished meanwhile, or a place in another year.
+        $race(fn () => Enrollment::create(['student_id' => $student->id, 'section_id' => $this->class2a->id, 'status' => 'Completed']));
+        $planned = AcademicYear::create(['year_label' => '2099-2100', 'is_active' => false, 'starts_on' => '2099-06-01', 'ends_on' => '2100-03-31']);
+        $next = $this->section('3', 'A', 35, $planned->id);
+        $race(fn () => Enrollment::create(['student_id' => $student->id, 'section_id' => $next->id, 'status' => 'Active']));
         $this->assertSame([1, 0], [Student::count(), Enrollment::count()]);
 
         // Now a move; a mark or a register taken meanwhile stops it.

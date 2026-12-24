@@ -18,17 +18,16 @@ use App\Notifications\ResultsNotice;
 use App\Services\ResultFreezeService;
 use App\Services\StudentPhotos\StudentPhotoService;
 use App\Services\TimetableSettingsService;
-use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\MissingAttributeException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Route;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Feature\Concerns\BuildsResults;
 use Tests\Feature\Concerns\BuildsSunLedger;
 use Tests\Feature\Concerns\MakesPortalAccounts;
 use Tests\Feature\Concerns\SeedsCoreData;
+use Tests\Feature\Concerns\WatchesStudentFields;
 use Tests\TestCase;
 
 /**
@@ -39,7 +38,7 @@ use Tests\TestCase;
  */
 class FamilyPageFieldsTest extends TestCase
 {
-    use BuildsResults, BuildsSunLedger, MakesPortalAccounts, RefreshDatabase, SeedsCoreData;
+    use BuildsResults, BuildsSunLedger, MakesPortalAccounts, RefreshDatabase, SeedsCoreData, WatchesStudentFields;
 
     /** Route => the query it is opened with. The guardian's pages also get ?child=. {term} and {student} are filled in. */
     private const PAGES = [
@@ -60,12 +59,6 @@ class FamilyPageFieldsTest extends TestCase
 
     /** Pages any signed-in person can open. */
     private const SHARED = ['notifications', 'notifications/{id}', 'calendar', 'session/status', 'set-password', 'students/{student}/photo'];
-
-    private const PRIVATE = ['religious_background', 'denomination', 'church', 'baptism_date', 'ethnicity', 'nationality', 'nrc_number', 'blood_type',
-        'date_of_birth', 'gender', 'last_school', 'admission_date', 'admission_number', 'name_my'];
-
-    /** @var array<string, true> */
-    private array $loaded = [];
 
     private Section $section;
 
@@ -104,26 +97,7 @@ class FamilyPageFieldsTest extends TestCase
 
         $this->showSomethingOnEveryPage($principal, $homeroom);
 
-        Model::preventAccessingMissingAttributes(); // a page that needs a field it didn't load fails, instead of showing a blank
-        $columns = array_diff(Schema::getColumnListing('students'), Student::BASIC);
-        Student::retrieved(fn (Student $s) => $this->loaded += array_fill_keys(array_intersect(array_keys($s->getAttributes()), $columns), true));
-        DB::listen(function ($query) { // reads that don't go through the model
-            [$columns, $rest] = explode(' from ', $query->sql, 2) + [1 => ''];
-            if (str_contains($columns, '`students`.*') || ($columns === 'select *' && preg_match('/^`students`|join `students`/', $rest))) {
-                $this->loaded['every column (query)'] = true;
-            }
-            foreach (self::PRIVATE as $field) {
-                if (str_starts_with($query->sql, 'select') && str_contains($query->sql, "`{$field}`") && str_contains($query->sql, '`students`')) {
-                    $this->loaded["{$field} (query)"] = true;
-                }
-            }
-        });
-    }
-
-    protected function tearDown(): void
-    {
-        Model::preventAccessingMissingAttributes(false);
-        parent::tearDown();
+        $this->watchStudentFields();
     }
 
     private function showSomethingOnEveryPage(StaffProfile $principal, StaffProfile $homeroom): void
@@ -162,16 +136,20 @@ class FamilyPageFieldsTest extends TestCase
         $this->loaded = [];
         Student::select(Student::BASIC)->get();
         $this->assertSame([], $this->loaded);
+        foreach (['religious_background', 'date_of_birth', 'nrc_number'] as $field) {
+            try {
+                Student::select(Student::BASIC)->first()->{$field};
+                $this->fail("{$field} was read as empty");
+            } catch (MissingAttributeException) {
+            }
+        }
     }
 
     public function test_every_family_page_is_on_the_list(): void
     {
-        $open = collect(Route::getRoutes()->getRoutes())->filter(fn ($r) => in_array('GET', $r->methods(), true) && in_array('auth', $r->gatherMiddleware(), true));
-        $roles = fn ($route) => collect($route->gatherMiddleware())->filter(fn ($m) => is_string($m) && str_starts_with($m, 'role:'))->flatMap(fn ($m) => explode('|', substr($m, 5)));
-        $this->assertEqualsCanonicalizing($open->filter(fn ($r) => $roles($r)->isEmpty())->map->uri()->values()->all(), self::SHARED, 'a new page for everyone: add it to the list, so what it loads is checked');
+        $this->assertEqualsCanonicalizing($this->pagesFor(null), self::SHARED, 'a new page for everyone: add it to the list, so what it loads is checked');
         foreach (self::PAGES as $role => $pages) {
-            $routes = $open->filter(fn ($r) => $roles($r)->contains($role))->map->uri()->values()->all();
-            $this->assertEqualsCanonicalizing($routes, array_keys($pages), "a new {$role} page: add it to the list, so what it loads is checked");
+            $this->assertEqualsCanonicalizing($this->pagesFor($role), array_keys($pages), "a new {$role} page: add it to the list, so what it loads is checked");
         }
     }
 

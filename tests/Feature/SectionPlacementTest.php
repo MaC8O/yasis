@@ -2,9 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Models\AcademicYear;
 use App\Models\Enrollment;
 use App\Models\Section;
 use App\Models\Student;
+use App\Models\Term;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Feature\Concerns\SeedsCoreData;
 use Tests\TestCase;
@@ -65,6 +67,49 @@ class SectionPlacementTest extends TestCase
             ->assertSessionHasErrors('student_ids');
 
         $this->assertDatabaseMissing('enrollments', ['student_id' => $student->id, 'section_id' => $sectionB->id]);
+    }
+
+    public function test_a_promoted_student_isnt_placed_again_in_the_year_they_finished(): void
+    {
+        $this->seedRoles();
+        $department = $this->seedDepartment();
+        $term = $this->seedAcademicCalendar();
+        $registrar = $this->makeStaff('registrar', 'Registrar')->user;
+        $class = fn (int $yearId, string $name) => Section::create(['academic_year_id' => $yearId, 'department_id' => $department->id, 'name' => $name, 'capacity' => 35]);
+        // The next year has begun and isn't activated yet.
+        $start = (int) substr($term->academicYear->year_label, 0, 4) + 1;
+        $next = AcademicYear::create(['year_label' => $start.'-'.($start + 1), 'is_active' => false, 'starts_on' => today()->subDays(2)]);
+        Term::create(['academic_year_id' => $next->id, 'name' => 'First', 'sequence' => 1, 'start_date' => today()->subDay(), 'end_date' => today()->addMonths(2)]);
+        $nextClass = $class($next->id, 'Grade 10-A');
+        $promoted = $this->makeStudent($department->id, 'Aye', 'Min');
+        Enrollment::create(['student_id' => $promoted->id, 'section_id' => $class($term->academic_year_id, 'Grade 9-A')->id, 'status' => 'Completed']);
+        Enrollment::create(['student_id' => $promoted->id, 'section_id' => $nextClass->id, 'status' => 'Active']);
+        $new = $this->makeStudent($department->id, 'Htoo', 'Paw'); // joins next year
+        Enrollment::create(['student_id' => $new->id, 'section_id' => $nextClass->id, 'status' => 'Active']);
+        $other = $class($term->academic_year_id, 'Grade 9-B');
+
+        foreach (['/registrar/placement/place' => ['section_id' => $other->id], "/registrar/sections/{$other->id}/enroll" => []] as $url => $data) {
+            $this->actingAs($registrar)->post($url, $data + ['student_ids' => [$promoted->id]])
+                ->assertSessionHasErrors(['student_ids' => "Aye Min can't be placed: the student finished Grade 9-A in {$term->academicYear->year_label}, and a finished class isn't opened again."]);
+            $this->actingAs($registrar)->post($url, $data + ['student_ids' => [$new->id]])
+                ->assertSessionHasErrors(['student_ids' => "Htoo Paw has a place in Grade 10-A ({$next->year_label}), so can't be given a second one."]);
+        }
+        $this->assertSame(3, Enrollment::count());
+
+        // The class they finished: one reason, not two. A good student in the same choice isn't placed either.
+        $good = $this->makeStudent($department->id, 'Naw', 'Paw');
+        $finished = Section::where('name', 'Grade 9-A')->sole();
+        $this->actingAs($registrar)->post('/registrar/placement/place', ['section_id' => $finished->id, 'student_ids' => [$promoted->id, $good->id]])->assertSessionHasErrors('student_ids');
+        $this->assertCount(1, session('errors')->get('student_ids'));
+        $this->assertSame(3, Enrollment::count());
+
+        // A place given up (Withdrawn) in another class doesn't stop a placement; one that was left does.
+        Enrollment::create(['student_id' => $good->id, 'section_id' => $finished->id, 'status' => 'Withdrawn']);
+        $this->actingAs($registrar)->post('/registrar/placement/place', ['section_id' => $other->id, 'student_ids' => [$good->id]])->assertSessionHasNoErrors();
+        $back = $this->makeStudent($department->id, 'Saw', 'Eh');
+        Enrollment::create(['student_id' => $back->id, 'section_id' => $finished->id, 'status' => 'Left']);
+        $this->actingAs($registrar)->post('/registrar/placement/place', ['section_id' => $other->id, 'student_ids' => [$back->id]])
+            ->assertSessionHasErrors(['student_ids' => "Saw Eh can't be placed: the student left Grade 9-A in {$term->academicYear->year_label}, and a class place that has ended isn't opened again."]);
     }
 
     public function test_placement_beyond_capacity_is_refused_and_nothing_is_written(): void

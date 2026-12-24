@@ -269,7 +269,7 @@ class StudentLeavingService
 
     // --- Coming back ----------------------------------------------------------------------------
 
-    /** Why a student who left can't be put in a class of this school year here, or null. */
+    /** Why a student who left, or finished their class, can't be put in a class of this school year here, or null. */
     public function returnProblem(Student $student, int $academicYearId): ?string
     {
         $leaving = $this->undoable($student);
@@ -277,7 +277,7 @@ class StudentLeavingService
             ->whereHas('section', fn ($q) => $q->where('academic_year_id', $academicYearId))->first() : null;
 
         if (! $place) {
-            return $this->graduatedAfter($student, $academicYearId, $leaving !== null);
+            return $this->endedPlaceProblem($student, $academicYearId, $leaving !== null);
         }
         $on = $leaving->last_day->format('j M Y');
 
@@ -287,21 +287,48 @@ class StudentLeavingService
     }
 
     /**
-     * A Graduated student who finished a class of that year: its place is Completed. Graduated by a promotion
-     * batch there is no leaving record; promoted first and marked Graduated later ($undoable), there is one.
+     * A student whose place in that year has ended, finished (Completed) or left (Left, and they came back
+     * since): it is never opened again. Graduated by a promotion batch there is no leaving record; promoted
+     * first and marked as left later ($undoable), there is one.
      */
-    private function graduatedAfter(Student $student, int $academicYearId, bool $undoable): ?string
+    private function endedPlaceProblem(Student $student, int $academicYearId, bool $undoable): ?string
     {
-        $place = $student->enrollment_status !== 'Graduated' ? null : Enrollment::with('section.academicYear')->where('student_id', $student->id)
-            ->where('status', 'Completed')->whereHas('section', fn ($q) => $q->where('academic_year_id', $academicYearId))->latest('id')->first();
+        $places = Enrollment::with('section.academicYear')->where('student_id', $student->id)->whereIn('status', ['Active', 'Completed', 'Left'])
+            ->whereHas('section', fn ($q) => $q->where('academic_year_id', $academicYearId))->latest('id')->get();
+        $place = $places->firstWhere('status', 'Completed') ?? $places->firstWhere('status', 'Left');
 
-        if (! $place) {
+        if (! $place || $places->contains('status', 'Active')) {
             return null;
+        }
+        if ($place->status === 'Left') {
+            return "the student left {$place->section->name} in {$place->section->academicYear->year_label}, and a class place that has ended isn't opened again";
+        }
+        if ($student->enrollment_status !== 'Graduated') {
+            return "the student finished {$place->section->name} in {$place->section->academicYear->year_label}, and a finished class isn't opened again"
+                .($undoable ? ". If marking them as left was a mistake, use Undo leaving on the student's record" : '');
         }
 
         return $undoable
             ? "the student finished {$place->section->name} in {$place->section->academicYear->year_label} and is marked Graduated. If that was a mistake, use Undo leaving on the student's record"
             : "the student graduated from {$place->section->name} in {$place->section->academicYear->year_label}, so they can't be enrolled again in that school year. They can come back in a later one";
+    }
+
+    /**
+     * Of these places (with their section), the active one in another year than this, unless that year is
+     * over, that is, before the active one: a place left active there (a student held or never promoted)
+     * doesn't count. A new place would be the student's second.
+     *
+     * @param  Collection<int, Enrollment>  $places
+     */
+    public function placeElsewhere(Collection $places, int $academicYearId): ?Enrollment
+    {
+        $others = $places->filter(fn ($e) => $e->status === 'Active' && (int) $e->section->academic_year_id !== $academicYearId);
+        if ($others->isEmpty()) {
+            return null;
+        }
+        $active = (string) AcademicYear::where('is_active', true)->value('year_label');
+
+        return $others->first(fn ($e) => $e->section->academicYear?->year_label >= $active);
     }
 
     /** The class place in the active school year that the student left and can come back to, or null. */
@@ -444,7 +471,7 @@ class StudentLeavingService
             }
             $section = Section::whereKey($place->section_id)->lockForUpdate()->firstOrFail();
             if ($section->isArchived() || $this->seatsTaken($section) >= $section->capacity) {
-                $notes[] = "The place in {$section->name} for {$place->section->academicYear->year_label} was given up and isn't free any more. Place the student for that year again.";
+                $notes[] = "The place in {$section->name} for {$place->section->academicYear->year_label} was given up and isn't free any more. Choose a class for that year with their promotion, or place them once that year is active.";
 
                 continue;
             }

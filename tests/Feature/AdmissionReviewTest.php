@@ -370,6 +370,49 @@ class AdmissionReviewTest extends TestCase
         $this->assertSame(['Graduated', 'Completed', null], [$old->fresh()->enrollment_status, $place->fresh()->status, $a->fresh()->converted_at]);
     }
 
+    public function test_an_application_never_gives_a_second_active_place(): void
+    {
+        // Marked as left before last school days were recorded: this year's place is still active. The application is for next year.
+        $old = Student::create(['student_id_number' => 'YAS-2019-0042', 'name' => 'Invented Pupil', 'date_of_birth' => '2016-05-01',
+            'admission_date' => '2019-06-03', 'department_id' => $this->resultsDepartment->id, 'enrollment_status' => 'Transferred']);
+        $a = $this->granted($this->apply(['applicant_type' => 'returning', 'last_attended_yas' => '2023-2024']));
+        $class = fn (int $year, string $name) => \App\Models\Section::create(['academic_year_id' => $year, 'department_id' => $this->resultsDepartment->id,
+            'grade_level_id' => $a->grade_level_id, 'name' => $name, 'capacity' => 30]);
+        $active = \App\Models\AcademicYear::where('is_active', true)->sole();
+        $later = \App\Models\AcademicYear::create(['year_label' => '2099-2100', 'is_active' => false, 'starts_on' => '2099-06-01', 'ends_on' => '2100-03-31']);
+        $a->period->update(['academic_year_id' => $later->id]);
+        $place = \App\Models\Enrollment::create(['student_id' => $old->id, 'section_id' => $class($active->id, 'This Class')->id, 'status' => 'Active']);
+        $target = $class($later->id, 'Next Class');
+        $convert = fn (?int $section) => $this->actingAs($this->registrar)->post($this->url($a, '/convert'),
+            $this->convertPayload(['mode' => 'reenrol', 'student_id' => $old->id, 'student_id_number' => null, 'section_id' => $section]));
+
+        foreach ([$target->id, null] as $section) { // with a class, and without one
+            $convert($section)->assertSessionHas('warning', fn ($w) => str_contains($w, "still has a place in This Class ({$active->year_label}). Record the last school day on the student's page first."));
+            $this->assertSame(['Transferred', [$place->id], null], [$old->fresh()->enrollment_status, $old->enrollments()->pluck('id')->all(), $a->fresh()->converted_at]);
+        }
+
+        // What the message says to do works.
+        $this->actingAs($this->registrar)->post("/registrar/students/{$old->id}/last-day", ['last_day' => today()->toDateString()])->assertSessionHasNoErrors()->assertSessionHas('status');
+        $convert($target->id)->assertSessionHasNoErrors()->assertSessionMissing('warning');
+        $this->assertSame('Enrolled', $old->fresh()->enrollment_status);
+        $this->assertSame(['Left', 'Active'], $old->enrollments()->orderBy('id')->pluck('status')->all());
+    }
+
+    public function test_a_finished_class_isnt_opened_again_from_an_application(): void
+    {
+        // Promoted, then marked as left: the class of this year is finished, the planned place given up.
+        $old = Student::create(['student_id_number' => 'YAS-2019-0042', 'name' => 'Invented Pupil', 'date_of_birth' => '2016-05-01',
+            'admission_date' => '2019-06-03', 'department_id' => $this->resultsDepartment->id, 'enrollment_status' => 'Transferred']);
+        $a = $this->granted($this->apply(['applicant_type' => 'returning', 'last_attended_yas' => '2023-2024']));
+        $class = \App\Models\Section::create(['academic_year_id' => $a->period->academic_year_id, 'department_id' => $this->resultsDepartment->id,
+            'grade_level_id' => $a->grade_level_id, 'name' => 'Invented Class', 'capacity' => 30]);
+        $place = \App\Models\Enrollment::create(['student_id' => $old->id, 'section_id' => $class->id, 'status' => 'Completed']);
+
+        $this->actingAs($this->registrar)->post($this->url($a, '/convert'), $this->convertPayload(['mode' => 'reenrol', 'student_id' => $old->id, 'student_id_number' => null, 'section_id' => $class->id]))
+            ->assertSessionHas('warning', fn ($w) => str_contains($w, 'the student finished Invented Class in') && str_contains($w, "a finished class isn't opened again"));
+        $this->assertSame(['Transferred', 'Completed', null], [$old->fresh()->enrollment_status, $place->fresh()->status, $a->fresh()->converted_at]);
+    }
+
     public function test_agreement_wording_shows_only_bold_and_everything_else_as_plain_text(): void
     {
         $texts = $this->period->agreement_texts;

@@ -410,10 +410,8 @@ class StudentListImport
     {
         $target = $sheet['target'];
         $ids = collect($sheet['rows'])->filter(fn ($r) => $r['student_model'])->map(fn ($r) => $r['student_model']->id)->values();
-        $current = $target && $ids->isNotEmpty()
-            ? Enrollment::with('section')->whereIn('student_id', $ids)->where('status', 'Active')
-                ->whereHas('section', fn ($q) => $q->where('academic_year_id', $target['year_id']))->get()->keyBy('student_id')
-            : collect();
+        $places = $target && $ids->isNotEmpty() ? Enrollment::with('section.academicYear')->whereIn('student_id', $ids)->get() : collect();
+        $current = $places->filter(fn ($e) => $e->status === 'Active' && (int) $e->section->academic_year_id === (int) $target['year_id'])->keyBy('student_id');
         $blockers = [];
         foreach ($current->groupBy('section_id') as $rows) {
             $blockers += $this->placement->blockersIn($rows->first()->section, $rows->pluck('student_id'));
@@ -430,6 +428,13 @@ class StudentListImport
             $row['from_id'] = $enrolment ? (int) $enrolment->section_id : null;
             if (! $enrolment && $row['student_model'] && ($problem = $this->leavings->returnProblem($row['student_model'], $target['year_id']))) {
                 $row['problems'][] = $problem;
+            } elseif (! $enrolment && $row['student_model'] && ($place = $this->leavings->placeElsewhere($places->where('student_id', $row['student_model']->id), $target['year_id']))) {
+                $row['problems'][] = "the student has a place in {$place->section->name} ({$place->section->academicYear->year_label}), and this import never gives a second one"
+                    .match (true) {
+                        $row['student_model']->enrollment_status !== 'Enrolled' => ". Record the last school day on the student's page first",
+                        (bool) $place->section->academicYear->is_active => '. Apply their promotion first, then import this list again. If they are held or repeating the grade, wait until the new school year is active',
+                        default => '',
+                    };
             } elseif (! $enrolment) {
                 $row['placement'] = 'enrol';
             } elseif ($target['section'] && (int) $enrolment->section_id === (int) $target['section']->id) {
@@ -438,6 +443,8 @@ class StudentListImport
                 $row['problems'][] = "the student is in {$enrolment->section->name} this year, another grade";
             } elseif ($kinds = $blockers[$row['student_model']->id] ?? []) {
                 $row['problems'][] = "the student has ".ClassPlacementService::describe($kinds)." in {$enrolment->section->name} this year, so can't be moved (the Class Placement rule)";
+            } elseif ($earlier = $target['section'] ? $places->where('student_id', $row['student_model']->id)->firstWhere('section_id', $target['section']->id) : null) {
+                $row['problems'][] = "the student has an earlier {$earlier->status} place in {$target['section']->name}, so can't be moved there from {$enrolment->section->name}";
             } else {
                 $row['placement'] = 'move';
                 $row['from'] = $enrolment->section->name;
@@ -652,23 +659,27 @@ class StudentListImport
     }
 
     /**
-     * The preview's facts, read again with the students locked: status, class that year, and nothing
-     * recorded for a student who moves. If someone changed one meanwhile, nothing is imported.
+     * The preview's facts, read again with the students locked: status, class that year, nothing
+     * recorded for a student who moves, and no ended or other place for one who gets a place. If
+     * someone changed one meanwhile, nothing is imported.
      */
     private function refuseIfChanged(array $plan): void
     {
         $rows = collect($plan['sheets'])->flatMap(fn ($sheet) => collect($sheet['rows'])
             ->filter(fn ($r) => $r['included'] && $r['student_model'])->map(fn ($r) => $r + ['year_id' => $sheet['target']['year_id']]));
         $students = Student::lockForPlacement($rows->map(fn ($r) => $r['student_model']->id));
-        $places = Enrollment::with('section')->whereIn('student_id', $students->keys())->where('status', 'Active')->orderBy('id')->lockForUpdate()->get()
-            ->groupBy(fn ($e) => $e->student_id.'-'.$e->section->academic_year_id);
+        $places = Enrollment::with('section.academicYear')->whereIn('student_id', $students->keys())->whereIn('status', ['Active', 'Completed', 'Left'])->orderBy('id')->lockForUpdate()->get()
+            ->groupBy('student_id');
 
         $moved = $rows->filter(function ($r) use ($students, $places) {
             $id = $r['student_model']->id;
-            $place = $places->get($id.'-'.$r['year_id'], collect())->last();
+            $own = $places->get($id, collect());
+            $thatYear = $own->filter(fn ($e) => (int) $e->section->academic_year_id === (int) $r['year_id']);
+            $place = $thatYear->where('status', 'Active')->last();
 
             return $students->get($id)?->enrollment_status !== $r['student_model']->enrollment_status
                 || ($place ? (int) $place->section_id : null) !== $r['from_id']
+                || ($r['placement'] === 'enrol' && ($thatYear->contains(fn ($e) => $e->status !== 'Active') || $this->leavings->placeElsewhere($own, (int) $r['year_id'])))
                 || ($r['placement'] === 'move' && $this->placement->blockersIn($place->section, [$id])[$id] !== []);
         });
         if ($moved->isNotEmpty()) {

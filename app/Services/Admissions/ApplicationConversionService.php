@@ -98,6 +98,10 @@ class ApplicationConversionService
                 if ($place && $place->section_id !== $section->id) {
                     throw new ActionRefused("{$student->name} ({$student->student_id_number}) still has a place in {$place->section->name} ({$place->section->academicYear?->year_label}). Choose that class, or none and then move the student on Class Placement.");
                 }
+                // Also without a class: back to Enrolled, that place would count again with nothing recorded about the leaving.
+                if ($elsewhere = $this->leavings->placeElsewhere($student->enrollments, $application->period->academic_year_id)) {
+                    throw new ActionRefused("{$student->name} ({$student->student_id_number}) still has a place in {$elsewhere->section->name} ({$elsewhere->section->academicYear?->year_label}). Record the last school day on the student's page first.");
+                }
                 $before = $student->enrollment_status;
                 // Back to Enrolled, in the department chosen on the form (a returning child may change school level).
                 $student->fill(['enrollment_status' => 'Enrolled', 'department_id' => $input['department_id']]);
