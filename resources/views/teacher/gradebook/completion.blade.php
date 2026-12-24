@@ -84,5 +84,6 @@
                 </form>
             @endif
         </x-card>
+        @include('teacher.gradebook.partials.left', ['lines' => $leftLines])
     @endif
 </x-app-layout>

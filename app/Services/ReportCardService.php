@@ -14,6 +14,8 @@ use App\Models\StudentResult;
 use App\Models\SubjectOffering;
 use App\Models\Term;
 use App\Services\Results\StudentResultData;
+use App\Support\TimeAway;
+use Illuminate\Support\Carbon;
 
 /**
  * The student's progress report (sdp_doc/YASIS_Academic_and_Fee_Rules.md §7.1) for a term, as
@@ -55,7 +57,8 @@ class ReportCardService
     {
         $report = $this->results->studentTerm($student, $term);
         $section = $report->section;
-        if (! $section) {
+        // No card for a term a student who left was never in.
+        if (! $section || (! $report->result && TimeAway::forStudents([$student->id])->throughout($student->id, $term->start_date, $term->end_date))) {
             return null;
         }
         $section->loadMissing(['gradeLevel.gradingScheme', 'homeroomTeacher.user', 'academicYear']);
@@ -82,7 +85,7 @@ class ReportCardService
                     $this->results->sectionTerm($section, $t)->freeze?->id));
                 $columns[$t->sequence] = [
                     'term' => $t, 'shown' => true, 'frozen' => $year->frozen, 'result' => $year->for($student),
-                    'total' => $year->students->count(), 'year' => true,
+                    'total' => $year->classTotal(), 'year' => true,
                     'daysAbsent' => $days->containsStrict(null) ? null : (int) $days->sum(),
                 ];
 
@@ -95,7 +98,7 @@ class ReportCardService
                 'shown' => true,
                 'frozen' => $sectionResults->frozen,
                 'result' => $result,
-                'total' => $sectionResults->students->count(),
+                'total' => $sectionResults->classTotal(),
                 'daysAbsent' => $this->daysAbsent($student, $section, $t, $sectionResults->freeze?->id),
                 'year' => false,
             ];
@@ -262,6 +265,9 @@ class ReportCardService
                 $notes[] = $name.': '.implode(' ', $c['result']->reasons);
             } elseif ($c['shown'] && $c['result']?->classPending) {
                 $notes[] = $name.': '.$c['result']->resultLabel.' '.$c['result']->value.', '.$c['result']->classText().'.';
+            }
+            if ($c['shown'] && $c['result']?->leftOn) {
+                $notes[] = $name.': left the school before the last day (last school day '.Carbon::parse($c['result']->leftOn)->format('j M Y').'), so no position.';
             }
         }
 

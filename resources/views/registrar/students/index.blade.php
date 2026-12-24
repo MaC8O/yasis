@@ -73,6 +73,9 @@
                                 $section = $active->first(fn ($e) => $e->section?->academic_year_id === $activeYearId)?->section
                                     ?? $active->first()?->section ?? $student->enrollments->first()?->section;
                                 $classLabel = $section?->name;
+                                if ($section && $active->isEmpty() && $student->enrollments->firstWhere('section_id', $section->id)?->status === 'Left') {
+                                    $classLabel .= ' (left)';
+                                }
                                 if ($section && $section->academic_year_id !== $activeYearId && $section->academicYear) {
                                     $classLabel .= ' ('.$section->academicYear->year_label.(in_array($section->academic_year_id, $plannedYearIds, true) ? ', planned' : '').')';
                                 }

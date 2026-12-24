@@ -71,6 +71,19 @@ class StudentExitRequestService
         });
     }
 
+    /** The Transfer/Drop that processed the request was a mistake and is undone: it waits again. Called inside the undo. */
+    public function reopenAfterUndo(User $registrar, StudentExitRequest $request): void
+    {
+        $request = StudentExitRequest::whereKey($request->id)->lockForUpdate()->firstOrFail();
+        if ($request->status !== 'Processed') {
+            return;
+        }
+        $request->update(['status' => 'Pending', 'processed_by' => null, 'processed_at' => null]);
+        $this->audit->log($registrar, 'Exit request pending again (leaving undone)', 'StudentExitRequest', $request->id, [
+            'status' => ['from' => 'Processed', 'to' => 'Pending'],
+        ]);
+    }
+
     /** Link a confirmed Transfer/Drop to the pending request. Called inside the Registrar's transfer transaction. */
     public function markProcessed(User $registrar, StudentExitRequest $request, int $studentId): void
     {

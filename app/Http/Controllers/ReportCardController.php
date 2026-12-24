@@ -90,6 +90,9 @@ class ReportCardController extends Controller
             'terms' => $terms,
             'term' => $term,
             'roster' => $roster,
+            'left' => $this->actions->leftIn($section, $term),
+            // The class, and those who left with a result in the term.
+            'toConfirm' => $this->actions->toConfirm(collect([$section->id]), $term)->get($section->id, collect()),
             'attendance' => $att,
             'minimum' => $minimum,
             'below' => collect($this->actions->belowMinimumAttendance($term, collect([$section])))->keyBy('student_id'),

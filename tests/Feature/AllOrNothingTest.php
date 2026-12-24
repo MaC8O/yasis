@@ -46,11 +46,11 @@ class AllOrNothingTest extends TestCase
         });
 
         $before = $this->rows();
-        $this->actingAs($registrar->user)->post("/registrar/students/{$student->id}/graduate")->assertStatus(500);
+        $this->actingAs($registrar->user)->post("/registrar/students/{$student->id}/graduate", ['last_day' => today()->toDateString()])->assertStatus(500);
         $this->assertSame($before, $this->rows());
 
         $fail = false;
-        $this->post("/registrar/students/{$student->id}/graduate")->assertSessionHas('status');
+        $this->post("/registrar/students/{$student->id}/graduate", ['last_day' => today()->toDateString()])->assertSessionHas('status');
         $this->assertSame('Graduated', $student->fresh()->enrollment_status);
         $this->assertSame(['Completion Certificate', 'Transcript'], DocumentRequest::where('student_id', $student->id)->orderBy('id')->pluck('type')->all());
         $this->assertSame(1, AuditLog::where('action', 'Processed graduation/exit')->count());

@@ -2,12 +2,15 @@
 
 namespace App\Http\Controllers\Registrar;
 
+use App\Exceptions\ActionRefused;
 use App\Http\Controllers\Controller;
 use App\Models\AbsenceNotice;
 use App\Models\AttendanceRecord;
 use App\Models\Section;
 use App\Services\AuditService;
+use App\Support\TimeAway;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
 
 /**
@@ -36,7 +39,8 @@ class AttendanceCorrectionController extends Controller
 
         // "Needs review": marked Absent although a submitted/acknowledged notice covers the day —
         // the classification the guardian's notice should have produced is Excused.
-        $needsReview = AttendanceRecord::with(['student', 'section'])
+        // Days after a student left don't count, so there is nothing to correct.
+        $needsReview = TimeAway::excludeAll(AttendanceRecord::with(['student', 'section']), 'attendance_records.attendance_date', 'attendance_records.student_id')
             ->where('status', 'Absent')
             ->whereExists(fn ($q) => $q->selectRaw('1')
                 ->from('absence_notices')
@@ -60,6 +64,10 @@ class AttendanceCorrectionController extends Controller
         $data = $request->validate([
             'status' => ['required', Rule::in(['Present', 'Absent', 'Tardy', 'Excused'])],
         ]);
+
+        if ($last = TimeAway::forStudents([$attendanceRecord->student_id])->leftBefore($attendanceRecord->student_id, $attendanceRecord->attendance_date)) {
+            throw new ActionRefused("{$attendanceRecord->student->name} left the school. Their last school day was ".Carbon::parse($last)->format('j M Y').", so this day doesn't count. Nothing was changed.");
+        }
 
         $original = $attendanceRecord->status;
 

@@ -87,8 +87,8 @@
                 <div>
                     <label for="{{ $__fid = 'f'.\Illuminate\Support\Str::random(8) }}" class="block text-sm font-semibold mb-1">Student</label>
                     <select id="{{ $__fid }}" name="student_id" required class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
-                        @foreach ($roster as $student)
-                            <option value="{{ $student->id }}">{{ $student->name }}</option>
+                        @foreach ($roster->concat($left) as $student)
+                            <option value="{{ $student->id }}">{{ $student->name }}{{ $student->left_on ? ' (left)' : '' }}</option>
                         @endforeach
                     </select>
                 </div>
@@ -342,6 +342,8 @@
             @endif
         </x-card>
     </form>
+
+    @include('teacher.gradebook.partials.left', ['lines' => $leftLines])
 
     {{-- TCH-3: entering scores is the daily job, so it comes first; setting up categories and items follows. --}}
     @php $categoryPresets = ['Homework', 'Quiz', 'Test / Exam', 'Project', 'Classwork', 'Participation', 'Lab', 'Assignment', 'Extra Credit']; @endphp

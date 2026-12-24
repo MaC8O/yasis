@@ -10,6 +10,7 @@ use App\Models\Section;
 use App\Models\Student;
 use App\Models\Term;
 use App\Support\MonthGrid;
+use App\Support\TimeAway;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -185,7 +186,7 @@ class FamilyAttendanceService
             return collect();
         }
 
-        return AttendanceRecord::where('student_id', $student->id)
+        return TimeAway::forStudents([$student->id])->exclude(AttendanceRecord::where('student_id', $student->id), 'attendance_date')
             ->whereHas('section', fn ($q) => $q->where('academic_year_id', $yearId))
             ->with('section')->orderByDesc('attendance_date')
             ->when($limit, fn ($q) => $q->take($limit))->get();

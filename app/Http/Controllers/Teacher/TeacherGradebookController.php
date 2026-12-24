@@ -86,6 +86,20 @@ class TeacherGradebookController extends Controller
         return $reopening;
     }
 
+    /** What a student who left has in this gradebook: each item's score, and the result. */
+    private function leftLine(int $studentId, $categories, ?string $result): string
+    {
+        $trim = fn ($n) => rtrim(rtrim(number_format((float) $n, 2, '.', ''), '0'), '.');
+        $items = $categories->reject->isAttendance()->flatMap->assessments
+            ->map(function ($a) use ($studentId, $trim) {
+                $grade = $a->grades->firstWhere('student_id', $studentId);
+
+                return $a->name.': '.($grade ? $trim($grade->score).' / '.$trim($a->max_score) : 'blank');
+            });
+
+        return ($items->isEmpty() ? 'No items' : $items->implode(' · ')).'. Result: '.($result ?? '—');
+    }
+
     public function index(Request $request, ResultService $resultService, GradebookTemplateService $templates, AttendanceScoreService $attendanceScores)
     {
         $teacher = $request->user()->staffProfile;
@@ -127,7 +141,9 @@ class TeacherGradebookController extends Controller
 
             return view('teacher.gradebook.completion', [
                 'assignments' => $assignments, 'earlier' => $earlier, 'readOnly' => $readOnly, 'section' => $section, 'subject' => $subject, 'terms' => $terms, 'term' => $term,
-                'offering' => $offering, 'roster' => $roster, 'openReopening' => $openReopening, 'reopening' => $reopening,
+                'offering' => $offering, 'roster' => $roster, 'left' => $left = $term ? app(\App\Services\ReportCardActionsService::class)->leftIn($section, $term) : collect(),
+                'leftLines' => $left->isEmpty() ? [] : collect($resultService->words($section, $term))->map(fn ($words) => $words[$subject->id] ?? null)->filter()->all(),
+                'openReopening' => $openReopening, 'reopening' => $reopening,
                 'familiesHaveIt' => $term && app(\App\Services\ResultRevisionService::class)->lateCompleteShows($term, $section),
                 'words' => $term ? app(SubjectStatusService::class)->words($section, $subject->id, $term) : [],
             ]);
@@ -184,6 +200,8 @@ class TeacherGradebookController extends Controller
             ->with(['assessment', 'student'])
             ->latest()->get();
 
+        $left = $term ? app(\App\Services\ReportCardActionsService::class)->leftIn($section, $term) : collect();
+
         // The section's grading scheme, so the grid can preview the letter as scores are typed, with the
         // same rounding and bands ResultService uses. A subject outside the curriculum has no letter.
         $scheme = $section->gradeLevel?->grading_scheme_id ? GradingScheme::find($section->gradeLevel->grading_scheme_id) : null;
@@ -209,6 +227,8 @@ class TeacherGradebookController extends Controller
             'missingAttendance' => $missingAttendance,
             'notices' => $notices,
             'roster' => $roster,
+            'left' => $left,
+            'leftLines' => $left->mapWithKeys(fn ($s) => [$s->id => $this->leftLine($s->id, $categories, $sectionResults?->for($s)?->subject($subject->code)?->roundedMark)])->all(),
             'frozenRows' => $frozenRows,
             'frozenAt' => $sectionResults?->freeze?->frozen_at,
             'totalWeight' => (float) $categories->sum('weight_pct'),

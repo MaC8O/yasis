@@ -84,7 +84,7 @@ class RegistrarStudentPanelTest extends TestCase
             ->assertSee('mailto:hla@test.local', false)
             ->assertSee('tel:09-555', false)
             ->assertSee('75%')
-            ->assertSee(route('registrar.students.transfer', $student), false);
+            ->assertSee(route('registrar.students.leave', [$student, 'transfer']), false);
 
         $this->assertDatabaseHas('audit_logs', ['action' => 'Viewed student summary', 'entity_id' => $student->id]);
     }

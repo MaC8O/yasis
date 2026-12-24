@@ -90,7 +90,7 @@
                         @foreach ($students as $student)
                             @php $r = $results->for($student); @endphp
                             <tr class="border-b border-neutral-100" data-student="{{ $student->id }}">
-                                <td class="py-1.5 pr-3 whitespace-nowrap sticky left-0 bg-white">{{ $student->name }}</td>
+                                <td class="py-1.5 pr-3 whitespace-nowrap sticky left-0 bg-white">{{ $student->name }}@if ($student->left_on)<span class="block text-xs text-neutral-500" data-left-on>Left on {{ \Illuminate\Support\Carbon::parse($student->left_on)->format('j M Y') }}</span>@endif</td>
                                 @foreach ($subjects as $subject)
                                     @php $s = $r?->subject($subject->code); @endphp
                                     <td class="py-1.5 px-2 text-right tabular-nums {{ $s?->isFail ? 'text-danger font-semibold' : '' }}">{{ $cell($s) }}</td>
@@ -109,7 +109,7 @@
                     @php $r = $results->for($student); @endphp
                     <div class="rounded-lg border border-neutral-100 px-3 py-2">
                         <div class="flex justify-between gap-3">
-                            <p class="font-semibold">{{ $student->name }}</p>
+                            <p class="font-semibold">{{ $student->name }}@if ($student->left_on)<span class="block text-xs font-normal text-neutral-500">Left on {{ \Illuminate\Support\Carbon::parse($student->left_on)->format('j M Y') }}</span>@endif</p>
                             <p class="tabular-nums font-semibold whitespace-nowrap" data-position>{{ $r?->position ? 'No. '.$r->position : ($r?->positionText() ?? '—') }}</p>
                         </div>
                         <p class="text-xs text-neutral-600">{{ $r?->summary() ?? '—' }}</p>
@@ -124,7 +124,7 @@
                     </div>
                 @endforeach
             </div>
-            <p class="mt-3 text-xs text-neutral-500">Marks in red are below the pass mark. Positions are dense: tied students share a place and the next place follows on (1, 2, 2, 3). A student who fails isn't ranked: the position reads "Fail". Grade 10 has no pass or fail here: MYUM's DHSC result decides.</p>
+            <p class="mt-3 text-xs text-neutral-500">Marks in red are below the pass mark. Positions are dense: tied students share a place and the next place follows on (1, 2, 2, 3). A student who fails isn't ranked: the position reads "Fail". Grade 10 has no pass or fail here: MYUM's DHSC result decides. A student who left before the term's last day has no position and isn't in the "of" number.</p>
         @endif
     </x-card>
 </x-app-layout>

@@ -68,7 +68,7 @@ class FeeScheduleService
     public function familyCard(Student $student): ?array
     {
         $year = AcademicYear::where('is_active', true)->first();
-        $level = $year ? Enrollment::with('section.gradeLevel')->where('student_id', $student->id)->where('status', 'Active')
+        $level = $year ? Enrollment::with('section.gradeLevel')->where('student_id', $student->id)->whereIn('status', ['Active', 'Left'])
             ->whereHas('section', fn ($q) => $q->where('academic_year_id', $year->id))->latest('id')->first()?->section?->gradeLevel : null;
         $lines = $year ? $this->forLevel($level, $year, publishedOnly: true) : null;
         if (! $lines) {

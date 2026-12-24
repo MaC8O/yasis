@@ -34,7 +34,7 @@
         <div class="bg-gold text-ink flex flex-col items-center justify-center text-center px-2 py-4">
             <x-icon name="student" class="w-5 h-5 opacity-70" />
             {{-- One line: long names (e.g. "Kindergarten 2") step down a size instead of wrapping. --}}
-            @php $className = $currentEnrollment?->section?->name ?? 'No class'; @endphp
+            @php $className = $student->classLabel() ?? 'No class'; @endphp
             <p class="mt-1.5 font-bold leading-tight whitespace-nowrap {{ mb_strlen($className) > 11 ? 'text-xs' : 'text-sm' }}">{{ $className }}</p>
         </div>
         <div class="bg-brand px-1 py-3 flex flex-wrap items-start justify-around gap-y-2">
@@ -230,16 +230,8 @@
         <a href="{{ route('registrar.students.show', $student) }}" class="font-semibold text-brand hover:underline">Open full profile →</a>
         @if ($student->enrollment_status === 'Enrolled')
             <div class="flex items-center gap-3">
-                <form method="POST" action="{{ route('registrar.students.transfer', $student) }}"
-                      onsubmit="return confirm('Mark this student as Transferred and create a Transfer/Leaving Certificate draft?');">
-                    @csrf
-                    <button type="submit" class="font-semibold text-danger hover:underline">Transfer / Drop</button>
-                </form>
-                <form method="POST" action="{{ route('registrar.students.graduate', $student) }}"
-                      onsubmit="return confirm('Mark this student as Graduated and create Completion Certificate + final transcript drafts?');">
-                    @csrf
-                    <button type="submit" class="font-semibold text-brand hover:underline">Mark Graduated</button>
-                </form>
+                <a href="{{ route('registrar.students.leave', [$student, 'transfer']) }}" class="tap font-semibold text-danger hover:underline">Transfer / Drop</a>
+                <a href="{{ route('registrar.students.leave', [$student, 'graduate']) }}" class="tap font-semibold text-brand hover:underline">Mark Graduated</a>
             </div>
         @endif
     </div>

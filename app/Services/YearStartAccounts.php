@@ -79,10 +79,10 @@ class YearStartAccounts
         return compact('year', 'from', 'previous', 'backwards', 'enrolments', 'low', 'archive', 'skipped', 'unreleased', 'supw');
     }
 
-    /** Students with an enrolment in the year that isn't Withdrawn. */
+    /** Students with an enrolment in the year that isn't Withdrawn or Left. */
     private function enrolledStudentIds(int $yearId): Collection
     {
-        return Enrollment::where('status', '!=', 'Withdrawn')
+        return Enrollment::whereNotIn('status', ['Withdrawn', 'Left'])
             ->whereHas('section', fn ($q) => $q->where('academic_year_id', $yearId))
             ->distinct()->pluck('student_id');
     }

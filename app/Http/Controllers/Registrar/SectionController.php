@@ -107,6 +107,7 @@ class SectionController extends Controller
 
         return view('registrar.sections.show', [
             'section' => $section,
+            'leftOn' => $section->leftPlaces()->pluck('last_day', 'student_id'),
             'roster' => $section->enrollments()->with('student')->orderByDesc('status')->get()
                 ->sortBy(fn ($e) => [$e->status !== 'Active', $e->student?->name])->values(),
             'subjects' => $subjects,

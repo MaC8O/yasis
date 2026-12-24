@@ -116,10 +116,10 @@ class LessonAttendanceService
         return collect($this->lessons($section, $date))->first(fn ($l) => $l['subject_id'] === $subjectId && in_array($period, $l['periods'], true));
     }
 
-    /** Who is on the lesson's list: the class's active students; for a track lesson that track's, and those with no track yet. */
-    public function roster(Section $section, array $lesson): Collection
+    /** Who is on the lesson's list that day: the class's students, one who left up to their last school day; for a track lesson that track's, and those with no track yet. */
+    public function roster(Section $section, array $lesson, Carbon $date): Collection
     {
-        $students = $section->enrollments()->where('status', 'Active')->with('student')->get()->pluck('student')->filter()->sortBy('name')->values();
+        $students = $section->rosterOn($date)->sortBy('name')->values();
         if (! $lesson['track']) {
             return $students;
         }
@@ -212,7 +212,7 @@ class LessonAttendanceService
         if (! $check['allowed']) {
             throw new ActionRefused($check['reason']);
         }
-        $roster = $this->roster($section, $lesson);
+        $roster = $this->roster($section, $lesson, $date);
         $unknown = array_diff(array_map('intval', array_keys($statuses)), $roster->pluck('id')->all());
         if ($unknown !== []) {
             throw new ActionRefused('A student on the list is not in this lesson. Reload the page and try again.');

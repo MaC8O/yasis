@@ -22,6 +22,7 @@ use App\Services\Results\SectionResults;
 use App\Services\Results\StudentResultData;
 use App\Services\Results\StudentTermReport;
 use App\Services\Results\SubjectResult;
+use App\Support\TimeAway;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 use Illuminate\Support\Collection;
@@ -169,10 +170,12 @@ class ResultService
      * Calculate a section's term results now. $rulesFor maps a scheme id to the rules to use, and
      * $curriculumFor a grade level id to its curriculum rows (a freeze's copies; null for a level
      * the freeze has none for); by default each scheme's current rules and the current curriculum.
+     * $away is who had left (a freeze passes them as known when it was made); by default as of now.
      */
-    public function liveSectionTerm(Section $section, Term $term, ?callable $rulesFor = null, bool $final = false, ?callable $curriculumFor = null, ?array $attendanceRules = null, ?array $resultRules = null): SectionResults
+    public function liveSectionTerm(Section $section, Term $term, ?callable $rulesFor = null, bool $final = false, ?callable $curriculumFor = null, ?array $attendanceRules = null, ?array $resultRules = null, ?TimeAway $away = null): SectionResults
     {
-        $marks = $this->grades->sectionMarks($section, $term, $attendanceRules);
+        $away ??= TimeAway::forSections([$section->id]);
+        $marks = $this->grades->sectionMarks($section, $term, $attendanceRules, $away);
 
         // Locking a term (final): a subject on the gradebook template with an empty Examinations
         // category has no final mark, so a student counting it has no overall result (phase 5).
@@ -186,7 +189,8 @@ class ResultService
             }
         }
 
-        return $this->calculate($section, $term->academic_year_id, $marks, $rulesFor, false, $noExam, $curriculumFor, $this->words($section, $term), $resultRules);
+        return $this->calculate($section, $term->academic_year_id, $marks, $rulesFor, false, $noExam, $curriculumFor, $this->words($section, $term), $resultRules,
+            $away, $term, $term);
     }
 
     /**
@@ -227,7 +231,7 @@ class ResultService
      * rounded term marks (Q3); it has none until every term of the year has a mark. Each term's
      * marks come from that term's freeze when it has one. SUPW's year word is the last term's.
      */
-    public function liveSectionYear(Section $section, ?callable $rulesFor = null, ?callable $curriculumFor = null, ?array $resultRules = null): SectionResults
+    public function liveSectionYear(Section $section, ?callable $rulesFor = null, ?callable $curriculumFor = null, ?array $resultRules = null, ?TimeAway $away = null): SectionResults
     {
         $terms = Term::where('academic_year_id', $section->academic_year_id)->orderBy('sequence')->get();
         $termMarks = []; // student id => subject id => list of rounded term marks
@@ -254,7 +258,7 @@ class ResultService
         $last = $terms->last();
 
         return $this->calculate($section, $section->academic_year_id, $marks, $rulesFor, true, [], $curriculumFor,
-            $last ? $this->words($section, $last) : [], $resultRules);
+            $last ? $this->words($section, $last) : [], $resultRules, $away ?? TimeAway::forSections([$section->id]), $terms->first(), $last);
     }
 
     /**
@@ -364,10 +368,13 @@ class ResultService
      * @param  array<int, array<int, string>>  $marks  student id => subject id => mark (two decimals)
      * @param  list<int>  $noExam  subjects with no final mark because their Examinations category is empty
      * @param  array<int, array<int, string>>  $words  student id => subject id => SUPW word
+     * @param  ?Term  $first  the first term of the period, $last its last one: a student away on $last's end date
+     *                        keeps their marks but has no position; one away from $first's start to that date isn't listed
      */
     private function calculate(
         Section $section, int $yearId, array $marks, ?callable $rulesFor, bool $isYear, array $noExam = [],
         ?callable $curriculumFor = null, array $words = [], ?array $resultRules = null,
+        ?TimeAway $away = null, ?Term $first = null, ?Term $last = null,
     ): SectionResults {
         $section->loadMissing('gradeLevel');
         $level = $section->gradeLevel;
@@ -381,7 +388,8 @@ class ResultService
         $hasTracks = $offerings->whereNotNull('track')->isNotEmpty();
 
         $roster = Enrollment::where('section_id', $section->id)->where('status', '!=', 'Withdrawn')
-            ->orderBy('id')->pluck('student_id')->unique()->values();
+            ->orderBy('id')->pluck('student_id')->unique()
+            ->reject(fn ($id) => $away && $first && $last && $away->throughout((int) $id, $first->start_date, $last->end_date))->values();
         $choices = StudentElective::where('academic_year_id', $yearId)->whereIn('student_id', $roster)->get()
             ->groupBy('student_id')->map(fn ($rows) => $rows->pluck('subject_offering_id', 'elective_slot'));
         $tracks = StudentTrack::where('academic_year_id', $yearId)->whereIn('student_id', $roster)->pluck('track', 'student_id');
@@ -399,9 +407,18 @@ class ResultService
             $extraSubjects, $blockers, $isYear, $isTopLevel, $noExam, $supwRule, (int) $resultRules['dhsc_min_mark'],
         )]);
 
+        $this->markLeft($students, $away, $last);
         $this->rank($students, $rules);
 
         return new SectionResults($students);
+    }
+
+    /** Morgan's rule: a student who left before the period's last day has no position and isn't in the "out of" number. */
+    private function markLeft(Collection $students, ?TimeAway $away, ?Term $last): void
+    {
+        if ($away && $last) {
+            $students->each(fn (StudentResultData $r) => $r->leftOn = $away->leftBefore($r->studentId, $last->end_date));
+        }
     }
 
     /** A grade level's active curriculum rows, in report order. */
@@ -617,7 +634,7 @@ class ResultService
      * next position follows on (1, 2, 2, 3), with `standard` it is skipped (1, 2, 2, 4; freezes
      * made before). Students who failed: not ranked with `not_ranked` (the school's answer, L7;
      * their position reads "Fail"), after all who passed with `failed_last`, or among everyone with
-     * `together` (freezes made before L7).
+     * `together` (freezes made before L7). A student who left before the period's last day isn't ranked.
      */
     private function rank(Collection $students, ?SchemeRules $rules): void
     {
@@ -627,7 +644,7 @@ class ResultService
         $figure = fn (StudentResultData $r) => $rules?->rankBasis === 'average' ? $r->average : $r->value;
         $ok = fn (StudentResultData $r) => $r->passed !== false;
         $key = fn (StudentResultData $r) => ($failedLast ? ($ok($r) ? '1' : '0').'|' : '').$figure($r);
-        $ranked = $students->filter(fn (StudentResultData $r) => $r->isComplete() && $figure($r) !== null && ($failed !== 'not_ranked' || $ok($r)))
+        $ranked = $students->filter(fn (StudentResultData $r) => $r->leftOn === null && $r->isComplete() && $figure($r) !== null && ($failed !== 'not_ranked' || $ok($r)))
             ->sort(function ($a, $b) use ($failedLast, $figure, $ok) {
                 if ($failedLast && $ok($a) !== $ok($b)) {
                     return $ok($a) ? -1 : 1;
@@ -698,6 +715,9 @@ class ResultService
             ))->all(),
             frozen: true,
         )]);
+        // As known when it was locked, so a student who left since still counts.
+        $last = $freeze->term_id ? Term::find($freeze->term_id) : Term::where('academic_year_id', $freeze->academic_year_id)->orderByDesc('sequence')->first();
+        $this->markLeft($students, TimeAway::forFreeze($freeze, [$section->id]), $last);
 
         return new SectionResults($students, frozen: true, freeze: $freeze);
     }

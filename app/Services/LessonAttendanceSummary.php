@@ -10,6 +10,7 @@ use App\Models\StaffProfile;
 use App\Models\Student;
 use App\Models\Subject;
 use App\Models\Term;
+use App\Support\TimeAway;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -124,7 +125,7 @@ class LessonAttendanceSummary
     /** The whole class's figures for the term. */
     public function classFigures(Section $section, Term $term): array
     {
-        return self::figures(LessonAttendance::where('section_id', $section->id)->where('term_id', $term->id)
+        return self::figures(TimeAway::forSections([$section->id])->exclude(LessonAttendance::where('section_id', $section->id)->where('term_id', $term->id), 'lesson_date')
             ->selectRaw('status, COUNT(*) as n')->groupBy('status')->pluck('n', 'status'));
     }
 
@@ -136,7 +137,8 @@ class LessonAttendanceSummary
     public function grid(Section $section, Term $term): array
     {
         $held = $this->held($section, $term);
-        $rows = LessonAttendance::where('section_id', $section->id)->where('term_id', $term->id)
+        $away = TimeAway::forSections([$section->id]);
+        $rows = $away->exclude(LessonAttendance::where('section_id', $section->id)->where('term_id', $term->id), 'lesson_date')
             ->selectRaw('student_id, subject_id, status, COUNT(*) as n')->groupBy('student_id', 'subject_id', 'status')->get();
         $subjects = [];
         $teachers = [];
@@ -173,7 +175,10 @@ class LessonAttendanceSummary
                 + ['held' => $coverage[$id]['held'] ?? 0, 'not_taken' => $coverage[$id]['not_taken'] ?? 0,
                     'teacher' => implode(', ', array_keys($teachers[$id] ?? [])) ?: null];
         }
-        $students = $section->enrollments()->where('status', 'Active')->with('student')->get()->pluck('student')->filter()->sortBy('name')->values();
+        // A student who left stays in the terms they were in, with their last school day.
+        $students = $section->enrollments()->whereIn('status', ['Active', 'Left'])->with(['student' => fn ($q) => $q->select(Student::BASIC)])->get()
+            ->reject(fn ($e) => $e->status === 'Left' && $away->throughout($e->student_id, $term->start_date, $term->end_date))
+            ->pluck('student')->filter()->each(fn ($s) => $s->setAttribute('left_on', $away->leftBefore($s->id, $term->end_date)))->sortBy('name')->values();
 
         return ['subjects' => $subjects, 'students' => $students, 'cells' => $cells, 'bySubject' => $bySubject];
     }
@@ -184,7 +189,7 @@ class LessonAttendanceSummary
      */
     public function missed(Section $section, Term $term): Collection
     {
-        $rows = DB::table('lesson_attendance as la')
+        $rows = TimeAway::forSections([$section->id])->exclude(DB::table('lesson_attendance as la'), 'la.lesson_date', 'la.student_id')
             ->join('attendance_records as ar', fn ($j) => $j->on('ar.student_id', '=', 'la.student_id')->on('ar.section_id', '=', 'la.section_id')->on('ar.attendance_date', '=', 'la.lesson_date'))
             ->where('la.section_id', $section->id)->where('la.term_id', $term->id)->where('la.status', 'Absent')->whereIn('ar.status', ['Present', 'Tardy'])
             ->orderBy('la.lesson_date')->orderBy('la.period_number')
@@ -211,7 +216,7 @@ class LessonAttendanceSummary
             return [];
         }
         $termIds = $term ? [$term->id] : $year->terms()->pluck('id')->all();
-        $rows = LessonAttendance::where('student_id', $student->id)->whereIn('term_id', $termIds)
+        $rows = TimeAway::forStudents([$student->id])->exclude(LessonAttendance::where('student_id', $student->id)->whereIn('term_id', $termIds), 'lesson_date')
             ->whereIn('section_id', $student->currentSectionIds(activeOnly: false))
             ->selectRaw('subject_id, status, COUNT(*) as n')->groupBy('subject_id', 'status')->get();
         $names = Subject::whereIn('id', $rows->pluck('subject_id')->unique())->pluck('name', 'id');

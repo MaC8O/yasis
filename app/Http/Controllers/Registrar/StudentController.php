@@ -2,10 +2,8 @@
 
 namespace App\Http\Controllers\Registrar;
 
-use App\Exceptions\ActionRefused;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Registrar\StoreStudentLoginRequest;
-use App\Http\Requests\Registrar\TransferStudentRequest;
 use App\Models\AcademicYear;
 use App\Models\AttendanceRecord;
 use App\Models\Department;
@@ -14,9 +12,7 @@ use App\Models\Enrollment;
 use App\Models\Guardian;
 use App\Models\Section;
 use App\Models\Student;
-use App\Models\StudentExitRequest;
 use App\Services\AuditService;
-use App\Services\Behavior\StudentExitRequestService;
 use App\Services\FamilyAttendanceService;
 use App\Services\GuardianLoginService;
 use App\Services\ResetCodeService;
@@ -24,10 +20,12 @@ use App\Services\StudentParents;
 use App\Services\StudentPhotos\PhotoRule;
 use App\Services\StudentPhotos\StudentPhotoService;
 use App\Services\UserAccountService;
+use App\Services\StudentLeavingService;
 use App\Services\UserProvisioningService;
 use App\Support\PerPage;
 use App\Support\StudentForm;
 use App\Support\StudentId;
+use App\Support\TimeAway;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -102,7 +100,7 @@ class StudentController extends Controller
         ]);
 
         // Attendance for the active academic year, keyed by status (Present/Tardy/Excused/Absent).
-        $attendance = AttendanceRecord::where('student_id', $student->id)
+        $attendance = TimeAway::forStudents([$student->id])->exclude(AttendanceRecord::where('student_id', $student->id), 'attendance_date')
             ->whereHas('term.academicYear', fn ($q) => $q->where('is_active', true))
             ->selectRaw('status, count(*) as total')->groupBy('status')
             ->pluck('total', 'status');
@@ -230,7 +228,7 @@ class StudentController extends Controller
             ->with('warning', StudentId::formatWarning($student->student_id_number));
     }
 
-    public function show(Request $request, Student $student, AuditService $audit)
+    public function show(Request $request, Student $student, AuditService $audit, StudentLeavingService $leavings)
     {
         // §3.8 access logging: record who opened an individual student's record (PII).
         $audit->log($request->user(), 'Viewed student record', 'Student', $student->id);
@@ -238,6 +236,9 @@ class StudentController extends Controller
         return view('registrar.students.show', [
             'student' => $student->load(['user', 'department', 'guardians.user', 'enrollments.section', 'documentRequests']),
             'pendingExitRequests' => $student->exitRequests()->pending()->latest('id')->get(),
+            'leaving' => $leaving = $leavings->undoable($student),
+            'lockedWithout' => $leaving ? $leavings->lockedWithout($leaving) : [],
+            'leavingDocuments' => $leaving ? DocumentRequest::whereIn('id', $leaving->documents)->get() : collect(),
         ]);
     }
 
@@ -325,68 +326,5 @@ class StudentController extends Controller
         }
 
         return redirect()->route('registrar.students.show', $student)->with('status', 'Student profile updated.');
-    }
-
-    public function transfer(TransferStudentRequest $request, Student $student, AuditService $audit, StudentExitRequestService $exits)
-    {
-        $exitRequestId = $request->validated('exit_request_id');
-
-        DB::transaction(function () use ($request, $student, $audit, $exits, $exitRequestId) {
-            $student = $this->stillEnrolled($student);
-            $student->update(['enrollment_status' => 'Transferred']);
-
-            DocumentRequest::create([
-                'student_id' => $student->id,
-                'type' => 'Transfer/Leaving Certificate',
-                'status' => 'Draft',
-                'prepared_by' => $request->user()->id,
-            ]);
-
-            $audit->log($request->user(), 'Transferred/dropped student', 'Student', $student->id,
-                $exitRequestId ? ['exit_request_id' => (int) $exitRequestId] : null);
-
-            // Linked only when the Registrar confirmed this exit is that pending request.
-            if ($exitRequestId) {
-                $exits->markProcessed($request->user(), StudentExitRequest::findOrFail($exitRequestId), $student->id);
-            }
-        }, AuditService::ATTEMPTS);
-
-        return redirect()->route('registrar.students.show', $student)
-            ->with('status', "{$student->name} marked Transferred. A Transfer/Leaving Certificate draft was created."
-                .($exitRequestId ? ' The pending exit request was marked processed.' : ''));
-    }
-
-    public function graduate(Request $request, Student $student, AuditService $audit)
-    {
-        // All or nothing: never a graduated student without the two drafts, or drafts without the status.
-        DB::transaction(function () use ($request, $student, $audit) {
-            $student = $this->stillEnrolled($student);
-            $student->update(['enrollment_status' => 'Graduated']);
-
-            foreach (['Completion Certificate', 'Transcript'] as $type) {
-                DocumentRequest::create([
-                    'student_id' => $student->id,
-                    'type' => $type,
-                    'status' => 'Draft',
-                    'prepared_by' => $request->user()->id,
-                ]);
-            }
-
-            $audit->log($request->user(), 'Processed graduation/exit', 'Student', $student->id);
-        }, AuditService::ATTEMPTS);
-
-        return redirect()->route('registrar.students.show', $student)
-            ->with('status', "{$student->name} marked Graduated. Completion Certificate and final transcript drafts were created.");
-    }
-
-    /** The student, locked: transfer and graduation can't overlap or run twice. The first one wins. */
-    private function stillEnrolled(Student $student): Student
-    {
-        $student = Student::lockForUpdate()->findOrFail($student->id);
-        if ($student->enrollment_status !== 'Enrolled') {
-            throw new ActionRefused("{$student->name} is already marked {$student->enrollment_status}. Nothing was changed.");
-        }
-
-        return $student;
     }
 }

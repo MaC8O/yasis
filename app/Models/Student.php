@@ -136,6 +136,24 @@ class Student extends Model
         return $this->hasMany(Enrollment::class);
     }
 
+    public function leavings()
+    {
+        return $this->hasMany(StudentLeaving::class);
+    }
+
+    /** The class to name beside the student: their current one, or for a student who left the last one, marked "(left)". */
+    public function classLabel(): ?string
+    {
+        $place = $this->currentOrLeftPlace();
+
+        return $place?->section ? $place->section->name.($place->status === 'Left' ? ' (left)' : '') : null;
+    }
+
+    public function currentOrLeftPlace(): ?Enrollment
+    {
+        return $this->enrollments->firstWhere('status', 'Active') ?? $this->enrollments->where('status', 'Left')->sortByDesc('id')->first();
+    }
+
     /**
      * The sections of this student's classes in the active school year (advisor review, 4 December
      * 2026): family pages use only these, never last year's class or a planned year's.

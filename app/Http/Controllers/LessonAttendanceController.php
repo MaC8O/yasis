@@ -34,7 +34,7 @@ class LessonAttendanceController extends Controller
         $lesson = $section && $request->filled('period') ? $this->lessons->lesson($section, $date, $request->integer('period'), $request->integer('subject')) : null;
         $sheet = null;
         if ($lesson) {
-            $roster = $this->lessons->roster($section, $lesson);
+            $roster = $this->lessons->roster($section, $lesson, $date);
             $sheet = ['roster' => $roster, 'rows' => $this->lessons->prefill($section, $date, $lesson, $roster), 'check' => $this->lessons->check($request->user(), $section, $date, $lesson)];
         }
 

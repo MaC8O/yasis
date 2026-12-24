@@ -8,6 +8,7 @@ use App\Models\ResultFreeze;
 use App\Models\Student;
 use App\Models\Term;
 use App\Services\Behavior\BehaviorStanding;
+use App\Support\TimeAway;
 use Illuminate\Support\Collection;
 
 /**
@@ -64,9 +65,11 @@ class StudentOverview
     private function classes(Student $student): array
     {
         $active = AcademicYear::where('is_active', true)->first();
+        $away = TimeAway::forStudents([$student->id]);
         $rows = Enrollment::where('student_id', $student->id)
             ->with(['section.academicYear', 'section.homeroomTeacher:id', 'section.homeroomTeacher.user:id,name'])->orderByDesc('id')->get()
             ->filter(fn ($e) => $e->section)
+            ->each(fn ($e) => $e->setAttribute('left_on', $e->status === 'Left' ? $away->lastDay($student->id) : null))
             ->sortByDesc(fn ($e) => $e->section->academicYear?->year_label, SORT_STRING)->values();
         $isCurrent = fn ($e) => $active && $e->section->academic_year_id === $active->id && $e->status !== 'Withdrawn';
         $isLater = fn ($e) => $active && $e->section->academicYear?->year_label > $active->year_label && $e->status !== 'Withdrawn';
@@ -95,6 +98,7 @@ class StudentOverview
         $yearIds = Enrollment::where('student_id', $student->id)->where('enrollments.status', '!=', 'Withdrawn')
             ->join('sections', 'sections.id', '=', 'enrollments.section_id')->distinct()->pluck('sections.academic_year_id');
         $cards = collect();
+        $away = TimeAway::forStudents([$student->id]); // no card for a term they were never in
         $frozen = ResultFreeze::active()->whereNotNull('term_id')->pluck('term_id')->flip();
         $years = Term::with('academicYear')->whereIn('academic_year_id', $yearIds)->orderBy('sequence')->get()
             ->groupBy('academic_year_id')->sortByDesc(fn ($terms) => $terms->first()->academicYear->year_label, SORT_STRING);
@@ -103,7 +107,7 @@ class StudentOverview
             foreach ($terms as $term) {
                 $released = $released && $term->results_released;
                 $final = $final && $term->is_locked && $frozen->has($term->id);
-                if ($term->results_released) {
+                if ($term->results_released && ! $away->throughout($student->id, $term->start_date, $term->end_date)) {
                     $cards->push(['term' => $term, 'state' => $released ? ($final ? 'open' : 'provisional') : 'held']);
                 }
             }

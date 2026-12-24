@@ -5,6 +5,10 @@ namespace App\Models;
 use App\Services\YearStartAccounts;
 use Illuminate\Database\Eloquent\Model;
 
+/**
+ * A student's place in a class: Active; Completed (promoted or graduated at the end of the year); Left (left
+ * the school during the year, StudentLeaving has the date); Withdrawn (given up, they were never in the class).
+ */
 class Enrollment extends Model
 {
     protected $fillable = ['student_id', 'section_id', 'status'];

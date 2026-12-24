@@ -15,6 +15,7 @@ use App\Models\Term;
 use App\Models\User;
 use App\Services\Results\SchemeRules;
 use App\Services\Results\SectionResults;
+use App\Support\TimeAway;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -164,13 +165,13 @@ class ResultFreezeService
 
         $this->supersede($freeze, $section, $reason);
         $count = $this->store($freeze, $this->results->liveSectionTerm($section, $term, $this->snapshotResolver($freeze), final: true,
-            curriculumFor: $this->curriculumResolver($freeze), attendanceRules: $freeze->attendance_rules, resultRules: $freeze->result_rules),
-            $this->attendance->forSectionTerm($section, $term, $freeze->attendance_rules));
+            curriculumFor: $this->curriculumResolver($freeze), attendanceRules: $freeze->attendance_rules, resultRules: $freeze->result_rules, away: $this->away($freeze, $section)),
+            $this->attendance->forSectionTerm($section, $term, $freeze->attendance_rules, $this->away($freeze, $section)));
 
         $year = ResultFreeze::active()->whereNull('term_id')->where('academic_year_id', $term->academic_year_id)->lockForUpdate()->first();
         if ($year) {
             $this->supersede($year, $section, $reason);
-            $this->store($year, $this->results->liveSectionYear($section, $this->snapshotResolver($year), $this->curriculumResolver($year), $year->result_rules));
+            $this->store($year, $this->results->liveSectionYear($section, $this->snapshotResolver($year), $this->curriculumResolver($year), $year->result_rules, $this->away($year, $section)));
         }
 
         return ['freeze' => $freeze->id, 'year_freeze' => $year?->id, 'students' => $count];
@@ -226,7 +227,8 @@ class ResultFreezeService
         $students = 0;
         foreach ($sections as $section) {
             $students += $this->store($freeze, $this->results->liveSectionTerm($section, $term, $resolver, final: true, curriculumFor: $curriculum,
-                attendanceRules: $freeze->attendance_rules, resultRules: $freeze->result_rules), $this->attendance->forSectionTerm($section, $term, $freeze->attendance_rules));
+                attendanceRules: $freeze->attendance_rules, resultRules: $freeze->result_rules, away: $this->away($freeze, $section)),
+                $this->attendance->forSectionTerm($section, $term, $freeze->attendance_rules, $this->away($freeze, $section)));
         }
 
         $details = [
@@ -277,10 +279,19 @@ class ResultFreezeService
         $resolver = $this->snapshotResolver($year);
         $curriculum = $this->curriculumResolver($year);
         foreach (Section::where('academic_year_id', $term->academic_year_id)->orderBy('id')->get() as $section) {
-            $this->store($year, $this->results->liveSectionYear($section, $resolver, $curriculum, $year->result_rules));
+            $this->store($year, $this->results->liveSectionYear($section, $resolver, $curriculum, $year->result_rules, $this->away($year, $section)));
         }
 
         return $year;
+    }
+
+    /**
+     * Who had left when the freeze was made. Freezing a class again uses the same answer, so a student
+     * who left since keeps their place in it, and a leaving undone since doesn't move anyone.
+     */
+    private function away(ResultFreeze $freeze, Section $section): TimeAway
+    {
+        return TimeAway::forFreeze($freeze, [$section->id]);
     }
 
     /**

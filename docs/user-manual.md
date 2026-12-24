@@ -230,6 +230,8 @@ Homeroom teachers take the class's daily attendance: Present, Absent, Late or Ex
 - An excused absence still counts as an absence.
 - A student is flagged when absences pass 10% of the term's school days, or 20% of the year's (the 80% attendance rule). The flag appears only once the limit is really passed. The percentage so far is shown beside each student for information.
 
+A student who left the school stays on the list up to their last school day. After it, attendance can't be saved for them, and days already recorded don't count.
+
 Attendance can't be taken for a day still to come. In a locked term the register can't be changed by teachers: ask the Registrar, who corrects it on Absence Corrections.
 
 ### Lesson attendance
@@ -266,6 +268,8 @@ The Attendance column fills itself in and is read-only. Once the Principal locks
 
 When the VP approves a reopen of your class, you get a notice under My notifications. While your class is reopened, a blue banner says who reopened it and why. You can correct marks (including blank or excused), SUPW words and comments; items and categories stay as they were. Families keep the frozen report card, and new comments wait, until the Principal locks the class again. When you have finished, press "My corrections for [subject] are done" so the Principal knows: when every subject of the class is done, the Principal is told the class is ready to lock again.
 
+When a student leaves the school, or a leaving recorded by mistake is undone, you get a notice under My notifications. The student moves to the "Left" list below the scores, with their last school day and the marks they have. New marks can't be entered for them.
+
 If a class is moved to another teacher during the year, you can still open what you entered under "Earlier this year (read-only)", but you can't save.
 
 ### SUPW (Grades 5 to 12)
@@ -276,6 +280,7 @@ SUPW has no marks. Choose Pass or Incomplete for each student. When an Incomplet
 
 - Personality traits (Creative Thinking, Character, Discipline, Social, Responsibility, rated A, B or C) are entered once a year, in the final term, and printed on the final report card.
 - Report-card comments: type each student's comment on the gradebook page and press Save comments once for the whole class. Empty boxes are skipped.
+- Students who left are listed under "Left", for the terms they were in. If they have a result in a locked term, you confirm their card with the others.
 - Confirm your class's report cards for each term after checking them. The Principal releases them to families after that.
 - While your class is reopened for corrections, personality ratings can be changed (families see them once the class is locked again) and Confirm reports waits. After it is locked again, confirm the cards that changed again.
 
@@ -377,6 +382,25 @@ Every change is in the audit log, under Academic Records.
 - Issue reset code: on a guardian's or student's account, when someone forgot their password or has no email. You check who is asking first (see "Issuing a reset code" above). Codes for staff come from the Admin.
 - Archived accounts (link on Student Records): student and guardian accounts deactivated when a new school year became active, and which have come back. Enrolling the student in a class of that year or a later one, by any route (Register Student, class lists, imports, promotions, Create student from an application), reactivates their account and their guardians' automatically, back to how they were. An account you reactivate by hand is yours from then on: a later enrolment doesn't change it.
 
+### When a student leaves
+
+1. On the student's page, press Transfer / Drop or Mark Graduated.
+2. Enter the last school day (today, unless you change it) and press "Show what changes". It can't be in the future or before the admission date.
+3. Read the page before you confirm: the student, the class, how many attendance records after that day won't count, and how many marks in the current term are still blank. Marks can't be entered after you confirm, so ask the teacher first if some are missing.
+4. If the student has a pending exit request, tick it only when this is that exit. Then confirm.
+
+What happens:
+
+- The student is marked Transferred or Graduated and their class place shows "Left on" with the date. The seat is free. A place in a planned later year is given up.
+- Attendance counts up to and including the last school day. Later records are kept but don't count.
+- Marks already entered are kept. In a term the student left before its last day, they have no position and aren't in the total number in class. If they stayed to the last day, they count as usual. Terms already locked don't change.
+- The class's homeroom teacher and subject teachers get a notice.
+- The certificate drafts are created on Documents.
+
+If it was a mistake, open "Undo leaving" on the student's page and give a reason. The student is Enrolled again in the same class, their attendance counts again and the unprinted drafts are removed. If a draft was already printed, all are kept: ask for the printed copy back. If a term was locked in the meantime, the student stays without a position there, and the page says so. If the class is now over its seats, you get a warning.
+
+A student who left can be enrolled again in a later school year, through Student List Import or an application. Coming back in the same year isn't possible yet, except by undoing a mistake.
+
 ### Online registration
 
 Online registration is off at the moment: the school adds students through the student list import, or one at a time with Register Student. While it is off, the Admissions and Registration Periods pages and the dashboard's Online registration panel are hidden, and the public form says "Online registration is not available". The Principal turns it on or off on Setup & Controls. Periods and applications are kept while it is off.
@@ -401,7 +425,7 @@ Admissions, for each application:
 - Absence Corrections: change a day's attendance (for example Absent to Excused when a family's notice was missed). Every correction is in the audit log. In a locked term the change is still saved, with a warning: the report card keeps the days absent frozen with the term until the class's results are frozen again.
 - Lesson Attendance: record or correct any lesson's attendance up to today, also after the teachers' 2 school days and in a locked term (with the same warning). Choose the class and the day; each lesson shows Taken or Not taken.
 - The dashboard's work queue counts the students without a track in classes with track subjects: they are on both tracks' lesson lists until their track is set (Set tracks).
-- Top three: the 1st, 2nd and 3rd places in each class for a term or the year. Tied students share a place, and failed students aren't ranked.
+- Top three: the 1st, 2nd and 3rd places in each class for a term or the year. Tied students share a place. Failed students, and students who left before the last day, aren't ranked.
 - DHSC Results (Grade 10): enter each student's MYUM marks per subject when the result arrives in May. Letters, points, total and class are worked out from the Grade 10 scale. You can set the class by hand, with a reason, if MYUM's sheet differs. Eligibility to sit the exam is shown for each student: at least 40 in every counted subject's year mark. For the whole class at once, choose "Upload results from a file": download the template (every Grade 10 student of the year with ID, name, class and track, and a column per DHSC subject), fill in the marks, upload it and check the preview. Nothing is saved until you press Save. The preview lists new results, results that would change (saved only if you tick them), and refused rows with the reason (unknown ID, a mark over 100, a missing mark, a subject the student doesn't take, or no track). You can also attach MYUM's official result document (PDF, JPG or PNG) for the year; the VP and the Principal can download it. What you enter here fills the Final column of the student's Grade 10 report card (the mark per subject, and the total and class in the G.P.A row); until then that column is blank with a note.
 - Promotion: prepare the batch for each class. Each student has a recommendation (Promote, Retain, Hold for SUPW Incomplete, or waiting for the DHSC result). A different decision needs a reason. The VP and Principal approve. For Promote, choose the class: the list shows the classes of later school years, each with its year, for example "Grade 10-A (2027-2028)". If there is no later school year yet, the page says to create it first, and if that year has no classes, to add them. Held students appear in a follow-up batch. When a new school year has started, their old class stays in the list on Promotions, and they can go into a class of the current year. Record SUPW Complete before the new school year is made active: after that the teacher can't, and a student still Incomplete can only be held or retained.
 - If a batch would put more students in a class than it has seats, a warning shows the numbers: the seats, the students already in the class, those in other batches waiting for approval, and those from this batch. You can still prepare the batch, and raise the class's capacity on Classes.
@@ -594,6 +618,7 @@ Each account page shows the ledger lines with Debit, Credit and Balance (in Ks, 
 | "Release" is refused | The term isn't locked yet, the Registrar hasn't reviewed every class, or a reopen of the term is waiting or in progress. The calendar says which |
 | A promotion can't be applied for a student | SUPW is still Incomplete. Record Complete first, or hold the student |
 | A student was skipped by a promotion batch | They left the school or the class, or already have a class in a later year. See "Students waiting for a decision" on Promotions |
+| A student left the school by mistake in ISMS | The Registrar opens the student's page and uses "Undo leaving" |
 | "Already marked Transferred" or "Already marked Graduated" | Someone recorded it just before you. Nothing was changed the second time |
 | Fees look out of date | The latest Sun import hasn't been published yet. Ask the Treasurer |
 | The online form says registration is closed | The registration period hasn't opened or has ended. The Registrar controls it |

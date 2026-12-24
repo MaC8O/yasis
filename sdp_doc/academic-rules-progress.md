@@ -1855,7 +1855,25 @@ Decided by the owner on 24 December 2026:
 
 **Follow-up (branch approval-overlaps-and-seats):** grade change and transcript decisions, the teacher's cancel and the Registrar's submit work the same way: the first one wins, and the second person sees what happened (`TwoKeyApprovalService`). Preparing a batch warns when a class would go over its seats, with the numbers, and allows it. The owner decided this on 24 December 2026; it isn't a school question. No migration.
 
-**Found, not fixed: Transfer and Mark Graduated don't end the class place.** `enrollments.status` stays Active, so the student is still on their old class's register, gradebook, class lists, tracks and counts, and holds a seat. The statuses are Active, Withdrawn and Completed: Withdrawn would remove the results, and Completed reads as promoted (the data export would blank the whole class). It needs its own "left" status and a look at about 25 places that read enrolments.
+**Found then, fixed in the next section:** Transfer and Mark Graduated didn't end the class place, so the student stayed on their class's lists and held a seat.
+
+## Students who leave: the Left status (branch left-status, PR 1 of 2)
+
+Decided by Morgan on 24 December 2026. These are the owner's decisions, not school questions, so they have no L number:
+
+- **Positions:** a student who leaves before a term's last day has no position in that term and doesn't count in "out of" or in the total number in class. Their marks are kept. One who leaves on the last day or later counts.
+- **Families who left** keep the fee statements and can acknowledge released reports until the school year ends (PR 2).
+
+Built in PR 1:
+
+- `enrollments.status` has `Left`, and each time away is a row in `student_leavings` (last school day, and a return date for later). PR 2 needs no data change.
+- The last school day counts; attendance after it is kept but doesn't count and can't be recorded.
+- Terms already locked never change: a grade change or a reopen uses who had left when the term was locked, so a classmate who left since keeps their place in it.
+- Before confirming, the Registrar sees the class, the later attendance records and the blank marks. Undo leaving needs a reason. The class's teachers are told both times.
+- A term locked while a student was wrongly marked as left keeps them without a position, also after the undo.
+- One migration (`2027_09_10_090000`). It changes no existing row. Students marked Transferred or Graduated before it keep an Active place until PR 2's command.
+
+Still to do in PR 2: what families of a student who left see, coming back in the same year, and the command for installs with students marked before this.
 
 ## Notes for the next session
 - **PR #38 (refusal logging) was merged after 11b** (main 7a03f6b, 2026-11-29), though it was opened before phase 1. Checked against phases 1-11b: no clash, full suite green. Refusals thrown with `new ActionRefused(...)` log nothing; `ActionRefused::unexpected('key', ...)` (actions no page offers) logs one WARNING with the user ID and the key only.

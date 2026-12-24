@@ -150,7 +150,7 @@
                                             <a href="{{ route('registrar.students.index', ['selected' => $enrollment->student_id]) }}" class="text-brand hover:underline">{{ $enrollment->student?->name }}</a>
                                         </td>
                                         <td class="py-2.5">{{ $enrollment->student?->student_id_number }}</td>
-                                        <td class="py-2.5"><x-badge :color="$enrollment->status === 'Active' ? 'green' : 'neutral'">{{ $enrollment->status }}</x-badge></td>
+                                        <td class="py-2.5"><x-badge :color="$enrollment->status === 'Active' ? 'green' : 'neutral'">{{ $enrollment->status }}{{ $leftOn->get($enrollment->student_id) && $enrollment->status === 'Left' ? ' on '.\Illuminate\Support\Carbon::parse($leftOn[$enrollment->student_id])->format('j M Y') : '' }}</x-badge></td>
                                     </tr>
                                 @endforeach
                             </tbody>
@@ -163,7 +163,7 @@
                                     <a href="{{ route('registrar.students.index', ['selected' => $enrollment->student_id]) }}" class="font-semibold text-brand">{{ $enrollment->student?->name }}</a>
                                     <p class="text-xs text-neutral-400">{{ $enrollment->student?->student_id_number }}</p>
                                 </div>
-                                <x-badge :color="$enrollment->status === 'Active' ? 'green' : 'neutral'">{{ $enrollment->status }}</x-badge>
+                                <x-badge :color="$enrollment->status === 'Active' ? 'green' : 'neutral'">{{ $enrollment->status }}{{ $leftOn->get($enrollment->student_id) && $enrollment->status === 'Left' ? ' on '.\Illuminate\Support\Carbon::parse($leftOn[$enrollment->student_id])->format('j M Y') : '' }}</x-badge>
                             </li>
                         @endforeach
                     </ul>

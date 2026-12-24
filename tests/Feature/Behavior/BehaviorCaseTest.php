@@ -110,7 +110,7 @@ class BehaviorCaseTest extends TestCase
         Notification::assertSentTo($this->registrar, BehaviorNotice::class, fn ($n) => $n->kind === 'exit_request_withdrawn');
 
         // Once withdrawn it cannot be processed.
-        $this->actingAs($this->registrar)->post(route('registrar.students.transfer', $this->student), ['exit_request_id' => $request->id])->assertSessionHas('warning');
+        $this->actingAs($this->registrar)->post(route('registrar.students.transfer', $this->student), ['last_day' => today()->toDateString(), 'exit_request_id' => $request->id])->assertSessionHas('warning');
         $this->assertSame('Enrolled', $this->student->fresh()->enrollment_status);
     }
 
@@ -121,13 +121,13 @@ class BehaviorCaseTest extends TestCase
         $request = StudentExitRequest::firstOrFail();
 
         // Transfer without ticking the request: the student exits, the request stays pending.
-        $this->actingAs($this->registrar)->post(route('registrar.students.transfer', $this->student))->assertRedirect();
+        $this->actingAs($this->registrar)->post(route('registrar.students.transfer', $this->student), ['last_day' => today()->toDateString()])->assertRedirect();
         $this->assertSame('Transferred', $this->student->fresh()->enrollment_status);
         $this->assertSame('Pending', $request->fresh()->status);
 
         // Confirmed on the form: linked and processed.
         $this->student->fresh()->update(['enrollment_status' => 'Enrolled']);
-        $this->actingAs($this->registrar)->post(route('registrar.students.transfer', $this->student), ['exit_request_id' => $request->id])->assertRedirect();
+        $this->actingAs($this->registrar)->post(route('registrar.students.transfer', $this->student), ['last_day' => today()->toDateString(), 'exit_request_id' => $request->id])->assertRedirect();
         $request->refresh();
         $this->assertSame(['Processed', (int) $this->registrar->id], [$request->status, (int) $request->processed_by]);
         $this->assertSame('registrar', AuditLog::where('action', 'Processed exit request through Transfer/Drop')->value('role'));

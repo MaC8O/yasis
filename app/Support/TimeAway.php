@@ -1,0 +1,126 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\Enrollment;
+use App\Models\ResultFreeze;
+use App\Models\StudentLeaving;
+use Carbon\CarbonInterface;
+use Illuminate\Support\Collection;
+
+/**
+ * Who was away from the school, and when: the one place that decides whether a day counts for a
+ * student who left. The last school day counts; the days after it don't, until the return date.
+ *
+ * With $asOf, the leavings as they were known at that moment. A locked term always uses the moment
+ * it was locked, so a leaving recorded, undone or ended later never changes its results.
+ */
+final class TimeAway
+{
+    /** @param  array<int, list<array{last: string, back: ?string}>>  $periods  by student id */
+    private function __construct(private readonly array $periods) {}
+
+    /** @param  iterable<int>  $studentIds */
+    public static function forStudents(iterable $studentIds, ?CarbonInterface $asOf = null): self
+    {
+        return self::load(StudentLeaving::whereIn('student_id', collect($studentIds)->all()), $asOf);
+    }
+
+    /** Everyone with a place, past or present, in these classes. @param  iterable<int>  $sectionIds */
+    public static function forSections(iterable $sectionIds, ?CarbonInterface $asOf = null): self
+    {
+        return self::load(StudentLeaving::whereIn('student_id', Enrollment::whereIn('section_id', collect($sectionIds)->all())->select('student_id')), $asOf);
+    }
+
+    /**
+     * As known when the results were locked. By created_at: MariaDB moves frozen_at to its own clock
+     * whenever the row is updated. @param  iterable<int>  $sectionIds
+     */
+    public static function forFreeze(ResultFreeze $freeze, iterable $sectionIds): self
+    {
+        return self::forSections($sectionIds, $freeze->created_at);
+    }
+
+    /** Strictly before $asOf: the lock and a leaving wait for each other, so one in the same second is read the same way every time. */
+    private static function load($query, ?CarbonInterface $asOf): self
+    {
+        $asOf ? $query->where('created_at', '<', $asOf)->where(fn ($q) => $q->whereNull('undone_at')->orWhere('undone_at', '>=', $asOf)) : $query->inForce();
+        $periods = [];
+        foreach ($query->orderBy('last_day')->get(['student_id', 'last_day', 'return_date', 'returned_at']) as $row) {
+            $known = ! $asOf || ($row->returned_at && $row->returned_at->lt($asOf));
+            $periods[(int) $row->student_id][] = ['last' => $row->last_day->toDateString(), 'back' => $known ? $row->return_date?->toDateString() : null];
+        }
+
+        return new self($periods);
+    }
+
+    /** @return list<int> the students with any time away */
+    public function studentIds(): array
+    {
+        return array_keys($this->periods);
+    }
+
+    /** The last school day before the time away that covers the date, or null when the student was at school. */
+    public function leftBefore(int $studentId, CarbonInterface|string $date): ?string
+    {
+        $date = self::day($date);
+        foreach ($this->periods[$studentId] ?? [] as $p) {
+            if ($date > $p['last'] && ($p['back'] === null || $date < $p['back'])) {
+                return $p['last'];
+            }
+        }
+
+        return null;
+    }
+
+    /** Away on every day from $from to $to: not in the class for that term at all. */
+    public function throughout(int $studentId, CarbonInterface|string $from, CarbonInterface|string $to): bool
+    {
+        [$from, $to] = [self::day($from), self::day($to)];
+        foreach ($this->periods[$studentId] ?? [] as $p) {
+            if ($from > $p['last'] && ($p['back'] === null || $to < $p['back'])) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** The latest last school day on record, or null. */
+    public function lastDay(int $studentId): ?string
+    {
+        return collect($this->periods[$studentId] ?? [])->last()['last'] ?? null;
+    }
+
+    /** Leave out the rows dated while the student was away (attendance_records, lesson_attendance). */
+    public function exclude($query, string $dateColumn, string $studentColumn = 'student_id')
+    {
+        foreach ($this->periods as $studentId => $periods) {
+            foreach ($periods as $p) {
+                $query->whereNot(fn ($q) => $q->where($studentColumn, $studentId)->where($dateColumn, '>', $p['last'])
+                    ->when($p['back'], fn ($q, $back) => $q->where($dateColumn, '<', $back)));
+            }
+        }
+
+        return $query;
+    }
+
+    /** The same for a school-wide query, checked by the database row by row instead of listing every leaver. */
+    public static function excludeAll($query, string $dateColumn, string $studentColumn)
+    {
+        return $query->whereNotExists(fn ($q) => $q->selectRaw('1')->from('student_leavings')->whereNull('student_leavings.undone_at')
+            ->whereColumn('student_leavings.student_id', $studentColumn)->whereColumn('student_leavings.last_day', '<', $dateColumn)
+            ->where(fn ($q) => $q->whereNull('student_leavings.return_date')->orWhereColumn('student_leavings.return_date', '>', $dateColumn)));
+    }
+
+    /** @return Collection<int, string> dates the student was at school, of those given */
+    public function present(int $studentId, Collection $dates): Collection
+    {
+        return $dates->filter(fn ($date) => $this->leftBefore($studentId, $date) === null);
+    }
+
+    private static function day(CarbonInterface|string $date): string
+    {
+        return $date instanceof CarbonInterface ? $date->toDateString() : substr($date, 0, 10);
+    }
+}

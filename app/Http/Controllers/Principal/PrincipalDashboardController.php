@@ -15,6 +15,7 @@ use App\Models\StaffProfile;
 use App\Services\MarkAverages;
 use App\Services\ReportCardActionsService;
 use App\Services\Sun\SunFeeOverview;
+use App\Support\TimeAway;
 
 class PrincipalDashboardController extends Controller
 {
@@ -29,7 +30,7 @@ class PrincipalDashboardController extends Controller
 
         // Attendance is counted by the database, by day and status: loading the records took about
         // 0.5 s on 1,100 students (load test, 10 December).
-        $byDay = AttendanceRecord::where('attendance_date', '>=', today()->subDays(21))->toBase()
+        $byDay = TimeAway::excludeAll(AttendanceRecord::where('attendance_date', '>=', today()->subDays(21))->toBase(), 'attendance_records.attendance_date', 'attendance_records.student_id')
             ->select('attendance_date', 'status')->selectRaw('COUNT(*) AS records')
             ->groupBy('attendance_date', 'status')->get()
             ->groupBy(fn ($row) => substr((string) $row->attendance_date, 0, 10))

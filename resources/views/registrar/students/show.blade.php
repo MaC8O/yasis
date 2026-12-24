@@ -104,7 +104,7 @@
             @forelse ($student->enrollments as $enrollment)
                 <div class="flex justify-between items-center py-2 border-b border-neutral-100 last:border-0 text-sm">
                     <span>{{ $enrollment->section?->name }}</span>
-                    <x-badge color="blue">{{ $enrollment->status }}</x-badge>
+                    <x-badge :color="$enrollment->status === 'Left' ? 'neutral' : 'blue'">{{ $enrollment->status }}{{ $enrollment->status === 'Left' && $leaving ? ' on '.$leaving->last_day->format('j M Y') : '' }}</x-badge>
                 </div>
             @empty
                 <p class="text-sm text-neutral-400">Not enrolled in a section yet.</p>
@@ -116,29 +116,39 @@
                 <div role="status" class="mb-4 flex items-start gap-3 bg-warning-soft border border-warning-line text-warning text-sm rounded-xl px-4 py-3">
                     <x-icon name="alert" class="w-5 h-5 mt-0.5 shrink-0" />
                     <p><span class="font-semibold">Pending exit request</span> from an expulsion review, created {{ $exitRequest->created_at->format('j M Y') }}. {{ $exitRequest->reason }}
-                        The student’s status has not been changed. Process it with Transfer / Drop below and tick the box to confirm this exit is that request.</p>
+                        The student’s status has not been changed. Process it with Transfer / Drop below and tick the box there to confirm this exit is that request.</p>
                 </div>
             @endforeach
             @if ($student->enrollment_status === 'Enrolled')
+                <p class="mb-3 text-sm text-neutral-600">The next page asks for the last school day and shows what changes before you confirm.</p>
                 <div class="flex flex-wrap gap-3 items-start">
-                    <form method="POST" action="{{ route('registrar.students.transfer', $student) }}" class="space-y-2"
-                          data-confirm="Mark this student as Transferred and create a Transfer/Leaving Certificate draft?" onsubmit="return confirm(this.dataset.confirm);">
-                        @csrf
-                        @foreach ($pendingExitRequests as $exitRequest)
-                            <label class="flex items-start gap-2 text-sm max-w-sm">
-                                <input type="checkbox" name="exit_request_id" value="{{ $exitRequest->id }}" class="w-5 h-5 mt-0.5 rounded border-neutral-300">
-                                <span>This exit is the pending exit request from {{ $exitRequest->created_at->format('j M Y') }}</span>
-                            </label>
-                        @endforeach
-                        <button type="submit" class="bg-neutral-900 text-white font-semibold rounded-lg px-4 py-2.5 text-sm hover:bg-neutral-700 transition-colors">Transfer / Drop</button>
-                    </form>
-                    <form method="POST" action="{{ route('registrar.students.graduate', $student) }}" onsubmit="return confirm('Mark this student as Graduated and create Completion Certificate + final transcript drafts?');">
-                        @csrf
-                        <button type="submit" class="bg-brand text-white font-semibold rounded-lg px-4 py-2.5 text-sm hover:bg-brand-dark transition-colors">Mark Graduated</button>
-                    </form>
+                    <a href="{{ route('registrar.students.leave', [$student, 'transfer']) }}" class="inline-flex items-center min-h-[44px] bg-neutral-900 text-white font-semibold rounded-lg px-4 py-2.5 text-sm hover:bg-neutral-700 transition-colors">Transfer / Drop</a>
+                    <a href="{{ route('registrar.students.leave', [$student, 'graduate']) }}" class="inline-flex items-center min-h-[44px] bg-brand text-white font-semibold rounded-lg px-4 py-2.5 text-sm hover:bg-brand-dark transition-colors">Mark Graduated</a>
                 </div>
             @else
                 <x-badge color="blue">Already {{ $student->enrollment_status }}</x-badge>
+                @if ($leaving)
+                    <p class="mt-3 text-sm" data-last-day>Last school day: <span class="font-semibold">{{ $leaving->last_day->format('j M Y') }}</span>. Recorded by {{ $leaving->recordedBy?->name ?? 'a former account' }} on {{ $leaving->created_at->format('j M Y') }}.</p>
+                    <details class="mt-3" data-undo-leaving @if ($errors->has('undo_reason')) open @endif>
+                        <summary class="cursor-pointer inline-flex items-center min-h-[44px] text-sm font-semibold text-brand">Undo leaving</summary>
+                        <form method="POST" action="{{ route('registrar.students.undo-leaving', $student) }}" class="mt-2 space-y-3">
+                            @csrf
+                            <p class="text-sm text-neutral-600">Only for a mistake. The student is Enrolled again in the same class, their attendance after that day counts again, and the drafts made when they left are removed.</p>
+                            @if ($leavingDocuments->contains(fn ($d) => $d->generated_at || $d->status === 'Printed'))
+                                <p class="text-sm text-warning font-semibold">A document from this leaving was already printed, so the documents will be kept. Ask for the printed copy back.</p>
+                            @endif
+                            @if ($lockedWithout)
+                                <p class="text-sm text-warning font-semibold" data-locked-without>{{ implode(' and ', $lockedWithout) }} {{ count($lockedWithout) === 1 ? 'was' : 'were' }} locked while the student was marked as left. They stay without a position there.</p>
+                            @endif
+                            <div>
+                                <label for="undo_reason" class="block text-sm font-semibold mb-1">Reason</label>
+                                <input id="undo_reason" type="text" name="undo_reason" required maxlength="255" value="{{ old('undo_reason') }}" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm min-h-[44px]">
+                                @error('undo_reason')<p class="mt-1 text-sm text-danger">{{ $message }}</p>@enderror
+                            </div>
+                            <button type="submit" class="bg-neutral-900 text-white font-semibold rounded-lg px-4 py-2.5 text-sm min-h-[44px] hover:bg-neutral-700">Undo leaving</button>
+                        </form>
+                    </details>
+                @endif
             @endif
         </x-card>
     </div>
