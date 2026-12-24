@@ -82,7 +82,8 @@ class ReportCardController extends Controller
             }
         }
         $minimum = ReportRule::minAttendancePct();
-        $acks = ReportAcknowledgement::current()->where('term_id', $term->id)->whereIn('student_id', $roster->pluck('id'))->get();
+        $left = $this->actions->leftIn($section, $term);
+        $acks = ReportAcknowledgement::current()->where('term_id', $term->id)->whereIn('student_id', $roster->pluck('id')->concat($left->pluck('id')))->get();
 
         return view('report-cards.index', [
             'sections' => $sections,
@@ -90,6 +91,9 @@ class ReportCardController extends Controller
             'terms' => $terms,
             'term' => $term,
             'roster' => $roster,
+            'left' => $left,
+            // The class, and those who left with a result in the term.
+            'toConfirm' => $this->actions->toConfirm(collect([$section->id]), $term)->get($section->id, collect()),
             'attendance' => $att,
             'minimum' => $minimum,
             'below' => collect($this->actions->belowMinimumAttendance($term, collect([$section])))->keyBy('student_id'),

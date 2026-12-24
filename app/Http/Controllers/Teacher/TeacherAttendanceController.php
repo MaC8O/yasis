@@ -13,6 +13,7 @@ use App\Services\AuditService;
 use App\Services\NotificationService;
 use App\Services\TeacherScope;
 use App\Support\AttendanceRowMessages;
+use App\Support\TimeAway;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -37,7 +38,7 @@ class TeacherAttendanceController extends Controller
         $term = $activeYear?->terms()->where('start_date', '<=', $date)->where('end_date', '>=', $date)->first()
             ?? $activeYear?->terms()->orderBy('sequence')->first();
 
-        $roster = $section->enrollments()->with('student')->where('status', 'Active')->get()->pluck('student');
+        $roster = $section->rosterOn($date);
 
         $existing = AttendanceRecord::where('section_id', $section->id)
             ->where('attendance_date', $date->toDateString())
@@ -53,6 +54,9 @@ class TeacherAttendanceController extends Controller
             ->where('status', 'Submitted')
             ->with('student')
             ->get();
+        // A notice for days after the student left has nothing to excuse.
+        $away = TimeAway::forStudents($pendingAcknowledgement->pluck('student_id'));
+        $pendingAcknowledgement = $pendingAcknowledgement->filter(fn ($n) => $away->leftBefore($n->student_id, $n->from_date) === null)->values();
 
         $counts = ['Present' => 0, 'Absent' => 0, 'Tardy' => 0, 'Excused' => 0, 'Unmarked' => 0];
         foreach ($roster as $student) {
@@ -114,6 +118,14 @@ class TeacherAttendanceController extends Controller
         $lockedTerm = \App\Models\Term::whereKey($data['term_id'])->where('is_locked', true)->value('name');
         if ($lockedTerm) {
             throw new \App\Exceptions\ActionRefused("{$lockedTerm} is locked. Ask the Registrar to correct its attendance.");
+        }
+
+        // A student who left has no attendance after their last school day (an open page can still list them).
+        $ids = collect($data['statuses'])->pluck('student_id');
+        $away = TimeAway::forStudents($ids);
+        if ($left = $ids->first(fn ($id) => $away->leftBefore((int) $id, $data['attendance_date']) !== null)) {
+            throw new \App\Exceptions\ActionRefused(\App\Models\Student::whereKey($left)->value('name').' left the school. Their last school day was '
+                .\Carbon\Carbon::parse($away->leftBefore((int) $left, $data['attendance_date']))->format('j M Y').'. Nothing was saved. Open the register again: they are no longer on the list for this day.');
         }
 
         foreach ($data['statuses'] as $row) {
@@ -181,7 +193,7 @@ class TeacherAttendanceController extends Controller
      */
     private function daysToExcuse(AbsenceNotice $absenceNotice, $sectionIds)
     {
-        return AttendanceRecord::with('term')->where('student_id', $absenceNotice->student_id)
+        return TimeAway::forStudents([$absenceNotice->student_id])->exclude(AttendanceRecord::with('term')->where('student_id', $absenceNotice->student_id), 'attendance_date')
             ->whereIn('section_id', $sectionIds)
             ->whereBetween('attendance_date', [$absenceNotice->from_date->toDateString(), $absenceNotice->to_date->toDateString()])
             ->where('status', '!=', 'Excused')->orderBy('attendance_date')->get()

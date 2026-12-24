@@ -79,6 +79,20 @@
                 </tbody>
             </table>
         </div>
+        @if ($left->isNotEmpty())
+            <h3 class="mt-5 text-sm font-semibold">Left</h3>
+            <ul class="divide-y divide-neutral-100 text-sm" data-left-students>
+                @foreach ($left as $student)
+                    <li class="py-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+                        <span class="flex-1 min-w-[12rem]"><span class="font-medium">{{ $student->name }}</span> <span class="text-neutral-500">· last school day {{ \Illuminate\Support\Carbon::parse($student->left_on)->format('j M Y') }}</span>{{ in_array($student->id, $confirmed) ? ' · Confirmed' : '' }}</span>
+                        <span class="whitespace-nowrap">
+                            <a href="{{ route('report-cards.show', [$section, $term, $student]) }}" class="tap text-brand font-semibold hover:underline">View</a>
+                            · <a href="{{ route('report-cards.pdf', [$section, $term, $student]) }}" target="_blank" class="tap text-brand font-semibold hover:underline">PDF</a>
+                        </span>
+                    </li>
+                @endforeach
+            </ul>
+        @endif
     </x-card>
 
     @php $ratingsOpen = ! $term->is_locked || $openReopening?->status === \App\Models\TermReopening::APPROVED; @endphp
@@ -90,7 +104,7 @@
     @endif
     @if ($isHomeroom)
         <x-card title="Confirm {{ $term->name }} reports" subtitle="Your name and the date are printed where the class teacher signs.">
-            @php $allConfirmed = $roster->isNotEmpty() && $roster->every(fn ($s) => in_array($s->id, $confirmed)); @endphp
+            @php $allConfirmed = $toConfirm->isNotEmpty() && $toConfirm->every(fn ($id) => in_array($id, $confirmed)); @endphp
             <form method="POST" action="{{ route('report-cards.confirm', [$section, $term]) }}">
                 @csrf
                 @if (! $term->is_locked)

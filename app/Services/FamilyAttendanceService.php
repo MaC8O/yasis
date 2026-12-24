@@ -6,10 +6,12 @@ use App\Http\Controllers\Principal\GovernanceController;
 use App\Models\AcademicYear;
 use App\Models\AttendanceRecord;
 use App\Models\ReportRule;
+use App\Models\ResultFreeze;
 use App\Models\Section;
 use App\Models\Student;
 use App\Models\Term;
 use App\Support\MonthGrid;
+use App\Support\TimeAway;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -46,7 +48,9 @@ class FamilyAttendanceService
     {
         $figures = self::emptyFigures($term->academicYear);
         foreach (Section::whereIn('id', $student->currentSectionIds(activeOnly: false))->get() as $section) {
-            $row = $this->scores->forSectionTerm($section, $term)['students'][$student->id] ?? null;
+            // A locked term's days count as they did when it was locked, like its stored figure below.
+            $freeze = $student->enrollment_status !== 'Enrolled' && $term->is_locked ? ResultFreeze::active()->where('term_id', $term->id)->latest('id')->first() : null;
+            $row = $this->scores->forSectionTerm($section, $term, away: $freeze ? TimeAway::forFreeze($freeze, [$section->id]) : null)['students'][$student->id] ?? null;
             if (! $row) {
                 continue;
             }
@@ -185,7 +189,7 @@ class FamilyAttendanceService
             return collect();
         }
 
-        return AttendanceRecord::where('student_id', $student->id)
+        return TimeAway::forStudents([$student->id])->exclude(AttendanceRecord::where('student_id', $student->id), 'attendance_date')
             ->whereHas('section', fn ($q) => $q->where('academic_year_id', $yearId))
             ->with('section')->orderByDesc('attendance_date')
             ->when($limit, fn ($q) => $q->take($limit))->get();

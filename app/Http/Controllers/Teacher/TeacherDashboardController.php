@@ -13,6 +13,7 @@ use App\Models\LeaveBalance;
 use App\Models\Student;
 use App\Services\GradebookTemplateService;
 use App\Services\TeacherScope;
+use App\Support\TimeAway;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -33,8 +34,9 @@ class TeacherDashboardController extends Controller
             ?? $activeYear?->terms()->orderBy('sequence')->first();
 
         $attendancePending = $allSections->filter(function ($section) {
-            $rosterCount = $section->enrollments()->where('status', 'Active')->count();
-            $markedCount = AttendanceRecord::where('section_id', $section->id)->where('attendance_date', today())->count();
+            $roster = $section->rosterOn(today())->pluck('id');
+            $rosterCount = $roster->count();
+            $markedCount = AttendanceRecord::where('section_id', $section->id)->where('attendance_date', today())->whereIn('student_id', $roster)->count();
 
             return $rosterCount > 0 && $markedCount < $rosterCount;
         })->values();
@@ -71,7 +73,8 @@ class TeacherDashboardController extends Controller
             ->groupBy('student_id')
             ->filter(fn ($records) => $records->count() === 3 && $records->every(fn ($r) => $r->status === 'Absent'))
             ->keys();
-        $consecutiveAbsentees = Student::whereIn('id', $consecutiveAbsentIds)->get();
+        $consecutiveAbsentees = Student::whereIn('id', $consecutiveAbsentIds)
+            ->whereHas('enrollments', fn ($q) => $q->whereIn('section_id', $allSections->pluck('id'))->where('status', 'Active'))->get();
 
         // §3.6 dashboard spec: guardian absence-notice flags for my homeroom.
         $homeroomStudentIds = Enrollment::whereIn('section_id', $homerooms->pluck('id'))->where('status', 'Active')->pluck('student_id');
@@ -82,8 +85,8 @@ class TeacherDashboardController extends Controller
 
         // Attendance rate per section over the last 10 recorded school days.
         $sectionAttendance = $allSections->map(function ($section) {
-            $rows = AttendanceRecord::where('section_id', $section->id)
-                ->where('attendance_date', '>=', today()->subDays(14))->get();
+            $rows = TimeAway::forSections([$section->id])->exclude(AttendanceRecord::where('section_id', $section->id)
+                ->where('attendance_date', '>=', today()->subDays(14)), 'attendance_date')->get();
 
             return [
                 'label' => $section->name,

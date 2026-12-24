@@ -21,7 +21,7 @@ class TeacherClassesController extends Controller
             'section' => $assignment->section,
             'subject' => $assignment->subject->name,
             'subject_id' => $assignment->subject_id,
-            'students' => $assignment->section->enrollments()->count(),
+            'students' => $assignment->section->enrollments()->where('status', 'Active')->count(),
             'gradebook' => true,
         ]);
 
@@ -30,7 +30,7 @@ class TeacherClassesController extends Controller
                 $rows->push([
                     'section' => $section,
                     'subject' => 'Homeroom',
-                    'students' => $section->enrollments()->count(),
+                    'students' => $section->enrollments()->where('status', 'Active')->count(),
                     'gradebook' => false,
                 ]);
             }

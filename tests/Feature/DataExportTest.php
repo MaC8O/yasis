@@ -179,7 +179,7 @@ class DataExportTest extends TestCase
         }
         // The Registrar's own graduation too, for its drafts and audit entry (it takes only an Enrolled student).
         $s['graduate']->fresh()->update(['enrollment_status' => 'Enrolled']);
-        $this->actingAs($registrar)->post(route('registrar.students.graduate', $s['graduate']))->assertSessionHas('status');
+        $this->actingAs($registrar)->post(route('registrar.students.graduate', $s['graduate']), ['last_day' => today()->toDateString()])->assertSessionHas('status');
         $this->get(route('registrar.students.show', $s['graduate']))->assertOk();
 
         // The promoted student and a new one in next year's class.

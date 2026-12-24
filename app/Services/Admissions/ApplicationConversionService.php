@@ -12,6 +12,7 @@ use App\Models\Section;
 use App\Models\Student;
 use App\Models\User;
 use App\Services\AuditService;
+use App\Services\StudentLeavingService;
 use App\Services\UserProvisioningService;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -31,7 +32,7 @@ use Illuminate\Support\Facades\DB;
  */
 class ApplicationConversionService
 {
-    public function __construct(private AuditService $audit, private UserProvisioningService $provisioning) {}
+    public function __construct(private AuditService $audit, private UserProvisioningService $provisioning, private StudentLeavingService $leavings) {}
 
     /** Student records with the same name (case and spacing ignored) and date of birth, any status. */
     public function returningMatches(AdmissionApplication $application): Collection
@@ -89,6 +90,9 @@ class ApplicationConversionService
                 if ($student->enrollment_status === 'Enrolled' && $student->enrollments->where('status', 'Active')->isNotEmpty()) {
                     throw new ActionRefused("{$student->name} ({$student->student_id_number}) is already enrolled.");
                 }
+                if ($problem = $this->leavings->returnProblem($student, $application->period->academic_year_id)) {
+                    throw new ActionRefused("{$student->name} ({$student->student_id_number}) can't be re-enrolled: {$problem}.");
+                }
                 // One class a year: a student who left keeps their place in the records of that year.
                 $place = $section ? $student->enrollments->first(fn ($e) => $e->status === 'Active' && $e->section->academic_year_id === $section->academic_year_id) : null;
                 if ($place && $place->section_id !== $section->id) {
@@ -103,6 +107,7 @@ class ApplicationConversionService
                     }
                 }
                 $student->save();
+                $this->leavings->returned($actor, $student, $application->period->academic_year_id);
                 $notes[] = "Re-enrolled {$student->name} ({$student->student_id_number}), {$before} before.";
             } else {
                 // C5: an ID is issued once; the same rule as every other way a student is added.

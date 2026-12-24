@@ -14,6 +14,7 @@ use App\Models\PromotionBatch;
 use App\Models\Section;
 use App\Models\Student;
 use App\Services\Admissions\AdmissionPeriodService;
+use App\Support\TimeAway;
 
 class RegistrarDashboardController extends Controller
 {
@@ -26,7 +27,7 @@ class RegistrarDashboardController extends Controller
         $waiting = [AdmissionApplication::SUBMITTED, AdmissionApplication::UNDER_REVIEW];
 
         // Absent records covered by an active guardian absence notice — likely misclassifications (§3.6).
-        $needsCorrection = AttendanceRecord::where('status', 'Absent')
+        $needsCorrection = TimeAway::excludeAll(AttendanceRecord::query(), 'attendance_records.attendance_date', 'attendance_records.student_id')->where('status', 'Absent')
             ->whereExists(fn ($q) => $q->selectRaw('1')
                 ->from('absence_notices')
                 ->whereColumn('absence_notices.student_id', 'attendance_records.student_id')

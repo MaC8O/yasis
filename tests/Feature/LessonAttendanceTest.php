@@ -365,4 +365,25 @@ class LessonAttendanceTest extends TestCase
         // Empty cells print "—", as in a teacher's week.
         $this->assertGreaterThan(20, substr_count($html, '<span class="empty">—</span>'));
     }
+
+    public function test_a_student_who_left_is_on_the_lesson_list_and_in_its_figures_only_up_to_the_last_day(): void
+    {
+        [$stays, $leaves] = [$this->student('Stays Here', $this->nineA), $this->student('Leaves Today', $this->nineA)];
+        $this->save($this->thida->user, 1, $this->maths, [$stays->id => 'Present', $leaves->id => 'Absent'])->assertSessionHasNoErrors();
+        $sunday = today()->subDay()->toDateString();
+        $lessons = app(\App\Services\LessonAttendanceService::class);
+        $lesson = $lessons->lesson($this->nineA, today(), 1, $this->maths);
+        $grid = fn () => app(\App\Services\LessonAttendanceSummary::class)->grid($this->nineA, $this->term);
+        $this->assertNotNull($grid()['cells'][$leaves->id][$this->maths] ?? null);
+
+        $service = app(\App\Services\StudentLeavingService::class);
+        $service->leave($this->registrar->user, $leaves->fresh(), 'Transferred', today());
+        $this->assertCount(2, $lessons->roster($this->nineA, $lesson, today()), 'the last day itself counts');
+        $service->undo($this->registrar->user, $leaves->fresh(), 'Invented.');
+        $service->leave($this->registrar->user, $leaves->fresh(), 'Transferred', \Illuminate\Support\Carbon::parse($sunday));
+        $this->assertSame([$stays->id], $lessons->roster($this->nineA, $lesson, today())->pluck('id')->all());
+        $this->assertNull($grid()['cells'][$leaves->id][$this->maths] ?? null, 'a lesson after the last day counts nowhere');
+        $this->save($this->thida->user, 1, $this->maths, [$leaves->id => 'Present'])->assertSessionHas('warning');
+        $this->assertSame('Absent', LessonAttendance::where('student_id', $leaves->id)->value('status'));
+    }
 }

@@ -289,6 +289,28 @@ class StudentListImportTest extends TestCase
         $this->assertSame(1, AuditLog::where('action', 'Imported student list')->sole()->details['returning']);
     }
 
+    public function test_a_student_who_left_this_year_is_refused_until_the_leaving_is_undone(): void
+    {
+        $student = $this->existing(['enrollment_status' => 'Enrolled']);
+        Enrollment::create(['student_id' => $student->id, 'section_id' => $this->class2a->id, 'status' => 'Active']);
+        $this->actingAs($this->registrar)->post("/registrar/students/{$student->id}/transfer", ['last_day' => today()->toDateString()])->assertSessionHas('status');
+
+        $row = $this->row($this->plan($this->stage($this->sheet([3 => StudentListWorkbook::row()]))), 3);
+        $this->assertSame('refused', $row['status']);
+        $this->assertStringContainsString('use Undo leaving', implode(';', $row['problems']));
+
+        // A year later the same student comes back: the place that was left stays, and the time away has an end.
+        $this->class2a->academicYear->update(['is_active' => false]);
+        $next = \App\Models\AcademicYear::create(['year_label' => (now()->year + 1).'-'.(now()->year + 2), 'is_active' => true]);
+        \App\Models\Term::create(['academic_year_id' => $next->id, 'name' => 'First', 'sequence' => 1, 'start_date' => today()->addMonths(10), 'end_date' => today()->addMonths(12)]);
+        $again = $this->section('2', 'A', 35, $next->id);
+        $token = $this->stage($this->sheet([3 => StudentListWorkbook::row()]));
+        $this->import($token)->assertSessionHasNoErrors();
+        $this->assertSame(['Left', 'Active'], [Enrollment::where('section_id', $this->class2a->id)->value('status'), Enrollment::where('section_id', $again->id)->value('status')]);
+        $this->assertSame('Enrolled', $student->fresh()->enrollment_status);
+        $this->assertTrue(\App\Models\StudentLeaving::sole()->return_date->gt(\App\Models\Term::where('academic_year_id', $this->class2a->academic_year_id)->max('end_date')));
+    }
+
     public function test_one_of_name_and_birth_date_matching_needs_a_tick(): void
     {
         $student = $this->existing(['date_of_birth' => '2018-06-05', 'enrollment_status' => 'Enrolled']);

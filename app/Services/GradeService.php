@@ -9,6 +9,7 @@ use App\Models\Section;
 use App\Models\Student;
 use App\Models\Subject;
 use App\Models\Term;
+use App\Support\TimeAway;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 use Illuminate\Support\Collection;
@@ -37,10 +38,11 @@ class GradeService
      * @return array<int, array<int, string>> student id => subject id => mark, e.g. "82.25"
      */
     /** @param  ?array  $attendanceRules  a freeze's attendance rules (default: the rules in force now) */
-    public function sectionMarks(Section $section, Term $term, ?array $attendanceRules = null): array
+    public function sectionMarks(Section $section, Term $term, ?array $attendanceRules = null, ?TimeAway $away = null): array
     {
         $marks = [];
-        foreach ($this->scores($section, $term, $attendanceRules) as $subjectId => $categories) {
+        $attendance = null;
+        foreach ($this->scores($section, $term, $attendanceRules, $attendance, $away) as $subjectId => $categories) {
             $totals = [];
             foreach ($categories as $category) {
                 $weight = BigDecimal::of((string) $category['weight']);
@@ -135,7 +137,7 @@ class GradeService
      *
      * @return array<int, list<array{id: int, name: string, weight: string, kind: string, students: array<int, BigDecimal>}>> subject id => categories
      */
-    private function scores(Section $section, Term $term, ?array $attendanceRules = null, ?array &$attendance = null): array
+    private function scores(Section $section, Term $term, ?array $attendanceRules = null, ?array &$attendance = null, ?TimeAway $away = null): array
     {
         $categories = AssessmentCategory::where('section_id', $section->id)->where('term_id', $term->id)
             ->active()->with('activeAssessments.grades')->orderBy('id')->get();
@@ -151,7 +153,7 @@ class GradeService
             $students = [];
 
             if ($kind === 'attendance') {
-                $attendance ??= $this->attendance->forSectionTerm($section, $term, $attendanceRules);
+                $attendance ??= $this->attendance->forSectionTerm($section, $term, $attendanceRules, $away);
                 foreach ($attendance['students'] as $studentId => $row) {
                     if ($row['pct'] !== null) {
                         $students[$studentId] = BigDecimal::of($row['pct']);

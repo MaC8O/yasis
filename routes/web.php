@@ -65,6 +65,7 @@ use App\Http\Controllers\Registrar\SectionController;
 use App\Http\Controllers\Registrar\StatementOfMarksController;
 use App\Http\Controllers\Registrar\StudentController;
 use App\Http\Controllers\Registrar\StudentImportController;
+use App\Http\Controllers\Registrar\StudentLeavingController;
 use App\Http\Controllers\Registrar\TeachingAssignmentController;
 use App\Http\Controllers\Registrar\TrackController;
 use App\Http\Controllers\ReportCardController;
@@ -465,8 +466,11 @@ Route::middleware(['auth', 'role:registrar'])->prefix('registrar')->name('regist
     Route::get('/students/{student}', [StudentController::class, 'show'])->name('students.show');
     Route::get('/students/{student}/edit', [StudentController::class, 'edit'])->name('students.edit');
     Route::put('/students/{student}', [StudentController::class, 'update'])->name('students.update');
-    Route::post('/students/{student}/transfer', [StudentController::class, 'transfer'])->name('students.transfer');
-    Route::post('/students/{student}/graduate', [StudentController::class, 'graduate'])->name('students.graduate');
+    // Leaving: the page that shows what it does, the two ways to leave, and undo for a mistake.
+    Route::get('/students/{student}/leave/{kind}', [StudentLeavingController::class, 'create'])->whereIn('kind', ['transfer', 'graduate'])->name('students.leave');
+    Route::post('/students/{student}/transfer', [StudentLeavingController::class, 'transfer'])->name('students.transfer');
+    Route::post('/students/{student}/graduate', [StudentLeavingController::class, 'graduate'])->name('students.graduate');
+    Route::post('/students/{student}/undo-leaving', [StudentLeavingController::class, 'undo'])->name('students.undo-leaving');
     Route::post('/students/{student}/login', [StudentController::class, 'storeLogin'])->name('students.login.store');
 
     // Guardian and student portal accounts only — the service refuses (403) any other account id.

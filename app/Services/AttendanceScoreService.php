@@ -7,6 +7,7 @@ use App\Models\Enrollment;
 use App\Models\ReportRule;
 use App\Models\Section;
 use App\Models\Term;
+use App\Support\TimeAway;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 
@@ -22,6 +23,8 @@ use Brick\Math\RoundingMode;
  *   term's figures, and on the year's total for the year's 80% check.
  * - Only the days on which the student has their own record count (owner's decision, phase 5); a
  *   section school day with no record for the student is reported so the teacher can fill it.
+ * - A student who left counts up to and including their last school day (TimeAway): records after it
+ *   stay in the database but count nowhere, and the days after it aren't missing.
  *
  * Per-subject attendance comes from the section's daily attendance (`subject_attendance_source` =
  * daily, FQ2), so a student's subject absence is the same in every subject.
@@ -35,9 +38,9 @@ class AttendanceScoreService
 
     /**
      * Counts loaded for many classes at once (preload()), used by the per-class calls until
-     * forgetPreloaded(): term ids key => section id => ['rows' => counts, 'enrolled' => student ids].
+     * forgetPreloaded(): term ids key => section id => ['rows' => counts, 'enrolled' => student ids, 'away' => TimeAway].
      *
-     * @var array<string, array<int, array{rows: \Illuminate\Support\Collection, enrolled: \Illuminate\Support\Collection}>>
+     * @var array<string, array<int, array{rows: \Illuminate\Support\Collection, enrolled: \Illuminate\Support\Collection, away: TimeAway}>>
      */
     private array $preloaded = [];
 
@@ -60,9 +63,9 @@ class AttendanceScoreService
     /**
      * @return array{school_days: int, rules: array, students: array<int, array{present: int, tardy: int, absent: int, excused: int, late_absences: int, counted: int, attended: int, days_absent: int, pct: ?string, missing: int}>}
      */
-    public function forSectionTerm(Section $section, Term $term, ?array $rules = null): array
+    public function forSectionTerm(Section $section, Term $term, ?array $rules = null, ?TimeAway $away = null): array
     {
-        return $this->forSectionTerms($section, [$term->id], $rules);
+        return $this->forSectionTerms($section, [$term->id], $rules, $away);
     }
 
     /**
@@ -92,7 +95,8 @@ class AttendanceScoreService
     public function preload(\Illuminate\Support\Collection $sections, array $termIds): void
     {
         $sectionIds = $sections->pluck('id')->all();
-        $rows = AttendanceRecord::whereIn('section_id', $sectionIds)->whereIn('term_id', $termIds)->toBase()
+        $away = TimeAway::forSections($sectionIds);
+        $rows = $away->exclude(AttendanceRecord::whereIn('section_id', $sectionIds)->whereIn('term_id', $termIds)->toBase(), 'attendance_date')
             ->select('section_id', 'student_id')
             ->selectRaw(self::COUNTS)
             ->groupByRaw('section_id, student_id WITH ROLLUP')->get()
@@ -104,6 +108,7 @@ class AttendanceScoreService
             $this->preloaded[self::termKey($termIds)][$id] = [
                 'rows' => $rows->get($id, collect())->values(),
                 'enrolled' => $enrolled->get($id, collect())->pluck('student_id')->values(),
+                'away' => $away,
             ];
         }
     }
@@ -124,7 +129,7 @@ class AttendanceScoreService
     private const COUNTS = "SUM(status = 'Present') AS present, SUM(status = 'Tardy') AS tardy, SUM(status = 'Absent') AS absent, SUM(status = 'Excused') AS excused, COUNT(DISTINCT attendance_date) AS days";
 
     /** @param  list<int>  $termIds */
-    private function forSectionTerms(Section $section, array $termIds, ?array $rules): array
+    private function forSectionTerms(Section $section, array $termIds, ?array $rules, ?TimeAway $away = null): array
     {
         $rules = ($rules ?? []) + self::rules();
         $countExcused = $rules['excused'] === 'count_as_absent';
@@ -135,8 +140,9 @@ class AttendanceScoreService
         // flag counts (80 class calculations) take about 2 s on 1,100 students (load test, 10 December).
         // One query: WITH ROLLUP adds a total row (student_id NULL) whose distinct dates are the
         // class's school days.
-        $preloaded = $this->preloaded[self::termKey($termIds)][$section->id] ?? null;
-        $rows = $preloaded['rows'] ?? AttendanceRecord::where('section_id', $section->id)->whereIn('term_id', $termIds)->toBase()
+        $preloaded = $away ? null : $this->preloaded[self::termKey($termIds)][$section->id] ?? null;
+        $away ??= $preloaded['away'] ?? TimeAway::forSections([$section->id]);
+        $rows = $preloaded['rows'] ?? $away->exclude(AttendanceRecord::where('section_id', $section->id)->whereIn('term_id', $termIds)->toBase(), 'attendance_date')
             ->select('student_id')
             ->selectRaw(self::COUNTS)
             ->groupByRaw('student_id WITH ROLLUP')->get();
@@ -146,6 +152,10 @@ class AttendanceScoreService
         // The class list first, then anyone else with a record here (a pupil who has left), by id.
         $roster = ($preloaded['enrolled'] ?? Enrollment::where('section_id', $section->id)->where('status', '!=', 'Withdrawn')->pluck('student_id'))
             ->merge($byStudent->keys())->unique();
+        // Only for a student with time away: the class's school days they were at school for.
+        $dates = $roster->intersect($away->studentIds())->isEmpty() ? collect()
+            : AttendanceRecord::where('section_id', $section->id)->whereIn('term_id', $termIds)->toBase()->distinct()->pluck('attendance_date');
+        $leavers = array_flip($away->studentIds());
 
         $students = [];
         foreach ($roster as $studentId) {
@@ -161,7 +171,7 @@ class AttendanceScoreService
                 'attended' => $attended,
                 'days_absent' => $counts['absent'] + $lateAbsences + (($rules['excused_in_days_absent'] ?? $countExcused) ? $counts['excused'] : 0),
                 'pct' => $counted > 0 ? (string) BigDecimal::of($attended)->multipliedBy(100)->dividedBy($counted, self::SCALE, RoundingMode::HALF_UP) : null,
-                'missing' => max(0, $schoolDays - (int) ($own->days ?? 0)),
+                'missing' => max(0, (isset($leavers[$studentId]) ? $away->present((int) $studentId, $dates)->count() : $schoolDays) - (int) ($own->days ?? 0)),
             ];
         }
 

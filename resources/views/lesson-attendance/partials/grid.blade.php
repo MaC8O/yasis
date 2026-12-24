@@ -47,7 +47,7 @@
                 <tbody>
                     @foreach ($grid['students'] as $student)
                         <tr class="border-b border-neutral-100" data-grid-row="{{ $student->id }}">
-                            <td class="py-2.5 pr-4 font-semibold sticky left-0 bg-white">{{ $student->name }}</td>
+                            <td class="py-2.5 pr-4 font-semibold sticky left-0 bg-white">{{ $student->name }}@if ($student->left_on)<span class="block text-xs font-normal text-neutral-500">Left on {{ \Illuminate\Support\Carbon::parse($student->left_on)->format('j M Y') }}</span>@endif</td>
                             @foreach ($grid['subjects'] as $id => $name)
                                 <td class="py-2.5 pr-4 align-top">@include('lesson-attendance.partials.cell', ['f' => $grid['cells'][$student->id][$id] ?? null])</td>
                             @endforeach

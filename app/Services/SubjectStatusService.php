@@ -155,8 +155,9 @@ class SubjectStatusService
             ->update(['band_label' => 'COMPLETE', 'updated_at' => now()]);
     }
 
+    /** A student who left keeps the words they have; new ones can't be entered. */
     private function roster(Section $section)
     {
-        return Enrollment::where('section_id', $section->id)->where('status', '!=', 'Withdrawn')->pluck('student_id')->map(fn ($id) => (int) $id);
+        return Enrollment::where('section_id', $section->id)->whereNotIn('status', ['Withdrawn', 'Left'])->pluck('student_id')->map(fn ($id) => (int) $id);
     }
 }

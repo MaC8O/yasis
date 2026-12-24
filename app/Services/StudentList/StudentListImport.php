@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\AuditService;
 use App\Services\ClassPlacementService;
 use App\Services\SectionService;
+use App\Services\StudentLeavingService;
 use App\Support\PhoneNumber;
 use App\Support\StudentId;
 use Illuminate\Http\UploadedFile;
@@ -68,6 +69,7 @@ class StudentListImport
         private ClassPlacementService $placement,
         private SectionService $sections,
         private AuditService $audit,
+        private StudentLeavingService $leavings,
     ) {}
 
     // ── Pending file ──────────────────────────────────────────────────────────────────────
@@ -426,7 +428,9 @@ class StudentListImport
             }
             $enrolment = $row['student_model'] ? $current->get($row['student_model']->id) : null;
             $row['from_id'] = $enrolment ? (int) $enrolment->section_id : null;
-            if (! $enrolment) {
+            if (! $enrolment && $row['student_model'] && ($problem = $this->leavings->returnProblem($row['student_model'], $target['year_id']))) {
+                $row['problems'][] = $problem;
+            } elseif (! $enrolment) {
                 $row['placement'] = 'enrol';
             } elseif ($target['section'] && (int) $enrolment->section_id === (int) $target['section']->id) {
                 $row['placement'] = 'stay';
@@ -600,7 +604,7 @@ class StudentListImport
                     if (! $row['included']) {
                         continue;
                     }
-                    $student = $this->saveStudent($row, $section);
+                    $student = $this->saveStudent($row, $section, $user);
                     $status = $row['status'] === 'check' ? $row['check_as'] : $row['status'];
                     $counts[$status]++;
 
@@ -673,7 +677,7 @@ class StudentListImport
         }
     }
 
-    private function saveStudent(array $row, Section $section): Student
+    private function saveStudent(array $row, Section $section, User $user): Student
     {
         $fields = array_intersect_key($row['student'], self::FIELDS);
         if (! $row['student_model']) {
@@ -694,6 +698,7 @@ class StudentListImport
         if ($student->enrollment_status !== 'Enrolled') {
             $student->enrollment_status = 'Enrolled';
             $student->department_id = $section->department_id;
+            $this->leavings->returned($user, $student, $section->academic_year_id);
         }
         $student->save();
 

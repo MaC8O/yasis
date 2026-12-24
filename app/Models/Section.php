@@ -2,7 +2,10 @@
 
 namespace App\Models;
 
+use App\Support\TimeAway;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
 
 class Section extends Model
 {
@@ -64,6 +67,32 @@ class Section extends Model
     public function enrollments()
     {
         return $this->hasMany(Enrollment::class);
+    }
+
+    /**
+     * The class list on a day: students in the class, and one who left up to and including their last
+     * school day. For the daily register and the lesson lists.
+     *
+     * @return Collection<int, Student>
+     */
+    public function rosterOn(CarbonInterface|string $date): Collection
+    {
+        $rows = $this->enrollments()->whereIn('status', ['Active', 'Left'])->with(['student' => fn ($q) => $q->select(Student::BASIC)])->get()->filter(fn ($e) => $e->student);
+        $away = TimeAway::forStudents($rows->pluck('student_id'));
+        $last = StudentLeaving::lastDays($rows);
+        $day = $date instanceof CarbonInterface ? $date->toDateString() : $date;
+
+        return $rows->reject(fn ($e) => $away->leftBefore($e->student_id, $day) !== null || ($e->status === 'Left' && $day > ($last[$e->id] ?? '')))
+            ->pluck('student')->values();
+    }
+
+    /** Places of students who left, each with `last_day` (Y-m-d), by name. @return Collection<int, Enrollment> */
+    public function leftPlaces(): Collection
+    {
+        $rows = $this->enrollments()->where('status', 'Left')->with(['student' => fn ($q) => $q->select(Student::BASIC)])->get()->filter(fn ($e) => $e->student);
+        $last = StudentLeaving::lastDays($rows);
+
+        return $rows->each(fn ($e) => $e->setAttribute('last_day', $last[$e->id] ?? null))->sortBy(fn ($e) => $e->student->name)->values();
     }
 
     public function teachingAssignments()

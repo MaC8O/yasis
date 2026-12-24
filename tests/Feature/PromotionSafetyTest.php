@@ -339,17 +339,17 @@ class PromotionSafetyTest extends TestCase
     public function test_transfer_and_graduation_run_once_and_the_first_wins(): void
     {
         $student = $this->student('Leaving Soon');
-        $this->actingAs($this->registrar->user)->post("/registrar/students/{$student->id}/transfer")->assertSessionHas('status');
+        $this->actingAs($this->registrar->user)->post("/registrar/students/{$student->id}/transfer", ['last_day' => today()->toDateString()])->assertSessionHas('status');
         $audits = AuditLog::count();
         foreach (['transfer', 'graduate'] as $what) {
-            $this->from("/registrar/students/{$student->id}")->post("/registrar/students/{$student->id}/{$what}")
+            $this->from("/registrar/students/{$student->id}")->post("/registrar/students/{$student->id}/{$what}", ['last_day' => today()->toDateString()])
                 ->assertSessionHas('warning', 'Leaving Soon is already marked Transferred. Nothing was changed.');
         }
         $this->assertSame([1, $audits, 'Transferred'], [DocumentRequest::count(), AuditLog::count(), $student->fresh()->enrollment_status]);
 
         $other = $this->student('Graduating Twice');
-        $this->post("/registrar/students/{$other->id}/graduate")->assertSessionHas('status');
-        $this->post("/registrar/students/{$other->id}/graduate")->assertSessionHas('warning');
+        $this->post("/registrar/students/{$other->id}/graduate", ['last_day' => today()->toDateString()])->assertSessionHas('status');
+        $this->post("/registrar/students/{$other->id}/graduate", ['last_day' => today()->toDateString()])->assertSessionHas('warning');
         $this->assertSame(2, DocumentRequest::where('student_id', $other->id)->count());
     }
 

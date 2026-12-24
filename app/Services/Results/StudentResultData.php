@@ -50,6 +50,8 @@ final class StudentResultData
         private readonly ?string $outcome = null,
         /** Grade 10's year: whether every counted subject reaches the DHSC eligibility mark (L6). */
         public readonly ?bool $dhscEligible = null,
+        /** The last school day of a student who left before the term's (or year's) last day: no position, not in the class total. */
+        public ?string $leftOn = null,
     ) {}
 
     /** pass, fail or incomplete; null without a complete result or for Grade 10. */
@@ -72,9 +74,12 @@ final class StudentResultData
         return $this->outcome() === self::INCOMPLETE;
     }
 
-    /** The Position row: the place, or "Fail" for a student who failed and isn't ranked (L7). */
+    /** The Position row: the place, "Fail" for a student who failed and isn't ranked (L7), or nothing for one who left. */
     public function positionText(): ?string
     {
+        if ($this->leftOn !== null) {
+            return null;
+        }
         if ($this->position !== null) {
             return (string) $this->position;
         }

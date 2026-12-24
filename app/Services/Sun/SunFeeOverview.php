@@ -34,7 +34,7 @@ class SunFeeOverview
         return $statements->map(fn ($s) => (object) [
             'statement' => $s,
             'student' => $students[$s->student_id],
-            'section' => $students[$s->student_id]->enrollments->firstWhere('status', 'Active')?->section,
+            'section' => $students[$s->student_id]->currentOrLeftPlace()?->section,
             'closing' => (float) $s->closing_balance,
             'status' => $s->status(),
         ])->sortBy(fn ($r) => $r->student->name)->values();
@@ -97,7 +97,7 @@ class SunFeeOverview
             $closing = (float) $balances[$accountId]->closing_balance;
 
             return (object) [
-                'student' => $student, 'section' => $student->enrollments->firstWhere('status', 'Active')?->section,
+                'student' => $student, 'section' => $student->currentOrLeftPlace()?->section,
                 'balance' => $balances[$accountId], 'closing' => $closing, 'status' => $balances[$accountId]->status(),
             ];
         })->sortBy(fn ($r) => $r->student->name)->values();

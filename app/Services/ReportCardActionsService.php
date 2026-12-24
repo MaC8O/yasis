@@ -8,10 +8,12 @@ use App\Models\Enrollment;
 use App\Models\PersonalityRating;
 use App\Models\ReportAcknowledgement;
 use App\Models\ReportRule;
+use App\Models\ResultFreeze;
 use App\Models\Section;
 use App\Models\Student;
 use App\Models\Term;
 use App\Models\User;
+use App\Support\TimeAway;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 use Illuminate\Support\Collection;
@@ -30,6 +32,36 @@ class ReportCardActionsService
     public function roster(Section $section): Collection
     {
         return Enrollment::where('section_id', $section->id)->where('status', 'Active')->pluck('student_id');
+    }
+
+    /**
+     * Who has a report to confirm in a term, by class: the class's students, and those who left with a
+     * stored result in the term. $lastYear: also places closed since (Completed).
+     *
+     * @return Collection<int, Collection<int, int>> section id => student ids
+     */
+    public function toConfirm(Collection $sectionIds, Term $term, bool $lastYear = false): Collection
+    {
+        $freeze = ResultFreeze::active()->where('term_id', $term->id)->latest('id')->value('id');
+
+        return Enrollment::whereIn('section_id', $sectionIds)->where(fn ($q) => $q->whereIn('status', $lastYear ? ['Active', 'Completed'] : ['Active'])
+            ->orWhere(fn ($q) => $q->where('status', 'Left')->whereExists(fn ($r) => $r->selectRaw('1')->from('student_results')->where('result_freeze_id', $freeze)
+                ->whereNull('superseded_at')->whereColumn('student_results.student_id', 'enrollments.student_id')->whereColumn('student_results.section_id', 'enrollments.section_id'))))
+            ->toBase()->get(['section_id', 'student_id'])->groupBy('section_id')->map(fn ($rows) => $rows->pluck('student_id')->unique()->values());
+    }
+
+    /**
+     * Students who left the class but were in it during the term, with `left_on`: their marks and card stay, read-only.
+     *
+     * @return Collection<int, Student>
+     */
+    public function leftIn(Section $section, Term $term): Collection
+    {
+        $places = $section->leftPlaces();
+        $away = TimeAway::forStudents($places->pluck('student_id'));
+
+        return $places->reject(fn ($e) => $away->throughout($e->student_id, $term->start_date, $term->end_date))
+            ->map(fn ($e) => $e->student->setAttribute('left_on', $e->last_day))->values();
     }
 
     /**
@@ -91,7 +123,7 @@ class ReportCardActionsService
         return DB::transaction(function () use ($section, $term, $actor) {
             $already = ReportAcknowledgement::current()->where('term_id', $term->id)->where('role', ReportAcknowledgement::CLASS_TEACHER)
                 ->where('section_id', $section->id)->pluck('student_id');
-            $toConfirm = $this->roster($section)->diff($already)->values();
+            $toConfirm = $this->toConfirm(collect([$section->id]), $term)->get($section->id, collect())->diff($already)->values();
             foreach ($toConfirm as $studentId) {
                 ReportAcknowledgement::create([
                     'term_id' => $term->id, 'student_id' => $studentId, 'section_id' => $section->id,
@@ -171,10 +203,10 @@ class ReportCardActionsService
         $list = [];
         $sections = Section::where('academic_year_id', $term->academic_year_id)->whereNull('archived_at')->orderByGradeLevel()->orderBy('name')->get();
         // Read once for every class: Setup & Controls asks this for each term waiting for its release.
-        $rosters = Enrollment::whereIn('section_id', $sections->pluck('id'))->where('status', 'Active')->get(['section_id', 'student_id'])->groupBy('section_id');
+        $rosters = $this->toConfirm($sections->pluck('id'), $term);
         $signed = ReportAcknowledgement::current()->where('term_id', $term->id)->where('role', ReportAcknowledgement::CLASS_TEACHER)->pluck('student_id')->unique();
         foreach ($sections as $section) {
-            $roster = $rosters->get($section->id, collect())->pluck('student_id');
+            $roster = $rosters->get($section->id, collect());
             if ($roster->isEmpty()) {
                 continue;
             }
@@ -207,12 +239,10 @@ class ReportCardActionsService
         $rows = [];
         $terms = Term::where('academic_year_id', $last->id)->where('is_locked', true)->orderBy('sequence')->get();
         $sections = Section::where('academic_year_id', $last->id)->whereNull('archived_at')->orderByGradeLevel()->get();
+        $rosters = $terms->mapWithKeys(fn (Term $term) => [$term->id => $this->toConfirm($sections->pluck('id'), $term, lastYear: true)]);
         foreach ($sections as $section) {
-            $roster = Enrollment::where('section_id', $section->id)->where('status', '!=', 'Withdrawn')->pluck('student_id')->unique();
-            if ($roster->isEmpty()) {
-                continue;
-            }
             foreach ($terms as $term) {
+                $roster = $rosters[$term->id]->get($section->id, collect());
                 $confirmed = ReportAcknowledgement::current()->where('term_id', $term->id)->where('role', ReportAcknowledgement::CLASS_TEACHER)
                     ->whereIn('student_id', $roster)->distinct()->count('student_id');
                 if ($confirmed < $roster->count()) {

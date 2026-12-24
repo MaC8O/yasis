@@ -26,6 +26,7 @@
         <x-card title="Class" data-overview="class">
             @forelse ($current as $e)
                 <p class="font-semibold text-ink">{{ $e->section->name }} <span class="font-normal text-neutral-500">· {{ $e->section->academicYear?->year_label }}</span></p>
+                @if ($e->status === 'Left')<p class="text-sm text-neutral-600" data-left-on>Left on {{ \Illuminate\Support\Carbon::parse($e->left_on)->format('j M Y') }}</p>@endif
                 <p class="text-sm text-neutral-600">Homeroom teacher: {{ $teacher($e) }}</p>
             @empty
                 <p class="text-sm text-neutral-500">No class this school year.</p>
@@ -37,7 +38,7 @@
             <ul class="divide-y divide-neutral-100 text-sm" data-past-classes>
                 @forelse ($past as $e)
                     <li class="{{ $row }}">
-                        <span><span class="font-medium text-ink">{{ $e->section->name }}</span> · {{ $e->section->academicYear?->year_label }}{{ $e->status === 'Withdrawn' ? ' · Withdrawn' : '' }}</span>
+                        <span><span class="font-medium text-ink">{{ $e->section->name }}</span> · {{ $e->section->academicYear?->year_label }}{{ in_array($e->status, ['Withdrawn', 'Left'], true) ? ' · '.$e->status : '' }}</span>
                         <span class="text-neutral-500">{{ $teacher($e) }}</span>
                     </li>
                 @empty

@@ -21,6 +21,12 @@ final class SectionResults
         public readonly bool $lockedWithoutFreeze = false,
     ) {}
 
+    /** "Total number in class": everyone but those who left before the term's (or year's) last day. */
+    public function classTotal(): int
+    {
+        return $this->students->whereNull('leftOn')->count();
+    }
+
     public function for(Student|int $student): ?StudentResultData
     {
         return $this->students->get($student instanceof Student ? $student->id : $student);

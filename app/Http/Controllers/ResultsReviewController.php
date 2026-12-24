@@ -53,7 +53,9 @@ class ResultsReviewController extends Controller
             ?? $sections->first();
 
         $results = $this->results->sectionTerm($section, $term);
-        $students = Student::whereIn('id', $reports->roster($section))->orderBy('name')->get();
+        // Those who left come last, with their last school day and no position.
+        $left = $reports->leftIn($section, $term);
+        $students = Student::query()->select(Student::BASIC)->whereIn('id', $reports->roster($section))->orderBy('name')->get();
         // Columns: every subject a student of the class takes, in the curriculum's order.
         $subjects = $results->students->flatMap(fn ($r) => collect($r->subjects)->filter->taken)
             ->unique('code')->sortBy('sortOrder')->values();
@@ -62,7 +64,7 @@ class ResultsReviewController extends Controller
             'role' => $request->user()->getRoleNames()->first(),
             'canReview' => $request->user()->hasRole('registrar'),
             'sections' => $sections, 'section' => $section, 'terms' => $terms, 'term' => $term,
-            'results' => $results, 'students' => $students->sortBy(fn ($s) => [$results->for($s)?->position ?? PHP_INT_MAX, $s->name])->values(),
+            'results' => $results, 'students' => $students->sortBy(fn ($s) => [$results->for($s)?->position ?? PHP_INT_MAX, $s->name])->values()->concat($left),
             'subjects' => $subjects,
             'status' => $this->reviews->status($section, $term),
         ]);
