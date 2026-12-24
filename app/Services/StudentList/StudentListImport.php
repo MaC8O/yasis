@@ -432,7 +432,7 @@ class StudentListImport
                 $row['problems'][] = "the student has a place in {$place->section->name} ({$place->section->academicYear->year_label}), and this import never gives a second one"
                     .match (true) {
                         $row['student_model']->enrollment_status !== 'Enrolled' => ". Record the last school day on the student's page first",
-                        (bool) $place->section->academicYear->is_active => '. Import this list again after their promotion is applied, or after the new school year starts',
+                        (bool) $place->section->academicYear->is_active => '. Apply their promotion first, then import this list again. If they are held or repeating the grade, wait until the new school year is active',
                         default => '',
                     };
             } elseif (! $enrolment) {
