@@ -20,7 +20,7 @@ class PrincipalApprovalController extends Controller
     public function index()
     {
         return view('principal.approvals.index', [
-            'promotionBatches' => PromotionBatch::where('status', 'VP_Approved')->with(['fromSection.department', 'vpApprovedBy.user', 'items.student', 'items.toSection'])->get(),
+            'promotionBatches' => PromotionBatch::where('status', 'VP_Approved')->with(['fromSection.department', 'fromSection.academicYear', 'vpApprovedBy.user', 'items.student', 'items.toSection'])->get(),
             'transcripts' => DocumentRequest::where('type', 'Transcript')->where('status', 'Approved')->with(['student', 'approvedBy.user'])->get(),
             'gradeChanges' => GradeChangeRequest::where('status', 'VP_Approved')
                 ->with(['assessment.category.section', 'assessment.category.subject', 'student', 'term', 'requestedBy.user', 'vpApprovedBy.user'])
@@ -103,6 +103,14 @@ class PrincipalApprovalController extends Controller
             $batch = PromotionBatch::lockForUpdate()->findOrFail($promotionBatch->id);
             abort_unless($batch->status === 'VP_Approved', 403);
 
+            // A batch prepared earlier can still name a class of the same or an older year, or one archived since.
+            $targets = PromotionBatch::targetSections($batch->fromSection)->pluck('id')->all();
+            $wrong = $batch->items->filter(fn ($item) => $item->action === 'Promote' && $item->to_section_id && ! in_array($item->to_section_id, $targets, true));
+            if ($wrong->isNotEmpty()) {
+                throw new ActionRefused('Not applied: the class chosen for '.$wrong->map(fn ($item) => $item->student->name)->implode(', ')
+                    ." isn't a class in use in a later school year. Reject the batch so the Registrar can prepare it again.");
+            }
+
             foreach ($batch->items as $item) {
                 $currentEnrollment = Enrollment::where('student_id', $item->student_id)
                     ->where('section_id', $batch->from_section_id)->where('status', 'Active')->first();
@@ -123,7 +131,7 @@ class PrincipalApprovalController extends Controller
             $batch->update(['status' => 'Applied', 'principal_approved_by' => $principal->id, 'principal_approved_at' => now(), 'applied_at' => now()]);
 
             $audit->log($request->user(), 'Principal co-approved and applied promotion batch', 'PromotionBatch', $batch->id);
-        });
+        }, AuditService::ATTEMPTS); // a deadlock tries the whole batch again
 
         return back()->with('status', 'Promotion batch approved and applied.');
     }

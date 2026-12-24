@@ -4,7 +4,7 @@
             @forelse ($promotionBatches as $batch)
                 <div class="flex items-center justify-between border-b border-neutral-100 last:border-0 pb-4">
                     <div>
-                        <p class="font-semibold text-sm">{{ $batch->fromSection->name }} — {{ $batch->items->count() }} students</p>
+                        <p class="font-semibold text-sm">{{ $batch->fromSection->name }} ({{ $batch->fromSection->academicYear?->year_label }}): {{ $batch->items->count() }} {{ Str::plural('student', $batch->items->count()) }}</p>
                         <p class="text-xs text-neutral-500">Prepared by {{ $batch->preparedBy->user->name ?? '—' }}</p>
                         @include('promotions.partials.overrides', ['batch' => $batch])
                     </div>

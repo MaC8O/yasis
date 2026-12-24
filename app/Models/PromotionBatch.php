@@ -42,8 +42,23 @@ class PromotionBatch extends Model
     }
 
     /**
+     * The classes a batch can promote into: classes in use, in a school year after the class's own.
+     * For a student held back in an earlier year that includes the current year.
+     */
+    public static function targetSections(Section $from): \Illuminate\Database\Eloquent\Builder
+    {
+        return Section::active()->whereIn('academic_year_id', self::laterYears($from)->select('id'));
+    }
+
+    /** School years after the class's own ("2027-2028" follows "2026-2027"). */
+    public static function laterYears(Section $from): \Illuminate\Database\Eloquent\Builder
+    {
+        return AcademicYear::query()->where('year_label', '>', (string) $from->academicYear?->year_label);
+    }
+
+    /**
      * L3: once a class has an applied batch, a later batch is for its held students only: those
-     * whose latest applied decision is Hold (SUPW Incomplete) and who are still in the class. Null
+     * whose latest applied decision is Hold (SUPW Incomplete) and who are still in the class and the school. Null
      * when the class has no applied batch yet (the batch covers the whole class).
      *
      * @return ?\Illuminate\Support\Collection<int, int>
@@ -55,7 +70,8 @@ class PromotionBatch extends Model
         if ($items->isEmpty()) {
             return null;
         }
-        $active = Enrollment::where('section_id', $sectionId)->where('status', 'Active')->pluck('student_id')->all();
+        $active = Enrollment::where('section_id', $sectionId)->where('status', 'Active')
+            ->whereHas('student', fn ($q) => $q->where('enrollment_status', 'Enrolled'))->pluck('student_id')->all();
 
         return $items->groupBy('student_id')->filter(fn ($rows) => $rows->last()->action === PromotionBatchItem::HOLD)
             ->keys()->map(fn ($id) => (int) $id)->filter(fn ($id) => in_array($id, $active))->values();
