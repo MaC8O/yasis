@@ -95,6 +95,21 @@ class SectionPlacementTest extends TestCase
                 ->assertSessionHasErrors(['student_ids' => "Htoo Paw has a place in Grade 10-A ({$next->year_label}), so can't be given a second one."]);
         }
         $this->assertSame(3, Enrollment::count());
+
+        // The class they finished: one reason, not two. A good student in the same choice isn't placed either.
+        $good = $this->makeStudent($department->id, 'Naw', 'Paw');
+        $finished = Section::where('name', 'Grade 9-A')->sole();
+        $this->actingAs($registrar)->post('/registrar/placement/place', ['section_id' => $finished->id, 'student_ids' => [$promoted->id, $good->id]])->assertSessionHasErrors('student_ids');
+        $this->assertCount(1, session('errors')->get('student_ids'));
+        $this->assertSame(3, Enrollment::count());
+
+        // A place given up (Withdrawn) in another class doesn't stop a placement; one that was left does.
+        Enrollment::create(['student_id' => $good->id, 'section_id' => $finished->id, 'status' => 'Withdrawn']);
+        $this->actingAs($registrar)->post('/registrar/placement/place', ['section_id' => $other->id, 'student_ids' => [$good->id]])->assertSessionHasNoErrors();
+        $back = $this->makeStudent($department->id, 'Saw', 'Eh');
+        Enrollment::create(['student_id' => $back->id, 'section_id' => $finished->id, 'status' => 'Left']);
+        $this->actingAs($registrar)->post('/registrar/placement/place', ['section_id' => $other->id, 'student_ids' => [$back->id]])
+            ->assertSessionHasErrors(['student_ids' => "Saw Eh can't be placed: the student left Grade 9-A in {$term->academicYear->year_label}, and a class place that has ended isn't opened again."]);
     }
 
     public function test_placement_beyond_capacity_is_refused_and_nothing_is_written(): void

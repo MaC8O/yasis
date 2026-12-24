@@ -471,7 +471,7 @@ class StudentLeavingService
             }
             $section = Section::whereKey($place->section_id)->lockForUpdate()->firstOrFail();
             if ($section->isArchived() || $this->seatsTaken($section) >= $section->capacity) {
-                $notes[] = "The place in {$section->name} for {$place->section->academicYear->year_label} was given up and isn't free any more. Place the student for that year again.";
+                $notes[] = "The place in {$section->name} for {$place->section->academicYear->year_label} was given up and isn't free any more. Choose a class for that year with their promotion, or place them once that year is active.";
 
                 continue;
             }

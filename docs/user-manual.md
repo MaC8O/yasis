@@ -447,7 +447,7 @@ Admissions, for each application:
 2. Press Start review. The parent's status changes to Under review.
 3. Sign the Registrar box, and sign Chaplain & Disciplinary and Transportation on their behalf, typing the name of the person who signed on paper. The Treasurer, VP and Principal sign their own boxes.
 4. The Principal grants, withholds or denies. You can send a withheld application back to review.
-5. On a granted application, press Create student. Check the pre-filled details, enter the student ID, choose a class, and for each parent choose "create new" or link an existing guardian (for example a sibling's parent). If the child studied here before, the system offers to re-enrol their old record. A student who left (with a last school day recorded), graduated or finished their class in a school year can't be re-enrolled in that same year this way. If the record still has a class in another current or later school year, record the last school day on the student's page first.
+5. On a granted application, press Create student. Check the pre-filled details, enter the student ID, choose a class, and for each parent choose "create new" or link an existing guardian (for example a sibling's parent). If the child studied here before, the system offers to re-enrol their old record. A student who left (with a last school day recorded), graduated or finished their class in a school year can't be re-enrolled in that same year this way. If a student who left still has a class in another current or later school year, record their last school day on the student's page first.
 
 ### Results and documents
 
