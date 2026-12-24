@@ -336,6 +336,12 @@ class TermReopeningTest extends TestCase
         $this->assertSame(1, $this->vp->user->notifications()->where('data->kind', 'promotion_review')->count());
         $this->assertSame([$this->pupil->id], AuditLog::where('action', 'Promotion outcomes to review after a correction')->sole()->details['students']);
         $this->assertSame(1, $reopening->fresh()->close_summary['promotion_review']);
+
+        // A student the batch skipped has no promotion to review.
+        $changes = [$this->pupil->id => [['label' => 'Pass or fail']]];
+        $this->assertCount(1, app(\App\Services\ResultRevisionService::class)->promotionFlags($this->section, $changes));
+        PromotionBatchItem::query()->update(['outcome' => 'Skipped']);
+        $this->assertCount(0, app(\App\Services\ResultRevisionService::class)->promotionFlags($this->section, $changes));
     }
 
     public function test_freezing_again_with_no_changes_closes_without_revisions(): void

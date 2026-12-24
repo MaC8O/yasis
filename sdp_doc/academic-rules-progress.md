@@ -1842,6 +1842,21 @@ The follow-up letter sent to the school on 2 December numbers its questions L1 t
 - **Browser check (390 px, headless Edge, throwaway `yasis_check`, dropped after):** no page scrolls sideways; the families' card fits; the per-student tables scroll inside their own box (`relative overflow-x-auto`: an absolute `sr-only` label had widened the leaders' page). Screenshots in `D:\SDP\isms-local\checks\lesson-attendance-pr2\`.
 - **Next:** PR 3 (the switch for the 10% mark and the subject flag, L38, L39; source stored with each freeze).
 
+## Promotion safety (branch promotion-safety)
+
+Decided by the owner on 24 December 2026:
+
+- When the Principal applies a batch, students who left the school or the class are skipped, not the whole batch. SUPW Incomplete or a wrong target class still refuses the whole batch.
+- A student already placed in a later school year keeps that class. Report cards name the kept class, and never a placement for a skipped student.
+- Skipped students who still need a decision, and students added to a class after its batch, stay on "Students waiting for a decision" (Promotions, and a count on the Registrar's dashboard). The list is worked out from the records, so nobody ticks it off.
+- The first decision on a batch wins. Transfer and Mark Graduated run once.
+- "Set as active" counts students whose SUPW is still Incomplete, as a warning.
+- One migration: `outcome`, `skip_reason` and `kept_section_id` on `promotion_batch_items`. Empty on batches applied before it.
+
+Next PR (not started): the same overlap fix for grade change and transcript approvals, and a warning, not a block, when a batch would take a class over its number of seats (the owner decided this; it isn't a school question).
+
+**Found, not fixed: Transfer and Mark Graduated don't end the class place.** `enrollments.status` stays Active, so the student is still on their old class's register, gradebook, class lists, tracks and counts, and holds a seat. The statuses are Active, Withdrawn and Completed: Withdrawn would remove the results, and Completed reads as promoted (the data export would blank the whole class). It needs its own "left" status and a look at about 25 places that read enrolments.
+
 ## Notes for the next session
 - **PR #38 (refusal logging) was merged after 11b** (main 7a03f6b, 2026-11-29), though it was opened before phase 1. Checked against phases 1-11b: no clash, full suite green. Refusals thrown with `new ActionRefused(...)` log nothing; `ActionRefused::unexpected('key', ...)` (actions no page offers) logs one WARNING with the user ID and the key only.
 - **Out-of-phase fixes (branch `login-logout-flaky-fixes`):**

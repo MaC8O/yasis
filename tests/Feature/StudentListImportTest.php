@@ -421,6 +421,37 @@ class StudentListImportTest extends TestCase
         $this->assertSame($class3a->id, Enrollment::where('student_id', $other->id)->sole()->section_id);
     }
 
+    public function test_a_change_made_while_the_list_is_importing_imports_nothing(): void
+    {
+        $class2b = $this->section('2', 'B', 30);
+        $student = $this->existing(['enrollment_status' => 'Enrolled']);
+        $token = $this->stage($this->sheet([3 => StudentListWorkbook::row(), 5 => StudentListWorkbook::row(['Name of Students' => 'Naw Invented Second', 'ID' => 'Q103'])]));
+        $choices = ['sheets' => [0 => ['target' => "section:{$this->class2a->id}"]]];
+
+        // Someone changes the student after the plan is worked out and before the rows are locked.
+        $race = function (callable $change) use ($token, $choices) {
+            $once = true;
+            \Illuminate\Support\Facades\DB::listen(function ($q) use (&$once, $change) {
+                if ($once && str_contains($q->sql, 'from `students`') && str_ends_with($q->sql, 'for update')) {
+                    $once = false;
+                    $change();
+                }
+            });
+            // The listener runs just after the students are locked, so the places are read after the change.
+            $this->import($token, $choices)->assertSessionHasErrors(['file' => 'Nothing was imported: Saw Invented Tester changed while the list was being imported. Check the list again.']);
+        };
+        $race(fn () => Enrollment::create(['student_id' => $student->id, 'section_id' => $class2b->id, 'status' => 'Active']));
+        // (The simulated change shares the connection, so it is rolled back with the import.)
+        $this->assertSame([1, 0], [Student::count(), Enrollment::count()]);
+
+        // Now a move; a mark or a register taken meanwhile stops it.
+        Enrollment::create(['student_id' => $student->id, 'section_id' => $class2b->id, 'status' => 'Active']);
+        $this->assertSame('move', $this->row($this->plan($token, $choices), 3)['placement']);
+        $race(fn () => AttendanceRecord::create(['student_id' => $student->id, 'section_id' => $class2b->id, 'term_id' => $this->term->id,
+            'attendance_date' => today(), 'status' => 'Present', 'recorded_by' => $this->registrar->id]));
+        $this->assertSame($class2b->id, Enrollment::sole()->section_id);
+    }
+
     // ── Access and the upload ────────────────────────────────────────────────────────────────
 
     public function test_only_the_registrar_can_import(): void

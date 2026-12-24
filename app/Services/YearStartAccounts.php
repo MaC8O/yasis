@@ -8,6 +8,7 @@ use App\Models\ArchivedAccount;
 use App\Models\Enrollment;
 use App\Models\Guardian;
 use App\Models\Student;
+use App\Models\SubjectStatus;
 use App\Models\User;
 use App\Support\LeaveYear;
 use Illuminate\Support\Collection;
@@ -67,7 +68,15 @@ class YearStartAccounts
         // Only the active year's terms can be released, so the preview names those still waiting (a warning, not a block).
         $unreleased = $from ? $from->terms()->where('results_released', false)->orderBy('sequence')->pluck('name') : collect();
 
-        return compact('year', 'from', 'previous', 'backwards', 'enrolments', 'low', 'archive', 'skipped', 'unreleased');
+        // SUPW words can only be entered for the active year, so an Incomplete left behind stays Incomplete (a warning, not a block).
+        $supw = $from && ! $backwards ? SubjectStatus::where('status', 'Incomplete')
+            ->whereHas('term', fn ($q) => $q->where('academic_year_id', $from->id))
+            ->whereHas('student', fn ($q) => $q->where('enrollment_status', 'Enrolled'))
+            ->join('sections', 'sections.id', '=', 'subject_statuses.section_id')
+            ->groupBy('sections.id', 'sections.name')->orderBy('sections.name')
+            ->selectRaw('sections.name, count(distinct subject_statuses.student_id) as students')->pluck('students', 'name') : collect();
+
+        return compact('year', 'from', 'previous', 'backwards', 'enrolments', 'low', 'archive', 'skipped', 'unreleased', 'supw');
     }
 
     /** Students with an enrolment in the year that isn't Withdrawn. */

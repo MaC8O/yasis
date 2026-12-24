@@ -38,6 +38,14 @@
         </div>
     @endif
 
+    @if ($plan['supw']->isNotEmpty())
+        <div class="rounded-xl border border-warning-line bg-warning-soft px-4 py-3 text-sm text-warning" role="alert" data-supw-incomplete>
+            <p class="font-semibold">SUPW still Incomplete in {{ $plan['from']->year_label }}: {{ $plan['supw']->sum() }} {{ Str::plural('student', $plan['supw']->sum()) }}</p>
+            <p class="mt-1">{{ $plan['supw']->map(fn ($n, $class) => "{$class}: {$n}")->implode(', ') }}.</p>
+            <p class="mt-1">Teachers can't record Complete once the year changes. Ask them to do it first. You can still go on.</p>
+        </div>
+    @endif
+
     @if ($plan['backwards'])
         <x-card title="Accounts">
             <p class="text-sm" data-backwards>{{ $year->year_label }} is earlier than the active year{{ $plan['from'] ? ' ('.$plan['from']->year_label.')' : '' }}: going back changes no account.</p>

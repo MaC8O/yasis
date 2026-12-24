@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Registrar;
 
 use App\Exceptions\ActionRefused;
+use App\Models\Enrollment;
 use App\Models\PromotionBatch;
 use App\Models\Student;
 use App\Models\SystemSetting;
@@ -13,8 +14,8 @@ use Illuminate\Validation\Validator;
 /**
  * Prepare a promotion batch for a section (route has {section}). Section 9: a decision that differs
  * from the calculated recommendation needs a reason. L3: a student held by SUPW Incomplete can't
- * be promoted (Hold, or Retain with a reason), and after an applied batch only held students can
- * be in a new one. A student is promoted only into a class of a later school year.
+ * be promoted (Hold, or Retain with a reason), and after an applied batch only students still
+ * waiting for a decision can be in a new one. A student is promoted only into a class of a later school year.
  */
 class PreparePromotionBatchRequest extends FormRequest
 {
@@ -51,7 +52,7 @@ class PreparePromotionBatchRequest extends FormRequest
     {
         return [
             'actions' => ['required', 'array'],
-            'actions.*.student_id' => ['required', 'exists:students,id'],
+            'actions.*.student_id' => ['required', 'distinct', 'exists:students,id'],
             // "Choose…" sends an empty action; after() names the student (QA suggestion).
             'actions.*.action' => ['nullable', 'in:Promote,Retain,Graduate,Hold'],
             'actions.*.to_section_id' => ['nullable', 'exists:sections,id'],
@@ -76,7 +77,9 @@ class PreparePromotionBatchRequest extends FormRequest
             if ($undecided) {
                 return;
             }
-            $held = PromotionBatch::heldStudentIds($this->route('section')->id);
+            $undecidedIds = PromotionBatch::undecidedStudentIds($this->route('section')->id);
+            $inClass = Enrollment::where('section_id', $this->route('section')->id)->where('status', 'Active')
+                ->whereHas('student', fn ($q) => $q->where('enrollment_status', 'Enrolled'))->pluck('student_id')->all();
             $targets = PromotionBatch::targetSections($this->route('section'))->pluck('id')->all();
             foreach ($this->input('actions') as $i => $row) {
                 if ($row['action'] === 'Promote' && ! empty($row['to_section_id']) && ! in_array((int) $row['to_section_id'], $targets, true)) {
@@ -84,8 +87,13 @@ class PreparePromotionBatchRequest extends FormRequest
                 }
                 $recommended = $this->recommendations()[(int) $row['student_id']]['action'] ?? null;
                 $name = $names[$row['student_id']];
-                if ($held !== null && ! $held->contains((int) $row['student_id'])) {
-                    $validator->errors()->add("actions.{$i}.action", "{$name}: this class's batch was already applied. A new batch is only for the students it held (SUPW Incomplete).");
+                if (! in_array((int) $row['student_id'], $inClass)) {
+                    $validator->errors()->add("actions.{$i}.action", "{$name} is no longer in this class. Open the page again to prepare the batch without them.");
+
+                    continue;
+                }
+                if ($undecidedIds !== null && ! $undecidedIds->contains((int) $row['student_id'])) {
+                    $validator->errors()->add("actions.{$i}.action", "{$name}: this class's batch was already applied. A new batch is only for students still waiting for a decision.");
 
                     continue;
                 }

@@ -96,12 +96,13 @@ class ClassPlacementService
         }
 
         return DB::transaction(function () use ($actor, $studentIds, $section) {
+            // Students first, then the class: the same order on every path that places students.
+            $students = Student::lockForPlacement($studentIds);
             $section = Section::with('department')->whereKey($section->id)->lockForUpdate()->firstOrFail();
             if ($section->isArchived()) {
                 throw ValidationException::withMessages(['student_ids' => "{$section->name} is archived. Restore it before placing students."]);
             }
 
-            $students = Student::with('department')->whereIn('id', $studentIds)->get()->keyBy('id');
             $problems = [];
             foreach ($studentIds as $id) {
                 $student = $students->get($id);
@@ -113,7 +114,7 @@ class ClassPlacementService
             }
 
             $placed = Enrollment::with('student')->whereIn('student_id', $studentIds)->where('status', 'Active')
-                ->whereHas('section', fn ($q) => $q->where('academic_year_id', $section->academic_year_id))->get();
+                ->whereHas('section', fn ($q) => $q->where('academic_year_id', $section->academic_year_id))->lockForUpdate()->get();
             foreach ($placed as $row) {
                 $problems[] = "{$row->student->name} is already placed in a class this school year. Use Move on Class Placement instead.";
             }
@@ -131,13 +132,14 @@ class ClassPlacementService
                 throw ValidationException::withMessages(['student_ids' => array_values(array_unique($problems))]);
             }
 
-            foreach ($studentIds as $id) {
-                $enrollment = Enrollment::create(['student_id' => $id, 'section_id' => $section->id, 'status' => 'Active']);
+            $created = array_map(fn ($id) => Enrollment::create(['student_id' => $id, 'section_id' => $section->id, 'status' => 'Active']), $studentIds);
+            // Last, so the audit chain's turn is held as briefly as possible.
+            foreach ($created as $enrollment) {
                 $this->audit->log($actor, 'Enrolled student into section', 'Enrollment', $enrollment->id);
             }
 
             return count($studentIds);
-        });
+        }, AuditService::ATTEMPTS); // a deadlock tries the whole placement again
     }
 
     /**
@@ -174,6 +176,8 @@ class ClassPlacementService
         }
 
         return DB::transaction(function () use ($actor, $studentIds, $target) {
+            // A transfer, a promotion or another placement of these students waits its turn.
+            $students = Student::lockForPlacement($studentIds);
             // The target row is locked so two moves can't both take its last seats.
             $target = Section::whereKey($target->id)->lockForUpdate()->firstOrFail();
             if ($target->isArchived()) {
@@ -200,7 +204,9 @@ class ClassPlacementService
                     continue;
                 }
                 $name = $enrollment->student->name;
-                if ((int) $enrollment->section_id === (int) $target->id) {
+                if ($students[$id]->enrollment_status !== 'Enrolled') {
+                    $problems[] = "{$name} is not an active student and cannot be moved.";
+                } elseif ((int) $enrollment->section_id === (int) $target->id) {
                     $problems[] = "{$name} is already in {$target->name}.";
                 } elseif ((int) $enrollment->section->grade_level_id !== (int) $target->grade_level_id) {
                     $problems[] = "{$name} is in {$enrollment->section->name}, another grade. A move stays within the same grade.";
@@ -236,8 +242,10 @@ class ClassPlacementService
             }
 
             foreach ($enrollments as $enrollment) {
-                $from = $enrollment->section;
                 $enrollment->update(['section_id' => $target->id]);
+            }
+            foreach ($enrollments as $enrollment) {
+                $from = $enrollment->section; // loaded before the move
                 $this->audit->log($actor, 'Moved student to another class', 'Enrollment', $enrollment->id, [
                     'student_id' => $enrollment->student_id,
                     'from' => $from->name,
@@ -246,6 +254,6 @@ class ClassPlacementService
             }
 
             return $enrollments->count();
-        });
+        }, AuditService::ATTEMPTS);
     }
 }

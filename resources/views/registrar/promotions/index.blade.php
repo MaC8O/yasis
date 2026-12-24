@@ -26,6 +26,24 @@
         </div>
     @endif
 
+    {{-- Stays until each student is decided (PromotionService::waiting), not only in the notice. --}}
+    @if ($waiting->isNotEmpty())
+        <x-card title="Students waiting for a decision" subtitle="Their class's batch was applied without them. A student leaves this list once they are decided, placed or have left." data-promotion-waiting>
+            <ul class="text-sm">
+                @foreach ($waiting as $row)
+                    <li class="py-2.5 border-b border-neutral-100 last:border-0" data-waiting-student="{{ $row['student']->id }}">
+                        <a href="{{ route('registrar.students.show', $row['student']) }}" class="font-semibold text-brand hover:underline">{{ $row['student']->name }}</a>
+                        <span class="text-neutral-500">{{ $row['section']->name }} ({{ $row['section']->academicYear?->year_label }})</span>
+                        <span class="block text-neutral-700">Why: {{ $row['reason'] }}. {{ $row['todo'] }}</span>
+                        @if ($row['class'] && $promotionWindowOpen)
+                            <a href="{{ route('registrar.promotions.create', $row['class']) }}" class="tap text-xs font-semibold text-brand hover:underline">Prepare batch for {{ $row['class']->name }}</a>
+                        @endif
+                    </li>
+                @endforeach
+            </ul>
+        </x-card>
+    @endif
+
     <x-card>
         <table class="w-full text-sm">
             <thead>
@@ -44,6 +62,17 @@
                         <td class="py-2.5 text-neutral-500">{{ $batch->preparedBy->user->name ?? '—' }}</td>
                         <td class="py-2.5">
                             <x-badge :color="$batch->status === 'Applied' ? 'green' : ($batch->status === 'Rejected' ? 'pink' : 'yellow')">{{ str($batch->status)->replace('_', ' ') }}</x-badge>
+                            @php $skipped = $batch->items->filter->isSkipped(); $kept = $batch->items->where('outcome', \App\Models\PromotionBatchItem::KEPT); @endphp
+                            @if ($skipped->isNotEmpty() || $kept->isNotEmpty())
+                                <span class="block text-xs text-neutral-700 mt-1" data-batch-outcome>
+                                    @foreach ($skipped as $item)
+                                        <span class="block"><span class="font-semibold">Skipped:</span> {{ $item->student->name }} {{ \App\Models\PromotionBatchItem::skipText($item->skip_reason) }}.</span>
+                                    @endforeach
+                                    @foreach ($kept as $item)
+                                        <span class="block"><span class="font-semibold">Kept their class:</span> {{ $item->student->name }}@if ($item->keptSection), {{ $item->keptSection->name }} ({{ $item->keptSection->academicYear?->year_label }})@endif.</span>
+                                    @endforeach
+                                </span>
+                            @endif
                             @if ($batch->status === 'Rejected' && $batch->return_reason)
                                 {{-- LEAD-4: the Principal's optional reason. --}}
                                 <span class="block text-xs text-neutral-700 mt-1" data-return-reason><span class="font-semibold">Principal's reason:</span> {{ $batch->return_reason }}</span>

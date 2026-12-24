@@ -337,6 +337,25 @@ class AdmissionReviewTest extends TestCase
         $this->assertTrue(AuditLog::where('action', 'Re-enrolled student from application')->where('entity_id', $old->id)->exists());
     }
 
+    public function test_a_returning_student_never_gets_a_second_class_in_the_same_year(): void
+    {
+        $old = Student::create(['student_id_number' => 'YAS-2019-0042', 'name' => 'Invented Pupil', 'date_of_birth' => '2016-05-01',
+            'admission_date' => '2019-06-03', 'department_id' => $this->resultsDepartment->id, 'enrollment_status' => 'Transferred']);
+        $a = $this->granted($this->apply(['applicant_type' => 'returning', 'last_attended_yas' => '2023-2024']));
+        $class = fn (string $name) => \App\Models\Section::create(['academic_year_id' => $a->period->academic_year_id, 'department_id' => $this->resultsDepartment->id,
+            'grade_level_id' => $a->grade_level_id, 'name' => $name, 'capacity' => 30]);
+        [$held, $other] = [$class('Invented Held'), $class('Invented Other')];
+        // A transfer leaves the class place as it was.
+        \App\Models\Enrollment::create(['student_id' => $old->id, 'section_id' => $held->id, 'status' => 'Active']);
+        $convert = fn ($section) => $this->actingAs($this->registrar)->post($this->url($a, '/convert'),
+            $this->convertPayload(['mode' => 'reenrol', 'student_id' => $old->id, 'student_id_number' => null, 'section_id' => $section->id]));
+
+        $convert($other)->assertSessionHas('warning', fn ($w) => str_contains($w, 'still has a place in Invented Held'));
+        $this->assertSame(['Transferred', null], [$old->fresh()->enrollment_status, $a->fresh()->converted_at]);
+        $convert($held)->assertRedirect("/registrar/students/{$old->id}");
+        $this->assertSame($held->id, \App\Models\Enrollment::where('student_id', $old->id)->where('status', 'Active')->sole()->section_id);
+    }
+
     public function test_agreement_wording_shows_only_bold_and_everything_else_as_plain_text(): void
     {
         $texts = $this->period->agreement_texts;

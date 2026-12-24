@@ -5,22 +5,24 @@ namespace App\Http\Controllers\Principal;
 use App\Exceptions\ActionRefused;
 use App\Http\Controllers\Controller;
 use App\Models\DocumentRequest;
-use App\Models\Enrollment;
 use App\Models\Grade;
 use App\Models\GradeChangeRequest;
 use App\Models\PromotionBatch;
 use App\Services\AuditService;
+use App\Services\PromotionService;
 use App\Services\ResultFreezeService;
-use App\Services\ResultService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class PrincipalApprovalController extends Controller
 {
-    public function index()
+    public function index(PromotionService $promotions)
     {
+        $batches = PromotionBatch::where('status', 'VP_Approved')->with(['fromSection.department', 'fromSection.academicYear', 'vpApprovedBy.user', 'items.student', 'items.toSection'])->get();
+
         return view('principal.approvals.index', [
-            'promotionBatches' => PromotionBatch::where('status', 'VP_Approved')->with(['fromSection.department', 'fromSection.academicYear', 'vpApprovedBy.user', 'items.student', 'items.toSection'])->get(),
+            'promotionBatches' => $batches,
+            'promotionChanges' => $batches->mapWithKeys(fn ($b) => [$b->id => $promotions->sentences($b, $promotions->plan($b))]),
             'transcripts' => DocumentRequest::where('type', 'Transcript')->where('status', 'Approved')->with(['student', 'approvedBy.user'])->get(),
             'gradeChanges' => GradeChangeRequest::where('status', 'VP_Approved')
                 ->with(['assessment.category.section', 'assessment.category.subject', 'student', 'term', 'requestedBy.user', 'vpApprovedBy.user'])
@@ -81,70 +83,19 @@ class PrincipalApprovalController extends Controller
         return back()->with('status', 'Grade-change request rejected.');
     }
 
-    public function approvePromotion(Request $request, PromotionBatch $promotionBatch, AuditService $audit, ResultService $results)
+    /** Applies the batch; students who left or are already placed next year are reported (PromotionService). */
+    public function approvePromotion(Request $request, PromotionBatch $promotionBatch, PromotionService $promotions)
     {
-        abort_unless($promotionBatch->status === 'VP_Approved', 403);
-        \App\Services\TermReopeningService::refuseIfOpen(\App\Models\TermReopening::openFor($promotionBatch->from_section_id), 'This promotion batch');
+        $result = $promotions->apply($promotionBatch, $request->user());
+        $notes = array_merge($result['skipped'] ? ['Skipped: '.implode(' ', $result['skipped'])] : [], $result['kept'] ? ['Kept their class: '.implode(' ', $result['kept'])] : []);
 
-        // L3: a student whose SUPW is still Incomplete is not promoted, whatever the batch says.
-        $recommendations = $results->promotionRecommendations($promotionBatch->fromSection);
-        $held = $promotionBatch->items->filter(fn ($item) => in_array($item->action, ['Promote', 'Graduate'], true)
-            && ($recommendations[$item->student_id]['action'] ?? null) === ResultService::HOLD);
-        if ($held->isNotEmpty()) {
-            throw new ActionRefused('Not applied: SUPW is still Incomplete for '.$held->map(fn ($item) => $item->student->name)->implode(', ')
-                .', so promotion is held until it is Complete. Reject the batch so the Registrar can prepare it again.');
-        }
-
-        $principal = $request->user()->staffProfile;
-
-        // All or nothing: every student's decision, the batch and the audit entry, or none of them.
-        DB::transaction(function () use ($request, $promotionBatch, $principal, $audit) {
-            // Locked and read again, so a batch sent twice at the same moment is applied once.
-            $batch = PromotionBatch::lockForUpdate()->findOrFail($promotionBatch->id);
-            abort_unless($batch->status === 'VP_Approved', 403);
-
-            // A batch prepared earlier can still name a class of the same or an older year, or one archived since.
-            $targets = PromotionBatch::targetSections($batch->fromSection)->pluck('id')->all();
-            $wrong = $batch->items->filter(fn ($item) => $item->action === 'Promote' && $item->to_section_id && ! in_array($item->to_section_id, $targets, true));
-            if ($wrong->isNotEmpty()) {
-                throw new ActionRefused('Not applied: the class chosen for '.$wrong->map(fn ($item) => $item->student->name)->implode(', ')
-                    ." isn't a class in use in a later school year. Reject the batch so the Registrar can prepare it again.");
-            }
-
-            foreach ($batch->items as $item) {
-                $currentEnrollment = Enrollment::where('student_id', $item->student_id)
-                    ->where('section_id', $batch->from_section_id)->where('status', 'Active')->first();
-
-                if ($item->action === 'Graduate') {
-                    $item->student->update(['enrollment_status' => 'Graduated']);
-                    $currentEnrollment?->update(['status' => 'Completed']);
-                } elseif ($item->action === 'Promote' && $item->to_section_id) {
-                    $currentEnrollment?->update(['status' => 'Completed']);
-                    Enrollment::firstOrCreate(
-                        ['student_id' => $item->student_id, 'section_id' => $item->to_section_id],
-                        ['status' => 'Active']
-                    );
-                }
-                // 'Retain' and 'Promote' without a target section are left for the Registrar to place manually.
-            }
-
-            $batch->update(['status' => 'Applied', 'principal_approved_by' => $principal->id, 'principal_approved_at' => now(), 'applied_at' => now()]);
-
-            $audit->log($request->user(), 'Principal co-approved and applied promotion batch', 'PromotionBatch', $batch->id);
-        }, AuditService::ATTEMPTS); // a deadlock tries the whole batch again
-
-        return back()->with('status', 'Promotion batch approved and applied.');
+        return back()->with('status', 'Promotion batch approved and applied.')
+            ->with('warning', $notes ? implode(' ', $notes) : null);
     }
 
-    public function rejectPromotion(Request $request, PromotionBatch $promotionBatch, AuditService $audit)
+    public function rejectPromotion(Request $request, PromotionBatch $promotionBatch, PromotionService $promotions)
     {
-        abort_unless($promotionBatch->status === 'VP_Approved', 403);
-        $reason = $this->optionalReason($request);
-
-        $principal = $request->user()->staffProfile;
-        $promotionBatch->update(['status' => 'Rejected', 'principal_approved_by' => $principal->id, 'principal_approved_at' => now(), 'return_reason' => $reason]);
-
-        $audit->log($request->user(), 'Principal rejected promotion batch', 'PromotionBatch', $promotionBatch->id, $reason !== null ? ['reason' => $reason] : null);
+        $promotions->principalReturn($promotionBatch, $request->user(), $this->optionalReason($request));
 
         return back()->with('status', 'Promotion batch rejected.');
     }

@@ -135,7 +135,7 @@ class ResultRevisionService
             return [];
         }
 
-        return PromotionBatchItem::with('batch')->whereIn('student_id', $ids)
+        return PromotionBatchItem::with('batch')->notSkipped()->whereIn('student_id', $ids)
             ->whereHas('batch', fn ($q) => $q->where('from_section_id', $section->id)->whereIn('status', ['VP_Approved', 'Applied']))
             ->orderBy('id')->get()->keyBy('student_id')
             ->map(fn ($item) => ['action' => $item->action, 'batch_status' => $item->batch->status])->all();
@@ -184,7 +184,7 @@ class ResultRevisionService
             $body = count($flags)." student(s) in {$section->name} ({$term->name}): {$names}. Their promotion decision was not changed.";
             foreach (User::role(['registrar', 'vp_academic'])->where('status', 'Active')->get() as $user) {
                 $user->notify(new ResultsNotice('promotion_review', 'A correction changed promotion outcomes: please review', $body,
-                    route('results-review.index', ['section' => $section->id, 'term' => $term->id])));
+                    route('results-review.index', ['section' => $section->id, 'term' => $term->id]), array_keys($flags)));
             }
             $this->audit->log($actor, 'Promotion outcomes to review after a correction', 'Section', $section->id,
                 ['term' => $term->name, 'students' => array_keys($flags), 'count' => count($flags)] + $source);

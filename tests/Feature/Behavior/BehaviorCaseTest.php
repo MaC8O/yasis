@@ -126,7 +126,7 @@ class BehaviorCaseTest extends TestCase
         $this->assertSame('Pending', $request->fresh()->status);
 
         // Confirmed on the form: linked and processed.
-        $this->student->update(['enrollment_status' => 'Enrolled']);
+        $this->student->fresh()->update(['enrollment_status' => 'Enrolled']);
         $this->actingAs($this->registrar)->post(route('registrar.students.transfer', $this->student), ['exit_request_id' => $request->id])->assertRedirect();
         $request->refresh();
         $this->assertSame(['Processed', (int) $this->registrar->id], [$request->status, (int) $request->processed_by]);

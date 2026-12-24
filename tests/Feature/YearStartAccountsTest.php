@@ -247,6 +247,24 @@ class YearStartAccountsTest extends TestCase
         $this->assertTrue($details['low_enrolment_confirmed']);
     }
 
+    public function test_the_preview_warns_about_supw_still_incomplete_and_does_not_block(): void
+    {
+        $preview = fn (AcademicYear $year) => $this->actingAs($this->admin)->get("/admin/academic-year/{$year->id}/activate")->assertOk();
+        $preview($this->next)->assertDontSee('data-supw-incomplete', false);
+
+        // Ana twice (two terms) counts once; Dee has left the school.
+        foreach ([['Ana', 0], ['Ana', 1], ['Ben', 0], ['Dee', 0]] as [$name, $term]) {
+            $this->setWord($this->students[$name], $this->now, $this->terms[$term], 'Incomplete');
+        }
+        $this->students['Dee']->update(['enrollment_status' => 'Transferred']);
+        $preview($this->next)->assertSee("SUPW still Incomplete in {$this->year->year_label}: 2 students")->assertSee('Grade 9-A: 2.')->assertDontSee('Invented Ana:');
+
+        $this->activateNext(['confirm_low_enrolment' => '1'])->assertSessionHas('status');
+        $this->assertTrue((bool) $this->next->fresh()->is_active);
+        // Going back to the earlier year: no warning.
+        $preview($this->year)->assertDontSee('data-supw-incomplete', false);
+    }
+
     public function test_a_changed_preview_is_refused_and_going_back_changes_no_account(): void
     {
         // The preview showed 4, then a fifth student loses their place before the Admin confirms: refused.

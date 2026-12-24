@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Registrar;
 
+use App\Exceptions\ActionRefused;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Registrar\StoreStudentLoginRequest;
 use App\Http\Requests\Registrar\TransferStudentRequest;
@@ -331,6 +332,7 @@ class StudentController extends Controller
         $exitRequestId = $request->validated('exit_request_id');
 
         DB::transaction(function () use ($request, $student, $audit, $exits, $exitRequestId) {
+            $student = $this->stillEnrolled($student);
             $student->update(['enrollment_status' => 'Transferred']);
 
             DocumentRequest::create([
@@ -347,7 +349,7 @@ class StudentController extends Controller
             if ($exitRequestId) {
                 $exits->markProcessed($request->user(), StudentExitRequest::findOrFail($exitRequestId), $student->id);
             }
-        });
+        }, AuditService::ATTEMPTS);
 
         return redirect()->route('registrar.students.show', $student)
             ->with('status', "{$student->name} marked Transferred. A Transfer/Leaving Certificate draft was created."
@@ -358,6 +360,7 @@ class StudentController extends Controller
     {
         // All or nothing: never a graduated student without the two drafts, or drafts without the status.
         DB::transaction(function () use ($request, $student, $audit) {
+            $student = $this->stillEnrolled($student);
             $student->update(['enrollment_status' => 'Graduated']);
 
             foreach (['Completion Certificate', 'Transcript'] as $type) {
@@ -370,9 +373,20 @@ class StudentController extends Controller
             }
 
             $audit->log($request->user(), 'Processed graduation/exit', 'Student', $student->id);
-        });
+        }, AuditService::ATTEMPTS);
 
         return redirect()->route('registrar.students.show', $student)
             ->with('status', "{$student->name} marked Graduated. Completion Certificate and final transcript drafts were created.");
+    }
+
+    /** The student, locked: transfer and graduation can't overlap or run twice. The first one wins. */
+    private function stillEnrolled(Student $student): Student
+    {
+        $student = Student::lockForUpdate()->findOrFail($student->id);
+        if ($student->enrollment_status !== 'Enrolled') {
+            throw new ActionRefused("{$student->name} is already marked {$student->enrollment_status}. Nothing was changed.");
+        }
+
+        return $student;
     }
 }

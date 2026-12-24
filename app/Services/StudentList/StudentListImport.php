@@ -420,10 +420,12 @@ class StudentListImport
         foreach ($sheet['rows'] as &$row) {
             $row['placement'] = null;
             $row['from'] = null;
+            $row['from_id'] = null;
             if (! $target || $row['problems'] !== []) {
                 continue;
             }
             $enrolment = $row['student_model'] ? $current->get($row['student_model']->id) : null;
+            $row['from_id'] = $enrolment ? (int) $enrolment->section_id : null;
             if (! $enrolment) {
                 $row['placement'] = 'enrol';
             } elseif ($target['section'] && (int) $enrolment->section_id === (int) $target['section']->id) {
@@ -565,6 +567,7 @@ class StudentListImport
         }
 
         $counts = DB::transaction(function () use ($plan, $user) {
+            $this->refuseIfChanged($plan);
             $counts = ['new' => 0, 'returning' => 0, 'updated' => 0, 'moved' => 0, 'classes_created' => 0, 'guardians_created' => 0, 'families_linked' => 0];
             $sharedGuardians = []; // row key => guardian ids (ticked families)
             $familyOf = [];
@@ -637,11 +640,37 @@ class StudentListImport
             ]);
 
             return $counts;
-        });
+        }, AuditService::ATTEMPTS);
 
         $this->cancel($token, $user);
 
         return $counts;
+    }
+
+    /**
+     * The preview's facts, read again with the students locked: status, class that year, and nothing
+     * recorded for a student who moves. If someone changed one meanwhile, nothing is imported.
+     */
+    private function refuseIfChanged(array $plan): void
+    {
+        $rows = collect($plan['sheets'])->flatMap(fn ($sheet) => collect($sheet['rows'])
+            ->filter(fn ($r) => $r['included'] && $r['student_model'])->map(fn ($r) => $r + ['year_id' => $sheet['target']['year_id']]));
+        $students = Student::lockForPlacement($rows->map(fn ($r) => $r['student_model']->id));
+        $places = Enrollment::with('section')->whereIn('student_id', $students->keys())->where('status', 'Active')->orderBy('id')->lockForUpdate()->get()
+            ->groupBy(fn ($e) => $e->student_id.'-'.$e->section->academic_year_id);
+
+        $moved = $rows->filter(function ($r) use ($students, $places) {
+            $id = $r['student_model']->id;
+            $place = $places->get($id.'-'.$r['year_id'], collect())->last();
+
+            return $students->get($id)?->enrollment_status !== $r['student_model']->enrollment_status
+                || ($place ? (int) $place->section_id : null) !== $r['from_id']
+                || ($r['placement'] === 'move' && $this->placement->blockersIn($place->section, [$id])[$id] !== []);
+        });
+        if ($moved->isNotEmpty()) {
+            throw ValidationException::withMessages(['file' => 'Nothing was imported: '.$moved->map(fn ($r) => $r['student_model']->name)->implode(', ')
+                .' changed while the list was being imported. Check the list again.']);
+        }
     }
 
     private function saveStudent(array $row, Section $section): Student
