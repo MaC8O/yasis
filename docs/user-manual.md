@@ -192,6 +192,16 @@ Fee records come from the school's accounting system and are published by the Tr
 
 Behaviour notices, school announcements and other messages appear under notifications. If you have an email address and the school's email is set up, some are also sent by email.
 
+### If your child leaves the school
+
+A box at the top of the pages says your child has left, with the last school day. Until the school year ends you can still:
+
+- read released results and report cards, and acknowledge them;
+- see attendance up to the last school day;
+- see the fees and download the fee statement.
+
+Marks that aren't released, the timetable, class notices and new absence notices are no longer available for that child. Your other children's pages don't change. When the next school year begins, the child is no longer listed, and an account with no other child at the school is closed. Ask the Registrar if you still need something after that.
+
 ## Students
 
 Sign in with your student ID and the temporary password the Registrar gives you; you choose your own password the first time (see "Signing in" above). Students see the same information as their guardians, for themselves only:
@@ -207,6 +217,8 @@ Sign in with your student ID and the temporary password the Registrar gives you;
 The **Today** card on the dashboard lists today's periods and breaks in time order, with the subject colours, and links to the whole week. Before school it says when the first period starts (for example "First period at 9:00"); during the school day the period or break running now is marked "Now"; after the last one it says "Done for today". The card follows the school's clock (Myanmar time) and updates itself every minute while the page is open. On a day the school doesn't meet, or a holiday or term break on the school calendar, it says "No school today" with the day or the event's name.
 
 "Download PDF" on My Schedule prints the week shown as a landscape A4 page: the school's name and logo, the date the timetable is in effect from, the date printed, the breaks and lunch, double periods as one block, and the rooms. Subjects keep their colours, and each name is printed, so a black-and-white copy still reads.
+
+If you leave the school, you can still sign in until the school year ends, to read your released results, your attendance up to your last school day and your fees.
 
 If something looks wrong, speak to your homeroom teacher or the school office.
 
@@ -403,7 +415,21 @@ What happens:
 
 If it was a mistake, open "Undo leaving" on the student's page and give a reason. The student is Enrolled again in the same class, their attendance counts again, and drafts not yet sent for approval are removed. If a document was already printed, all are kept: ask for the printed copy back. If a term was locked in the meantime, the student stays without a position there, and the page says so. If the class is now over its seats, you get a warning.
 
-A student who left can be enrolled again in a later school year, through Student List Import or an application. Coming back in the same year isn't possible yet, except by undoing a mistake.
+The family can still sign in until the school year ends. They see released report cards, attendance up to the last school day and the fees, and can acknowledge a released report card. Marks that aren't released, the timetable, class notices and new absence notices are closed for that child only.
+
+**If the student comes back in the same school year,** open "Enrol again this school year" on the student's page. Enter the first day back (not in the future) and choose the class:
+
+- They go back to their own class. Another class of the same grade is offered only when no attendance, marks or results are recorded for them in their own class, the same rule as Class Placement.
+- The days away don't count in attendance. The class's teachers get a notice.
+- If they are back by a term's last day, they have a position in it again. A term that was locked while they were away stays as it is, without a position.
+- The class needs an open seat. The certificate drafts from when they left are kept.
+- A place in a planned later year that they gave up is given back if it is still free.
+
+Use "Undo leaving" only when the student never left. Use "Enrol again" when they did.
+
+A student who comes back in a later school year is enrolled through Student List Import or an application.
+
+**No last school day recorded.** Students who were marked as left before December 2026 can be missing the day. Student Records then says how many, with a link that lists them. Open each one, enter the last school day and save.
 
 ### Online registration
 

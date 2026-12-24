@@ -1,4 +1,8 @@
 <x-app-layout title="My Schedule" :subtitle="$section ? $section->name.' · your week, then your subjects and teachers.' : 'Your week, then your subjects and teachers.'" :badge="$student->name" role="student">
+    <x-left-school :student="$student" own />
+    @if ($student->hasLeft())
+        <x-card title="My week"><p class="text-sm text-neutral-500" data-no-timetable>You are no longer at the school, so there is no timetable to show.</p></x-card>
+    @else
     <x-card title="My week" :subtitle="$track ? 'Your subjects and the '.ucfirst($track).' track\'s.' : null">
         @include('timetables.partials.week-nav', ['route' => 'student.schedule.index'] + ($section ? ['pdf' => 'student.schedule.pdf'] : []))
         @if ($week)
@@ -30,4 +34,5 @@
             </tbody>
         </table>
     </x-card>
+    @endif
 </x-app-layout>

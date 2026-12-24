@@ -11,6 +11,7 @@ use App\Models\ReportRule;
 use App\Models\ResultFreeze;
 use App\Models\Section;
 use App\Models\Student;
+use App\Models\StudentResult;
 use App\Models\Term;
 use App\Models\User;
 use App\Support\TimeAway;
@@ -28,10 +29,22 @@ class ReportCardActionsService
 {
     public function __construct(private AuditService $audit, private AttendanceScoreService $attendance) {}
 
-    /** The section's current roster (student ids). */
-    public function roster(Section $section): Collection
+    /** The section's current roster (student ids). With $term, without those who missed all of it. */
+    public function roster(Section $section, ?Term $term = null): Collection
     {
-        return Enrollment::where('section_id', $section->id)->where('status', 'Active')->pluck('student_id');
+        $ids = Enrollment::where('section_id', $section->id)->where('status', 'Active')->pluck('student_id');
+
+        return $term ? $ids->diff($this->missedAll(collect([$section->id]), $term))->values() : $ids;
+    }
+
+    /** Students back in the class who were away for the whole term and have no stored result in it: no card. @return Collection<int, int> */
+    private function missedAll(Collection $sectionIds, Term $term): Collection
+    {
+        $away = TimeAway::forSections($sectionIds);
+        $ids = collect($away->studentIds())->filter(fn ($id) => $away->throughout($id, $term->start_date, $term->end_date));
+
+        return $ids->isEmpty() ? $ids : $ids->diff(StudentResult::whereIn('student_id', $ids)->current()
+            ->whereIn('result_freeze_id', ResultFreeze::active()->where('term_id', $term->id)->select('id'))->pluck('student_id'))->values();
     }
 
     /**
@@ -43,8 +56,9 @@ class ReportCardActionsService
     public function toConfirm(Collection $sectionIds, Term $term, bool $lastYear = false): Collection
     {
         $freeze = ResultFreeze::active()->where('term_id', $term->id)->latest('id')->value('id');
+        $missed = $this->missedAll($sectionIds, $term);
 
-        return Enrollment::whereIn('section_id', $sectionIds)->where(fn ($q) => $q->whereIn('status', $lastYear ? ['Active', 'Completed'] : ['Active'])
+        return Enrollment::whereNotIn('student_id', $missed)->whereIn('section_id', $sectionIds)->where(fn ($q) => $q->whereIn('status', $lastYear ? ['Active', 'Completed'] : ['Active'])
             ->orWhere(fn ($q) => $q->where('status', 'Left')->whereExists(fn ($r) => $r->selectRaw('1')->from('student_results')->where('result_freeze_id', $freeze)
                 ->whereNull('superseded_at')->whereColumn('student_results.student_id', 'enrollments.student_id')->whereColumn('student_results.section_id', 'enrollments.section_id'))))
             ->toBase()->get(['section_id', 'student_id'])->groupBy('section_id')->map(fn ($rows) => $rows->pluck('student_id')->unique()->values());
@@ -146,6 +160,9 @@ class ReportCardActionsService
             // Read again under a lock, so a signature can't land just after the release is withdrawn.
             if (! Term::sharedLock()->findOrFail($term->id)->results_released) {
                 throw new ActionRefused("{$term->name}'s report has not been released yet.");
+            }
+            if (app(FamilyResults::class)->termsFor($student, collect([$term]))->isEmpty()) {
+                throw new ActionRefused("{$student->name} has no report for {$term->name}: they weren't at the school then.");
             }
             $exists = ReportAcknowledgement::current()->where('term_id', $term->id)->where('student_id', $student->id)
                 ->where('role', ReportAcknowledgement::GUARDIAN)->lockForUpdate()->exists();

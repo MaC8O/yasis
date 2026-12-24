@@ -1,5 +1,8 @@
 <x-app-layout title="Students" subtitle="Search, filter, and manage active student profiles." badge="Registrar" role="registrar">
     <a href="{{ route('archived-accounts.index') }}" class="text-sm font-semibold text-brand hover:underline" data-archived-accounts-link>Archived accounts (deactivated at the start of a school year) →</a>
+    @if ($withoutLastDay)
+        <p class="text-sm text-warning" data-no-last-day>{{ $withoutLastDay }} {{ Str::plural('student', $withoutLastDay) }} who left {{ $withoutLastDay === 1 ? 'has' : 'have' }} no last school day recorded. <a href="{{ route('registrar.students.index', ['no_last_day' => 1]) }}" class="font-semibold underline">Show them</a> and add it on each student's page.</p>
+    @endif
     <x-card>
         <form method="GET" class="space-y-4">
             <div class="grid grid-cols-1 sm:grid-cols-4 gap-4 items-end">

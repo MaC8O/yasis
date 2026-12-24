@@ -49,7 +49,7 @@ class TimetableBuilderService
         $title = "{$section->name} has a new timetable from {$date->format('j M Y')}";
         $week = $date->toDateString();
         $sent = 0;
-        $students = \App\Models\Student::with(['user', 'guardians.user'])
+        $students = \App\Models\Student::with(['user', 'guardians.user'])->where('enrollment_status', 'Enrolled')
             ->whereHas('enrollments', fn ($q) => $q->where('section_id', $section->id)->where('status', 'Active'))->get();
         foreach ($students as $student) {
             if ($student->user) {

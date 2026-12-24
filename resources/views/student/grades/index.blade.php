@@ -1,4 +1,5 @@
 <x-app-layout title="My Grades" subtitle="Subject grades and category breakdown." :badge="$student->name" role="student">
+    <x-left-school :student="$student" own />
     <x-card>
         <form method="GET" class="flex gap-4 items-end">
             <div>
@@ -15,7 +16,7 @@
     @if ($view)
         @include('grades.partials.family-term')
     @else
-        <x-card><p class="text-sm text-neutral-400">No terms are set up for this school year yet.</p></x-card>
+        <x-card><p class="text-sm text-neutral-400">No terms to show for this school year.</p></x-card>
     @endif
 
     <x-card title="Report cards" subtitle="Open a released report card to read or download it.">

@@ -215,6 +215,7 @@ Run it after every update and restore. Never edit or delete audit entries by han
 | `php artisan deploy:record` | Records the time and commit of an update for System Settings. |
 | `php artisan results:freeze-locked-terms --actor=<email>` | Stores the results of any locked term that has no frozen results yet. |
 | `php artisan gradebook:adopt-template --actor=<email>` | Moves open-term gradebooks onto the fixed gradebook template. |
+| `php artisan students:record-last-days --actor=<email>` | For an installation where students left before last school days were recorded (December 2026). Takes the day from the audit log. Shows counts first, and changes nothing until you answer yes, or add `--confirm` where there is no interactive terminal. Students without an audit entry are left for the Registrar. |
 | `php artisan leave:school-year-plan` | Shows what switching the leave year to the school year would change. Changes nothing. |
 | `php artisan sun:purge-pending` | Deletes Sun uploads left unimported for more than an hour. |
 

@@ -9,6 +9,7 @@ use App\Models\ReportRule;
 use App\Models\ResultFreeze;
 use App\Models\Section;
 use App\Models\Student;
+use App\Models\StudentLeaving;
 use App\Models\Term;
 use App\Support\MonthGrid;
 use App\Support\TimeAway;
@@ -47,9 +48,10 @@ class FamilyAttendanceService
     public function forStudentTerm(Student $student, Term $term): array
     {
         $figures = self::emptyFigures($term->academicYear);
+        $everLeft = $term->is_locked && StudentLeaving::where('student_id', $student->id)->exists();
         foreach (Section::whereIn('id', $student->currentSectionIds(activeOnly: false))->get() as $section) {
             // A locked term's days count as they did when it was locked, like its stored figure below.
-            $freeze = $student->enrollment_status !== 'Enrolled' && $term->is_locked ? ResultFreeze::active()->where('term_id', $term->id)->latest('id')->first() : null;
+            $freeze = $term->is_locked && $everLeft ? ResultFreeze::active()->where('term_id', $term->id)->latest('id')->first() : null;
             $row = $this->scores->forSectionTerm($section, $term, away: $freeze ? TimeAway::forFreeze($freeze, [$section->id]) : null)['students'][$student->id] ?? null;
             if (! $row) {
                 continue;
@@ -143,7 +145,8 @@ class FamilyAttendanceService
 
         $figures = $term ? $this->forStudentTerm($student, $term) : $this->forStudent($student);
         $ruleTerm = $term ?? GovernanceController::currentTermFor();
-        $rule = $ruleTerm && $year && $ruleTerm->academic_year_id === $year->id ? $this->minimumRule($student, $ruleTerm) : null;
+        // Not for a student who left: the rule is about sitting this year's examinations.
+        $rule = ! $student->hasLeft() && $ruleTerm && $year && $ruleTerm->academic_year_id === $year->id ? $this->minimumRule($student, $ruleTerm) : null;
 
         $records = $this->records($student);
         if ($term) {

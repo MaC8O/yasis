@@ -175,9 +175,9 @@ class LessonAttendanceSummary
                 + ['held' => $coverage[$id]['held'] ?? 0, 'not_taken' => $coverage[$id]['not_taken'] ?? 0,
                     'teacher' => implode(', ', array_keys($teachers[$id] ?? [])) ?: null];
         }
-        // A student who left stays in the terms they were in, with their last school day.
+        // A student who left stays in the terms they were in, with their last school day; one who came back isn't in a term they missed.
         $students = $section->enrollments()->whereIn('status', ['Active', 'Left'])->with(['student' => fn ($q) => $q->select(Student::BASIC)])->get()
-            ->reject(fn ($e) => $e->status === 'Left' && $away->throughout($e->student_id, $term->start_date, $term->end_date))
+            ->reject(fn ($e) => $away->throughout($e->student_id, $term->start_date, $term->end_date))
             ->pluck('student')->filter()->each(fn ($s) => $s->setAttribute('left_on', $away->leftBefore($s->id, $term->end_date)))->sortBy('name')->values();
 
         return ['subjects' => $subjects, 'students' => $students, 'cells' => $cells, 'bySubject' => $bySubject];

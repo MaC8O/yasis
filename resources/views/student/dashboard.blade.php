@@ -1,4 +1,5 @@
 <x-app-layout title="Student Dashboard" subtitle="Quick overview of your academic progress, schedule, attendance, and notices." :badge="$student->name" role="student">
+    <x-left-school :student="$student" own />
     <div class="flex items-center gap-4" data-student-identity>
         <x-student-photo :student="$student" class="w-16 h-16" text="text-lg" :alt="$student->name" />
         <div class="min-w-0">

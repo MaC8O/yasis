@@ -6,6 +6,7 @@ use App\Exceptions\ActionRefused;
 use App\Models\AcademicYear;
 use App\Models\AssessmentCategory;
 use App\Models\AttendanceRecord;
+use App\Models\AuditLog;
 use App\Models\DocumentRequest;
 use App\Models\Enrollment;
 use App\Models\LessonAttendance;
@@ -25,7 +26,8 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * A student leaves the school (Transfer / Drop, or Mark Graduated), and Undo for a mistake.
+ * A student leaves the school (Transfer / Drop, or Mark Graduated), Undo for a mistake, and coming
+ * back in the same school year or a later one.
  *
  * Leaving marks the student Transferred or Graduated and their class place Left, and records the
  * last school day (StudentLeaving). TimeAway decides from it which days count. A place in a later
@@ -55,6 +57,10 @@ class StudentLeavingService
         }
         if ($student->admission_date && $lastDay->lt($student->admission_date)) {
             return "The last school day can't be before the student's admission date, {$student->admission_date->format('j M Y')}.";
+        }
+        $back = StudentLeaving::inForce()->where('student_id', $student->id)->whereDate('return_date', '<=', today())->max('return_date');
+        if ($back && $lastDay->lt($back)) {
+            return 'The student came back on '.Carbon::parse($back)->format('j M Y').", so the last school day can't be before that.";
         }
         foreach ($this->places($student) as $place) {
             $start = $this->yearStart($place->section->academic_year_id);
@@ -270,7 +276,208 @@ class StudentLeavingService
         $place = $leaving ? Enrollment::with('section')->whereIn('id', $leaving->places)->where('status', 'Left')
             ->whereHas('section', fn ($q) => $q->where('academic_year_id', $academicYearId))->first() : null;
 
-        return $place ? "the student left {$place->section->name} this school year (last school day {$leaving->last_day->format('j M Y')}). If that was a mistake, use Undo leaving on the student's record" : null;
+        return $place ? "the student left {$place->section->name} this school year (last school day {$leaving->last_day->format('j M Y')}). If that was a mistake, use Undo leaving on the student's record. If they came back, use Enrol again there" : null;
+    }
+
+    /** The class place in the active school year that the student left and can come back to, or null. */
+    public function returnPlace(Student $student): ?Enrollment
+    {
+        $leaving = $this->undoable($student);
+
+        return $leaving ? Enrollment::with('section.academicYear')->whereIn('id', $leaving->places)->where('status', 'Left')
+            ->whereHas('section.academicYear', fn ($q) => $q->where('is_active', true))->latest('id')->first() : null;
+    }
+
+    /**
+     * The classes the student can come back to: their own, and the others of the grade when nothing is
+     * recorded for them in it (Class Placement's rule for a move).
+     *
+     * @return array{place: Enrollment, sections: Collection<int, Section>, recorded: ?string}|null
+     */
+    public function returnChoices(Student $student): ?array
+    {
+        if (! $place = $this->returnPlace($student)) {
+            return null;
+        }
+        $kinds = $this->placement->blockersIn($place->section, [$student->id])[$student->id];
+        $others = $kinds === [] && $place->section->grade_level_id ? Section::active()->where('academic_year_id', $place->section->academic_year_id)
+            ->where('grade_level_id', $place->section->grade_level_id)->whereKeyNot($place->section_id)->orderByGradeLevel()->get() : collect();
+
+        return ['place' => $place, 'sections' => collect([$place->section])->concat($others), 'recorded' => $kinds === [] ? null : ClassPlacementService::describe($kinds)];
+    }
+
+    /**
+     * A student who left is back in the same school year, from $firstDay. The days between don't count
+     * (TimeAway), and a term locked meanwhile stays as it was locked. Not for a mistake: that is undo().
+     *
+     * @return list<string> what the Registrar still has to know
+     */
+    public function comeBack(User $registrar, Student $student, Carbon $firstDay, Section $target): array
+    {
+        $years = $this->yearIds($student);
+
+        return DB::transaction(function () use ($registrar, $student, $firstDay, $target, $years) {
+            $student = $this->lock($student, $years);
+            $leaving = $this->undoable($student);
+            $place = $leaving ? $this->returnPlace($student) : null;
+            if (! $place) {
+                throw new ActionRefused("{$student->name} has no class to come back to this school year. For a later year, use Student List Import or an application. Nothing was changed.");
+            }
+            if ($problem = $this->returnDateProblem($leaving, $place, $firstDay)) {
+                throw new ActionRefused($problem.' Nothing was changed.');
+            }
+            $from = $place->section;
+            $target = Section::whereKey($target->id)->lockForUpdate()->firstOrFail();
+            $student->update(['enrollment_status' => 'Enrolled']);
+            if ($problem = $this->returnClassProblem($student, $from, $target)) {
+                throw new ActionRefused($problem.' Nothing was changed.');
+            }
+
+            $locked = $this->lockedWithout($leaving);
+            $place->update(['status' => 'Active', 'section_id' => $target->id]);
+            $leaving->update(['return_date' => $firstDay->toDateString(), 'returned_by' => $registrar->id, 'returned_at' => now()]);
+
+            $notes = [];
+            $later = $this->laterPlacesBack($leaving, $notes);
+            if ($locked) {
+                $notes[] = implode(' and ', $locked).(count($locked) === 1 ? ' was' : ' were').' locked while the student was away, so they have no position there.';
+            }
+
+            $place->setRelation('section', $target);
+            $this->notifyTeachers(collect([$place]), $student, 'student_returned', fn ($class) => "{$student->name} is back in {$class}",
+                "First day back: {$firstDay->format('j M Y')}. The days since {$leaving->last_day->format('j M Y')} don't count. Attendance and marks can be entered for them again.");
+            $this->audit->log($registrar, 'Enrolled student again', 'Student', $student->id, array_filter([
+                'leaving' => $leaving->id, 'last_day' => $leaving->last_day->toDateString(), 'first_day_back' => $firstDay->toDateString(),
+                'status' => ['from' => $leaving->kind, 'to' => 'Enrolled'], 'class' => $target->name,
+                'class_left' => $from->id === $target->id ? null : $from->name, 'later_places' => $later,
+            ]));
+
+            return $notes;
+        }, AuditService::ATTEMPTS);
+    }
+
+    private function returnDateProblem(StudentLeaving $leaving, Enrollment $place, Carbon $firstDay): ?string
+    {
+        $yearEnd = Term::where('academic_year_id', $place->section->academic_year_id)->max('end_date');
+
+        return match (true) {
+            $firstDay->lte($leaving->last_day) => "The first day back must be after the last school day, {$leaving->last_day->format('j M Y')}.",
+            $firstDay->gt(today()) => "The first day back can't be in the future. Enrol the student again on or after that day.",
+            $yearEnd !== null && $firstDay->gt($yearEnd) => 'This school year ended on '.Carbon::parse($yearEnd)->format('j M Y').'. Enrol the student in the next school year instead.',
+            default => null,
+        };
+    }
+
+    /** The same class again, or another of the grade by Class Placement's rules. Read under the class's lock. */
+    private function returnClassProblem(Student $student, Section $from, Section $target): ?string
+    {
+        if ($target->isArchived()) {
+            return "{$target->name} is archived. Restore it first.";
+        }
+        if ($target->id !== $from->id) {
+            if ($target->academic_year_id !== $from->academic_year_id || ! $target->grade_level_id || $target->grade_level_id !== $from->grade_level_id) {
+                return "{$target->name} isn't a class of the same grade this school year.";
+            }
+            if ($kinds = $this->placement->blockersIn($from, [$student->id])[$student->id]) {
+                return "{$student->name} has ".ClassPlacementService::describe($kinds)." in {$from->name} this year, so can only come back to that class.";
+            }
+            if ($earlier = Enrollment::where('section_id', $target->id)->where('student_id', $student->id)->sharedLock()->value('status')) {
+                return "{$student->name} has an earlier {$earlier} enrolment in {$target->name}, so can't be placed there.";
+            }
+            if ($problem = $this->placement->refusalFor($student, $target)) {
+                return $problem;
+            }
+        }
+
+        return $this->seatsTaken($target) >= $target->capacity
+            ? "{$target->name} has no open seat. Raise its seats on Sections first." : null;
+    }
+
+    /** A locking read: a plain one would miss a place given while this waited for the class's lock. */
+    private function seatsTaken(Section $section): int
+    {
+        return Enrollment::where('section_id', $section->id)->where('status', 'Active')->sharedLock()->pluck('id')->count();
+    }
+
+    /** Places in planned years that the leaving gave up, given back while the class still has a seat. @return list<string> class names */
+    private function laterPlacesBack(StudentLeaving $leaving, array &$notes): array
+    {
+        $back = [];
+        foreach (Enrollment::with('section.academicYear')->whereIn('id', $leaving->places)->where('status', 'Withdrawn')->orderBy('id')->lockForUpdate()->get() as $place) {
+            if (! $this->isLaterYear($place->section)) {
+                continue;
+            }
+            $section = Section::whereKey($place->section_id)->lockForUpdate()->firstOrFail();
+            if ($section->isArchived() || $this->seatsTaken($section) >= $section->capacity) {
+                $notes[] = "The place in {$section->name} for {$place->section->academicYear->year_label} was given up and isn't free any more. Place the student for that year again.";
+
+                continue;
+            }
+            $place->update(['status' => 'Active']);
+            $back[] = $section->name;
+        }
+
+        return $back;
+    }
+
+    // --- Left before the last school day was recorded -------------------------------------------
+
+    /**
+     * Students marked as left before this system recorded the last school day (December 2026): their
+     * class place is still Active and nothing says when they left.
+     */
+    public static function withoutLastDay()
+    {
+        return Student::query()->where('enrollment_status', '!=', 'Enrolled')
+            ->where('student_id_number', 'not like', StudentId::ERASED_PREFIX.'%')
+            ->whereHas('enrollments', fn ($q) => $q->where('status', 'Active'))
+            ->whereDoesntHave('leavings', fn ($q) => $q->open());
+    }
+
+    /**
+     * Add the missing last school day: the class place becomes Left (a later year's is given up). No
+     * drafts and no notices: those belong to the day they left. Locked terms keep who had left as
+     * known when they were locked.
+     */
+    public function recordLastDay(User $actor, Student $student, Carbon $lastDay, array $details = []): StudentLeaving
+    {
+        $years = $this->yearIds($student);
+
+        return DB::transaction(function () use ($actor, $student, $lastDay, $details, $years) {
+            $student = $this->lock($student, $years);
+            if (! self::withoutLastDay()->whereKey($student->id)->exists()) {
+                throw new ActionRefused("{$student->name} has no last school day to add. Nothing was changed.");
+            }
+            if ($problem = $this->dateProblem($student, $lastDay)) {
+                throw new ActionRefused($problem.' Nothing was changed.');
+            }
+            $places = $this->places($student, lock: true);
+            foreach ($places as $place) {
+                $place->update(['status' => $this->becomesLeft($place, $lastDay) ? 'Left' : 'Withdrawn']);
+            }
+            $leaving = StudentLeaving::create([
+                'student_id' => $student->id, 'kind' => $student->enrollment_status === 'Graduated' ? 'Graduated' : 'Transferred',
+                'last_day' => $lastDay->toDateString(), 'places' => $places->pluck('id')->all(), 'documents' => [], 'recorded_by' => $actor->id,
+            ]);
+            $this->audit->log($actor, 'Recorded last school day', 'Student', $student->id, array_filter([
+                'last_day' => $lastDay->toDateString(), 'leaving' => $leaving->id,
+                'left' => $places->where('status', 'Left')->map(fn ($e) => $e->section->name)->values()->all(),
+                'given_up' => $places->where('status', 'Withdrawn')->map(fn ($e) => $e->section->name)->values()->all(),
+            ]) + $details);
+
+            return $leaving;
+        }, AuditService::ATTEMPTS);
+    }
+
+    /** @return array{0: string, 1: int}|null the day the audit log says they were marked as left, and that entry's id */
+    public function dayFromAudit(Student $student): ?array
+    {
+        $entry = AuditLog::where('entity_type', 'Student')->where('entity_id', $student->id)
+            ->whereIn('action', array_column(self::KINDS, 'action'))->latest('id')->first(['id', 'created_at', 'action']);
+        // Only the entry that gave the student the status they have now.
+        $kind = $student->enrollment_status === 'Graduated' ? 'Graduated' : 'Transferred';
+
+        return $entry && $entry->action === self::KINDS[$kind]['action'] ? [$entry->created_at->toDateString(), $entry->id] : null;
     }
 
     /**

@@ -11,3 +11,4 @@
         <x-badge color="blue">Guardian can only view linked children</x-badge>
     </div>
 </x-card>
+<x-left-school :student="$child" />

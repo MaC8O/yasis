@@ -40,6 +40,7 @@ final class FamilyTermView
             FamilyResults::RELEASED => $this->report->statusNote(),
             FamilyResults::DURING => "Provisional: {$this->term->name} isn't finished, so these marks can still change.",
             FamilyResults::CHECKING => 'Results are being checked. They will appear here when the Principal releases them.',
+            FamilyResults::LEFT => 'Marks from before the last school day will appear here when the Principal releases the results.',
             default => 'Marks will appear here when the Principal releases them.',
         };
     }
