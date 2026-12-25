@@ -19,6 +19,9 @@ class PromotionBatchItem extends Model
     /** Nothing was changed for this student; skip_reason says why. */
     public const SKIPPED = 'Skipped';
 
+    /** A graduation applied by mistake and taken back by the Principal: the student waits for a new decision. */
+    public const UNDONE = 'Undone';
+
     public const SKIP_REASONS = [
         'transferred' => 'has transferred',
         'graduated' => 'has already graduated',
@@ -51,10 +54,27 @@ class PromotionBatchItem extends Model
         return $this->belongsTo(Section::class, 'kept_section_id');
     }
 
-    /** Decisions that weren't skipped: a skipped one changed nothing, so no page may read it as made. */
-    public function scopeNotSkipped(Builder $query): Builder
+    /** Graduate decisions a batch applied, undone ones included. */
+    public function scopeGraduations(Builder $query): Builder
     {
-        return $query->where(fn ($q) => $q->whereNull('outcome')->orWhere('outcome', '!=', self::SKIPPED));
+        return $query->where('action', 'Graduate')->where(fn ($q) => $q->whereNull('outcome')->orWhere('outcome', '!=', self::SKIPPED));
+    }
+
+    /** Decisions that stand: a skipped one changed nothing and an undone one was taken back, so no page may read them as made. */
+    public function scopeStanding(Builder $query): Builder
+    {
+        return $query->where(fn ($q) => $q->whereNull('outcome')->orWhereNotIn('outcome', [self::SKIPPED, self::UNDONE]));
+    }
+
+    /** The student still needs a decision after this one. */
+    public function leftUndecided(): bool
+    {
+        return $this->isSkipped() || $this->isUndone();
+    }
+
+    public function isUndone(): bool
+    {
+        return $this->outcome === self::UNDONE;
     }
 
     public function isSkipped(): bool

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\DocumentRequest;
 use App\Models\GradeChangeRequest;
 use App\Models\PromotionBatch;
+use App\Models\Student;
 use App\Services\PromotionService;
 use App\Services\TwoKeyApprovalService;
 use Illuminate\Http\Request;
@@ -20,6 +21,7 @@ class PrincipalApprovalController extends Controller
             'promotionBatches' => $batches,
             'promotionChanges' => $batches->mapWithKeys(fn ($b) => [$b->id => $promotions->sentences($b, $promotions->plan($b))]),
             'transcripts' => DocumentRequest::where('type', 'Transcript')->where('status', 'Approved')->with(['student', 'approvedBy.user'])->get(),
+            'graduates' => $promotions->graduates(),
             'gradeChanges' => GradeChangeRequest::where('status', 'VP_Approved')
                 ->with(['assessment.category.section', 'assessment.category.subject', 'student', 'term', 'requestedBy.user', 'vpApprovedBy.user'])
                 ->latest()->get(),
@@ -55,6 +57,17 @@ class PrincipalApprovalController extends Controller
         $promotions->principalReturn($promotionBatch, $request->user(), $this->optionalReason($request));
 
         return back()->with('status', 'Promotion batch rejected.');
+    }
+
+    /** One student graduated by a batch by mistake. The reason is required and kept in the audit log. */
+    public function undoGraduation(Request $request, PromotionBatch $promotionBatch, string $student, PromotionService $promotions)
+    {
+        $student = Student::findBasic($student);
+        $data = $request->validate(['undo_reason' => ['required', 'string', 'max:255']], ['undo_reason.required' => "Say why {$student->name}'s graduation is undone."], ['undo_reason' => 'reason']);
+        $notes = $promotions->undoGraduation($promotionBatch, $student->id, $request->user(), $data['undo_reason']);
+
+        return back()->with('status', "{$student->name}'s graduation is undone. They are Enrolled again and wait for a new batch from the Registrar.")
+            ->with('warning', $notes ? implode(' ', $notes) : null);
     }
 
     public function approveTranscript(Request $request, DocumentRequest $documentRequest, TwoKeyApprovalService $approvals)

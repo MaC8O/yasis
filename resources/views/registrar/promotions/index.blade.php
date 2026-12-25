@@ -28,7 +28,7 @@
 
     {{-- Stays until each student is decided (PromotionService::waiting), not only in the notice. --}}
     @if ($waiting->isNotEmpty())
-        <x-card title="Students waiting for a decision" subtitle="Their class's batch was applied without them. A student leaves this list once they are decided, placed or have left." data-promotion-waiting>
+        <x-card title="Students waiting for a decision" subtitle="Their class's batch was applied without them, or their graduation was undone. A student leaves this list once they are decided, placed or have left." data-promotion-waiting>
             <ul class="text-sm">
                 @foreach ($waiting as $row)
                     <li class="py-2.5 border-b border-neutral-100 last:border-0" data-waiting-student="{{ $row['student']->id }}">
@@ -62,14 +62,17 @@
                         <td class="py-2.5 text-neutral-500">{{ $batch->preparedBy->user->name ?? '—' }}</td>
                         <td class="py-2.5">
                             <x-badge :color="$batch->status === 'Applied' ? 'green' : ($batch->status === 'Rejected' ? 'pink' : 'yellow')">{{ str($batch->status)->replace('_', ' ') }}</x-badge>
-                            @php $skipped = $batch->items->filter->isSkipped(); $kept = $batch->items->where('outcome', \App\Models\PromotionBatchItem::KEPT); @endphp
-                            @if ($skipped->isNotEmpty() || $kept->isNotEmpty())
+                            @php $skipped = $batch->items->filter->isSkipped(); $kept = $batch->items->where('outcome', \App\Models\PromotionBatchItem::KEPT); $undone = $batch->items->filter->isUndone(); @endphp
+                            @if ($skipped->isNotEmpty() || $kept->isNotEmpty() || $undone->isNotEmpty())
                                 <span class="block text-xs text-neutral-700 mt-1" data-batch-outcome>
                                     @foreach ($skipped as $item)
                                         <span class="block"><span class="font-semibold">Skipped:</span> {{ $item->student->name }} {{ \App\Models\PromotionBatchItem::skipText($item->skip_reason) }}.</span>
                                     @endforeach
                                     @foreach ($kept as $item)
                                         <span class="block"><span class="font-semibold">Kept their class:</span> {{ $item->student->name }}@if ($item->keptSection), {{ $item->keptSection->name }} ({{ $item->keptSection->academicYear?->year_label }})@endif.</span>
+                                    @endforeach
+                                    @foreach ($undone as $item)
+                                        <span class="block" data-undone><span class="font-semibold">Graduation undone:</span> {{ $item->student->name }}.</span>
                                     @endforeach
                                 </span>
                             @endif

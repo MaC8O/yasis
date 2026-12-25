@@ -127,6 +127,9 @@
                 </div>
             @else
                 <x-badge color="blue">Already {{ $student->enrollment_status }}</x-badge>
+                @if ($batchGraduation)
+                    <p class="mt-3 text-sm text-neutral-600" data-batch-graduation>Graduated by the promotion batch of {{ $batchGraduation->batch->fromSection->name }} on {{ $batchGraduation->batch->applied_at?->format('j M Y') }}. If that was a mistake, the Principal can undo it on Approvals until the next school year becomes active.</p>
+                @endif
                 @if ($leaving)
                     <p class="mt-3 text-sm" data-last-day>Last school day: <span class="font-semibold">{{ $leaving->last_day->format('j M Y') }}</span>. Recorded by {{ $leaving->recordedBy?->name ?? 'a former account' }} on {{ $leaving->created_at->format('j M Y') }}.</p>
                     @if ($returnChoices)

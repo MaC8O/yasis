@@ -212,13 +212,14 @@ class SectionService
     /** Archive: hidden from current lists, kept for records, restorable. Not while students are actively enrolled. */
     public function archive(Section $section, User $actor): void
     {
-        if ($n = $section->enrollments()->where('status', 'Active')->count()) {
-            throw ValidationException::withMessages([
-                'section' => "{$section->name} has {$n} student".($n === 1 ? '' : 's').' actively enrolled. Move or withdraw them before archiving it.',
-            ]);
-        }
-
         DB::transaction(function () use ($section, $actor) {
+            // Counted with the class locked: a student may be coming back to it at this moment.
+            $section = Section::lockForUpdate()->findOrFail($section->id);
+            if ($n = $section->enrollments()->where('status', 'Active')->count()) {
+                throw ValidationException::withMessages([
+                    'section' => "{$section->name} has {$n} student".($n === 1 ? '' : 's').' actively enrolled. Move or withdraw them before archiving it.',
+                ]);
+            }
             $section->update(['archived_at' => now()]);
             $this->audit->log($actor, 'Archived section', 'Section', $section->id);
         });

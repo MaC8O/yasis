@@ -3,14 +3,19 @@
 namespace App\Services;
 
 use App\Exceptions\ActionRefused;
+use App\Models\AcademicYear;
+use App\Models\DocumentRequest;
 use App\Models\Enrollment;
 use App\Models\PromotionBatch;
 use App\Models\PromotionBatchItem;
 use App\Models\Section;
 use App\Models\Student;
+use App\Models\StudentLeaving;
+use App\Models\SystemSetting;
 use App\Models\TermReopening;
 use App\Models\User;
 use App\Notifications\ResultsNotice;
+use App\Support\StudentId;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -26,6 +31,7 @@ use Illuminate\Support\Str;
  * - everyone else gets the batch's decision.
  * SUPW Incomplete or a wrong target class refuses the whole batch: those need a decision first.
  * Each item keeps what happened (PromotionBatchItem::outcome); waiting() lists who still needs one.
+ * undoGraduation() takes back one student graduated by mistake, until the next school year is active.
  */
 class PromotionService
 {
@@ -105,6 +111,168 @@ class PromotionService
         }, AuditService::ATTEMPTS); // a deadlock tries the whole batch again
     }
 
+    // --- Undo graduation ------------------------------------------------------------------------
+
+    /**
+     * The students graduated by this school year's batches, for the Principal's page: each with the reason
+     * their graduation can't be undone, or null, and the certificates prepared since.
+     *
+     * @return Collection<int, array{batch: PromotionBatch, rows: Collection<int, array{item: PromotionBatchItem, problem: ?string, documents: Collection}>}>
+     */
+    public function graduates(): Collection
+    {
+        $batches = PromotionBatch::where('status', 'Applied')->whereHas('fromSection.academicYear', fn ($q) => $q->where('is_active', true))
+            ->with(['fromSection.academicYear', 'items' => fn ($q) => $q->graduations(), 'items.student' => fn ($q) => $q->select(Student::BASIC)])
+            ->latest('applied_at')->latest('id')->get()->filter(fn ($b) => $b->items->isNotEmpty());
+        $ids = $batches->flatMap(fn ($b) => $b->items->pluck('student_id'))->unique();
+        $places = Enrollment::with('section.academicYear')->whereIn('student_id', $ids)->get()->groupBy('student_id');
+        $left = StudentLeaving::open()->whereIn('student_id', $ids)->pluck('student_id')->flip();
+        $documents = $this->certificates($ids)->groupBy('student_id');
+
+        return $batches->map(fn ($batch) => ['batch' => $batch, 'rows' => $batch->items->sortBy('student.name')->map(fn ($item) => [
+            'item' => $item,
+            'problem' => $this->graduationProblem($batch, $item, $item->student, $places->get($item->student_id, collect()), $left->has($item->student_id)),
+            'documents' => $documents->get($item->student_id, collect())->where('created_at', '>=', $batch->applied_at),
+        ])->values()])->values();
+    }
+
+    /** The student's graduation by a batch of the active school year, if the Principal can still undo it. */
+    public function undoableGraduation(Student $student): ?PromotionBatchItem
+    {
+        if ($student->enrollment_status !== 'Graduated') {
+            return null;
+        }
+        $item = PromotionBatchItem::with('batch.fromSection.academicYear')->graduations()->standing()->where('student_id', $student->id)
+            ->whereHas('batch', fn ($q) => $q->where('status', 'Applied'))->latest('id')->first();
+
+        return $item && $this->graduationProblem($item->batch, $item, $student, Enrollment::with('section.academicYear')->where('student_id', $student->id)->get(),
+            StudentLeaving::open()->where('student_id', $student->id)->exists()) === null ? $item : null;
+    }
+
+    /**
+     * Take back one student's graduation by a batch, applied by mistake: Enrolled again, and their place in
+     * the class Active again. Nobody else in the batch changes. The batch keeps the decision, marked undone,
+     * and the student waits for a new one ({@see waiting()}). Results don't change: a finished place counts
+     * like an active one.
+     *
+     * @return list<string> what the Principal still has to know
+     */
+    public function undoGraduation(PromotionBatch $batch, int $studentId, User $principal, string $reason): array
+    {
+        return DB::transaction(function () use ($batch, $studentId, $principal, $reason) {
+            // Locks before any plain read, in apply()'s order. The year too: activating the next one ends the time to undo.
+            $batch = PromotionBatch::lockForUpdate()->findOrFail($batch->id);
+            $student = Student::lockForPlacement([$studentId])->first() ?? abort(404);
+            $section = Section::lockForUpdate()->findOrFail($batch->from_section_id);
+            $section->setRelation('academicYear', AcademicYear::sharedLock()->findOrFail($section->academic_year_id));
+            $batch->setRelation('fromSection', $section);
+            $places = Enrollment::with('section.academicYear')->where('student_id', $student->id)->orderBy('id')->lockForUpdate()->get();
+            $item = PromotionBatchItem::where('promotion_batch_id', $batch->id)->where('student_id', $student->id)->graduations()->lockForUpdate()->first();
+            abort_unless($item && $batch->status === 'Applied', 404);
+            if ($problem = $this->graduationProblem($batch, $item, $student, $places, StudentLeaving::open()->where('student_id', $student->id)->exists())) {
+                throw new ActionRefused($problem.' Nothing was changed.');
+            }
+
+            $student->update(['enrollment_status' => 'Enrolled']);
+            $places->firstWhere('section_id', $section->id)->update(['status' => 'Active']);
+            $item->update(['outcome' => PromotionBatchItem::UNDONE]);
+
+            $notes = [];
+            $taken = Enrollment::where('section_id', $section->id)->where('status', 'Active')->count();
+            if ($taken > $section->capacity) {
+                $notes[] = "{$section->name} now has {$taken} students for {$section->capacity} ".str('seat')->plural($section->capacity).'.';
+            }
+            if ($text = self::certificatesText($this->certificates([$student->id])->where('created_at', '>=', $batch->applied_at))) {
+                $notes[] = $text;
+            }
+            // Prepared before the first one was applied: it would decide them again.
+            $waiting = PromotionBatchItem::where('student_id', $student->id)->whereHas('batch', fn ($q) => $q->whereIn('status', ['Pending', 'VP_Approved']))->pluck('action');
+            if ($waiting->isNotEmpty()) {
+                $notes[] = "Another batch that waits for approval also names them ({$waiting->unique()->implode(', ')}). The VP or the Principal can return it if that is wrong.";
+            }
+            $this->notifyUndone($batch, $student, $reason, $notes);
+            array_push($notes, ...$this->newBatchProblems($section));
+            $this->audit->log($principal, 'Undid graduation', 'Student', $student->id, [
+                'batch' => $batch->id, 'class' => $section->name, 'status' => ['from' => 'Graduated', 'to' => 'Enrolled'], 'reason' => $reason,
+            ]);
+
+            return $notes;
+        }, AuditService::ATTEMPTS);
+    }
+
+    /** @return list<string> what has to happen before the Registrar can prepare the new batch */
+    private function newBatchProblems(Section $section): array
+    {
+        $problems = [];
+        if (SystemSetting::get('promotion_window_open', '1') !== '1') {
+            $problems[] = 'The promotion window is closed. Open it on Setup & Controls, so the Registrar can prepare a new batch.';
+        }
+        if ($open = TermReopening::openFor($section->id)) {
+            $problems[] = "The Registrar can prepare a new batch once the reopen of {$open->term->name} is finished.";
+        } elseif ($this->results->promotionBlocker($section)) {
+            $problems[] = 'The Registrar can prepare a new batch once every term of the year is locked.';
+        }
+
+        return $problems;
+    }
+
+    /**
+     * Why this graduation can't be undone, or null.
+     *
+     * @param  Collection<int, Enrollment>  $places  all the student's places, with their section and its year
+     */
+    private function graduationProblem(PromotionBatch $batch, PromotionBatchItem $item, Student $student, Collection $places, bool $left): ?string
+    {
+        $section = $batch->fromSection;
+        $year = (string) $section->academicYear?->year_label;
+        $elsewhere = $places->first(fn ($e) => $e->status === 'Active' && ((string) $e->section->academicYear?->year_label >= $year));
+
+        return match (true) {
+            $item->isUndone() => "{$student->name}'s graduation was already undone.",
+            StudentId::isErased($student->student_id_number), $student->enrollment_status !== 'Graduated' => "{$student->name} isn't marked Graduated any more.",
+            // Marked Graduated or left on their record since: that has its own undo.
+            $left => "{$student->name} was marked as left on their record. The Registrar can use \"Undo leaving\" there.",
+            ! $section->academicYear?->is_active => "{$year} isn't the active school year any more. {$student->name} can come back through Student List Import or an application.",
+            $section->isArchived() => "{$section->name} is archived. Restore the class first.",
+            $elsewhere !== null => "{$student->name} already has a place in {$elsewhere->section->name} ({$elsewhere->section->academicYear?->year_label}).",
+            $places->firstWhere('section_id', $section->id)?->status !== 'Completed' => "{$student->name}'s place in {$section->name} was changed since.",
+            default => null,
+        };
+    }
+
+    /** Certificates and transcripts, which a graduate gets. @param  iterable<int>  $studentIds */
+    private function certificates(iterable $studentIds): Collection
+    {
+        return DocumentRequest::whereIn('student_id', collect($studentIds))->whereIn('type', ['Completion Certificate', 'Transcript'])->orderBy('id')->get();
+    }
+
+    /** What to do about the certificates prepared since the graduation; they are kept. */
+    public static function certificatesText(Collection $documents): ?string
+    {
+        [$printed, $other] = $documents->partition(fn (DocumentRequest $d) => $d->generated_at !== null || $d->status === 'Printed');
+        [$printed, $other] = [$printed->pluck('type')->unique(), $other->pluck('type')->unique()];
+
+        return trim(($printed->isNotEmpty() ? $printed->implode(' and ').($printed->count() > 1 ? ' were already printed. Ask for the printed copies back. ' : ' was already printed. Ask for the printed copy back. ') : '')
+            .($other->isNotEmpty() ? $other->implode(' and ').($other->count() > 1 ? ' are still on Documents. They are kept.' : ' is still on Documents. It is kept.') : '')) ?: null;
+    }
+
+    /** The Registrar and the VP with the reason; the class teacher without it. */
+    private function notifyUndone(PromotionBatch $batch, Student $student, string $reason, array $notes): void
+    {
+        $section = $batch->fromSection;
+        $title = "{$section->name}: graduation undone for {$student->name}";
+        $body = "They are Enrolled in {$section->name} again and wait for a new promotion decision. Reason: {$reason}".(preg_match('/[.!?]$/', $reason) ? '' : '.').($notes ? ' '.implode(' ', $notes) : '');
+        $pages = ['registrar' => 'registrar.promotions.index', 'vp_academic' => 'vp_academic.approvals.index'];
+        $told = User::role(array_keys($pages))->where('status', 'Active')->get();
+        foreach ($told as $user) {
+            $page = collect($pages)->first(fn ($route, $role) => $user->hasRole($role));
+            $user->notify(new ResultsNotice('graduation_undone', $title, $body, route($page), [$student->id]));
+        }
+        // A staff profile's id is its user's id.
+        User::whereKey($section->homeroom_teacher_id)->whereNotIn('id', $told->modelKeys())->where('status', 'Active')->first()
+            ?->notify(new ResultsNotice('graduation_undone', $title, "They were marked Graduated by mistake and are in {$section->name} again.", route('teacher.classes.index'), [$student->id]));
+    }
+
     /**
      * What applying the batch would do to each student now: item id => outcome, skip reason and the
      * class kept. The approval pages show it; apply() works it out again with the records locked.
@@ -168,7 +336,7 @@ class PromotionService
 
     /**
      * Students who still need a promotion decision after their class's batch was applied: skipped by
-     * it, or added to the class later. Worked out from the records, so a student leaves the list when
+     * it, graduated by it and undone, or added to the class later. Worked out from the records, so a student leaves the list when
      * a later batch decides them, they get a class in a later school year, or they leave the school.
      * (Students held by SUPW are not here: Hold is a decision.)
      *
@@ -176,10 +344,13 @@ class PromotionService
      */
     public function waiting(): Collection
     {
-        $skipped = PromotionBatchItem::with(['student', 'batch.fromSection.academicYear'])->where('outcome', PromotionBatchItem::SKIPPED)
+        $skipped = PromotionBatchItem::with(['student', 'batch.fromSection.academicYear'])->whereIn('outcome', [PromotionBatchItem::SKIPPED, PromotionBatchItem::UNDONE])
             ->whereHas('batch', fn ($q) => $q->where('status', 'Applied'))
             ->whereHas('student', fn ($q) => $q->where('enrollment_status', 'Enrolled'))
-            ->orderByDesc('id')->get()->map(fn ($item) => ['student' => $item->student, 'section' => $item->batch->fromSection, 'item' => $item]);
+            ->orderByDesc('id')->get()
+            // Undone, and skipped as "already graduated" by another batch before that: the undoing is the reason.
+            ->sortBy(fn ($item) => $item->skip_reason === 'graduated' ? 1 : 0)
+            ->map(fn ($item) => ['student' => $item->student, 'section' => $item->batch->fromSection, 'item' => $item]);
         // In a class whose batch was applied, but in no applied batch of that class.
         $added = Enrollment::with(['student', 'section.academicYear'])->where('status', 'Active')
             ->whereHas('student', fn ($q) => $q->where('enrollment_status', 'Enrolled'))
@@ -195,7 +366,7 @@ class PromotionService
         }
         $ids = $rows->pluck('student.id')->unique();
         $active = Enrollment::with('section.academicYear')->whereIn('student_id', $ids)->where('status', 'Active')->get()->groupBy('student_id');
-        $decided = PromotionBatchItem::with('batch.fromSection')->notSkipped()->whereIn('student_id', $ids)
+        $decided = PromotionBatchItem::with('batch.fromSection')->standing()->whereIn('student_id', $ids)
             ->whereHas('batch', fn ($q) => $q->where('status', 'Applied'))->get()->groupBy('student_id');
 
         return $rows->map(function ($row) use ($active, $decided) {
@@ -217,7 +388,11 @@ class PromotionService
                 'student' => $student,
                 'section' => $section,
                 'class' => $class,
-                'reason' => $item ? PromotionBatchItem::skipText($item->skip_reason) : 'was not in the batch',
+                'reason' => match (true) {
+                    $item === null => 'was not in the batch',
+                    $item->isUndone() => 'their graduation was undone',
+                    default => PromotionBatchItem::skipText($item->skip_reason),
+                },
                 'todo' => match (true) {
                     $item?->skip_reason === 'placed_later' => 'Prepare a batch with Promote to keep the later class, or mark the student Graduated on their record.',
                     $item?->skip_reason === 'earlier_record' && $class !== null => "Prepare a batch for {$class->name} and choose another class for them.",

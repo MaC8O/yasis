@@ -59,7 +59,7 @@ class PromotionBatch extends Model
 
     /**
      * Once a class has an applied batch, a later batch is only for the students still waiting for a
-     * decision: held by it (L3, SUPW Incomplete), skipped by it, or added to the class since. All are
+     * decision: held by it (L3, SUPW Incomplete), skipped by it, graduated by it and undone, or added to the class since. All are
      * still in the class and the school. Null when the class has no applied batch yet (the batch
      * covers the whole class).
      *
@@ -81,7 +81,7 @@ class PromotionBatch extends Model
 
         return $inClass->filter(function ($id) use ($latest, $placedLater) {
             $item = $latest->get($id);
-            if ($item && ! $item->isSkipped()) {
+            if ($item && ! $item->leftUndecided()) {
                 return $item->action === PromotionBatchItem::HOLD;
             }
 

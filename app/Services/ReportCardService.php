@@ -343,7 +343,7 @@ class ReportCardService
     private function placement(Student $student, int $sectionId): ?array
     {
         $item = PromotionBatchItem::with(['toSection.gradeLevel', 'toSection.academicYear', 'keptSection.gradeLevel', 'keptSection.academicYear'])
-            ->where('student_id', $student->id)->where('action', 'Promote')->notSkipped()
+            ->where('student_id', $student->id)->where('action', 'Promote')->standing()
             ->where(fn ($q) => $q->whereNotNull('to_section_id')->orWhere('outcome', PromotionBatchItem::KEPT))
             ->whereHas('batch', fn ($q) => $q->where('from_section_id', $sectionId)->where('status', 'Applied'))
             ->latest('id')->first();

@@ -356,6 +356,12 @@ class CountStudentAgainTest extends TestCase
         $preview = app(TermReopeningService::class)->countAgainPreview($r)[0];
         $this->assertSame(['from' => '4', 'to' => '5'], $preview['year_total']);
         $this->assertSame(5, $preview['cards']['now']);
+        // The VP reads both on the page before deciding: the term's and the year's.
+        $page = $this->actingAs($this->vp->user)->get('/vp_academic/approvals')->assertOk()
+            ->assertSee('Total number in class: 4 → 5')->assertSee('Total number in class for the year: 4 → 5');
+        foreach (['Second' => 'none → 2', 'Third' => '2 → 3', 'Fourth' => '3 → 4', 'Fifth' => '4 → 5'] as $name => $move) {
+            $page->assertSee("Position of {$name} Pupil: {$move}")->assertSee("Year position of {$name} Pupil: {$move}");
+        }
         $this->approve($r);
         $this->assertSame([4, [1, null, 2, 3, 4]], $year());
         $this->assertSame(5, $this->close($r)['revised']);

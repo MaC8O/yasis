@@ -10,6 +10,7 @@ use App\Models\AuditLog;
 use App\Models\DocumentRequest;
 use App\Models\Enrollment;
 use App\Models\LessonAttendance;
+use App\Models\PromotionBatchItem;
 use App\Models\Section;
 use App\Models\Student;
 use App\Models\StudentExitRequest;
@@ -317,7 +318,8 @@ class StudentLeavingService
 
         return $undoable
             ? "the student finished {$place->section->name} in {$place->section->academicYear->year_label} and is marked Graduated. If that was a mistake, use Undo leaving on the student's record"
-            : "the student graduated from {$place->section->name} in {$place->section->academicYear->year_label}, so they can't be enrolled again in that school year. They can come back in a later one";
+            : "the student graduated from {$place->section->name} in {$place->section->academicYear->year_label}, so they can't be enrolled again in that school year. They can come back in a later one"
+                .(app(PromotionService::class)->undoableGraduation($student) ? '. If that was a mistake, the Principal can undo the graduation on Approvals' : '');
     }
 
     /**
@@ -493,14 +495,19 @@ class StudentLeavingService
 
     /**
      * Students marked as left before this system recorded the last school day (December 2026): their
-     * class place is still Active and nothing says when they left.
+     * class place is still Active and nothing says when they left. Not a student graduated by a promotion
+     * batch of the active year who still has an old place from an earlier one: while that graduation can be
+     * undone, a leaving would get in the way.
      */
     public static function withoutLastDay()
     {
         return Student::query()->where('enrollment_status', '!=', 'Enrolled')
             ->where('student_id_number', 'not like', StudentId::ERASED_PREFIX.'%')
             ->whereHas('enrollments', fn ($q) => $q->where('status', 'Active'))
-            ->whereDoesntHave('leavings', fn ($q) => $q->open());
+            ->whereDoesntHave('leavings', fn ($q) => $q->open())
+            ->where(fn ($q) => $q->where('enrollment_status', '!=', 'Graduated')
+                ->orWhereNotIn('students.id', PromotionBatchItem::graduations()->standing()->whereHas('batch', fn ($b) => $b->where('status', 'Applied')
+                    ->whereHas('fromSection.academicYear', fn ($y) => $y->where('is_active', true)))->select('student_id')));
     }
 
     /**

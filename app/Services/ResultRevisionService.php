@@ -159,7 +159,7 @@ class ResultRevisionService
             return [];
         }
 
-        return PromotionBatchItem::with('batch')->notSkipped()->whereIn('student_id', $ids)
+        return PromotionBatchItem::with('batch')->standing()->whereIn('student_id', $ids)
             ->whereHas('batch', fn ($q) => $q->where('from_section_id', $section->id)->whereIn('status', ['VP_Approved', 'Applied']))
             ->orderBy('id')->get()->keyBy('student_id')
             ->map(fn ($item) => ['action' => $item->action, 'batch_status' => $item->batch->status])->all();

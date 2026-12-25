@@ -340,8 +340,11 @@ class TermReopeningTest extends TestCase
         // A student the batch skipped has no promotion to review.
         $changes = [$this->pupil->id => [['label' => 'Pass or fail']]];
         $this->assertCount(1, app(\App\Services\ResultRevisionService::class)->promotionFlags($this->section, $changes));
-        PromotionBatchItem::query()->update(['outcome' => 'Skipped']);
-        $this->assertCount(0, app(\App\Services\ResultRevisionService::class)->promotionFlags($this->section, $changes));
+        // Nor has one whose graduation was undone.
+        foreach (['Skipped', 'Undone'] as $outcome) {
+            PromotionBatchItem::query()->update(['outcome' => $outcome]);
+            $this->assertCount(0, app(\App\Services\ResultRevisionService::class)->promotionFlags($this->section, $changes));
+        }
     }
 
     public function test_freezing_again_with_no_changes_closes_without_revisions(): void
