@@ -27,7 +27,14 @@ Laravel 12, PHP 8.3, MariaDB, Blade, Tailwind CSS, Alpine.js. Morgan is the only
 - All tests use one database, `yasis_test`. Only the main session runs tests, one part at a time.
 - Before each part, check that MySQL is reachable, nothing else is using `yasis_test`, and more than 1.5 GB of memory is free. If not, wait and say so.
 - Never run tests against `yasis_db`.
+- Before a full test run, check again that more than 1.5 GB of memory is free. Run one heavy job at a time.
+- Ask Morgan before any load test.
 - Open a PR only when every part passes on the final commit. Report the totals. A PR with no code changes doesn't need tests.
+
+## Local MySQL
+
+- Morgan starts and stops the local MySQL from XAMPP. If it isn't running, ask him.
+- Never start a second server on the same data folder.
 
 ## Private data
 
