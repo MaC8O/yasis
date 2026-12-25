@@ -6,6 +6,7 @@ use App\Models\Enrollment;
 use App\Models\ResultFreeze;
 use App\Models\StudentLeaving;
 use App\Models\Term;
+use App\Models\TermReopeningSection;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 
@@ -14,7 +15,8 @@ use Illuminate\Support\Collection;
  * student who left. The last school day counts; the days after it don't, until the return date.
  *
  * With $asOf, the leavings as they were known at that moment. A locked term always uses the moment
- * it was locked, so a leaving recorded, undone or ended later never changes its results.
+ * it was locked, so a leaving recorded, undone or ended later never changes its results. The one
+ * exception is "Count this student again", which the VP approves with a reopen.
  */
 final class TimeAway
 {
@@ -33,28 +35,45 @@ final class TimeAway
     /** Everyone with a place, past or present, in these classes. @param  iterable<int>  $sectionIds */
     public static function forSections(iterable $sectionIds, ?CarbonInterface $asOf = null): self
     {
-        return self::load(StudentLeaving::whereIn('student_id', Enrollment::whereIn('section_id', collect($sectionIds)->all())->select('student_id')), $asOf);
+        return self::load(self::inSections($sectionIds), $asOf);
     }
 
     /**
      * As known when the results were locked. By created_at, not frozen_at: on MariaDB
      * 10.4 updating the row moved frozen_at until 2027_09_20_090000 (older rows can still have a wrong one). The period's dates are the freeze's too, so editing a locked term's
-     * dates doesn't change who had left. @param  iterable<int>  $sectionIds
+     * dates doesn't change who had left. Left out: the undone leavings of students counted again.
+     *
+     * @param  iterable<int>  $sectionIds
+     * @param  list<int>  $without  more leaving ids to leave out, to ask what counting a student again would do
      */
-    public static function forFreeze(ResultFreeze $freeze, iterable $sectionIds): self
+    public static function forFreeze(ResultFreeze $freeze, iterable $sectionIds, array $without = []): self
     {
         [$from, $to] = [$freeze->result_rules['counted_from'] ?? null, $freeze->result_rules['counted_to'] ?? null];
-        $away = self::forSections($sectionIds, $freeze->created_at);
+        $away = self::load(self::inSections($sectionIds), $freeze->created_at,
+            fn () => array_merge($without, ...array_values(TermReopeningSection::countedAgain($freeze, $sectionIds))));
 
         return $from && $to ? new self($away->periods, [$from, $to]) : $away;
     }
 
-    /** Strictly before $asOf: the lock and a leaving wait for each other, so one in the same second is read the same way every time. */
-    private static function load($query, ?CarbonInterface $asOf): self
+    /** The leavings of everyone with a place, past or present, in these classes. @param  iterable<int>  $sectionIds */
+    private static function inSections(iterable $sectionIds)
+    {
+        return StudentLeaving::whereIn('student_id', Enrollment::whereIn('section_id', collect($sectionIds)->all())->select('student_id'));
+    }
+
+    /**
+     * Strictly before $asOf: the lock and a leaving wait for each other, so one in the same second is read
+     * the same way every time. $without gives leaving ids to leave out; asked only when one was undone since.
+     */
+    private static function load($query, ?CarbonInterface $asOf, ?\Closure $without = null): self
     {
         $asOf ? $query->where('created_at', '<', $asOf)->where(fn ($q) => $q->whereNull('undone_at')->orWhere('undone_at', '>=', $asOf)) : $query->inForce();
         $periods = [];
-        foreach ($query->orderBy('last_day')->get(['student_id', 'last_day', 'return_date', 'returned_at']) as $row) {
+        $rows = $query->orderBy('last_day')->get(['id', 'student_id', 'last_day', 'return_date', 'returned_at', 'undone_at']);
+        if ($without && $rows->contains(fn ($row) => $row->undone_at !== null)) {
+            $rows = $rows->whereNotIn('id', $without());
+        }
+        foreach ($rows as $row) {
             $known = ! $asOf || ($row->returned_at && $row->returned_at->lt($asOf));
             $periods[(int) $row->student_id][] = ['last' => $row->last_day->toDateString(), 'back' => $known ? $row->return_date?->toDateString() : null];
         }

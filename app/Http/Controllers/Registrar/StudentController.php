@@ -246,6 +246,7 @@ class StudentController extends Controller
             'leftOn' => \App\Models\StudentLeaving::lastDays($student->enrollments),
             'leaving' => $leaving = $leavings->undoable($student),
             'lockedWithout' => $leaving ? $leavings->lockedWithout($leaving) : [],
+            'canCountAgain' => $leaving && $leavings->lockedWithout($leaving, canReopen: true) !== [],
             'returnChoices' => $leavings->returnChoices($student),
             'graduatedProblem' => $leavings->graduatedProblem($student),
             'timesAway' => $student->leavings()->inForce()->whereNotNull('return_date')->orderBy('last_day')->get(),

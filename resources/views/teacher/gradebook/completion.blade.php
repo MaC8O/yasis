@@ -70,6 +70,7 @@
                             <li class="py-3 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4" data-supw-row="{{ $student->id }}">
                                 <label for="w-{{ $student->id }}" class="min-w-0 flex-1">
                                     <span class="font-semibold">{{ $student->name }}</span>
+                                    @include('teacher.gradebook.partials.row-note')
                                     <span class="block text-xs text-neutral-400">{{ $student->student_id_number }}</span>
                                 </label>
                                 <select id="w-{{ $student->id }}" name="words[{{ $student->id }}]" @disabled($locked)

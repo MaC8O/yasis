@@ -293,7 +293,7 @@
                         <tbody>
                             @forelse ($roster as $student)
                                 <tr class="hover:bg-neutral-50/50">
-                                    <td class="sticky left-0 z-10 bg-white py-2 pr-4 font-semibold border-b border-neutral-100 whitespace-nowrap">{{ $student->name }}</td>
+                                    <td class="sticky left-0 z-10 bg-white py-2 pr-4 font-semibold border-b border-neutral-100 whitespace-nowrap">{{ $student->name }}@include('teacher.gradebook.partials.row-note')</td>
                                     @foreach ($gridCategories as $ci => $category)
                                         @if ($category->isAttendance())
                                             @php $att = $attendance['students'][$student->id] ?? null; @endphp
@@ -515,7 +515,7 @@
                 <input type="hidden" name="term_id" value="{{ $term?->id }}">
                 @php $typedComments = (int) old('term_id') === $term?->id ? old('comments', []) : []; @endphp
                 <div class="space-y-3">
-                    @foreach ($roster as $student)
+                    @foreach ($commentRows as $student)
                         <div>
                             <label for="comment-{{ $student->id }}" class="block text-xs font-semibold text-neutral-500 mb-1">{{ $student->name }}</label>
                             <input id="comment-{{ $student->id }}" type="text" name="comments[{{ $student->id }}]" maxlength="500"

@@ -168,7 +168,7 @@
                                 <p class="text-sm text-warning font-semibold">A document from this leaving was already printed, so the documents will be kept. Ask for the printed copy back.</p>
                             @endif
                             @if ($lockedWithout)
-                                <p class="text-sm text-warning font-semibold" data-locked-without>{{ implode(' and ', $lockedWithout) }} {{ count($lockedWithout) === 1 ? 'was' : 'were' }} locked while the student was marked as left. They stay without a position there.</p>
+                                <p class="text-sm text-warning font-semibold" data-locked-without>{{ implode(' and ', $lockedWithout) }} {{ count($lockedWithout) === 1 ? 'was' : 'were' }} locked while the student was marked as left. They stay without a position there{{ $canCountAgain ? ', unless the Principal asks to count them again with a reopen' : '' }}.</p>
                             @endif
                             <div>
                                 <label for="undo_reason" class="block text-sm font-semibold mb-1">Reason</label>

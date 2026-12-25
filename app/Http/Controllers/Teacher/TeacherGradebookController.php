@@ -19,6 +19,7 @@ use App\Models\Subject;
 use App\Models\SubjectOffering;
 use App\Models\SubjectStatus;
 use App\Models\Term;
+use App\Models\TermReopening;
 use App\Services\AttendanceScoreService;
 use App\Services\AuditService;
 use App\Services\ClassCheck;
@@ -26,6 +27,8 @@ use App\Services\GradebookTemplateService;
 use App\Services\ResultService;
 use App\Services\SubjectStatusService;
 use App\Services\TeacherScope;
+use App\Services\TermReopeningService;
+use Illuminate\Database\Eloquent\Collection as Students;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Maatwebsite\Excel\Facades\Excel;
@@ -50,9 +53,13 @@ class TeacherGradebookController extends Controller
         app(ClassCheck::class)->guard($request->user(), $what, fn () => $this->assertTeaches($request, $sectionId, $subjectId), $sectionId, $studentIds);
     }
 
-    /** Active roster student ids for a section. */
-    protected function rosterIds(int $sectionId)
+    /** The students whose marks can be saved: the class now, or in a reopened class those with a result in the term. */
+    protected function rosterIds(int $sectionId, ?TermReopening $reopening = null)
     {
+        if ($reopening) {
+            return app(TermReopeningService::class)->correctable($reopening, Section::findOrFail($sectionId));
+        }
+
         return \App\Models\Enrollment::where('section_id', $sectionId)->where('status', 'Active')->pluck('student_id');
     }
 
@@ -91,6 +98,62 @@ class TeacherGradebookController extends Controller
         }
 
         return $reopening;
+    }
+
+    /**
+     * Inside the transaction that writes marks: the term is held, as "Lock again" and locking hold it, and
+     * checked once more, so a mark or comment can't be saved just after the class was locked. Then the items,
+     * so two saves of the same item wait for each other. Both before any plain read.
+     *
+     * @param  array<int>  $assessmentIds
+     */
+    private function holdScoresOpen(?int $termId, int $sectionId, ?TermReopening $reopening, array $assessmentIds = []): void
+    {
+        $term = $termId ? Term::sharedLock()->findOrFail($termId) : null;
+        if ($assessmentIds) {
+            Assessment::whereIn('id', $assessmentIds)->orderBy('id')->lockForUpdate()->get(['id']);
+        }
+        if ($this->assertScoresOpen($term, $sectionId)?->id !== $reopening?->id) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['term' => "{$term->name} was locked or reopened while you were saving. Nothing was saved. Open the gradebook again."]);
+        }
+    }
+
+    /** The approved reopen of the class, when the term is locked. */
+    private function reopeningOf(?Term $term, int $sectionId): ?TermReopening
+    {
+        return $term?->is_locked ? TermReopening::approvedFor($sectionId, $term->id) : null;
+    }
+
+    /**
+     * The rows of a gradebook page. While the class is reopened: everyone with a result in the term, those
+     * who left included; `without` are the students of the class who have none, so take no marks.
+     *
+     * @return array{rows: Students, without: Students}
+     */
+    private function gradebookRows(Section $section, Students $class, ?TermReopening $reopening): array
+    {
+        if (! $reopening) {
+            return ['rows' => $class, 'without' => new Students];
+        }
+        $ids = $this->rosterIds($section->id, $reopening);
+        $lastDays = $section->leftPlaces()->pluck('last_day', 'student_id');
+        $others = Student::whereIn('id', $ids->diff($class->modelKeys()))->orderBy('name')->get(Student::BASIC)
+            ->each(fn (Student $s) => $s->setAttribute('left_on', $lastDays[$s->id] ?? null));
+
+        return ['rows' => $class->whereIn('id', $ids)->concat($others)->values(), 'without' => $class->whereNotIn('id', $ids)->values()];
+    }
+
+    /** In a reopened class, a student with no result in the term takes no marks unless the VP approved counting them again. */
+    private function refuseWithoutResult(int $sectionId, ?TermReopening $reopening, iterable $studentIds): void
+    {
+        if (! $reopening) {
+            return;
+        }
+        $ids = collect($studentIds)->map(fn ($id) => (int) $id)->intersect($this->rosterIds($sectionId))->diff($this->rosterIds($sectionId, $reopening));
+        if ($ids->isNotEmpty()) {
+            $names = Student::whereIn('id', $ids)->orderBy('name')->pluck('name')->implode(', ');
+            throw new ActionRefused("{$names}: no result in {$reopening->term->name} when it was locked, so no marks can be entered. Nothing was saved. The rest of what you typed is still on the page.");
+        }
     }
 
     /** What a student who left has in this gradebook: each item's score, and the result. */
@@ -144,15 +207,18 @@ class TeacherGradebookController extends Controller
             ? SubjectOffering::where('grade_level_id', $section->grade_level_id)->where('subject_id', $subject->id)->active()->first()
             : null;
         if ($offering?->usesCompletion()) {
-            $roster = $section->enrollments()->with('student')->where('status', 'Active')->get()->pluck('student')->sortBy('name')->values();
+            $class = new Students($section->enrollments()->with('student')->where('status', 'Active')->get()->pluck('student')->sortBy('name')->values());
+            ['rows' => $roster, 'without' => $without] = $this->gradebookRows($section, $class, $reopening);
 
             return view('teacher.gradebook.completion', [
                 'assignments' => $assignments, 'earlier' => $earlier, 'readOnly' => $readOnly, 'section' => $section, 'subject' => $subject, 'terms' => $terms, 'term' => $term,
-                'offering' => $offering, 'roster' => $roster, 'left' => $left = $term ? app(\App\Services\ReportCardActionsService::class)->leftIn($section, $term) : collect(),
+                'offering' => $offering, 'roster' => $roster, 'without' => $without,
+                'counted' => $reopening ? app(TermReopeningService::class)->counted($reopening)[$section->id] ?? [] : [],
+                'left' => $left = $term ? app(\App\Services\ReportCardActionsService::class)->leftIn($section, $term)->whereNotIn('id', $reopening ? $roster->modelKeys() : [])->values() : collect(),
                 'leftLines' => $left->isEmpty() ? [] : collect($resultService->words($section, $term))->map(fn ($words) => $words[$subject->id] ?? null)->filter()->all(),
                 'openReopening' => $openReopening, 'reopening' => $reopening,
                 'familiesHaveIt' => $term && app(\App\Services\ResultRevisionService::class)->lateCompleteShows($term, $section),
-                'words' => $term ? app(SubjectStatusService::class)->words($section, $subject->id, $term) : [],
+                'words' => $term ? app(SubjectStatusService::class)->words($section, $subject->id, $term, $reopening) : [],
             ]);
         }
 
@@ -177,7 +243,8 @@ class TeacherGradebookController extends Controller
         $archivedCategories = $allCategories->whereNotNull('archived_at')
             ->filter(fn ($c) => $c->assessments->isNotEmpty() || ! $usesTemplate)->values();
 
-        $roster = $section->enrollments()->with('student')->where('status', 'Active')->get()->pluck('student');
+        $class = new Students($section->enrollments()->with('student')->where('status', 'Active')->get()->pluck('student'));
+        ['rows' => $roster, 'without' => $without] = $this->gradebookRows($section, $class, $reopening);
 
         // The Attendance category's figures, and students with section school days that have no record for them.
         $attendance = $usesTemplate && $term ? $attendanceScores->forSectionTerm($section, $term) : null;
@@ -197,8 +264,9 @@ class TeacherGradebookController extends Controller
             : null;
 
         $isHomeroom = ! $readOnly && $scope->isHomeroom($teacher, $section->id);
+        $commentRows = $roster->concat($without);
         $comments = $isHomeroom
-            ? ReportCardComment::where('term_id', $term?->id)->whereIn('student_id', $roster->pluck('id'))->get()->keyBy('student_id')
+            ? ReportCardComment::where('term_id', $term?->id)->whereIn('student_id', $commentRows->pluck('id'))->get()->keyBy('student_id')
             : collect();
 
         $changeRequests = GradeChangeRequest::where('term_id', $term?->id)
@@ -207,7 +275,7 @@ class TeacherGradebookController extends Controller
             ->with(['assessment', 'student'])
             ->latest()->get();
 
-        $left = $term ? app(\App\Services\ReportCardActionsService::class)->leftIn($section, $term) : collect();
+        $left = $term ? app(\App\Services\ReportCardActionsService::class)->leftIn($section, $term)->whereNotIn('id', $reopening ? $roster->modelKeys() : [])->values() : collect();
 
         // The section's grading scheme, so the grid can preview the letter as scores are typed, with the
         // same rounding and bands ResultService uses. A subject outside the curriculum has no letter.
@@ -236,6 +304,9 @@ class TeacherGradebookController extends Controller
             'missingAttendance' => $missingAttendance,
             'notices' => $notices,
             'roster' => $roster,
+            'without' => $without,
+            'counted' => $reopening ? app(TermReopeningService::class)->counted($reopening)[$section->id] ?? [] : [],
+            'commentRows' => $commentRows,
             'left' => $left,
             // The grade change form lists only students with a result in the locked term.
             'correctable' => $listed === null ? $roster->concat($left) : $roster->concat($left)->whereIn('id', $listed)->values(),
@@ -274,7 +345,9 @@ class TeacherGradebookController extends Controller
         abort_unless($offering?->usesCompletion(), 404);
         $term = Term::findOrFail($data['term_id']);
         abort_unless($term->academic_year_id === $section->academic_year_id, 404);
-        app(ClassCheck::class)->assertOnList($request->user(), 'SUPW words', $section, $typed->all(), $this->rosterIds($section->id));
+        $reopening = $this->reopeningOf($term, $section->id);
+        $this->refuseWithoutResult($section->id, $reopening, $typed->keys());
+        app(ClassCheck::class)->assertOnList($request->user(), 'SUPW words', $section, $typed->all(), $this->rosterIds($section->id, $reopening));
 
         try {
             $changed = $statuses->save($section, Subject::findOrFail($data['subject_id']), $term, $data['words'] ?? [], $request->user());
@@ -514,7 +587,8 @@ class TeacherGradebookController extends Controller
         $category = $this->assertTeachesAssessment($request, $assessment);
         $section = Section::findOrFail($category->section_id);
 
-        $roster = $section->enrollments()->with('student')->where('status', 'Active')->get()->pluck('student');
+        $class = new Students($section->enrollments()->with('student')->where('status', 'Active')->get()->pluck('student'));
+        $roster = $this->gradebookRows($section, $class, $this->reopeningOf($category->term, $section->id))['rows'];
 
         $csv = "student_id_number,name,score\n";
         foreach ($roster as $student) {
@@ -550,7 +624,8 @@ class TeacherGradebookController extends Controller
 
         $teacher = $request->user()->staffProfile;
         $section = Section::findOrFail($category->section_id);
-        $rosterIds = $section->enrollments()->where('status', 'Active')->pluck('student_id');
+        $inClass = $this->rosterIds($section->id);
+        $rosterIds = $this->rosterIds($section->id, $reopening);
 
         $import = new AssessmentScoresImport;
         Excel::import($import, $request->file('file'));
@@ -561,62 +636,70 @@ class TeacherGradebookController extends Controller
         $changes = [];
         $outside = [];
 
-        foreach ($import->rows as $i => $row) {
-            $rowNum = $i + 2;
+        \Illuminate\Support\Facades\DB::transaction(function () use ($import, $assessment, $category, $section, $teacher, $reopening, $inClass, $rosterIds, &$updated, &$skipped, &$errors, &$changes, &$outside) {
+            $this->holdScoresOpen($category->term_id, $section->id, $reopening, [$assessment->id]);
+            foreach ($import->rows as $i => $row) {
+                $rowNum = $i + 2;
 
-            $idNumber = trim((string) ($row['student_id_number'] ?? ''));
-            $rawScore = trim((string) ($row['score'] ?? ''));
+                $idNumber = trim((string) ($row['student_id_number'] ?? ''));
+                $rawScore = trim((string) ($row['score'] ?? ''));
 
-            if ($idNumber === '') {
-                $errors[] = "Row {$rowNum}: missing student_id_number.";
+                if ($idNumber === '') {
+                    $errors[] = "Row {$rowNum}: missing student_id_number.";
 
-                continue;
+                    continue;
+                }
+
+                if ($rawScore === '') {
+                    $skipped[] = "Row {$rowNum}: {$idNumber} — blank score, skipped.";
+
+                    continue;
+                }
+
+                if (! is_numeric($rawScore)) {
+                    $errors[] = "Row {$rowNum}: {$idNumber} — score \"{$rawScore}\" is not a number.";
+
+                    continue;
+                }
+
+                $score = (float) $rawScore;
+                if ($score < 0 || $score > (float) $assessment->max_score) {
+                    $errors[] = "Row {$rowNum}: {$idNumber} — score {$rawScore} is outside 0–{$assessment->max_score}.";
+
+                    continue;
+                }
+
+                $student = Student::where('student_id_number', $idNumber)->first();
+                if ($student && $reopening && $inClass->contains($student->id) && ! $rosterIds->contains($student->id)) {
+                    $errors[] = "Row {$rowNum}: {$idNumber} has no result in {$category->term->name} — skipped.";
+
+                    continue;
+                }
+                if (! $student || ! $rosterIds->contains($student->id)) {
+                    $errors[] = "Row {$rowNum}: {$idNumber} is not enrolled in {$section->name} — skipped.";
+                    $outside[] = $student?->id;
+
+                    continue;
+                }
+
+                $existing = Grade::where('assessment_id', $assessment->id)->where('student_id', $student->id)->first();
+                if ($existing === null || (float) $existing->score !== $score) {
+                    $changes[] = [
+                        'assessment_id' => $assessment->id,
+                        'student_id' => $student->id,
+                        'from' => $existing?->score,
+                        'to' => $score,
+                    ];
+                }
+
+                Grade::updateOrCreate(
+                    ['assessment_id' => $assessment->id, 'student_id' => $student->id],
+                    ['score' => $score, 'entered_by' => $teacher->id]
+                );
+
+                $updated[] = "Row {$rowNum}: {$idNumber} — {$score}";
             }
-
-            if ($rawScore === '') {
-                $skipped[] = "Row {$rowNum}: {$idNumber} — blank score, skipped.";
-
-                continue;
-            }
-
-            if (! is_numeric($rawScore)) {
-                $errors[] = "Row {$rowNum}: {$idNumber} — score \"{$rawScore}\" is not a number.";
-
-                continue;
-            }
-
-            $score = (float) $rawScore;
-            if ($score < 0 || $score > (float) $assessment->max_score) {
-                $errors[] = "Row {$rowNum}: {$idNumber} — score {$rawScore} is outside 0–{$assessment->max_score}.";
-
-                continue;
-            }
-
-            $student = Student::where('student_id_number', $idNumber)->first();
-            if (! $student || ! $rosterIds->contains($student->id)) {
-                $errors[] = "Row {$rowNum}: {$idNumber} is not enrolled in {$section->name} — skipped.";
-                $outside[] = $student?->id;
-
-                continue;
-            }
-
-            $existing = Grade::where('assessment_id', $assessment->id)->where('student_id', $student->id)->first();
-            if ($existing === null || (float) $existing->score !== $score) {
-                $changes[] = [
-                    'assessment_id' => $assessment->id,
-                    'student_id' => $student->id,
-                    'from' => $existing?->score,
-                    'to' => $score,
-                ];
-            }
-
-            Grade::updateOrCreate(
-                ['assessment_id' => $assessment->id, 'student_id' => $student->id],
-                ['score' => $score, 'entered_by' => $teacher->id]
-            );
-
-            $updated[] = "Row {$rowNum}: {$idNumber} — {$score}";
-        }
+        });
 
         // One entry a file for rows of students in another class (a mistyped ID number is no student).
         if ($outside = array_filter($outside)) {
@@ -642,7 +725,7 @@ class TeacherGradebookController extends Controller
         $this->assertTeachesFor($request, 'Scores', (int) $data['section_id'], (int) $data['subject_id'], collect($data['scores'] ?? [])->flatMap(fn ($row) => array_keys((array) $row)));
         $reopening = $this->assertScoresOpen(Term::find($data['term_id']), (int) $data['section_id']);
 
-        $changes = $this->writeScores($request, 'Scores', (int) $data['section_id'], (int) $data['subject_id'], $data['scores'] ?? [], (int) $data['term_id']);
+        $changes = $this->writeScores($request, 'Scores', (int) $data['section_id'], (int) $data['subject_id'], $data['scores'] ?? [], (int) $data['term_id'], $reopening);
 
         $audit->log($request->user(), 'Entered grades', 'Section', $data['section_id'], array_filter(['changes' => $changes ?: null, 'reopening' => $reopening?->id]) ?: null);
 
@@ -653,11 +736,11 @@ class TeacherGradebookController extends Controller
      * Validate and save [assessmentId => [studentId => score]] for one section + subject, all or
      * nothing. Every assessment must belong to that section + subject (and to $termId, the term whose
      * lock was checked, so an open term's id can't change a locked term's mark), every student must be on
-     * its active roster, and each score must be within 0..max_score. Blank scores are skipped.
+     * its active roster (in a reopened class: have a result in the term), and each score must be within 0..max_score. Blank scores are skipped.
      *
      * @return list<array{assessment_id: int, student_id: int, from: mixed, to: float}>
      */
-    protected function writeScores(Request $request, string $what, int $sectionId, int $subjectId, array $scores, ?int $termId = null): array
+    protected function writeScores(Request $request, string $what, int $sectionId, int $subjectId, array $scores, ?int $termId = null, ?TermReopening $reopening = null): array
     {
         $assessments = Assessment::with('category')->whereIn('id', array_keys($scores))->get()->keyBy('id');
         $errors = [];
@@ -674,7 +757,8 @@ class TeacherGradebookController extends Controller
                 $typed[$studentId][] = "{$assessment->name}: {$score}";
             }
         }
-        $check->assertOnList($request->user(), $what, Section::findOrFail($sectionId), array_map(fn ($lines) => implode(' · ', $lines), $typed), $this->rosterIds($sectionId));
+        $this->refuseWithoutResult($sectionId, $reopening, array_keys($typed));
+        $check->assertOnList($request->user(), $what, Section::findOrFail($sectionId), array_map(fn ($lines) => implode(' · ', $lines), $typed), $this->rosterIds($sectionId, $reopening));
 
         foreach ($scores as $assessmentId => $studentScores) {
             $assessment = $assessments->get((int) $assessmentId);
@@ -695,7 +779,11 @@ class TeacherGradebookController extends Controller
         $teacher = $request->user()->staffProfile;
         $changes = [];
 
-        \Illuminate\Support\Facades\DB::transaction(function () use ($scores, $teacher, &$changes) {
+        \Illuminate\Support\Facades\DB::transaction(function () use ($scores, $teacher, $assessments, $sectionId, $reopening, &$changes) {
+            if ($assessments->isNotEmpty()) {
+                // One page is one term's: every item was checked against it above.
+                $this->holdScoresOpen($assessments->first()->category->term_id, $sectionId, $reopening, $assessments->modelKeys());
+            }
             foreach ($scores as $assessmentId => $studentScores) {
                 foreach ((array) $studentScores as $studentId => $score) {
                     if ($score === null || $score === '') {
@@ -736,8 +824,10 @@ class TeacherGradebookController extends Controller
         $section = Section::findOrFail($category->section_id);
         $term = $category->term;
 
-        $roster = $section->enrollments()->with('student')->where('status', 'Active')->get()
-            ->pluck('student')->filter()->sortBy('name')->values();
+        $class = new Students($section->enrollments()->with('student')->where('status', 'Active')->get()
+            ->pluck('student')->filter()->sortBy('name')->values());
+        $reopening = $this->reopeningOf($term, $section->id);
+        ['rows' => $roster, 'without' => $without] = $this->gradebookRows($section, $class, $reopening);
         $grades = $assessment->grades()->whereIn('student_id', $roster->pluck('id'))->get()->keyBy('student_id');
 
         // Neighbouring items in the same category, for quick next/previous navigation.
@@ -751,6 +841,9 @@ class TeacherGradebookController extends Controller
             'subject' => Subject::find($category->subject_id),
             'term' => $term,
             'roster' => $roster,
+            'without' => $without,
+            'reopening' => $reopening,
+            'counted' => $reopening ? app(TermReopeningService::class)->counted($reopening)[$section->id] ?? [] : [],
             'grades' => $grades,
             'previous' => $index > 0 ? $siblings[$index - 1] : null,
             'next' => $index !== false && $index < $siblings->count() - 1 ? $siblings[$index + 1] : null,
@@ -771,7 +864,7 @@ class TeacherGradebookController extends Controller
             'scores.*' => ['nullable', 'numeric', 'min:0'],
         ], ['scores.*.numeric' => 'Scores must be numbers.', 'scores.*.min' => 'Scores cannot be negative.']);
 
-        $changes = $this->writeScores($request, 'Scores for one item', $category->section_id, $category->subject_id, [$assessment->id => $data['scores'] ?? []]);
+        $changes = $this->writeScores($request, 'Scores for one item', $category->section_id, $category->subject_id, [$assessment->id => $data['scores'] ?? []], reopening: $reopening);
 
         $audit->log($request->user(), "Entered scores for item \"{$assessment->name}\"", 'Assessment', $assessment->id, array_filter(['changes' => $changes ?: null, 'reopening' => $reopening?->id]) ?: null);
 
@@ -791,10 +884,14 @@ class TeacherGradebookController extends Controller
         $teacher = $request->user()->staffProfile;
 
         // Report-card comments are written by the student's homeroom teacher only, this school year.
-        $homeroomSection = $this->commentSections($request, 'Report-card comment', [$data['student_id'] => $data['comment']], single: true)->get((int) $data['student_id']);
+        $homeroomSection = $this->commentSections($request, 'Report-card comment', [$data['student_id'] => $data['comment']], Term::find($data['term_id']), single: true)->get((int) $data['student_id']);
         $reopening = $this->assertScoresOpen(Term::find($data['term_id']), (int) $homeroomSection);
 
-        $comment = $this->writeComment((int) $data['student_id'], (int) $data['term_id'], $teacher->id, $data['comment'], $reopening);
+        $comment = \Illuminate\Support\Facades\DB::transaction(function () use ($data, $homeroomSection, $teacher, $reopening) {
+            $this->holdScoresOpen((int) $data['term_id'], (int) $homeroomSection, $reopening);
+
+            return $this->writeComment((int) $data['student_id'], (int) $data['term_id'], $teacher->id, $data['comment'], $reopening);
+        });
 
         $audit->log($request->user(), 'Saved report-card comment', 'ReportCardComment', $comment->id, $reopening ? ['reopening' => $reopening->id, 'pending' => true] : null);
 
@@ -817,7 +914,7 @@ class TeacherGradebookController extends Controller
         $teacher = $request->user()->staffProfile;
 
         $written = collect($data['comments'])->map(fn ($c) => trim((string) $c))->filter(fn ($c) => $c !== '');
-        $sectionOf = $this->commentSections($request, 'Report-card comments', $written->all());
+        $sectionOf = $this->commentSections($request, 'Report-card comments', $written->all(), $term);
         if ($sectionOf->isEmpty()) {
             $this->assertTermUnlocked($term);
         }
@@ -848,18 +945,24 @@ class TeacherGradebookController extends Controller
 
     /**
      * The homeroom class of each student a comment is written for. A teacher with no homeroom class gets
-     * a 403; a student not in it (any more) refuses the save and keeps what was typed.
+     * a 403; a student not in it (any more) refuses the save and keeps what was typed. While the class is
+     * reopened, those who left with a result in the term are in it too.
      *
      * @param  array<int|string, string>  $written  student id => comment
      * @return \Illuminate\Support\Collection<int, int> student id => section id
      */
-    private function commentSections(Request $request, string $what, array $written, bool $single = false): \Illuminate\Support\Collection
+    private function commentSections(Request $request, string $what, array $written, ?Term $term, bool $single = false): \Illuminate\Support\Collection
     {
         $check = app(ClassCheck::class);
         $homerooms = app(TeacherScope::class)->homerooms($request->user()->staffProfile);
         $check->guard($request->user(), $what, fn () => abort_if($homerooms->isEmpty(), 403, 'Only the homeroom teacher can write report-card comments.'), null, array_keys($written));
         $sectionOf = \App\Models\Enrollment::where('status', 'Active')->whereIn('section_id', $homerooms->pluck('id'))
             ->whereIn('student_id', array_keys($written))->pluck('section_id', 'student_id');
+        foreach ($homerooms as $homeroom) {
+            if ($reopening = $this->reopeningOf($term, $homeroom->id)) {
+                $sectionOf = $sectionOf->union($this->rosterIds($homeroom->id, $reopening)->intersect(array_keys($written))->mapWithKeys(fn ($id) => [$id => $homeroom->id]));
+            }
+        }
         $check->assertOnList($request->user(), $what, $homerooms, $written, $sectionOf->keys(), single: $single);
 
         return $sectionOf;

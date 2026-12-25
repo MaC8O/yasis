@@ -13,6 +13,7 @@ use App\Models\StudentSubjectResult;
 use App\Models\Subject;
 use App\Models\SubjectOffering;
 use App\Models\Term;
+use App\Models\TermReopeningSection;
 use App\Models\User;
 use App\Services\Results\SchemeRules;
 use App\Services\Results\SectionResults;
@@ -126,7 +127,8 @@ class ResultFreezeService
 
     /**
      * What freezing these classes again would store, without storing it: the recalculation runs in a
-     * transaction that is rolled back. $snapshot reads the stored figures (before, then after).
+     * transaction that is rolled back. $snapshot reads the stored figures (before, then after);
+     * $prepare runs between the two.
      *
      * @param  iterable<Section>  $sections
      * @return array<int, array{before: array, after: array}> section id => snapshots
@@ -136,13 +138,15 @@ class ResultFreezeService
         $out = [];
         DB::beginTransaction();
         try {
+            foreach ($sections as $section) {
+                $out[$section->id] = ['before' => $snapshot($section, $term)];
+            }
             if ($prepare) {
                 $prepare();
             }
             foreach ($sections as $section) {
-                $before = $snapshot($section, $term);
                 $this->recalculate($section, $term, 'Preview');
-                $out[$section->id] = ['before' => $before, 'after' => $snapshot($section, $term)];
+                $out[$section->id]['after'] = $snapshot($section, $term);
             }
         } finally {
             DB::rollBack();
@@ -155,7 +159,8 @@ class ResultFreezeService
      * Replace a section's stored term results (and the year's, if the year is frozen) with a fresh
      * calculation under the freeze's own rules; the old rows are kept, superseded. Null when the term has no freeze.
      * It lists the students the stored results list: someone who joined the class after the lock gets no
-     * row and changes nobody's position or total, and someone who left since stays.
+     * row and changes nobody's position or total, and someone who left since stays. The only way in is
+     * "Count this student again" in a reopen, approved by the VP.
      *
      * @return ?array{freeze: int, year_freeze: ?int, students: int}
      */
@@ -166,7 +171,7 @@ class ResultFreezeService
             return null;
         }
 
-        $listed = $this->listed($freeze, $section); // before supersede(), which leaves no current row
+        $listed = $this->toList($freeze, $section); // before supersede(), which leaves no current row
         $this->supersede($freeze, $section, $reason);
         $count = $this->store($freeze, $this->results->liveSectionTerm($section, $term, $this->snapshotResolver($freeze), final: true,
             curriculumFor: $this->curriculumResolver($freeze), attendanceRules: $freeze->attendance_rules, resultRules: $freeze->result_rules, away: $this->away($freeze, $section), only: $listed),
@@ -174,7 +179,7 @@ class ResultFreezeService
 
         $year = ResultFreeze::active()->whereNull('term_id')->where('academic_year_id', $term->academic_year_id)->lockForUpdate()->first();
         if ($year) {
-            $listed = $this->listed($year, $section);
+            $listed = $this->toList($year, $section);
             $this->supersede($year, $section, $reason);
             $this->store($year, $this->results->liveSectionYear($section, $this->snapshotResolver($year), $this->curriculumResolver($year), $year->result_rules, $this->away($year, $section), $listed));
         }
@@ -293,7 +298,8 @@ class ResultFreezeService
 
     /**
      * Who had left when the freeze was made. Freezing a class again uses the same answer, so a student
-     * who left since keeps their place in it, and a leaving undone since doesn't move anyone.
+     * who left since keeps their place in it, and a leaving undone since doesn't move anyone, unless
+     * the VP approved counting that student again.
      */
     private function away(ResultFreeze $freeze, Section $section): TimeAway
     {
@@ -383,6 +389,12 @@ class ResultFreezeService
     {
         return StudentResult::where('result_freeze_id', $freeze->id)->where('section_id', $section->id)->current()
             ->orderBy('id')->pluck('student_id')->map(fn ($id) => (int) $id)->all();
+    }
+
+    /** The same, with the students counted again who had no stored result. @return list<int> */
+    private function toList(ResultFreeze $freeze, Section $section): array
+    {
+        return array_values(array_unique([...$this->listed($freeze, $section), ...array_keys(TermReopeningSection::countedAgain($freeze, [$section->id]))]));
     }
 
     private function supersede(ResultFreeze $freeze, Section $section, string $reason): void

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Enrollment;
 use App\Models\GradeChangeRequest;
 use App\Models\PromotionBatchItem;
 use App\Models\ReportAcknowledgement;
@@ -14,6 +15,8 @@ use App\Models\Term;
 use App\Models\TermReopening;
 use App\Models\User;
 use App\Notifications\ResultsNotice;
+use App\Support\TimeAway;
+use Illuminate\Support\Collection;
 
 /**
  * What a correction after a lock changed, and what follows (defence follow-up, PR B). Used when a
@@ -32,17 +35,17 @@ class ResultRevisionService
     /** Term figures compared, with the label shown. */
     private const TERM_FIELDS = [
         'status' => 'Status', 'result_value' => 'Result', 'class_label' => 'Class', 'passed' => 'Pass or fail',
-        'position' => 'Position', 'days_absent' => 'Days absent', 'attendance_pct' => 'Attendance %',
+        'position' => 'Position', 'days_absent' => 'Days absent', 'attendance_pct' => 'Attendance %', 'class_total' => 'Total number in class',
     ];
 
     /** Year figures compared (when the year is frozen). */
     private const YEAR_FIELDS = [
         'result_value' => 'Year result', 'class_label' => 'Year class', 'passed' => 'Year pass or fail',
-        'outcome' => 'Year outcome', 'recommendation' => 'Promotion recommendation', 'position' => 'Year position',
+        'outcome' => 'Year outcome', 'recommendation' => 'Promotion recommendation', 'position' => 'Year position', 'class_total' => 'Year total number in class',
     ];
 
     /** Besides the subjects, what a card's column of an earlier term prints (a fail shows in the position row). */
-    private const COLUMN_LABELS = ['Result', 'Pass or fail', 'Position', 'Days absent'];
+    private const COLUMN_LABELS = ['Result', 'Pass or fail', 'Position', 'Days absent', 'Total number in class'];
 
     /** Changes that can affect a promotion decision. */
     private const PROMOTION_LABELS = ['Pass or fail', 'Year pass or fail', 'Year outcome', 'Promotion recommendation'];
@@ -51,21 +54,28 @@ class ResultRevisionService
 
     /**
      * The stored figures of a class for a term (and for the year, if the year is frozen): student
-     * id => ['term' => fields + subjects, 'year' => fields + subjects].
+     * id => ['term' => fields + subjects, 'year' => fields + subjects]. A student without a stored
+     * result has only the total number in class, which their card prints too.
      */
     public function snapshot(Section $section, Term $term): array
     {
         $out = [];
         $freeze = ResultFreeze::active()->where('term_id', $term->id)->latest('id')->first();
         $year = ResultFreeze::active()->whereNull('term_id')->where('academic_year_id', $term->academic_year_id)->latest('id')->first();
-        foreach ([['term', $freeze, self::TERM_FIELDS], ['year', $year, self::YEAR_FIELDS]] as [$key, $f, $fields]) {
+        $last = Term::where('academic_year_id', $term->academic_year_id)->orderByDesc('sequence')->first();
+        foreach ([['term', $freeze, self::TERM_FIELDS, $term], ['year', $year, self::YEAR_FIELDS, $last]] as [$key, $f, $fields, $end]) {
             if (! $f) {
                 continue;
             }
             $rows = StudentResult::with('subjects')->where('result_freeze_id', $f->id)->where('section_id', $section->id)->current()->get();
+            $away = TimeAway::forFreeze($f, [$section->id]);
+            $total = (string) $rows->filter(fn ($row) => $away->leftBeforeEnd($row->student_id, $end) === null)->count();
+            foreach ($this->withoutResult($section, $term, $last, $rows->pluck('student_id')->all()) as $studentId) {
+                $out[$studentId][$key] = ['class_total' => $total];
+            }
             foreach ($rows as $row) {
-                $data = [];
-                foreach (array_keys($fields) as $field) {
+                $data = ['class_total' => $total];
+                foreach (array_diff(array_keys($fields), ['class_total']) as $field) {
                     $data[$field] = $this->value($row->{$field});
                 }
                 foreach ($row->subjects as $s) {
@@ -80,6 +90,20 @@ class ResultRevisionService
         }
 
         return $out;
+    }
+
+    /**
+     * Students of the class with no stored result (they joined after the lock) who have a card from this
+     * term on: it prints the class's total number. @param  list<int>  $listed
+     *
+     * @return Collection<int, int>
+     */
+    private function withoutResult(Section $section, Term $term, Term $last, array $listed): Collection
+    {
+        $ids = Enrollment::where('section_id', $section->id)->where('status', '!=', 'Withdrawn')->whereNotIn('student_id', $listed)->distinct()->pluck('student_id');
+        $away = TimeAway::forStudents($ids);
+
+        return $ids->reject(fn ($id) => $away->throughout((int) $id, $term->start_date, $last->end_date))->values();
     }
 
     /**
@@ -195,10 +219,46 @@ class ResultRevisionService
     }
 
     /**
+     * How many report cards these changes mark "Revised": now, and at the next release.
+     *
+     * @return array{now: int, waiting: int}
+     */
+    public function cardCounts(Term $term, Section $section, array $changes): array
+    {
+        [$seen, $waiting] = $this->byCard($term, $section, $changes);
+
+        return ['now' => array_sum(array_map('count', $seen)), 'waiting' => array_sum(array_map('count', $waiting))];
+    }
+
+    /**
+     * The cards that don't exist: a student who was away for a whole term, with no result in it, has
+     * none for that term (the same rule as ReportCardService::build).
+     *
+     * @param  list<int>  $studentIds
+     * @param  Collection<int, Term>  $terms
+     * @return array<int, list<int>> student id => term ids
+     */
+    private function noCard(array $studentIds, Collection $terms): array
+    {
+        $away = TimeAway::forStudents($studentIds);
+        $none = [];
+        foreach ($away->studentIds() as $id) {
+            foreach ($terms as $t) {
+                if ($away->throughout($id, $t->start_date, $t->end_date) && ! StudentResult::where('student_id', $id)->current()
+                    ->whereIn('result_freeze_id', ResultFreeze::active()->where('term_id', $t->id)->select('id'))->exists()) {
+                    $none[$id][] = $t->id;
+                }
+            }
+        }
+
+        return $none;
+    }
+
+    /**
      * Which report cards a correction changes, by what each prints: the term's own card; every later
      * card, for its column of this term; and the year's last card, for its Final column (not Grade
-     * 10's, which is MYUM's result). Split into what families can see now and what waits for a release.
-     * A change in a column families never saw on that card is in neither.
+     * 10's, which is MYUM's result, but its total number and days absent). Split into what families can
+     * see now and what waits for a release. A change in a column families never saw on that card is in neither.
      *
      * @return array{0: array<int, array<int, list<array>>>, 1: array<int, array<int, list<array>>>} student id => card's term id => changes
      */
@@ -212,6 +272,7 @@ class ResultRevisionService
         $finalShown = Term::everReleasedTogether($terms->values());
         $printsYear = $section->gradeLevel?->gradingScheme?->result_basis !== 'point_total';
         $released = $terms->where('results_released', true)->modelKeys();
+        $noCard = $this->noCard(array_keys($changes), $terms);
 
         $seen = [];
         $waiting = [];
@@ -227,8 +288,11 @@ class ResultRevisionService
                     $change['year'] = true;
                 }
                 foreach ($terms as $card) {
+                    if (in_array($card->id, $noCard[$studentId] ?? [], true)) {
+                        continue;
+                    }
                     if (! empty($change['year'])) {
-                        $prints = $card->is($last) && ($printsYear || $change['label'] === self::TERM_FIELDS['days_absent']);
+                        $prints = $card->is($last) && ($printsYear || in_array($change['label'], [self::TERM_FIELDS['days_absent'], self::YEAR_FIELDS['class_total']], true));
                         $hadIt = $finalShown;
                     } else {
                         $prints = $card->id === $term->id

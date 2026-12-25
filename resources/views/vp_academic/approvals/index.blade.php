@@ -90,6 +90,9 @@
                 <div class="border-b border-neutral-100 last:border-0 pb-4 space-y-2">
                     <p class="font-semibold text-sm">{{ $r->term->name }}: {{ $r->sections->pluck('section.name')->sort()->implode(', ') }}</p>
                     <p class="text-xs text-neutral-500">Requested by {{ $r->requestedBy?->name }} on {{ $r->requested_at->format('j M Y') }} · Reason: {{ $r->reason }}</p>
+                    @foreach ($countAgain[$r->id] ?? [] as $c)
+                        @include('vp_academic.approvals.partials.count-again')
+                    @endforeach
                     <form method="POST" action="{{ route('vp_academic.approvals.reopenings.approve', $r) }}" class="inline">
                         @csrf
                         <button type="submit" class="bg-brand text-white font-semibold rounded-lg px-4 py-2 text-sm min-h-[44px] hover:bg-brand-dark transition-colors">Approve</button>

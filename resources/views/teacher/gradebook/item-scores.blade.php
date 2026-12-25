@@ -2,7 +2,7 @@
     $max = (float) $assessment->max_score;
     $maxLabel = rtrim(rtrim(number_format($max, 2), '0'), '.');
     // PR B: an approved reopen of this class opens its scores (not its items).
-    $locked = (bool) $term?->is_locked && ! \App\Models\TermReopening::approvedFor($category->section_id, $term->id);
+    $locked = (bool) $term?->is_locked && ! $reopening;
     // After a refused save: what was typed, for this item, while it can still be saved.
     $typed = ! $locked && (int) old('item') === $assessment->id ? old('scores', []) : [];
     $initial = $roster->mapWithKeys(fn ($s) => [$s->id => $typed[$s->id] ?? ($grades->get($s->id)?->score !== null ? rtrim(rtrim(number_format((float) $grades->get($s->id)->score, 2), '0'), '.') : '')]);
@@ -31,6 +31,8 @@
         <x-correct-after-lock :term="$term" class="mt-3" />
     @endif
 
+    @include('teacher.gradebook.partials.without-result')
+
     <form method="POST" action="{{ route('teacher.gradebook.assessments.scores.save', $assessment) }}"
           x-data="itemScores(@js($initial), {{ $max }})" @submit="dirty = false" class="space-y-0">
         @csrf @method('PUT')
@@ -53,6 +55,7 @@
                             <span class="w-6 shrink-0 text-right text-xs text-neutral-400">{{ $i + 1 }}</span>
                             <label for="s-{{ $student->id }}" class="flex-1 min-w-0">
                                 <span class="block font-semibold text-sm truncate">{{ $student->name }}</span>
+                                @include('teacher.gradebook.partials.row-note')
                                 <span class="block text-xs text-neutral-400">{{ $student->student_id_number }}</span>
                                 @if ($err) <span class="block text-xs text-danger">{{ $err }}</span> @endif
                             </label>

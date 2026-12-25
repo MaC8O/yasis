@@ -8,16 +8,19 @@ use App\Models\GradeChangeRequest;
 use App\Models\PromotionBatch;
 use App\Models\Student;
 use App\Services\PromotionService;
+use App\Services\TermReopeningService;
 use App\Services\TwoKeyApprovalService;
 use Illuminate\Http\Request;
 
 class VpApprovalController extends Controller
 {
-    public function index(PromotionService $promotions)
+    public function index(PromotionService $promotions, TermReopeningService $reopenings)
     {
         // Never the whole student record: religion and other private fields are for the Registrar and Principal.
         $basic = fn ($q) => $q->select(Student::BASIC);
         $batches = PromotionBatch::where('status', 'Pending')->with(['fromSection.department', 'fromSection.academicYear', 'preparedBy.user', 'items.student' => $basic, 'items.toSection'])->get();
+
+        $requested = \App\Models\TermReopening::where('status', \App\Models\TermReopening::REQUESTED)->with(['term', 'sections.section', 'requestedBy'])->oldest('id')->get();
 
         return view('vp_academic.approvals.index', [
             'promotionBatches' => $batches,
@@ -26,8 +29,8 @@ class VpApprovalController extends Controller
             'gradeChanges' => GradeChangeRequest::where('status', 'Pending')
                 ->with(['assessment.category.section', 'assessment.category.subject', 'student' => $basic, 'term', 'requestedBy.user'])
                 ->latest()->get(),
-            'reopenings' => \App\Models\TermReopening::where('status', \App\Models\TermReopening::REQUESTED)
-                ->with(['term', 'sections.section', 'requestedBy'])->oldest('id')->get(),
+            'reopenings' => $requested,
+            'countAgain' => $requested->mapWithKeys(fn ($r) => [$r->id => $reopenings->countAgainPreview($r)]),
         ]);
     }
 

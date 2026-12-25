@@ -240,8 +240,10 @@ class ResultService
     {
         $terms = Term::where('academic_year_id', $section->academic_year_id)->orderBy('sequence')->get();
         $termMarks = []; // student id => subject id => list of rounded term marks
+        $results = null; // the last term's, after the loop
         foreach ($terms as $term) {
-            foreach ($this->sectionTerm($section, $term)->students as $studentId => $result) {
+            $results = $this->sectionTerm($section, $term);
+            foreach ($results->students as $studentId => $result) {
                 foreach ($result->subjects as $subject) {
                     if ($subject->roundedMark !== null) {
                         $termMarks[$studentId][$subject->subjectId][] = $subject->roundedMark;
@@ -263,7 +265,31 @@ class ResultService
         $last = $terms->last();
 
         return $this->calculate($section, $section->academic_year_id, $marks, $rulesFor, true, [], $curriculumFor,
-            $last ? $this->words($section, $last, $only) : [], $resultRules, $away ?? TimeAway::forSections([$section->id]), $terms->first(), $last, $only);
+            $last ? $this->yearWords($section, $last, $results, $only) : [], $resultRules, $away ?? TimeAway::forSections([$section->id]), $terms->first(), $last, $only);
+    }
+
+    /**
+     * The last term's words, for the year: from its freeze when it has one, like the marks, so a word being
+     * corrected in a reopen doesn't reach the year before the class is locked again.
+     *
+     * @return array<int, array<int, string>>
+     */
+    private function yearWords(Section $section, Term $last, SectionResults $stored, ?array $only): array
+    {
+        $words = $this->words($section, $last, $only);
+        if (! $stored->frozen) {
+            return $words;
+        }
+        foreach ($stored->students as $studentId => $result) {
+            $words[$studentId] = [];
+            foreach ($result->subjects as $subject) {
+                if ($subject->usesCompletion() && $subject->bandLabel !== null) {
+                    $words[$studentId][$subject->subjectId] = ucfirst(mb_strtolower($subject->bandLabel)); // stored in capitals
+                }
+            }
+        }
+
+        return $words;
     }
 
     /**
