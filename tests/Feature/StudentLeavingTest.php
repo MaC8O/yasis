@@ -468,16 +468,22 @@ class StudentLeavingTest extends TestCase
         $item = $batch->items()->create(['student_id' => $x->id, 'action' => 'Promote', 'to_section_id' => null]);
         \App\Models\AttendanceRecord::create(['student_id' => $x->id, 'section_id' => $later->id, 'term_id' => $this->terms[0]->id, 'attendance_date' => today()->toDateString(), 'status' => 'Present', 'recorded_by' => $this->registrar->id]);
         $this->leave($x, today()->toDateString())->assertSessionHas('status');
-        $says = 'A promotion batch that waits for approval has no class for them. Ask the VP or the Principal to return it.';
+        $says = 'A promotion batch that waits for approval has no class they can go to. Ask the VP or the Principal to return it.';
         $this->undo($x)->assertSessionHas('warning', fn ($w) => str_contains($w, $says) && str_contains($w, 'Choose another class for that year'));
         $this->assertSame('Withdrawn', $place->fresh()->status);
         $this->assertSame(["Grade 3-A (2027-2028), enrolment {$place->id}, kept as given up"], AuditLog::where('action', 'Undid leaving')->sole()->details['places_not_given_back']);
 
-        // A batch that chose a class needs nothing.
-        $item->update(['to_section_id' => $later->id]);
-        $place->update(['status' => 'Active']);
-        $this->leave($x, today()->toDateString())->assertSessionHas('status');
-        $this->undo($x)->assertSessionHas('warning', fn ($w) => ! str_contains($w, $says));
+        // A batch for that same class can't take them there either; one for another class needs nothing.
+        $other = Section::create(['academic_year_id' => $next->id, 'department_id' => $this->resultsDepartment->id, 'grade_level_id' => $this->section->grade_level_id, 'name' => 'Grade 3-B', 'capacity' => 30]);
+        foreach ([[$later, true], [$other, false]] as [$class, $named]) {
+            $item->update(['to_section_id' => $class->id]);
+            $place->fresh()->update(['status' => 'Active']);
+            $this->leave($x, today()->toDateString())->assertSessionHas('status');
+            $this->undo($x);
+            $warning = (string) session('warning');
+            $this->assertStringContainsString("Their place in Grade 3-A for 2027-2028 isn't given back", $warning);
+            $this->assertSame($named, str_contains($warning, $says), $class->name);
+        }
     }
 
     /** Promoted, then marked as left by mistake: the class of next year is their only one, so it comes back. */

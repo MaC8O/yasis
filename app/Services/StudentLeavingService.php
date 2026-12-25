@@ -499,20 +499,26 @@ class StudentLeavingService
      */
     private function dropLaterPlaces(Collection $places, array &$notes): array
     {
-        return $places->map(function (Enrollment $place) use (&$notes) {
+        $stuck = false;
+        $dropped = $places->map(function (Enrollment $place) use (&$notes, &$stuck) {
             [$class, $year] = [$place->section->name, $place->section->academicYear->year_label];
             $unused = $this->placement->blockersIn($place->section, [$place->student_id])[$place->student_id] === [];
             $notes[] = "Their place in {$class} for {$year} isn't given back: a student has one class at a time. Choose ".($unused ? 'a' : 'another').' class for that year with their promotion.';
-            // Prepared while they had that place, so without a class: applying it would move them nowhere.
-            if (PromotionBatchItem::where('student_id', $place->student_id)->where('action', 'Promote')->whereNull('to_section_id')->whereHas('batch', fn ($q) => $q->whereIn('status', ['Pending', 'VP_Approved']))->exists()) {
-                $notes[] = 'A promotion batch that waits for approval has no class for them. Ask the VP or the Principal to return it.';
-            }
+            // Prepared while they had that place, so without a class, or for one that stays closed to them.
+            $stuck = $stuck || PromotionBatchItem::where('student_id', $place->student_id)->where('action', 'Promote')
+                ->where(fn ($q) => $q->whereNull('to_section_id')->when(! $unused, fn ($q) => $q->orWhere('to_section_id', $place->section_id)))
+                ->whereHas('batch', fn ($q) => $q->whereIn('status', ['Pending', 'VP_Approved']))->exists();
             if ($unused) {
                 $place->delete();
             }
 
             return "{$class} ({$year}), enrolment {$place->id}, ".($unused ? 'removed' : 'kept as given up');
         })->all();
+        if ($stuck) {
+            $notes[] = 'A promotion batch that waits for approval has no class they can go to. Ask the VP or the Principal to return it.';
+        }
+
+        return $dropped;
     }
 
     /** A place this leaving didn't end, active in this year or a later one: giving one back would make two. */

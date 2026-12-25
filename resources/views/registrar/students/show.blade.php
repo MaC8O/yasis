@@ -142,7 +142,7 @@
                                     <p class="text-sm text-warning font-semibold">{{ implode(' and ', $lockedWithout) }} {{ count($lockedWithout) === 1 ? 'was' : 'were' }} locked while the student was away. They stay without a position there.</p>
                                 @endif
                                 @if ($placesNotBack->isNotEmpty())
-                                    <p class="text-sm text-warning font-semibold" data-not-given-back>Their place in {{ $placesNotBack->map(fn ($e) => $e->section->name.' for '.$e->section->academicYear?->year_label)->implode(' and ') }} isn't given back. Choose a class for that year with their promotion.</p>
+                                    <p class="text-sm text-warning font-semibold" data-not-given-back>Their place in {{ $placesNotBack->map(fn ($e) => $e->section->name.' for '.$e->section->academicYear?->year_label)->implode(' and ') }} isn't given back: a student has one class at a time.</p>
                                 @endif
                                 <div>
                                     <label for="first_day" class="block text-sm font-semibold mb-1">First day back</label>
@@ -177,7 +177,7 @@
                                 <p class="text-sm text-warning font-semibold" data-locked-without>{{ implode(' and ', $lockedWithout) }} {{ count($lockedWithout) === 1 ? 'was' : 'were' }} locked while the student was marked as left. They stay without a position there{{ $canCountAgain ? ', unless the Principal asks to count them again with a reopen' : '' }}.</p>
                             @endif
                             @if ($placesNotBack->isNotEmpty())
-                                <p class="text-sm text-warning font-semibold" data-not-given-back>Their place in {{ $placesNotBack->map(fn ($e) => $e->section->name.' for '.$e->section->academicYear?->year_label)->implode(' and ') }} isn't given back. Choose a class for that year with their promotion.</p>
+                                <p class="text-sm text-warning font-semibold" data-not-given-back>Their place in {{ $placesNotBack->map(fn ($e) => $e->section->name.' for '.$e->section->academicYear?->year_label)->implode(' and ') }} isn't given back: a student has one class at a time.</p>
                             @endif
                             <div>
                                 <label for="undo_reason" class="block text-sm font-semibold mb-1">Reason</label>
