@@ -12,6 +12,7 @@ use App\Models\Enrollment;
 use App\Models\Grade;
 use App\Models\Guardian;
 use App\Models\ReportAcknowledgement;
+use App\Models\PromotionBatch;
 use App\Models\Section;
 use App\Models\StaffProfile;
 use App\Models\Student;
@@ -20,6 +21,7 @@ use App\Models\Term;
 use App\Models\User;
 use App\Services\AttendanceScoreService;
 use App\Services\AuditService;
+use App\Services\PromotionService;
 use App\Services\ReportCardActionsService;
 use App\Services\ResultFreezeService;
 use App\Services\ResultService;
@@ -424,22 +426,35 @@ class LeftFamilyAndReturnTest extends TestCase
         $this->comeBack(today()->toDateString())->assertSessionHas('status');
     }
 
-    public function test_a_place_in_a_planned_year_comes_back_while_it_has_a_seat(): void
+    public function test_coming_back_gives_one_class_and_the_planned_one_waits_for_the_promotion(): void
     {
         $next = AcademicYear::create(['year_label' => '2027-2028', 'is_active' => false]);
-        $planned = Section::create(['academic_year_id' => $next->id, 'department_id' => $this->resultsDepartment->id, 'grade_level_id' => $this->section->grade_level_id, 'name' => 'Grade 3-A', 'capacity' => 1]);
+        $planned = Section::create(['academic_year_id' => $next->id, 'department_id' => $this->resultsDepartment->id, 'grade_level_id' => $this->section->grade_level_id, 'name' => 'Grade 3-A', 'capacity' => 5]);
         $place = Enrollment::create(['student_id' => $this->left->id, 'section_id' => $planned->id, 'status' => 'Active']);
         $this->leave(today()->toDateString());
         $this->assertSame('Withdrawn', $place->fresh()->status);
         $this->later(today()->addDays(3)->setTime(9, 0));
-        $this->comeBack(today()->toDateString())->assertSessionHas('status');
-        $this->assertSame('Active', $place->fresh()->status);
+        $says = "Their place in Grade 3-A for 2027-2028 isn't given back";
+        $page = $this->actingAs($this->registrar->user)->get("/registrar/students/{$this->left->id}")->assertOk()->assertSee($says, false);
+        $this->assertSame(2, substr_count($page->getContent(), 'data-not-given-back'), 'on Enrol again and on Undo leaving');
+        $this->comeBack(today()->toDateString())->assertSessionHas('status')->assertSessionHas('warning', fn ($w) => str_contains($w, $says));
+        $this->assertSame([$this->section->id => 'Active'], Enrollment::where('student_id', $this->left->id)->pluck('status', 'section_id')->all());
+        $this->assertSame(['Grade 3-A'], AuditLog::where('action', 'Enrolled student again')->sole()->details['places_not_given_back']);
 
+        // The promotion can still choose that same class.
+        $batch = PromotionBatch::create(['from_section_id' => $this->section->id, 'prepared_by' => $this->registrar->id, 'status' => 'VP_Approved', 'vp_approved_by' => $this->registrar->id, 'vp_approved_at' => now()]);
+        $batch->items()->create(['student_id' => $this->left->id, 'action' => 'Promote', 'to_section_id' => $planned->id]);
+        app(PromotionService::class)->apply($batch, $this->principal->user);
+        $this->assertSame([$this->section->id => 'Completed', $planned->id => 'Active'], Enrollment::where('student_id', $this->left->id)->orderBy('id')->pluck('status', 'section_id')->all());
+    }
+
+    public function test_coming_back_is_refused_with_another_class_already_there(): void
+    {
         $this->leave(today()->toDateString());
-        Enrollment::create(['student_id' => $this->sibling->id, 'section_id' => $planned->id, 'status' => 'Active']);
         $this->later(today()->addDays(3)->setTime(9, 0));
-        $this->comeBack(today()->toDateString())->assertSessionHas('warning', fn ($w) => str_contains($w, "Grade 3-A for 2027-2028 was given up and isn't free any more"));
-        $this->assertSame('Withdrawn', $place->fresh()->status);
+        Enrollment::create(['student_id' => $this->left->id, 'section_id' => $this->other->id, 'status' => 'Active']);
+        $this->comeBack(today()->toDateString())->assertSessionHas('warning', fn ($w) => str_contains($w, "already has a place in Grade 2-B") && str_ends_with($w, 'Nothing was changed.'));
+        $this->assertSame(['Transferred', 1], [$this->left->fresh()->enrollment_status, Enrollment::where('student_id', $this->left->id)->where('status', 'Active')->count()]);
     }
 
     // --- The command for other installations ----------------------------------------------------

@@ -219,6 +219,12 @@ class StudentLeavingService
                 throw new ActionRefused("There is no leaving to undo for {$student->name}. Nothing was changed.");
             }
             $places = Enrollment::with('section.academicYear')->whereIn('id', $leaving->places)->orderBy('id')->lockForUpdate()->get();
+            // One class at a time: with a place this year, a later year's isn't given back.
+            $spare = $this->laterPlacesToDrop($places);
+            $places = $places->diff($spare)->values();
+            if ($problem = $this->otherPlaceProblem($student, $leaving)) {
+                throw new ActionRefused($problem.' Nothing was changed.');
+            }
             $sections = Section::whereIn('id', $places->pluck('section_id'))->orderBy('id')->lockForUpdate()->get()->keyBy('id');
             if ($archived = $sections->first->isArchived()) {
                 throw new ActionRefused("{$archived->name} is archived. Restore it first, then undo the leaving. Nothing was changed.");
@@ -234,6 +240,7 @@ class StudentLeavingService
                     $notes[] = "{$place->section->name} now has {$taken} students for {$seats} ".str('seat')->plural($seats).'.';
                 }
             }
+            $dropped = $this->dropLaterPlaces($spare, $notes);
             $cancelled = $this->cancelDrafts($leaving, $notes);
             if ($leaving->exit_request_id) {
                 $this->exits->reopenAfterUndo($registrar, StudentExitRequest::findOrFail($leaving->exit_request_id));
@@ -249,7 +256,7 @@ class StudentLeavingService
                 "They were marked as left by mistake (last school day {$leaving->last_day->format('j M Y')}). Check their attendance and marks since then.");
             $this->audit->log($registrar, 'Undid leaving', 'Student', $student->id, array_filter([
                 'leaving' => $leaving->id, 'last_day' => $leaving->last_day->toDateString(), 'status' => ['from' => $leaving->kind, 'to' => 'Enrolled'],
-                'reason' => $reason, 'classes' => $places->map(fn ($e) => $e->section->name)->all(), 'drafts_cancelled' => $cancelled,
+                'reason' => $reason, 'classes' => $places->map(fn ($e) => $e->section->name)->all(), 'places_not_given_back' => $dropped, 'drafts_cancelled' => $cancelled,
             ]));
 
             return $notes;
@@ -394,7 +401,7 @@ class StudentLeavingService
             if (! $place) {
                 throw new ActionRefused("{$student->name} has no class to come back to this school year. For a later year, use Student List Import or an application. Nothing was changed.");
             }
-            if ($problem = $this->returnDateProblem($leaving, $place, $firstDay)) {
+            if ($problem = $this->returnDateProblem($leaving, $place, $firstDay) ?? $this->otherPlaceProblem($student, $leaving)) {
                 throw new ActionRefused($problem.' Nothing was changed.');
             }
             $from = $place->section;
@@ -409,7 +416,7 @@ class StudentLeavingService
             $leaving->update(['return_date' => $firstDay->toDateString(), 'returned_by' => $registrar->id, 'returned_at' => now()]);
 
             $notes = [];
-            $later = $this->laterPlacesBack($leaving, $notes);
+            $dropped = $this->dropLaterPlaces($this->laterPlacesToDrop(Enrollment::with('section.academicYear')->whereIn('id', $leaving->places)->orderBy('id')->lockForUpdate()->get()), $notes);
             if ($locked) {
                 $notes[] = implode(' and ', $locked).(count($locked) === 1 ? ' was' : ' were').' locked while the student was away, so they have no position there.';
             }
@@ -420,7 +427,7 @@ class StudentLeavingService
             $this->audit->log($registrar, 'Enrolled student again', 'Student', $student->id, array_filter([
                 'leaving' => $leaving->id, 'last_day' => $leaving->last_day->toDateString(), 'first_day_back' => $firstDay->toDateString(),
                 'status' => ['from' => $leaving->kind, 'to' => 'Enrolled'], 'class' => $target->name,
-                'class_left' => $from->id === $target->id ? null : $from->name, 'later_places' => $later,
+                'class_left' => $from->id === $target->id ? null : $from->name, 'places_not_given_back' => $dropped,
             ]));
 
             return $notes;
@@ -470,25 +477,47 @@ class StudentLeavingService
         return Enrollment::where('section_id', $section->id)->where('status', 'Active')->sharedLock()->pluck('id')->count();
     }
 
-    /** Places in planned years that the leaving gave up, given back while the class still has a seat. @return list<string> class names */
-    private function laterPlacesBack(StudentLeaving $leaving, array &$notes): array
+    /**
+     * Of the places a leaving ended, those of a later school year that can't come back with this year's:
+     * a student has one class at a time. Without a place this year (promoted, then left), theirs is the
+     * later one, and it does come back. A place in a year before the active one doesn't count.
+     *
+     * @param  Collection<int, Enrollment>  $places  with their section and its year
+     * @return Collection<int, Enrollment>
+     */
+    public function laterPlacesToDrop(Collection $places): Collection
     {
-        $back = [];
-        foreach (Enrollment::with('section.academicYear')->whereIn('id', $leaving->places)->where('status', 'Withdrawn')->orderBy('id')->lockForUpdate()->get() as $place) {
-            if (! $this->isLaterYear($place->section)) {
-                continue;
-            }
-            $section = Section::whereKey($place->section_id)->lockForUpdate()->firstOrFail();
-            if ($section->isArchived() || $this->seatsTaken($section) >= $section->capacity) {
-                $notes[] = "The place in {$section->name} for {$place->section->academicYear->year_label} was given up and isn't free any more. Choose a class for that year with their promotion, or place them once that year is active.";
+        $active = (string) AcademicYear::where('is_active', true)->value('year_label');
+        $later = $places->filter(fn ($e) => $this->isLaterYear($e->section))->sortBy(fn ($e) => $e->section->academicYear?->year_label)->values();
 
-                continue;
-            }
-            $place->update(['status' => 'Active']);
-            $back[] = $section->name;
-        }
+        return $places->contains(fn ($e) => $e->section->academicYear?->year_label === $active) ? $later : $later->slice(1)->values();
+    }
 
-        return $back;
+    /**
+     * The place never began, so its row goes: left as given up, it would keep the student out of that same
+     * class when they are promoted. With anything recorded in it, it stays. @return list<string> the classes
+     */
+    private function dropLaterPlaces(Collection $places, array &$notes): array
+    {
+        return $places->map(function (Enrollment $place) use (&$notes) {
+            $name = $place->section->name;
+            $notes[] = "Their place in {$name} for {$place->section->academicYear->year_label} isn't given back: a student has one class at a time. Choose a class for that year with their promotion.";
+            if ($this->placement->blockersIn($place->section, [$place->student_id])[$place->student_id] === []) {
+                $place->delete();
+            }
+
+            return $name;
+        })->all();
+    }
+
+    /** A place this leaving didn't end, active in this year or a later one: giving one back would make two. */
+    private function otherPlaceProblem(Student $student, StudentLeaving $leaving): ?string
+    {
+        $active = (string) AcademicYear::where('is_active', true)->value('year_label');
+        $other = Enrollment::with('section.academicYear')->where('student_id', $student->id)->where('status', 'Active')->whereNotIn('id', $leaving->places)->sharedLock()->get()
+            ->first(fn ($e) => $e->section->academicYear?->year_label >= $active);
+
+        return $other ? "{$student->name} already has a place in {$other->section->name} ({$other->section->academicYear?->year_label}), so can't be given a second one." : null;
     }
 
     // --- Left before the last school day was recorded -------------------------------------------

@@ -62,27 +62,27 @@ class ApplicationConversionService
      */
     public function convert(AdmissionApplication $application, array $input, User $actor): array
     {
-        $application->loadMissing(['contacts', 'period', 'gradeLevel']);
-        if ($application->isConverted()) {
-            throw new ActionRefused('This application is already a student record.');
-        }
-        if ($application->status !== AdmissionApplication::GRANTED) {
-            throw new ActionRefused('Only a granted application can become a student.');
-        }
-
-        $section = null;
-        if (! empty($input['section_id'])) {
-            $section = Section::find($input['section_id']);
-            if (! $section || $section->grade_level_id !== $application->grade_level_id || $section->academic_year_id !== $application->period->academic_year_id) {
-                throw new ActionRefused("Choose a {$application->gradeLevel->name} class of {$application->period->academicYear?->year_label}, or none.");
+        return DB::transaction(function () use ($application, $input, $actor) {
+            // Locks before any plain read: the application (a second click waits and then sees it is done),
+            // the student, so a placement made at the same moment is seen, then the class.
+            $application = AdmissionApplication::lockForUpdate()->findOrFail($application->id);
+            if ($input['mode'] === 'reenrol') {
+                Student::lockForPlacement([(int) ($input['student_id'] ?? 0)]);
             }
-        }
+            $section = empty($input['section_id']) ? null : Section::lockForUpdate()->find($input['section_id']);
+            $application->load(['contacts', 'period.academicYear', 'gradeLevel']);
+            if ($application->isConverted()) {
+                throw new ActionRefused('This application is already a student record.');
+            }
+            if ($application->status !== AdmissionApplication::GRANTED) {
+                throw new ActionRefused('Only a granted application can become a student.');
+            }
+            if (! empty($input['section_id'])) {
+                $this->checkClass($application, $section, $input['mode'] === 'reenrol' ? (int) ($input['student_id'] ?? 0) : null);
+            }
 
-        return DB::transaction(function () use ($application, $input, $actor, $section) {
             $notes = [];
             if ($input['mode'] === 'reenrol') {
-                // Locked before any other read, so a placement made at the same moment is seen.
-                Student::lockForPlacement([(int) ($input['student_id'] ?? 0)]);
                 $student = $this->returningMatches($application)->firstWhere('id', (int) ($input['student_id'] ?? 0));
                 if (! $student) {
                     throw new ActionRefused('Choose one of the matching student records to re-enrol, or create a new student.');
@@ -151,7 +151,23 @@ class ApplicationConversionService
                 ['application' => $application->reference, 'section' => $section?->name, 'guardians' => $guardianLog]);
 
             return ['student' => $student, 'notes' => $notes];
-        });
+        }, AuditService::ATTEMPTS);
+    }
+
+    /** The class chosen, read under its lock: the right grade and year, in use, and with a seat. */
+    private function checkClass(AdmissionApplication $application, ?Section $section, ?int $returningId): void
+    {
+        if (! $section || $section->grade_level_id !== $application->grade_level_id || $section->academic_year_id !== $application->period->academic_year_id) {
+            throw new ActionRefused("Choose a {$application->gradeLevel->name} class of {$application->period->academicYear?->year_label}, or none.");
+        }
+        if ($section->isArchived()) {
+            throw new ActionRefused("{$section->name} is archived. Choose another class, or none. Nothing was saved.");
+        }
+        // A returning student who still holds a place there takes no new seat.
+        $taken = Enrollment::where('section_id', $section->id)->where('status', 'Active')->sharedLock()->pluck('student_id');
+        if (! $taken->contains($returningId) && $taken->count() >= $section->capacity) {
+            throw new ActionRefused("{$section->name} has no open seat ({$taken->count()} of {$section->capacity} taken). Choose another class or none, or raise its seats on Classes first. Nothing was saved.");
+        }
     }
 
     private function studentFields(AdmissionApplication $a): array

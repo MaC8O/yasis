@@ -444,8 +444,10 @@ class StudentLeavingTest extends TestCase
 
         $this->actingAs($this->registrar->user)->post("/registrar/students/{$x->id}/undo-leaving", ['undo_reason' => ''])->assertSessionHasErrors('undo_reason');
         $this->section->update(['capacity' => 4]);
-        $this->undo($x)->assertSessionHas('status')->assertSessionHas('warning', 'Grade 2-A now has 5 students for 4 seats.');
-        $this->assertSame(['Active', 'Active'], Enrollment::where('student_id', $x->id)->orderBy('id')->pluck('status')->all());
+        $this->undo($x)->assertSessionHas('status')->assertSessionHas('warning', "Grade 2-A now has 5 students for 4 seats. Their place in Grade 3-A for 2027-2028 isn't given back: a student has one class at a time. Choose a class for that year with their promotion.");
+        // Two places before; only this year's comes back, and nothing keeps the student out of the other class later.
+        $this->assertSame([$this->section->id => 'Active'], Enrollment::where('student_id', $x->id)->pluck('status', 'section_id')->all());
+        $this->assertSame(['Grade 3-A'], AuditLog::where('action', 'Undid leaving')->sole()->details['places_not_given_back']);
         $this->assertSame(['Enrolled', 0], [$x->fresh()->enrollment_status, DocumentRequest::where('student_id', $x->id)->count()]);
         $this->assertSame($before, $this->places($this->terms[0]));
         $this->assertSame('Wrong student (invented).', StudentLeaving::sole()->undo_reason, 'kept, marked as undone');
@@ -453,6 +455,30 @@ class StudentLeavingTest extends TestCase
 
         $this->undo($x)->assertSessionHas('warning', 'There is no leaving to undo for Second Pupil. Nothing was changed.');
         $this->leave($x, today()->toDateString())->assertSessionHas('status'); // and can leave again
+    }
+
+    /** Promoted, then marked as left by mistake: the class of next year is their only one, so it comes back. */
+    public function test_undo_gives_a_promoted_student_their_next_class_back(): void
+    {
+        $x = $this->class['Second'];
+        $next = \App\Models\AcademicYear::create(['year_label' => '2027-2028', 'is_active' => false]);
+        $class = fn (string $name) => Section::create(['academic_year_id' => $next->id, 'department_id' => $this->resultsDepartment->id, 'grade_level_id' => $this->section->grade_level_id, 'name' => $name, 'capacity' => 30]);
+        [$later, $other] = [$class('Grade 3-A'), $class('Grade 3-B')];
+        Enrollment::where('student_id', $x->id)->update(['status' => 'Completed']);
+        $place = Enrollment::create(['student_id' => $x->id, 'section_id' => $later->id, 'status' => 'Active']);
+        $this->leave($x, today()->toDateString())->assertSessionHas('status');
+        $this->assertSame('Withdrawn', $place->fresh()->status);
+        $this->actingAs($this->registrar->user)->get("/registrar/students/{$x->id}")->assertOk()->assertDontSee('data-not-given-back', false);
+
+        // Given another class in the meantime: a second one isn't added.
+        $second = Enrollment::create(['student_id' => $x->id, 'section_id' => $other->id, 'status' => 'Active']);
+        $this->undo($x)->assertSessionHas('warning', "Second Pupil already has a place in Grade 3-B (2027-2028), so can't be given a second one. Nothing was changed.");
+        $this->assertSame(['Transferred', 'Withdrawn'], [$x->fresh()->enrollment_status, $place->fresh()->status]);
+        $second->delete();
+
+        $this->undo($x)->assertSessionHas('status')->assertSessionMissing('warning');
+        $this->assertSame(['Enrolled', 'Active'], [$x->fresh()->enrollment_status, $place->fresh()->status]);
+        $this->assertSame(1, Enrollment::where('student_id', $x->id)->where('status', 'Active')->count());
     }
 
     public function test_undo_keeps_the_documents_once_one_was_printed(): void

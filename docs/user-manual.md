@@ -413,7 +413,7 @@ What happens:
 - The class's homeroom teacher and subject teachers get a notice.
 - The certificate drafts are created on Documents.
 
-If it was a mistake, open "Undo leaving" on the student's page and give a reason. The student is Enrolled again in the same class, their attendance counts again, and drafts not yet sent for approval are removed. If a document was already printed, all are kept: ask for the printed copy back. If a term was locked in the meantime, the student stays without a position there, and the page says so. In the current school year, tell the Principal, who can ask to count the student again when reopening the class for that term. If the class is now over its seats, you get a warning.
+If it was a mistake, open "Undo leaving" on the student's page and give a reason. The student is Enrolled again in the same class, their attendance counts again, and drafts not yet sent for approval are removed. If a document was already printed, all are kept: ask for the printed copy back. If a term was locked in the meantime, the student stays without a position there, and the page says so. In the current school year, tell the Principal, who can ask to count the student again when reopening the class for that term. If the class is now over its seats, you get a warning. If the student also had a place in a planned later year, only this year's class comes back (see below).
 
 The family can still sign in until the school year ends. They see released report cards, attendance up to the last school day and the fees, and can acknowledge a released report card. Marks that aren't released, the timetable, class and department notices, and new absence notices are closed for that child only.
 
@@ -423,7 +423,7 @@ The family can still sign in until the school year ends. They see released repor
 - The days away don't count in attendance. The class's teachers get a notice.
 - If they are back by a term's last day, they have a position in it again. A term that was locked while they were away stays as it is, without a position.
 - The class needs an open seat. The certificate drafts from when they left are kept.
-- A place in a planned later year that they gave up is given back if it is still free.
+- A student has one class at a time. A place they had in a planned later year isn't given back, and the page says so: choose a class for that year with their promotion.
 
 Use "Undo leaving" only when the student never left. Use "Enrol again" when they did. A student marked Graduated can't be enrolled again in the same school year: if Graduated was a mistake, use "Undo leaving".
 
@@ -447,7 +447,7 @@ Admissions, for each application:
 2. Press Start review. The parent's status changes to Under review.
 3. Sign the Registrar box, and sign Chaplain & Disciplinary and Transportation on their behalf, typing the name of the person who signed on paper. The Treasurer, VP and Principal sign their own boxes.
 4. The Principal grants, withholds or denies. You can send a withheld application back to review.
-5. On a granted application, press Create student. Check the pre-filled details, enter the student ID, choose a class, and for each parent choose "create new" or link an existing guardian (for example a sibling's parent). If the child studied here before, the system offers to re-enrol their old record. A student who left (with a last school day recorded), graduated or finished their class in a school year can't be re-enrolled in that same year this way. If a student who left still has a class in another current or later school year, record their last school day on the student's page first.
+5. On a granted application, press Create student. Check the pre-filled details, enter the student ID, choose a class in use with an open seat (or none, and place them later), and for each parent choose "create new" or link an existing guardian (for example a sibling's parent). If the child studied here before, the system offers to re-enrol their old record. A student who left (with a last school day recorded), graduated or finished their class in a school year can't be re-enrolled in that same year this way. If a student who left still has a class in another current or later school year, record their last school day on the student's page first.
 
 ### Results and documents
 
