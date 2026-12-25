@@ -41,6 +41,8 @@
         </div>
     </x-card>
 
+    @includeWhen($graduates->isNotEmpty(), 'principal.approvals.partials.graduates')
+
     <x-card title="Transcript releases — VP approved, awaiting your co-sign">
         <div class="space-y-4">
             @forelse ($transcripts as $doc)

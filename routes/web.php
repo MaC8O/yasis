@@ -706,6 +706,7 @@ Route::middleware(['auth', 'role:principal'])->prefix('principal')->name('princi
     Route::get('/approvals', [PrincipalApprovalController::class, 'index'])->name('approvals.index');
     Route::post('/approvals/promotions/{promotionBatch}/approve', [PrincipalApprovalController::class, 'approvePromotion'])->name('approvals.promotions.approve');
     Route::post('/approvals/promotions/{promotionBatch}/reject', [PrincipalApprovalController::class, 'rejectPromotion'])->name('approvals.promotions.reject');
+    Route::post('/approvals/promotions/{promotionBatch}/graduates/{student}/undo', [PrincipalApprovalController::class, 'undoGraduation'])->name('approvals.promotions.undo-graduation');
     Route::post('/approvals/transcripts/{documentRequest}/approve', [PrincipalApprovalController::class, 'approveTranscript'])->name('approvals.transcripts.approve');
     Route::post('/approvals/transcripts/{documentRequest}/reject', [PrincipalApprovalController::class, 'rejectTranscript'])->name('approvals.transcripts.reject');
     Route::post('/approvals/grade-changes/{gradeChangeRequest}/approve', [PrincipalApprovalController::class, 'approveGradeChange'])->name('approvals.grade-changes.approve');

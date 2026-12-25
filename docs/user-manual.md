@@ -427,7 +427,7 @@ The family can still sign in until the school year ends. They see released repor
 
 Use "Undo leaving" only when the student never left. Use "Enrol again" when they did. A student marked Graduated can't be enrolled again in the same school year: if Graduated was a mistake, use "Undo leaving".
 
-A student who comes back in a later school year is enrolled through Student List Import or an application. For a student graduated by a promotion batch, that is the only way back: there is no "Undo leaving".
+A student who comes back in a later school year is enrolled through Student List Import or an application. A student graduated by a promotion batch has no "Undo leaving". If the graduation was a mistake, the Principal can undo it on Approvals until the next school year becomes active; their page says so. After that, they come back the same way as other former students.
 
 **No last school day recorded.** Students who were marked as left before December 2026 can be missing the day. Student Records then says how many, with a link that lists them. Open each one, enter the last school day and save.
 
@@ -463,7 +463,7 @@ Admissions, for each application:
   - A student who has left the school, or is no longer in the class, is skipped. The others are promoted.
   - A student who already has a class in a later school year keeps that class.
   - You, the VP and the Principal get a notice with the names and reasons. The same details stay beside the batch on Promotions.
-- "Students waiting for a decision", at the top of Promotions, lists students who still need one: skipped by their class's batch, or added to the class after it. The dashboard shows how many. Each line says what to do, usually to prepare another batch. A student leaves the list once they are decided, have a class in a later year, or have left the school.
+- "Students waiting for a decision", at the top of Promotions, lists students who still need one: skipped by their class's batch, added to the class after it, or whose graduation the Principal undid. The dashboard shows how many. Each line says what to do, usually to prepare another batch. A student leaves the list once they are decided, have a class in a later year, or have left the school.
 - Documents: prepare a Statement of Marks for a locked year. If the student's fees are owing, a warning shows the balance, and you decide whether to continue.
 
 ## VP Academic
@@ -472,7 +472,7 @@ Admissions, for each application:
 - Grade changes: a teacher's request to change a mark in a locked term needs your approval and the Principal's. The teacher can cancel it until you decide.
 - Grade changes and transcripts: the first decision counts. If someone else decided first, you see what they did and when, and nothing changes.
 - Reopen requests: the Principal asks to reopen classes of a locked term to correct mistakes, with a reason. You get a notice under My notifications when one is requested. Approve it on Approvals, or reject it with a note. If the Principal also asks to count a student again who was marked as left by mistake, the request shows what that changes before you decide: the total number in class, each position, and how many released report cards will be marked "Revised". The dashboard counts the requests waiting. When you approve, the subject and class teachers of those classes get a notice that they can correct now. Like the Registrar, you get a notice if a correction changes promotion outcomes.
-- Promotion: approve the Registrar's promotion batch before the Principal. The batch shows who would be skipped, or would keep a class they already have, if it were applied now. If someone else decided first, you see what they did and when, and nothing changes.
+- Promotion: approve the Registrar's promotion batch before the Principal. If the Principal undoes a student's graduation, you get a notice with the reason, and a new batch for that student comes to you. The batch shows who would be skipped, or would keep a class they already have, if it were applied now. If someone else decided first, you see what they did and when, and nothing changes.
 - Behaviour: review reports, deduct or restore points with a reason, and follow students at each warning stage. Students and guardians see a report before it is reviewed.
 - Attendance Check: students over the 10% term limit or below 80% for the year are flagged. Nothing is blocked automatically. People decide.
 - Lesson Attendance (also for the Principal, read-only): choose a term. Each class shows the lessons held so far, taken and not taken, and its lesson attendance; Open shows the class by subject and by student, and who was present for the day but missed a lesson. **Lessons not taken, by teacher** lists each teacher's count, oldest date and classes; See the list shows the lessons. These are lesson attendance figures, not the report card's.
@@ -524,6 +524,11 @@ Every step is in the audit log. An applied grade change marks a released card "R
 
 - Grade change requests after a lock, together with the VP. Reopen requests are approved by the VP; you lock the classes again from Setup & Controls.
 - Promotion batches, after the VP. Students with SUPW Incomplete can only be held or retained. Before you approve, the batch shows who will be skipped (they left the school or the class) and who will keep the class they already have in a later year. The rest are promoted, and you get a notice with the names.
+- Undo graduation, for one student graduated by a promotion batch by mistake. On Approvals, open the class under "Graduated this school year", press "Undo graduation" beside the student and give a reason.
+  - The student is Enrolled again in the same class. Nobody else in the batch changes, and marks and report cards stay as they are.
+  - The Registrar, the VP and the class teacher get a notice. The Registrar then prepares a new batch for the student, which the VP and you approve as usual.
+  - Certificates already prepared are kept. If one was printed, ask for the printed copy back.
+  - This is possible until the next school year becomes active. It is refused if the class is archived, or if the student already has another class or was marked as left on their record since. The page says why.
 - Statements of Marks, prepared by the Registrar and issued by you.
 - Transcripts, after the VP.
 - If a request was already decided, for example on another device, you see what was done, by whom and when, and nothing changes.
@@ -651,6 +656,7 @@ Each account page shows the ledger lines with Debit, Credit and Balance (in Ks, 
 | A promotion can't be applied for a student | SUPW is still Incomplete. Record Complete first, or hold the student |
 | A student was skipped by a promotion batch | They left the school or the class, or already have a class in a later year. See "Students waiting for a decision" on Promotions |
 | A student left the school by mistake in ISMS | The Registrar opens the student's page and uses "Undo leaving" |
+| A student was graduated by a promotion batch by mistake | The Principal opens Approvals and uses "Undo graduation", until the next school year becomes active |
 | "Already marked Transferred" or "Already marked Graduated" | Someone recorded it just before you. Nothing was changed the second time |
 | Fees look out of date | The latest Sun import hasn't been published yet. Ask the Treasurer |
 | The online form says registration is closed | The registration period hasn't opened or has ended. The Registrar controls it |

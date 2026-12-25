@@ -15,6 +15,7 @@ use App\Models\Student;
 use App\Services\AuditService;
 use App\Services\FamilyAttendanceService;
 use App\Services\GuardianLoginService;
+use App\Services\PromotionService;
 use App\Services\ResetCodeService;
 use App\Services\StudentParents;
 use App\Services\StudentPhotos\PhotoRule;
@@ -249,6 +250,7 @@ class StudentController extends Controller
             'canCountAgain' => $leaving && $leavings->lockedWithout($leaving, canReopen: true) !== [],
             'returnChoices' => $leavings->returnChoices($student),
             'graduatedProblem' => $leavings->graduatedProblem($student),
+            'batchGraduation' => app(PromotionService::class)->undoableGraduation($student),
             'timesAway' => $student->leavings()->inForce()->whereNotNull('return_date')->orderBy('last_day')->get(),
             'noLastDay' => StudentLeavingService::withoutLastDay()->whereKey($student->id)->exists(),
             'leavingDocuments' => $leaving ? DocumentRequest::whereIn('id', $leaving->documents)->get() : collect(),

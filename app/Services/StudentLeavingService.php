@@ -317,7 +317,8 @@ class StudentLeavingService
 
         return $undoable
             ? "the student finished {$place->section->name} in {$place->section->academicYear->year_label} and is marked Graduated. If that was a mistake, use Undo leaving on the student's record"
-            : "the student graduated from {$place->section->name} in {$place->section->academicYear->year_label}, so they can't be enrolled again in that school year. They can come back in a later one";
+            : "the student graduated from {$place->section->name} in {$place->section->academicYear->year_label}, so they can't be enrolled again in that school year. They can come back in a later one"
+                .(app(PromotionService::class)->undoableGraduation($student) ? '. If that was a mistake, the Principal can undo the graduation on Approvals' : '');
     }
 
     /**
