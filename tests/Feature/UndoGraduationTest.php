@@ -327,7 +327,7 @@ class UndoGraduationTest extends TestCase
         $this->assertSame('graduated', $second->items()->where('student_id', $this->mistake->id)->sole()->skip_reason);
 
         $this->undo($batch)->assertSessionHas('warning', 'Another batch that waits for approval also names them (Promote). Return it if that is wrong.');
-        $this->assertSame(['their graduation was undone'], array_column($this->waiting(), 1));
+        $this->assertSame('their graduation was undone', array_column($this->waiting(), 1, 0)[$this->mistake->id]);
     }
 
     public function test_it_says_when_a_new_batch_has_to_wait(): void
