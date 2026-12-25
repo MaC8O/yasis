@@ -306,6 +306,24 @@ class UndoGraduationTest extends TestCase
         $this->undo($batch)->assertSessionMissing('warning');
         $this->assertSame(['Enrolled' => ['Grade 2-A' => 'Active', 'Grade 1-A' => 'Active']], $this->state($this->mistake));
 
+        // Once the next year is active nothing can be undone, so the old place needs its last day again.
+        $this->mistake->fresh()->update(['enrollment_status' => 'Graduated']);
+        $batch->items()->where('student_id', $this->mistake->id)->update(['outcome' => 'Applied']);
+        Enrollment::where('student_id', $this->mistake->id)->where('section_id', $this->section->id)->update(['status' => 'Completed']);
+        $missing = fn () => StudentLeavingService::withoutLastDay()->whereKey($this->mistake->id)->exists();
+        $this->assertFalse($missing());
+        AcademicYear::query()->update(['is_active' => DB::raw("year_label = '2027-2028'")]);
+        $this->assertTrue($missing());
+        // The same for one who came back in the next year and was marked Graduated there without a last day.
+        Enrollment::where('student_id', $this->mistake->id)->where('section_id', $old->id)->update(['status' => 'Completed']);
+        $this->assertFalse($missing());
+        Enrollment::create(['student_id' => $this->mistake->id, 'section_id' => $this->next->id, 'status' => 'Active']);
+        $this->assertTrue($missing());
+        Enrollment::where('student_id', $this->mistake->id)->where('section_id', $this->next->id)->delete();
+        Enrollment::where('student_id', $this->mistake->id)->update(['status' => 'Active']);
+        AcademicYear::query()->update(['is_active' => DB::raw("year_label = '2026-2027'")]);
+        $batch->items()->where('student_id', $this->mistake->id)->update(['outcome' => 'Undone']);
+
         // Marked Graduated another way, with no batch behind it: the day is still missing.
         $this->mistake->fresh()->update(['enrollment_status' => 'Graduated']);
         $this->assertTrue(StudentLeavingService::withoutLastDay()->whereKey($this->mistake->id)->exists());
@@ -326,7 +344,7 @@ class UndoGraduationTest extends TestCase
         app(PromotionService::class)->apply($second, $this->principal->user);
         $this->assertSame('graduated', $second->items()->where('student_id', $this->mistake->id)->sole()->skip_reason);
 
-        $this->undo($batch)->assertSessionHas('warning', 'Another batch that waits for approval also names them (Promote). Return it if that is wrong.');
+        $this->undo($batch)->assertSessionHas('warning', 'Another batch that waits for approval also names them (Promote). The VP or the Principal can return it if that is wrong.');
         $this->assertSame('their graduation was undone', array_column($this->waiting(), 1, 0)[$this->mistake->id]);
     }
 
@@ -335,7 +353,15 @@ class UndoGraduationTest extends TestCase
         $batch = $this->graduated();
         $reopening = \App\Models\TermReopening::create(['term_id' => $this->terms[3]->id, 'requested_by' => $this->registrar->id, 'reason' => 'Invented.', 'status' => \App\Models\TermReopening::APPROVED]);
         $reopening->sections()->create(['section_id' => $this->section->id]);
-        $this->undo($batch)->assertSessionHas('warning', "The Registrar can prepare a new batch once the reopen of {$this->terms[3]->name} is locked again.");
+        $this->undo($batch)->assertSessionHas('warning', "The Registrar can prepare a new batch once the reopen of {$this->terms[3]->name} is finished.");
+
+        // The year isn't fully locked: the same graduation again, with the last term's lock lifted.
+        $reopening->delete();
+        $batch->items()->where('student_id', $this->mistake->id)->update(['outcome' => 'Applied']);
+        $this->mistake->fresh()->update(['enrollment_status' => 'Graduated']);
+        Enrollment::where('student_id', $this->mistake->id)->update(['status' => 'Completed']);
+        \App\Models\ResultFreeze::whereNull('term_id')->update(['lifted_at' => now()]);
+        $this->undo($batch)->assertSessionHas('warning', 'The Registrar can prepare a new batch once every term of the year is locked.');
         $this->assertSame(['Enrolled' => ['Grade 2-A' => 'Active']], $this->state($this->mistake));
     }
 

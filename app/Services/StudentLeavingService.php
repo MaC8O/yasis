@@ -496,7 +496,8 @@ class StudentLeavingService
     /**
      * Students marked as left before this system recorded the last school day (December 2026): their
      * class place is still Active and nothing says when they left. Not a student graduated by a promotion
-     * batch who still has an old place from an earlier year: a leaving would get in the way of undoing it.
+     * batch of the active year who still has an old place from an earlier one: while that graduation can be
+     * undone, a leaving would get in the way.
      */
     public static function withoutLastDay()
     {
@@ -505,7 +506,8 @@ class StudentLeavingService
             ->whereHas('enrollments', fn ($q) => $q->where('status', 'Active'))
             ->whereDoesntHave('leavings', fn ($q) => $q->open())
             ->where(fn ($q) => $q->where('enrollment_status', '!=', 'Graduated')
-                ->orWhereNotIn('students.id', PromotionBatchItem::graduations()->standing()->whereHas('batch', fn ($b) => $b->where('status', 'Applied'))->select('student_id')));
+                ->orWhereNotIn('students.id', PromotionBatchItem::graduations()->standing()->whereHas('batch', fn ($b) => $b->where('status', 'Applied')
+                    ->whereHas('fromSection.academicYear', fn ($y) => $y->where('is_active', true)))->select('student_id')));
     }
 
     /**

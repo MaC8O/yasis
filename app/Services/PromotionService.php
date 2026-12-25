@@ -188,7 +188,7 @@ class PromotionService
             // Prepared before the first one was applied: it would decide them again.
             $waiting = PromotionBatchItem::where('student_id', $student->id)->whereHas('batch', fn ($q) => $q->whereIn('status', ['Pending', 'VP_Approved']))->pluck('action');
             if ($waiting->isNotEmpty()) {
-                $notes[] = "Another batch that waits for approval also names them ({$waiting->unique()->implode(', ')}). Return it if that is wrong.";
+                $notes[] = "Another batch that waits for approval also names them ({$waiting->unique()->implode(', ')}). The VP or the Principal can return it if that is wrong.";
             }
             $this->notifyUndone($batch, $student, $reason, $notes);
             array_push($notes, ...$this->newBatchProblems($section));
@@ -208,7 +208,7 @@ class PromotionService
             $problems[] = 'The promotion window is closed. Open it on Setup & Controls, so the Registrar can prepare a new batch.';
         }
         if ($open = TermReopening::openFor($section->id)) {
-            $problems[] = "The Registrar can prepare a new batch once the reopen of {$open->term->name} is locked again.";
+            $problems[] = "The Registrar can prepare a new batch once the reopen of {$open->term->name} is finished.";
         } elseif ($this->results->promotionBlocker($section)) {
             $problems[] = 'The Registrar can prepare a new batch once every term of the year is locked.';
         }

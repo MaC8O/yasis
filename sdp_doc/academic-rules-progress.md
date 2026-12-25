@@ -1879,6 +1879,7 @@ Still to do in PR 2: what families of a student who left see, coming back in the
 
 - The migration `2027_09_30_090000` adds one empty column, `term_reopening_sections.counted_students`.
 - Confirmed by the owner on 25 December 2026: a tick in the year's last term also counts the student in the locked year. Before approving, the VP sees the year's total and position changes beside the term's. A tick in another term doesn't change who is counted in the year; the year's marks still follow every term's.
+- Known limit: if an earlier term is locked late, after the last one, a student wrongly marked as left in between can be missing from the locked year while having a position in the last term. The tick isn't offered then.
 
 ### Undo graduation (25 December 2026)
 
@@ -1888,8 +1889,7 @@ Decided by the owner. The Principal can undo one student's graduation by a promo
 - The student waits for a new batch, with the usual two approvals. The Registrar, the VP and the class teacher get a notice; only the first two see the reason.
 - Refused: the class is archived, the student has another class of this or a later year, or was marked as left on their record since.
 - It is for the active year's classes. A student of an earlier year's class graduated late comes back through Student List Import or an application.
-- A student graduated by a batch is no longer listed as missing a last school day because of an old active place: a leaving recorded there would block the undo.
-- Known limit: if an earlier term is locked late, after the last one, a student wrongly marked as left in between can be missing from the locked year while having a position in the last term. The tick isn't offered then.
+- While the graduation can be undone, the student isn't listed as missing a last school day because of an old active place: a leaving recorded there would block the undo.
 
 ## Notes for the next session
 - **PR #38 (refusal logging) was merged after 11b** (main 7a03f6b, 2026-11-29), though it was opened before phase 1. Checked against phases 1-11b: no clash, full suite green. Refusals thrown with `new ActionRefused(...)` log nothing; `ActionRefused::unexpected('key', ...)` (actions no page offers) logs one WARNING with the user ID and the key only.
