@@ -1878,7 +1878,17 @@ Still to do in PR 2: what families of a student who left see, coming back in the
 **Counting a student again (owner's decisions, 25 December 2026).** The one exception to "terms already locked never change". When a leaving was undone after the lock and the student has no position in that term, the Principal can tick "Count this student again" in a reopen, and the VP approves after seeing what changes. The reopen's class then takes marks from everyone with a stored result in the term, those who left included, and from nobody else.
 
 - The migration `2027_09_30_090000` adds one empty column, `term_reopening_sections.counted_students`.
-- To be confirmed by the owner: a tick in the year's last term also counts the student in the locked year. A tick in another term doesn't change who is counted in the year; the year's marks still follow every term's.
+- Confirmed by the owner on 25 December 2026: a tick in the year's last term also counts the student in the locked year. Before approving, the VP sees the year's total and position changes beside the term's. A tick in another term doesn't change who is counted in the year; the year's marks still follow every term's.
+
+### Undo graduation (25 December 2026)
+
+Decided by the owner. The Principal can undo one student's graduation by a promotion batch, with a required reason, until the next school year becomes active.
+
+- The student is Enrolled again and their place in the class is Active again. Nobody else in the batch changes, and no result changes. The batch keeps the decision, marked `Undone`.
+- The student waits for a new batch, with the usual two approvals. The Registrar, the VP and the class teacher get a notice; only the first two see the reason.
+- Refused: the class is archived, the student has another class of this or a later year, or was marked as left on their record since.
+- It is for the active year's classes. A student of an earlier year's class graduated late comes back through Student List Import or an application.
+- A student graduated by a batch is no longer listed as missing a last school day because of an old active place: a leaving recorded there would block the undo.
 - Known limit: if an earlier term is locked late, after the last one, a student wrongly marked as left in between can be missing from the locked year while having a position in the last term. The tick isn't offered then.
 
 ## Notes for the next session

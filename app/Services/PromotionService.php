@@ -167,7 +167,7 @@ class PromotionService
             $section->setRelation('academicYear', AcademicYear::sharedLock()->findOrFail($section->academic_year_id));
             $batch->setRelation('fromSection', $section);
             $places = Enrollment::with('section.academicYear')->where('student_id', $student->id)->orderBy('id')->lockForUpdate()->get();
-            $item = PromotionBatchItem::where('promotion_batch_id', $batch->id)->where('student_id', $student->id)->graduations()->first();
+            $item = PromotionBatchItem::where('promotion_batch_id', $batch->id)->where('student_id', $student->id)->graduations()->lockForUpdate()->first();
             abort_unless($item && $batch->status === 'Applied', 404);
             if ($problem = $this->graduationProblem($batch, $item, $student, $places, StudentLeaving::open()->where('student_id', $student->id)->exists())) {
                 throw new ActionRefused($problem.' Nothing was changed.');
@@ -185,16 +185,35 @@ class PromotionService
             if ($text = self::certificatesText($this->certificates([$student->id])->where('created_at', '>=', $batch->applied_at))) {
                 $notes[] = $text;
             }
-            $this->notifyUndone($batch, $student, $reason, $notes);
-            if (SystemSetting::get('promotion_window_open', '1') !== '1') {
-                $notes[] = 'The promotion window is closed. Open it on Setup & Controls, so the Registrar can prepare a new batch.';
+            // Prepared before the first one was applied: it would decide them again.
+            $waiting = PromotionBatchItem::where('student_id', $student->id)->whereHas('batch', fn ($q) => $q->whereIn('status', ['Pending', 'VP_Approved']))->pluck('action');
+            if ($waiting->isNotEmpty()) {
+                $notes[] = "Another batch that waits for approval also names them ({$waiting->unique()->implode(', ')}). Return it if that is wrong.";
             }
+            $this->notifyUndone($batch, $student, $reason, $notes);
+            array_push($notes, ...$this->newBatchProblems($section));
             $this->audit->log($principal, 'Undid graduation', 'Student', $student->id, [
                 'batch' => $batch->id, 'class' => $section->name, 'status' => ['from' => 'Graduated', 'to' => 'Enrolled'], 'reason' => $reason,
             ]);
 
             return $notes;
         }, AuditService::ATTEMPTS);
+    }
+
+    /** @return list<string> what has to happen before the Registrar can prepare the new batch */
+    private function newBatchProblems(Section $section): array
+    {
+        $problems = [];
+        if (SystemSetting::get('promotion_window_open', '1') !== '1') {
+            $problems[] = 'The promotion window is closed. Open it on Setup & Controls, so the Registrar can prepare a new batch.';
+        }
+        if ($open = TermReopening::openFor($section->id)) {
+            $problems[] = "The Registrar can prepare a new batch once the reopen of {$open->term->name} is locked again.";
+        } elseif ($this->results->promotionBlocker($section)) {
+            $problems[] = 'The Registrar can prepare a new batch once every term of the year is locked.';
+        }
+
+        return $problems;
     }
 
     /**
@@ -231,10 +250,10 @@ class PromotionService
     public static function certificatesText(Collection $documents): ?string
     {
         [$printed, $other] = $documents->partition(fn (DocumentRequest $d) => $d->generated_at !== null || $d->status === 'Printed');
-        $types = fn (Collection $d) => $d->pluck('type')->unique()->implode(' and ');
+        [$printed, $other] = [$printed->pluck('type')->unique(), $other->pluck('type')->unique()];
 
-        return trim(($printed->isNotEmpty() ? $types($printed).' was already printed. Ask for the printed copy back. ' : '')
-            .($other->isNotEmpty() ? $types($other).' is still on Documents. It is kept.' : '')) ?: null;
+        return trim(($printed->isNotEmpty() ? $printed->implode(' and ').($printed->count() > 1 ? ' were already printed. Ask for the printed copies back. ' : ' was already printed. Ask for the printed copy back. ') : '')
+            .($other->isNotEmpty() ? $other->implode(' and ').($other->count() > 1 ? ' are still on Documents. They are kept.' : ' is still on Documents. It is kept.') : '')) ?: null;
     }
 
     /** The Registrar and the VP with the reason; the class teacher without it. */
@@ -328,7 +347,10 @@ class PromotionService
         $skipped = PromotionBatchItem::with(['student', 'batch.fromSection.academicYear'])->whereIn('outcome', [PromotionBatchItem::SKIPPED, PromotionBatchItem::UNDONE])
             ->whereHas('batch', fn ($q) => $q->where('status', 'Applied'))
             ->whereHas('student', fn ($q) => $q->where('enrollment_status', 'Enrolled'))
-            ->orderByDesc('id')->get()->map(fn ($item) => ['student' => $item->student, 'section' => $item->batch->fromSection, 'item' => $item]);
+            ->orderByDesc('id')->get()
+            // Undone, and skipped as "already graduated" by another batch before that: the undoing is the reason.
+            ->sortBy(fn ($item) => $item->skip_reason === 'graduated' ? 1 : 0)
+            ->map(fn ($item) => ['student' => $item->student, 'section' => $item->batch->fromSection, 'item' => $item]);
         // In a class whose batch was applied, but in no applied batch of that class.
         $added = Enrollment::with(['student', 'section.academicYear'])->where('status', 'Active')
             ->whereHas('student', fn ($q) => $q->where('enrollment_status', 'Enrolled'))

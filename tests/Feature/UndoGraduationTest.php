@@ -15,6 +15,8 @@ use App\Models\SystemSetting;
 use App\Services\PromotionService;
 use App\Services\ReportCardService;
 use App\Services\ResultFreezeService;
+use App\Services\StudentLeavingService;
+use App\Services\YearStartAccounts;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\DB;
@@ -120,8 +122,10 @@ class UndoGraduationTest extends TestCase
         $batch = $this->graduated();
         $this->assertSame(['Graduated' => ['Grade 2-A' => 'Completed']], $this->state($this->mistake));
         $this->assertSame([], $this->waiting());
-        $card = fn () => collect(app(ReportCardService::class)->build($this->mistake->fresh(), $this->terms[0]))->except('student', 'section')->toJson();
-        [$others, $before] = [$this->everyoneElse(), $card()];
+        \App\Models\Term::query()->update(['results_released' => true]); // the card then names the next class
+        // The first term's card, and the last one's with the year, the outcome and the next class.
+        $cards = fn () => collect([$this->terms[0], $this->terms[3]])->map(fn ($term) => collect(app(ReportCardService::class)->build($this->mistake->fresh(), $term->fresh()))->except('student', 'section')->toJson())->all();
+        [$others, $before] = [$this->everyoneElse(), $cards()];
 
         $this->actingAs($this->principal->user)->get('/principal/approvals')->assertOk()->assertSee('data-graduate="'.$this->mistake->id.'"', false)
             ->assertSee('data-graduate="'.$this->others[0]->id.'"', false)->assertDontSee('data-graduate="'.$this->others[1]->id.'"', false);
@@ -129,7 +133,7 @@ class UndoGraduationTest extends TestCase
 
         $this->assertSame(['Enrolled' => ['Grade 2-A' => 'Active']], $this->state($this->mistake));
         $this->assertSame($others, $this->everyoneElse(), 'nobody else in the batch changes, and no result does');
-        $this->assertSame($before, $card());
+        $this->assertSame($before, $cards());
         $this->assertSame([[$this->mistake->id, 'their graduation was undone', 'Prepare a batch for Grade 2-A.']], $this->waiting());
         $this->assertSame([$this->mistake->id], PromotionBatch::undecidedStudentIds($this->section->id)->all());
         $this->actingAs($this->registrar->user)->get('/registrar/promotions')->assertOk()->assertSee('Graduation undone:')->assertSee('Why: their graduation was undone. Prepare a batch for Grade 2-A.');
@@ -141,6 +145,8 @@ class UndoGraduationTest extends TestCase
         $second = $this->applyBatch([$this->mistake->id => 'Promote']);
         $this->assertSame(['Enrolled' => ['Grade 2-A' => 'Completed', 'Grade 3-A' => 'Active']], $this->state($this->mistake));
         $this->assertSame(1, Enrollment::where('student_id', $this->mistake->id)->where('status', 'Active')->count());
+        $placement = app(ReportCardService::class)->build($this->mistake->fresh(), $this->terms[3]->fresh())['placement'];
+        $this->assertSame([null, $this->next->gradeLevel->name], [json_decode($before[1], true)['placement'], $placement['grade']], 'the card names the class of the new decision');
         $this->assertSame([], $this->waiting());
         $this->assertSame(array_slice($others, 0, 3), array_slice($this->everyoneElse(), 0, 3));
         $this->assertSame('Applied', $second->items()->sole()->outcome);
@@ -219,7 +225,10 @@ class UndoGraduationTest extends TestCase
     public function test_it_ends_when_the_next_school_year_becomes_active(): void
     {
         $batch = $this->graduated();
-        AcademicYear::query()->update(['is_active' => DB::raw("year_label = '2027-2028'")]);
+        $next = AcademicYear::where('year_label', '2027-2028')->sole();
+        \App\Models\Term::create(['academic_year_id' => $next->id, 'name' => 'Term 1', 'sequence' => 1, 'start_date' => '2027-06-01', 'end_date' => '2027-08-01']);
+        app(YearStartAccounts::class)->activate($this->makeStaff('admin', 'Admin', 'admin@test.local')->user, $next, null, true);
+        $this->assertTrue($next->fresh()->is_active);
         $this->actingAs($this->principal->user)->get('/principal/approvals')->assertOk()->assertDontSee('data-graduates', false);
         $this->undo($batch)->assertSessionHas('warning', fn ($w) => str_contains($w, "2026-2027 isn't the active school year any more.") && str_ends_with($w, 'Nothing was changed.'));
         $this->assertSame(['Graduated' => ['Grade 2-A' => 'Completed']], $this->state($this->mistake));
@@ -252,8 +261,106 @@ class UndoGraduationTest extends TestCase
         $this->assertSame('Graduated', $this->mistake->fresh()->enrollment_status);
         $refused('was marked as left on their record.');
 
-        // Not a student this batch graduated.
+        // Not a student this batch graduated, and a batch that isn't applied.
         $this->undo($batch, $this->others[1])->assertNotFound();
+        $batch->update(['status' => 'VP_Approved']);
+        $this->undo($batch)->assertNotFound();
+    }
+
+    public function test_it_refuses_when_the_place_was_changed_since(): void
+    {
+        $batch = $this->graduated();
+        Enrollment::where('student_id', $this->mistake->id)->update(['status' => 'Withdrawn']);
+        $this->undo($batch)->assertSessionHas('warning', "Mistake Pupil's place in Grade 2-A was changed since. Nothing was changed.");
+        $this->assertSame(['Graduated' => ['Grade 2-A' => 'Withdrawn']], $this->state($this->mistake));
+    }
+
+    /** The order apply() uses, before any plain read, with the year locked too: activating the next one waits. */
+    public function test_it_locks_in_the_same_order_as_applying(): void
+    {
+        $batch = $this->graduated();
+        $queries = [];
+        DB::listen(function ($q) use (&$queries) {
+            $queries[] = $q->sql;
+        });
+        app(PromotionService::class)->undoGraduation($batch, $this->mistake->id, $this->principal->user, 'Invented.');
+        $first = array_slice($queries, 0, 4);
+        foreach (['promotion_batches', 'students', 'sections', 'academic_years'] as $i => $table) {
+            $this->assertStringContainsString("from `{$table}`", $first[$i]);
+            $this->assertMatchesRegularExpression('/(for update|lock in share mode|for share)$/', $first[$i]);
+        }
+        $this->assertNotEmpty(array_filter($queries, fn ($sql) => str_contains($sql, 'from `enrollments`') && str_ends_with($sql, 'for update')));
+        $this->assertNotEmpty(array_filter($queries, fn ($sql) => str_contains($sql, 'from `promotion_batch_items`') && str_ends_with($sql, 'for update')));
+    }
+
+    /** A place still active in an earlier year isn't a missing last school day: a leaving there would block the undo. */
+    public function test_an_old_active_place_doesnt_get_in_the_way(): void
+    {
+        $past = AcademicYear::create(['year_label' => '2025-2026', 'is_active' => false]);
+        $old = Section::create(['academic_year_id' => $past->id, 'department_id' => $this->section->department_id, 'name' => 'Grade 1-A', 'capacity' => 30]);
+        Enrollment::create(['student_id' => $this->mistake->id, 'section_id' => $old->id, 'status' => 'Active']);
+        $batch = $this->graduated();
+        $this->assertFalse(StudentLeavingService::withoutLastDay()->whereKey($this->mistake->id)->exists());
+        $this->actingAs($this->registrar->user)->post("/registrar/students/{$this->mistake->id}/last-day", ['last_day' => today()->toDateString()]);
+        $this->assertSame(0, \App\Models\StudentLeaving::count());
+        $this->undo($batch)->assertSessionMissing('warning');
+        $this->assertSame(['Enrolled' => ['Grade 2-A' => 'Active', 'Grade 1-A' => 'Active']], $this->state($this->mistake));
+
+        // Marked Graduated another way, with no batch behind it: the day is still missing.
+        $this->mistake->fresh()->update(['enrollment_status' => 'Graduated']);
+        $this->assertTrue(StudentLeavingService::withoutLastDay()->whereKey($this->mistake->id)->exists());
+    }
+
+    /** Two batches were waiting for the same class: the second one still names the student. */
+    public function test_another_waiting_batch_is_named_and_the_reason_stays_the_undoing(): void
+    {
+        // All three are approved by the VP before the first one is applied.
+        [$batch, $second, $third] = array_map(function (string $action) {
+            $batch = PromotionBatch::create(['from_section_id' => $this->section->id, 'prepared_by' => $this->registrar->id, 'status' => 'VP_Approved', 'vp_approved_by' => $this->vp->id, 'vp_approved_at' => now()]);
+            $batch->items()->create(['student_id' => $this->mistake->id, 'action' => $action]);
+
+            return $batch;
+        }, ['Graduate', 'Graduate', 'Promote']);
+        $second->items()->create(['student_id' => $this->others[0]->id, 'action' => 'Graduate']);
+        app(PromotionService::class)->apply($batch, $this->principal->user);
+        app(PromotionService::class)->apply($second, $this->principal->user);
+        $this->assertSame('graduated', $second->items()->where('student_id', $this->mistake->id)->sole()->skip_reason);
+
+        $this->undo($batch)->assertSessionHas('warning', 'Another batch that waits for approval also names them (Promote). Return it if that is wrong.');
+        $this->assertSame(['their graduation was undone'], array_column($this->waiting(), 1));
+    }
+
+    public function test_it_says_when_a_new_batch_has_to_wait(): void
+    {
+        $batch = $this->graduated();
+        $reopening = \App\Models\TermReopening::create(['term_id' => $this->terms[3]->id, 'requested_by' => $this->registrar->id, 'reason' => 'Invented.', 'status' => \App\Models\TermReopening::APPROVED]);
+        $reopening->sections()->create(['section_id' => $this->section->id]);
+        $this->undo($batch)->assertSessionHas('warning', "The Registrar can prepare a new batch once the reopen of {$this->terms[3]->name} is locked again.");
+        $this->assertSame(['Enrolled' => ['Grade 2-A' => 'Active']], $this->state($this->mistake));
+    }
+
+    /** A class emptied by its batch can be archived. While a student comes back to it, the archive waits and counts again. */
+    public function test_archiving_counts_with_the_class_locked(): void
+    {
+        $this->graduated();
+        $queries = [];
+        DB::listen(function ($q) use (&$queries) {
+            $queries[] = $q->sql;
+        });
+        app(\App\Services\SectionService::class)->archive($this->section, $this->registrar->user);
+        $this->assertStringContainsString('from `sections`', $queries[0]);
+        $this->assertStringEndsWith('for update', $queries[0]);
+        $this->assertStringContainsString('from `enrollments`', $queries[1]);
+        $this->assertTrue($this->section->fresh()->isArchived());
+    }
+
+    public function test_an_erasure_clears_the_notices(): void
+    {
+        $this->undo($this->graduated());
+        $named = fn () => DatabaseNotification::where('data->kind', 'graduation_undone')->get()->filter(fn ($n) => str_contains(json_encode($n->data), 'Mistake Pupil'))->count();
+        $this->assertSame(3, $named());
+        app(\App\Services\RetentionService::class)->eraseStudent($this->mistake->fresh(), 'Invented request', $this->registrar->user);
+        $this->assertSame(0, $named());
     }
 
     public function test_it_warns_about_seats_certificates_and_a_closed_window(): void
@@ -266,6 +373,8 @@ class UndoGraduationTest extends TestCase
         $this->actingAs($this->principal->user)->get('/principal/approvals')->assertDontSee('data-certificates', false);
         $document('Completion Certificate', ['status' => 'Printed', 'generated_at' => now()]);
         $document('Transcript');
+        $this->assertSame('Completion Certificate and Transcript were already printed. Ask for the printed copies back.',
+            PromotionService::certificatesText(collect([new DocumentRequest(['type' => 'Completion Certificate', 'status' => 'Printed']), new DocumentRequest(['type' => 'Transcript', 'status' => 'Printed'])])));
         $this->pupil('Joined Later', $this->section);
         $this->section->update(['capacity' => 1]);
         SystemSetting::set('promotion_window_open', '0');

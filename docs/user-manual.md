@@ -528,7 +528,7 @@ Every step is in the audit log. An applied grade change marks a released card "R
   - The student is Enrolled again in the same class. Nobody else in the batch changes, and marks and report cards stay as they are.
   - The Registrar, the VP and the class teacher get a notice. The Registrar then prepares a new batch for the student, which the VP and you approve as usual.
   - Certificates already prepared are kept. If one was printed, ask for the printed copy back.
-  - This is possible until the next school year becomes active. It is refused if the class is archived, or if the student already has another class or was marked as left on their record since. The page says why.
+  - This is possible until the next school year becomes active. It is for this school year's classes only: a student of an earlier year's class comes back through Student List Import or an application. It is refused if the class is archived, or if the student already has another class or was marked as left on their record since. The page says why.
 - Statements of Marks, prepared by the Registrar and issued by you.
 - Transcripts, after the VP.
 - If a request was already decided, for example on another device, you see what was done, by whom and when, and nothing changes.

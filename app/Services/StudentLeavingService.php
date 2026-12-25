@@ -10,6 +10,7 @@ use App\Models\AuditLog;
 use App\Models\DocumentRequest;
 use App\Models\Enrollment;
 use App\Models\LessonAttendance;
+use App\Models\PromotionBatchItem;
 use App\Models\Section;
 use App\Models\Student;
 use App\Models\StudentExitRequest;
@@ -494,14 +495,17 @@ class StudentLeavingService
 
     /**
      * Students marked as left before this system recorded the last school day (December 2026): their
-     * class place is still Active and nothing says when they left.
+     * class place is still Active and nothing says when they left. Not a student graduated by a promotion
+     * batch who still has an old place from an earlier year: a leaving would get in the way of undoing it.
      */
     public static function withoutLastDay()
     {
         return Student::query()->where('enrollment_status', '!=', 'Enrolled')
             ->where('student_id_number', 'not like', StudentId::ERASED_PREFIX.'%')
             ->whereHas('enrollments', fn ($q) => $q->where('status', 'Active'))
-            ->whereDoesntHave('leavings', fn ($q) => $q->open());
+            ->whereDoesntHave('leavings', fn ($q) => $q->open())
+            ->where(fn ($q) => $q->where('enrollment_status', '!=', 'Graduated')
+                ->orWhereNotIn('students.id', PromotionBatchItem::graduations()->standing()->whereHas('batch', fn ($b) => $b->where('status', 'Applied'))->select('student_id')));
     }
 
     /**

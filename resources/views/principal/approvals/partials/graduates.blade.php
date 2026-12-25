@@ -17,7 +17,7 @@
                                 <span class="block text-xs text-neutral-600" data-cannot-undo>Can't be undone: {{ $problem }}</span>
                             @else
                                 <details class="mt-1" @if ($open) open @endif>
-                                    <summary class="tap inline-flex items-center cursor-pointer min-h-[44px] text-sm font-semibold text-brand">Undo graduation</summary>
+                                    <summary class="tap inline-flex items-center cursor-pointer min-h-[44px] text-sm font-semibold text-brand">Undo graduation<span class="sr-only"> of {{ $item->student->name }}</span></summary>
                                     <form method="POST" action="{{ route('principal.approvals.promotions.undo-graduation', [$batch, $item->student_id]) }}" class="mt-2 space-y-2 max-w-xl">
                                         @csrf
                                         <input type="hidden" name="undo_batch" value="{{ $batch->id }}">
@@ -27,9 +27,9 @@
                                             <p class="text-warning font-semibold" data-certificates>{{ $text }}</p>
                                         @endif
                                         <label for="undo-reason-{{ $item->id }}" class="block text-xs font-semibold text-neutral-700">Reason (shown to the Registrar and the VP, and kept in the audit log)</label>
-                                        <input id="undo-reason-{{ $item->id }}" type="text" name="undo_reason" required maxlength="255" value="{{ $open ? old('undo_reason') : '' }}" class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm min-h-[44px]">
-                                        @if ($open) @error('undo_reason')<p class="text-sm text-danger">{{ $message }}</p>@enderror @endif
-                                        <button type="submit" class="bg-neutral-900 text-white font-semibold rounded-lg px-4 py-2.5 text-sm min-h-[44px] hover:bg-neutral-700">Undo graduation</button>
+                                        <input id="undo-reason-{{ $item->id }}" type="text" name="undo_reason" required maxlength="255" value="{{ $open ? old('undo_reason') : '' }}" @if ($open) aria-invalid="true" aria-describedby="undo-error-{{ $item->id }}" @endif class="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm min-h-[44px]">
+                                        @if ($open) @error('undo_reason')<p id="undo-error-{{ $item->id }}" class="text-sm text-danger">{{ $message }}</p>@enderror @endif
+                                        <button type="submit" class="bg-neutral-900 text-white font-semibold rounded-lg px-4 py-2.5 text-sm min-h-[44px] hover:bg-neutral-700">Undo graduation<span class="sr-only"> of {{ $item->student->name }}</span></button>
                                     </form>
                                 </details>
                             @endif

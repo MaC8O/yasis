@@ -66,7 +66,7 @@ class PrincipalApprovalController extends Controller
         $data = $request->validate(['undo_reason' => ['required', 'string', 'max:255']], ['undo_reason.required' => "Say why {$student->name}'s graduation is undone."], ['undo_reason' => 'reason']);
         $notes = $promotions->undoGraduation($promotionBatch, $student->id, $request->user(), $data['undo_reason']);
 
-        return back()->with('status', "{$student->name}'s graduation is undone. They are Enrolled again, and the Registrar can prepare a new batch for them.")
+        return back()->with('status', "{$student->name}'s graduation is undone. They are Enrolled again and wait for a new batch from the Registrar.")
             ->with('warning', $notes ? implode(' ', $notes) : null);
     }
 
