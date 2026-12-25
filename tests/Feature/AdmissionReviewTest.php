@@ -12,6 +12,7 @@ use App\Models\Guardian;
 use App\Models\Student;
 use App\Models\User;
 use App\Services\Admissions\AdmissionPeriodService;
+use App\Services\Admissions\ApplicationConversionService;
 use App\Services\Admissions\ApplicationSubmissionService;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -396,6 +397,73 @@ class AdmissionReviewTest extends TestCase
         $convert($target->id)->assertSessionHasNoErrors()->assertSessionMissing('warning');
         $this->assertSame('Enrolled', $old->fresh()->enrollment_status);
         $this->assertSame(['Left', 'Active'], $old->enrollments()->orderBy('id')->pluck('status')->all());
+    }
+
+    public function test_the_class_chosen_must_be_in_use_and_have_a_seat(): void
+    {
+        $a = $this->granted($this->apply());
+        $class = fn (string $name, array $more = []) => \App\Models\Section::create($more + ['academic_year_id' => $a->period->academic_year_id, 'department_id' => $this->resultsDepartment->id,
+            'grade_level_id' => $a->grade_level_id, 'name' => $name, 'capacity' => 1]);
+        [$full, $archived, $free] = [$class('Full Class'), $class('Old Class', ['archived_at' => now()]), $class('Free Class')];
+        $sitting = Student::create(['student_id_number' => 'YAS-2020-0001', 'name' => 'Sitting Pupil', 'admission_date' => '2020-06-01', 'department_id' => $this->resultsDepartment->id, 'enrollment_status' => 'Enrolled']);
+        \App\Models\Enrollment::create(['student_id' => $sitting->id, 'section_id' => $full->id, 'status' => 'Active']);
+        $before = [Student::count(), \App\Models\Guardian::count(), User::count(), \App\Models\Enrollment::count()];
+        $this->actingAs($this->registrar)->get($this->url($a, '/convert'))->assertOk()->assertSee('Full Class (full, 1 of 1 seats taken)')->assertSee('Free Class (0 of 1 seats taken)')->assertDontSee('Old Class');
+
+        $this->actingAs($this->registrar)->post($this->url($a, '/convert'), $this->convertPayload(['section_id' => $full->id]))
+            ->assertSessionHas('warning', 'Full Class has no open seat (1 of 1 taken). Choose another class or none, or raise its seats on Classes first. Nothing was saved.');
+        $this->actingAs($this->registrar)->post($this->url($a, '/convert'), $this->convertPayload(['section_id' => $archived->id]))
+            ->assertSessionHas('warning', 'Old Class is archived. Choose another class, or none. Nothing was saved.');
+        $this->assertSame($before, [Student::count(), \App\Models\Guardian::count(), User::count(), \App\Models\Enrollment::count()]);
+        $this->assertNull($a->fresh()->converted_at);
+
+        $this->actingAs($this->registrar)->post($this->url($a, '/convert'), $this->convertPayload(['section_id' => $free->id]))->assertSessionHas('status');
+        $this->assertSame($free->id, \App\Models\Enrollment::where('student_id', $a->fresh()->converted_student_id)->sole()->section_id);
+    }
+
+    /** A returning student who still holds the place takes no new seat, also in a full class. */
+    public function test_a_returning_student_keeps_their_own_seat_in_a_full_class(): void
+    {
+        $old = Student::create(['student_id_number' => 'YAS-2019-0042', 'name' => 'Invented Pupil', 'date_of_birth' => '2016-05-01',
+            'admission_date' => '2019-06-03', 'department_id' => $this->resultsDepartment->id, 'enrollment_status' => 'Transferred']);
+        $a = $this->granted($this->apply(['applicant_type' => 'returning', 'last_attended_yas' => '2023-2024']));
+        $class = \App\Models\Section::create(['academic_year_id' => $a->period->academic_year_id, 'department_id' => $this->resultsDepartment->id, 'grade_level_id' => $a->grade_level_id, 'name' => 'Own Class', 'capacity' => 1]);
+        \App\Models\Enrollment::create(['student_id' => $old->id, 'section_id' => $class->id, 'status' => 'Active']);
+        $this->actingAs($this->registrar)->post($this->url($a, '/convert'), $this->convertPayload(['mode' => 'reenrol', 'student_id' => $old->id, 'student_id_number' => null, 'section_id' => $class->id]))
+            ->assertRedirect("/registrar/students/{$old->id}");
+        $this->assertSame(1, \App\Models\Enrollment::where('student_id', $old->id)->where('status', 'Active')->count());
+    }
+
+    /** Both clicks pass the page before either is saved. Without a class, only the application's lock stops the second. */
+    public function test_a_double_click_adds_the_student_and_the_parents_once(): void
+    {
+        $old = Student::create(['student_id_number' => 'YAS-2019-0042', 'name' => 'Invented Pupil', 'date_of_birth' => '2016-05-01',
+            'admission_date' => '2019-06-03', 'department_id' => $this->resultsDepartment->id, 'enrollment_status' => 'Transferred']);
+        foreach (['reenrol', 'new'] as $mode) {
+            $a = $this->granted($this->apply($mode === 'new' ? ['student_name' => 'Second Pupil'] : ['applicant_type' => 'returning', 'last_attended_yas' => '2023-2024']));
+            $payload = $this->convertPayload($mode === 'new' ? ['student_id_number' => 'YAS-2027-0911'] : ['mode' => 'reenrol', 'student_id' => $old->id, 'student_id_number' => null]);
+            [$guardians, $audits] = [\App\Models\Guardian::count(), AuditLog::where('action', 'like', '%student from application')->count()];
+            $queries = [];
+            $once = true;
+            AdmissionApplication::retrieved(function (AdmissionApplication $loaded) use (&$once, $a, $payload, $mode) {
+                if ($once && $loaded->id === $a->id) {
+                    $once = false;
+                    // The other click, which may even carry another new ID.
+                    app(ApplicationConversionService::class)->convert(AdmissionApplication::find($a->id), ['student_id_number' => $mode === 'new' ? 'YAS-2027-0912' : null] + $payload, $this->registrar);
+                }
+            });
+            \Illuminate\Support\Facades\DB::listen(function ($q) use (&$queries) {
+                $queries[] = $q->sql;
+            });
+            $this->actingAs($this->registrar)->post($this->url($a, '/convert'), $payload)->assertSessionHas('warning', 'This application is already a student record.');
+            $this->assertFalse($once);
+            $this->assertSame([2, 1], [\App\Models\Guardian::count() - $guardians, AuditLog::where('action', 'like', '%student from application')->count() - $audits], $mode);
+            $student = Student::find($a->fresh()->converted_student_id);
+            $this->assertSame(2, $student->guardians()->count());
+            $this->assertSame(1, $student->guardians()->wherePivot('is_primary', true)->count());
+            $this->assertNotEmpty(array_filter($queries, fn ($sql) => str_contains($sql, 'from `admission_applications`') && str_ends_with($sql, 'for update')));
+        }
+        $this->assertSame(0, Student::where('student_id_number', 'YAS-2027-0911')->count());
     }
 
     public function test_a_finished_class_isnt_opened_again_from_an_application(): void

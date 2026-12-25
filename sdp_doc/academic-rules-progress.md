@@ -1891,6 +1891,16 @@ Decided by the owner. The Principal can undo one student's graduation by a promo
 - It is for the active year's classes. A student of an earlier year's class graduated late comes back through Student List Import or an application.
 - While the graduation can be undone, the student isn't listed as missing a last school day because of an old active place: a leaving recorded there would block the undo.
 
+### Applications and coming back (25 December 2026)
+
+Decided by the owner.
+
+- Turning an application into a student refuses an archived class and a full one. A returning student who still holds a place in the class takes no new seat.
+- A second click on the same application changes nothing: the application is locked first and checked again.
+- "Enrol again" and "Undo leaving" give back one class. With a place this year, a place in a planned later year isn't given back. Its row is deleted if nothing is recorded in it: a row marked `Withdrawn` would keep the student out of that same class at their promotion. The audit entry names the class.
+- A student who was promoted and then left has only the later place, so Undo leaving gives that one back.
+- As before, a place left active in a year before the active one doesn't count.
+
 ## Notes for the next session
 - **PR #38 (refusal logging) was merged after 11b** (main 7a03f6b, 2026-11-29), though it was opened before phase 1. Checked against phases 1-11b: no clash, full suite green. Refusals thrown with `new ActionRefused(...)` log nothing; `ActionRefused::unexpected('key', ...)` (actions no page offers) logs one WARNING with the user ID and the key only.
 - **Out-of-phase fixes (branch `login-logout-flaky-fixes`):**

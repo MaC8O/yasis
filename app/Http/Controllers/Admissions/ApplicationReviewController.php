@@ -71,7 +71,7 @@ class ApplicationReviewController extends Controller
             return redirect()->route('admissions.applications.show', $application)->with('warning', 'Only a granted application can become a student.');
         }
 
-        $sections = Section::with('department')->active()->where('grade_level_id', $application->grade_level_id)
+        $sections = Section::with('department')->withCount(['enrollments as taken' => fn ($q) => $q->where('status', 'Active')])->active()->where('grade_level_id', $application->grade_level_id)
             ->where('academic_year_id', $application->period->academic_year_id)->orderBy('name')->get();
 
         return response()->view('admissions.applications.convert', [

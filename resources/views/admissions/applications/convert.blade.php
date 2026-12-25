@@ -52,7 +52,7 @@
                     <label for="section_id" class="block text-sm font-semibold mb-1">Class (optional)</label>
                     <select id="section_id" name="section_id" class="{{ $input }}">
                         <option value="">Not yet</option>
-                        @foreach ($sections as $s)<option value="{{ $s->id }}" @selected((int) old('section_id') === $s->id)>{{ $s->name }}</option>@endforeach
+                        @foreach ($sections as $s)<option value="{{ $s->id }}" @selected((int) old('section_id') === $s->id)>{{ $s->name }} ({{ $s->taken >= $s->capacity ? 'full, ' : '' }}{{ $s->taken }} of {{ $s->capacity }} seats taken)</option>@endforeach
                     </select>
                     @if ($sections->isEmpty())<p class="text-xs text-neutral-500 mt-1">No {{ $a->gradeLevel->name }} class in {{ $a->period->academicYear->year_label }} yet.</p>@endif
                 </div>

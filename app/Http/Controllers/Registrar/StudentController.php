@@ -249,6 +249,7 @@ class StudentController extends Controller
             'lockedWithout' => $leaving ? $leavings->lockedWithout($leaving) : [],
             'canCountAgain' => $leaving && $leavings->lockedWithout($leaving, canReopen: true) !== [],
             'returnChoices' => $leavings->returnChoices($student),
+            'placesNotBack' => $leaving ? $leavings->laterPlacesToDrop($student->enrollments()->with('section.academicYear')->whereIn('id', $leaving->places)->get()) : collect(),
             'graduatedProblem' => $leavings->graduatedProblem($student),
             'batchGraduation' => app(PromotionService::class)->undoableGraduation($student),
             'timesAway' => $student->leavings()->inForce()->whereNotNull('return_date')->orderBy('last_day')->get(),
