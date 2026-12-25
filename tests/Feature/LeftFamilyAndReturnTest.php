@@ -439,7 +439,7 @@ class LeftFamilyAndReturnTest extends TestCase
         $this->assertSame(2, substr_count($page->getContent(), 'data-not-given-back'), 'on Enrol again and on Undo leaving');
         $this->comeBack(today()->toDateString())->assertSessionHas('status')->assertSessionHas('warning', fn ($w) => str_contains($w, $says));
         $this->assertSame([$this->section->id => 'Active'], Enrollment::where('student_id', $this->left->id)->pluck('status', 'section_id')->all());
-        $this->assertSame(['Grade 3-A'], AuditLog::where('action', 'Enrolled student again')->sole()->details['places_not_given_back']);
+        $this->assertSame(["Grade 3-A (2027-2028), enrolment {$place->id}, removed"], AuditLog::where('action', 'Enrolled student again')->sole()->details['places_not_given_back']);
 
         // The promotion can still choose that same class.
         $batch = PromotionBatch::create(['from_section_id' => $this->section->id, 'prepared_by' => $this->registrar->id, 'status' => 'VP_Approved', 'vp_approved_by' => $this->registrar->id, 'vp_approved_at' => now()]);

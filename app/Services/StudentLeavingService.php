@@ -203,8 +203,8 @@ class StudentLeavingService
     }
 
     /**
-     * A leaving recorded by mistake: the student, their places and the exit request go back to how
-     * they were, and the drafts it made are cancelled unless one was printed.
+     * A leaving recorded by mistake: the student, their class and the exit request go back to how they
+     * were (one class only, see laterPlacesToDrop()), and the drafts it made are cancelled unless one was printed.
      *
      * @return list<string> what the Registrar still has to know
      */
@@ -495,18 +495,23 @@ class StudentLeavingService
 
     /**
      * The place never began, so its row goes: left as given up, it would keep the student out of that same
-     * class when they are promoted. With anything recorded in it, it stays. @return list<string> the classes
+     * class when they are promoted. With anything recorded in it, it stays. @return list<string> for the audit
      */
     private function dropLaterPlaces(Collection $places, array &$notes): array
     {
         return $places->map(function (Enrollment $place) use (&$notes) {
-            $name = $place->section->name;
-            $notes[] = "Their place in {$name} for {$place->section->academicYear->year_label} isn't given back: a student has one class at a time. Choose a class for that year with their promotion.";
-            if ($this->placement->blockersIn($place->section, [$place->student_id])[$place->student_id] === []) {
+            [$class, $year] = [$place->section->name, $place->section->academicYear->year_label];
+            $unused = $this->placement->blockersIn($place->section, [$place->student_id])[$place->student_id] === [];
+            $notes[] = "Their place in {$class} for {$year} isn't given back: a student has one class at a time. Choose ".($unused ? 'a' : 'another').' class for that year with their promotion.';
+            // Prepared while they had that place, so without a class: applying it would move them nowhere.
+            if (PromotionBatchItem::where('student_id', $place->student_id)->where('action', 'Promote')->whereNull('to_section_id')->whereHas('batch', fn ($q) => $q->whereIn('status', ['Pending', 'VP_Approved']))->exists()) {
+                $notes[] = 'A promotion batch that waits for approval has no class for them. Ask the VP or the Principal to return it.';
+            }
+            if ($unused) {
                 $place->delete();
             }
 
-            return $name;
+            return "{$class} ({$year}), enrolment {$place->id}, ".($unused ? 'removed' : 'kept as given up');
         })->all();
     }
 

@@ -447,7 +447,7 @@ class StudentLeavingTest extends TestCase
         $this->undo($x)->assertSessionHas('status')->assertSessionHas('warning', "Grade 2-A now has 5 students for 4 seats. Their place in Grade 3-A for 2027-2028 isn't given back: a student has one class at a time. Choose a class for that year with their promotion.");
         // Two places before; only this year's comes back, and nothing keeps the student out of the other class later.
         $this->assertSame([$this->section->id => 'Active'], Enrollment::where('student_id', $x->id)->pluck('status', 'section_id')->all());
-        $this->assertSame(['Grade 3-A'], AuditLog::where('action', 'Undid leaving')->sole()->details['places_not_given_back']);
+        $this->assertMatchesRegularExpression('/^Grade 3-A \(2027-2028\), enrolment \d+, removed$/', AuditLog::where('action', 'Undid leaving')->sole()->details['places_not_given_back'][0]);
         $this->assertSame(['Enrolled', 0], [$x->fresh()->enrollment_status, DocumentRequest::where('student_id', $x->id)->count()]);
         $this->assertSame($before, $this->places($this->terms[0]));
         $this->assertSame('Wrong student (invented).', StudentLeaving::sole()->undo_reason, 'kept, marked as undone');
@@ -455,6 +455,29 @@ class StudentLeavingTest extends TestCase
 
         $this->undo($x)->assertSessionHas('warning', 'There is no leaving to undo for Second Pupil. Nothing was changed.');
         $this->leave($x, today()->toDateString())->assertSessionHas('status'); // and can leave again
+    }
+
+    /** A batch prepared while the later place existed has no class for them, and a class with records keeps its row. */
+    public function test_undo_names_a_waiting_batch_and_keeps_a_place_with_records(): void
+    {
+        $x = $this->class['Second'];
+        $next = \App\Models\AcademicYear::create(['year_label' => '2027-2028', 'is_active' => false]);
+        $later = Section::create(['academic_year_id' => $next->id, 'department_id' => $this->resultsDepartment->id, 'grade_level_id' => $this->section->grade_level_id, 'name' => 'Grade 3-A', 'capacity' => 30]);
+        $place = Enrollment::create(['student_id' => $x->id, 'section_id' => $later->id, 'status' => 'Active']);
+        $batch = \App\Models\PromotionBatch::create(['from_section_id' => $this->section->id, 'prepared_by' => $this->registrar->id, 'status' => 'Pending']);
+        $item = $batch->items()->create(['student_id' => $x->id, 'action' => 'Promote', 'to_section_id' => null]);
+        \App\Models\AttendanceRecord::create(['student_id' => $x->id, 'section_id' => $later->id, 'term_id' => $this->terms[0]->id, 'attendance_date' => today()->toDateString(), 'status' => 'Present', 'recorded_by' => $this->registrar->id]);
+        $this->leave($x, today()->toDateString())->assertSessionHas('status');
+        $says = 'A promotion batch that waits for approval has no class for them. Ask the VP or the Principal to return it.';
+        $this->undo($x)->assertSessionHas('warning', fn ($w) => str_contains($w, $says) && str_contains($w, 'Choose another class for that year'));
+        $this->assertSame('Withdrawn', $place->fresh()->status);
+        $this->assertSame(["Grade 3-A (2027-2028), enrolment {$place->id}, kept as given up"], AuditLog::where('action', 'Undid leaving')->sole()->details['places_not_given_back']);
+
+        // A batch that chose a class needs nothing.
+        $item->update(['to_section_id' => $later->id]);
+        $place->update(['status' => 'Active']);
+        $this->leave($x, today()->toDateString())->assertSessionHas('status');
+        $this->undo($x)->assertSessionHas('warning', fn ($w) => ! str_contains($w, $says));
     }
 
     /** Promoted, then marked as left by mistake: the class of next year is their only one, so it comes back. */
