@@ -1875,6 +1875,12 @@ Built in PR 1:
 
 Still to do in PR 2: what families of a student who left see, coming back in the same year, and the command for installs with students marked before this.
 
+**Counting a student again (owner's decisions, 25 December 2026).** The one exception to "terms already locked never change". When a leaving was undone after the lock and the student has no position in that term, the Principal can tick "Count this student again" in a reopen, and the VP approves after seeing what changes. The reopen's class then takes marks from everyone with a stored result in the term, those who left included, and from nobody else.
+
+- The migration `2027_09_30_090000` adds one empty column, `term_reopening_sections.counted_students`.
+- To be confirmed by the owner: a tick in the year's last term also counts the student in the locked year. A tick in another term doesn't change who is counted in the year; the year's marks still follow every term's.
+- Known limit: if an earlier term is locked late, after the last one, a student wrongly marked as left in between can be missing from the locked year while having a position in the last term. The tick isn't offered then.
+
 ## Notes for the next session
 - **PR #38 (refusal logging) was merged after 11b** (main 7a03f6b, 2026-11-29), though it was opened before phase 1. Checked against phases 1-11b: no clash, full suite green. Refusals thrown with `new ActionRefused(...)` log nothing; `ActionRefused::unexpected('key', ...)` (actions no page offers) logs one WARNING with the user ID and the key only.
 - **Out-of-phase fixes (branch `login-logout-flaky-fixes`):**

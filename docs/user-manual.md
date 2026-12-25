@@ -413,7 +413,7 @@ What happens:
 - The class's homeroom teacher and subject teachers get a notice.
 - The certificate drafts are created on Documents.
 
-If it was a mistake, open "Undo leaving" on the student's page and give a reason. The student is Enrolled again in the same class, their attendance counts again, and drafts not yet sent for approval are removed. If a document was already printed, all are kept: ask for the printed copy back. If a term was locked in the meantime, the student stays without a position there, and the page says so. Tell the Principal, who can ask to count the student again when reopening the class for that term. If the class is now over its seats, you get a warning.
+If it was a mistake, open "Undo leaving" on the student's page and give a reason. The student is Enrolled again in the same class, their attendance counts again, and drafts not yet sent for approval are removed. If a document was already printed, all are kept: ask for the printed copy back. If a term was locked in the meantime, the student stays without a position there, and the page says so. In the current school year, tell the Principal, who can ask to count the student again when reopening the class for that term. If the class is now over its seats, you get a warning.
 
 The family can still sign in until the school year ends. They see released report cards, attendance up to the last school day and the fees, and can acknowledge a released report card. Marks that aren't released, the timetable, class and department notices, and new absence notices are closed for that child only.
 
